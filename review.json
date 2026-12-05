@@ -325,6 +325,123 @@
           ]
         }
       ]
+    },
+    {
+      "title": "فاينل ألماني",
+      "course": "ألماني",
+      "examAt": "2027-01-12T13:00",
+      "chapters": [],
+      "items": [
+        {
+          "title": "german_language_sorted",
+          "kind": "file"
+        }
+      ]
+    },
+    {
+      "title": "فاينل الرسم والتجميع",
+      "course": "رسم",
+      "examAt": "2027-01-02T13:00",
+      "chapters": [
+        {
+          "title": "Class Materials",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Lec 1 ABET",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lec 2 ABET – threads and Fasteners",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lec 3 ABET – threads and Fasteners",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lec 4 ABET – Fasteners Connections",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lec 5 ABET – Assembly",
+              "kind": "lecture"
+            },
+            {
+              "title": "Mechanical Drawing Assembly and CAD 21-22",
+              "kind": "lecture"
+            }
+          ]
+        },
+        {
+          "title": "Recordings",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Meeting in General recording Sep 30",
+              "kind": "rec"
+            },
+            {
+              "title": "Meeting in General recording Oct 7",
+              "kind": "rec"
+            },
+            {
+              "title": "Meeting in General recording Oct 14",
+              "kind": "rec"
+            },
+            {
+              "title": "Meeting in General recording Oct 21",
+              "kind": "rec"
+            },
+            {
+              "title": "Meeting in General recording Oct 28",
+              "kind": "rec"
+            },
+            {
+              "title": "Meeting in General recording Nov 4",
+              "kind": "rec"
+            },
+            {
+              "title": "Meeting in General recording Nov 25",
+              "kind": "rec"
+            },
+            {
+              "title": "Meeting in General recording Dec 2",
+              "kind": "rec"
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "title": "E118-Bylaw 2018",
+          "kind": "file"
+        },
+        {
+          "title": "Hue Exam Attendees Report",
+          "kind": "file"
+        },
+        {
+          "title": "Midterm Marks-Bylaw 2018-Mechanical Drawing Assembly & CAD",
+          "kind": "file"
+        },
+        {
+          "title": "Midterm Marks-Bylaw2025-Mechanical Drawing Assembly and CAD",
+          "kind": "file"
+        },
+        {
+          "title": "Quiz 1",
+          "kind": "file"
+        },
+        {
+          "title": "solidworks exercise 5",
+          "kind": "file"
+        },
+        {
+          "title": "Solidworks exercises 4",
+          "kind": "file"
+        }
+      ]
     }
   ]
 }
