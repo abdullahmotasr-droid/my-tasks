@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v21';
+const BUILD = 'v22';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -96,6 +96,9 @@ function normalizeStore(p) {
   if (!p.notified || typeof p.notified !== 'object') p.notified = {};
   if (!p.dismissedSug || typeof p.dismissedSug !== 'object') p.dismissedSug = {};
   if (!p.review || typeof p.review !== 'object' || !Array.isArray(p.review.subjects)) p.review = { subjects: [], seeded: false };
+  p.review.subjects = p.review.subjects.filter(function (s) {
+    return !(s && s.id === 'subj-met452' && !(s.topics || []).length);
+  });
   p.v = 2;
   return p;
 }
@@ -752,7 +755,6 @@ function seedReview() {
     });
   });
   const extras = [
-    { id: 'subj-met452', course: 'ميكاترونكس', title: 'MET 452', examAt: '' },
     { id: 'subj-ethics', course: 'أخلاقيات', title: 'أخلاقيات', examAt: '' }
   ];
   extras.forEach(function (e) {
