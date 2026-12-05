@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v31';
+const BUILD = 'v32';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -994,6 +994,13 @@ function noteByIdIn(list, id) {
 function noteById(s, id) { return noteByIdIn(notesOf(s), id); }
 
 function topicNotesOf(s, t) {
+  const rev = reviewState();
+  if (!rev.noteMap || typeof rev.noteMap !== 'object') rev.noteMap = {};
+  const k = 't:' + (t && (t.srcKey || ('id:' + t.id)));
+  return Array.isArray(rev.noteMap[k]) ? rev.noteMap[k] : [];
+}
+
+function topicNotesAdd(s, t) {
   const rev = reviewState();
   if (!rev.noteMap || typeof rev.noteMap !== 'object') rev.noteMap = {};
   const k = 't:' + (t && (t.srcKey || ('id:' + t.id)));
@@ -2679,8 +2686,15 @@ document.addEventListener('click', function (event) {
     const dIn = wrap ? wrap.querySelector('[data-note-detail]') : null;
     const text = tIn ? tIn.value.trim() : '';
     if (!text) { snack('اكتب الملاحظة الأول', null); return; }
-    const list = noteListFor(s, btn.getAttribute('data-topic'));
-    if (!list) return;
+    const tid = btn.getAttribute('data-topic');
+    let list;
+    if (tid) {
+      const tt = topicById(s, tid);
+      if (!tt) return;
+      list = topicNotesAdd(s, tt);
+    } else {
+      list = notesOf(s);
+    }
     list.push({
       id: 'nt' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
       text: text,
