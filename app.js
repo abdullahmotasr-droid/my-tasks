@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v20';
+const BUILD = 'v21';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -729,7 +729,7 @@ function viewStats() {
 
 /* ================= review ================= */
 
-const TOPIC_KINDS = { chapter: 'فصل', sheet: 'شيت', lecture: 'محاضرة' };
+const TOPIC_KINDS = { chapter: 'فصل', sheet: 'شيت', lecture: 'محاضرة', lab: 'لاب', rec: 'تسجيل' };
 
 function reviewState() {
   if (!store) store = emptyStore();
