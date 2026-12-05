@@ -15,8 +15,8 @@
 <meta name="apple-mobile-web-app-title" content="المطلوب مني">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preload" href="./fonts/plex-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./fonts.css?v=41">
-<link rel="stylesheet" href="./style.css?v=41">
+<link rel="stylesheet" href="./fonts.css?v=42">
+<link rel="stylesheet" href="./style.css?v=42">
 </head>
 <body>
 <div class="shell">
@@ -97,7 +97,14 @@
 
 </div>
 
-<script src="./app.js?v=41"></script>
+<div class="viewer-wrap" id="viewerWrap" hidden>
+  <div class="viewer-bar">
+    <button type="button" class="viewer-x" id="viewerClose" aria-label="اقفل">✕</button>
+    <div class="viewer-name" id="viewerName"></div>
+  </div>
+  <div class="viewer-body" id="viewerBody"></div>
+</div>
+<script src="./app.js?v=42"></script>
 <script>
 if ('serviceWorker' in navigator) {
   var swReloaded = false;
