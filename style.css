@@ -655,3 +655,39 @@ html, body { overscroll-behavior-y: contain; }
   font: inherit; font-size: 1rem; line-height: 1;
   cursor: pointer;
 }
+
+/* ---------- review rows: chapter as a container ---------- */
+.topic-row.is-parent {
+  display: flex; flex-direction: column; gap: 0;
+  border: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  border-radius: 16px; background: var(--card);
+  margin: 10px 0; padding: 0; overflow: hidden;
+}
+.topic-row.is-parent > .tr-main {
+  background: transparent; border-radius: 0; margin: 0;
+  padding: 12px 12px 8px; min-height: 0; align-items: flex-start;
+}
+.topic-row.is-parent .t-body { gap: 0; }
+.topic-row.is-parent .t-name { font-size: .95rem; font-weight: 700; }
+.ch-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ch-count { flex: 0 0 auto; font-size: .74rem; font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.ch-bar { display: block; height: 3px; border-radius: 999px; background: var(--bg-soft); overflow: hidden; margin: 9px 0 0; }
+.ch-bar > i { display: block; height: 100%; border-radius: 999px; background: var(--sc, var(--accent)); transition: width .35s var(--ease); }
+.ch-meta { font-size: .7rem; color: var(--ink-3); margin-top: 7px; }
+.ch-kids { padding: 0 10px 6px; }
+.ch-kids .topic-row.is-child { border-bottom: 1px solid var(--line); }
+.ch-kids .topic-row.is-child:last-child { border-bottom: 0; }
+.ch-kids .topic-row.is-child > .tr-main { padding: 9px 2px 9px 4px; min-height: 46px; }
+.topic-row .t-kind { flex: 0 0 auto; font-size: .68rem; color: var(--ink-3); font-weight: 400; }
+.t-notedot { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); opacity: .6; }
+.topic-row.is-child .t-name { font-size: .86rem; }
+.tr-info { display: grid; gap: 6px; margin: 0 12px 10px; padding: 9px 11px; background: var(--bg-soft); border-radius: 12px; }
+.tr-info .tri-path { font-size: .68rem; line-height: 1.45; color: var(--ink-2); direction: ltr; text-align: left; overflow-wrap: anywhere; }
+.tr-info .tri-src { font-size: .66rem; color: var(--ink-3); }
+.tr-info .tri-est { display: flex; align-items: center; gap: 8px; font-size: .72rem; color: var(--ink-2); }
+.tr-menu { padding: 0 12px 6px; }
+.ch-kids .topic-row.is-child > .tr-main { background: transparent; border-radius: 0; margin: 0; padding: 9px 2px; }
+.ch-kids .topic-row.is-child:first-child > .tr-main { padding-top: 10px; }
+.topic-row.is-child .t-name { flex: 0 1 auto; }
+.ch-kids .t-line { justify-content: flex-start; gap: 7px; }
+.ch-bar { background: var(--line); }
