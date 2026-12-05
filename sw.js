@@ -1,12 +1,13 @@
-const CACHE = 'matloub-v18';
+const CACHE = 'matloub-v19';
 const ASSETS = [
   './',
   './index.html',
-  './app.js?v=16',
-  './style.css?v=16',
-  './fonts.css?v=16',
+  './app.js?v=17',
+  './style.css?v=17',
+  './fonts.css?v=17',
   './manifest.json',
   './tasks.json',
+  './review.json',
   './fonts/plex-400-arabic.woff2',
   './fonts/plex-400-latin.woff2',
   './fonts/plex-500-arabic.woff2',
@@ -49,7 +50,7 @@ self.addEventListener('fetch', function (event) {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  if (url.pathname.slice(-11) === '/tasks.json') {
+  if (url.pathname.slice(-11) === '/tasks.json' || url.pathname.slice(-12) === '/review.json') {
     const key = new Request(url.origin + url.pathname);
     event.respondWith(
       fetch(request, { cache: 'no-store' }).then(function (response) {
