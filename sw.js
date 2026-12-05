@@ -1,10 +1,10 @@
-const CACHE = 'matloub-v11';
+const CACHE = 'matloub-v12';
 const ASSETS = [
   './',
   './index.html',
-  './app.js?v=9',
-  './style.css?v=9',
-  './fonts.css?v=9',
+  './app.js?v=10',
+  './style.css?v=10',
+  './fonts.css?v=10',
   './manifest.json',
   './tasks.json',
   './fonts/plex-400-arabic.woff2',
