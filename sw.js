@@ -1,10 +1,10 @@
-const CACHE = 'matloub-v33';
+const CACHE = 'matloub-v34';
 const ASSETS = [
   './',
   './index.html',
-  './app.js?v=31',
-  './style.css?v=31',
-  './fonts.css?v=31',
+  './app.js?v=34',
+  './style.css?v=34',
+  './fonts.css?v=34',
   './manifest.json',
   './tasks.json',
   './review.json',
@@ -47,7 +47,10 @@ self.addEventListener('activate', function (event) {
     }).then(function () {
       return self.clients.matchAll({ type: 'window' }).then(function (list) {
         list.forEach(function (client) {
-          try { client.navigate(client.url).catch(function () {}); } catch (e) {}
+          try { client.postMessage({ type: 'app-updated', cache: CACHE }); } catch (e) {}
+          try {
+            if (client.navigate) client.navigate(client.url).catch(function () {});
+          } catch (e) {}
         });
       });
     })
@@ -59,6 +62,15 @@ self.addEventListener('fetch', function (event) {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  if (url.pathname.slice(-13) === '/version.json') {
+    event.respondWith(
+      fetch(new Request(url.href, { cache: 'no-store' })).catch(function () {
+        return new Response('{"build":""}', { headers: { 'Content-Type': 'application/json' } });
+      })
+    );
+    return;
+  }
 
   if (url.pathname.slice(-11) === '/tasks.json' || url.pathname.slice(-12) === '/review.json') {
     const key = new Request(url.origin + url.pathname);
