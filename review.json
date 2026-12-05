@@ -5,7 +5,7 @@
       "title": "فاينل الدوائر الكهربية",
       "course": "دوائر",
       "examAt": "2026-12-26T13:00",
-      "sig": 5,
+      "sig": 6,
       "chapters": [
         {
           "title": "المحاضرات",
@@ -54,15 +54,15 @@
               "est": 60
             },
             {
-              "title": "Lec 8",
+              "title": "AC_01",
               "kind": "lecture",
-              "path": "General/Lec",
+              "path": "General/Lec/AC_01.pdf",
               "est": 60
             },
             {
-              "title": "Lec 9",
+              "title": "AC_02",
               "kind": "lecture",
-              "path": "General/Lec",
+              "path": "General/Lec/AC_02.pdf",
               "est": 60
             }
           ]
@@ -105,6 +105,18 @@
               "title": "Sheet 6",
               "kind": "sheet",
               "path": "General/Sheets/Sheet [6] Electrical Circuits 1 (EPE 112).pdf",
+              "est": 45
+            },
+            {
+              "title": "Answer Sheet 2",
+              "kind": "sheet",
+              "path": "General/Sheets Answer/Answer Sheet [2].pdf",
+              "est": 45
+            },
+            {
+              "title": "Sheet 1 solved (EPE112)",
+              "kind": "sheet",
+              "path": "General/Sheets Answer/Sheet_1_EPE112_Solved.pdf",
               "est": 45
             }
           ]
@@ -154,6 +166,24 @@
               "kind": "sheet",
               "path": "General/Revision/Midterm_2025_2026_Sol.pdf",
               "est": 45
+            },
+            {
+              "title": "Midterm Template EPE112 NEW-1",
+              "kind": "sheet",
+              "path": "General/Exams(2025-2026)/Midterm Template EPE112 NEW-1.pdf",
+              "est": 45
+            }
+          ]
+        },
+        {
+          "title": "مواد إضافية",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Electrical Circuits 1 Book 2026-2027",
+              "kind": "file",
+              "path": "General/Book/Electrical Circuits 1 Book 2026-2027.pdf",
+              "est": 180
             }
           ]
         }
@@ -163,7 +193,7 @@
       "title": "أخلاقيات",
       "course": "أخلاقيات",
       "examAt": "",
-      "sig": 5,
+      "sig": 6,
       "chapters": [
         {
           "title": "المحاضرات",
@@ -231,7 +261,7 @@
       "title": "فاينل ميكاترونكس",
       "course": "ميكاترونكس",
       "examAt": "2027-01-17T10:00",
-      "sig": 5,
+      "sig": 6,
       "chapters": [
         {
           "title": "المحاضرات",
@@ -486,7 +516,7 @@
       "title": "فاينل ألماني",
       "course": "ألماني",
       "examAt": "2027-01-12T13:00",
-      "sig": 5,
+      "sig": 6,
       "chapters": [],
       "items": [
         {
@@ -502,7 +532,7 @@
       "title": "فاينل الرسم والتجميع",
       "course": "رسم",
       "examAt": "2027-01-02T13:00",
-      "sig": 5,
+      "sig": 6,
       "chapters": [
         {
           "title": "المحاضرات",
@@ -693,7 +723,7 @@
       "title": "فاينل ماث 3",
       "course": "ماث",
       "examAt": "2027-01-14T13:00",
-      "sig": 5,
+      "sig": 6,
       "chapters": [
         {
           "title": "المحاضرات",
@@ -898,7 +928,7 @@
       "title": "فاينل التصنيع",
       "course": "تصنيع",
       "examAt": "2026-12-28T13:00",
-      "sig": 5,
+      "sig": 6,
       "chapters": [
         {
           "title": "المحاضرات",
@@ -1127,7 +1157,7 @@
               "kind": "file",
               "src": "Manufcaturing Processes and Enineering Metrology Book HUE DME 121 Pro.pdf",
               "path": "General/Book/Manufcaturing Processes and Enineering Metrology Book HUE DME 121 Pro.pdf",
-              "est": 30
+              "est": 180
             },
             {
               "title": "Mid-Term Courses Signature List and Rooms",
