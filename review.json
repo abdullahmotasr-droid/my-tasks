@@ -5,7 +5,7 @@
       "title": "فاينل الدوائر الكهربية",
       "course": "دوائر",
       "examAt": "2026-12-26T13:00",
-      "sig": 3,
+      "sig": 5,
       "chapters": [
         {
           "title": "المحاضرات",
@@ -13,39 +13,57 @@
           "items": [
             {
               "title": "Lec 1",
-              "kind": "lecture"
+              "kind": "lecture",
+              "path": "General/Lec/Lec 1.pdf",
+              "est": 60
             },
             {
               "title": "Lec 2",
-              "kind": "lecture"
+              "kind": "lecture",
+              "path": "General/Lec/Lec 2.pdf",
+              "est": 60
             },
             {
               "title": "Lec 3",
-              "kind": "lecture"
+              "kind": "lecture",
+              "path": "General/Lec/Lec3.pdf",
+              "est": 60
             },
             {
               "title": "Lec 4",
-              "kind": "lecture"
+              "kind": "lecture",
+              "path": "General/Lec/Lec4.pdf",
+              "est": 60
             },
             {
               "title": "Lec 5",
-              "kind": "lecture"
+              "kind": "lecture",
+              "path": "General/Lec/Lec5.pdf",
+              "est": 60
             },
             {
               "title": "Lec 6",
-              "kind": "lecture"
+              "kind": "lecture",
+              "path": "General/Lec/Lec6.pdf",
+              "est": 60
             },
             {
               "title": "Lec 7",
-              "kind": "lecture"
+              "kind": "lecture",
+              "path": "General/Lec/Lec07.pdf",
+              "est": 60
             },
             {
               "title": "Lec 8",
-              "kind": "lecture"
+              "kind": "lecture",
+              "path": "General/Lec",
+              "est": 60
             },
             {
               "title": "Lec 9",
-              "kind": "lecture"
+              "kind": "lecture",
+              "path": "General/Lec",
+              "est": 60
             }
           ]
         },
@@ -55,27 +73,39 @@
           "items": [
             {
               "title": "Sheet 1",
-              "kind": "sheet"
+              "kind": "sheet",
+              "path": "General/Sheets/Sheet [1] Electrical Circuits 1 (EPE 112).pdf",
+              "est": 45
             },
             {
               "title": "Sheet 2",
-              "kind": "sheet"
+              "kind": "sheet",
+              "path": "General/Sheets/Sheet [2] Electrical Circuits 1 (EPE 112).pdf",
+              "est": 45
             },
             {
               "title": "Sheet 3",
-              "kind": "sheet"
+              "kind": "sheet",
+              "path": "General/Sheets/Sheet [3] Electrical Circuits 1 (EPE 112).pdf",
+              "est": 45
             },
             {
               "title": "Sheet 4",
-              "kind": "sheet"
+              "kind": "sheet",
+              "path": "General/Sheets/Sheet [4] Electrical Circuits 1 (EPE 112).pdf",
+              "est": 45
             },
             {
               "title": "Sheet 5",
-              "kind": "sheet"
+              "kind": "sheet",
+              "path": "General/Sheets/Sheet [5] Electrical Circuits 1 (EPE 112).pdf",
+              "est": 45
             },
             {
               "title": "Sheet 6",
-              "kind": "sheet"
+              "kind": "sheet",
+              "path": "General/Sheets/Sheet [6] Electrical Circuits 1 (EPE 112).pdf",
+              "est": 45
             }
           ]
         },
@@ -85,23 +115,33 @@
           "items": [
             {
               "title": "Mesh analysis",
-              "kind": "lecture"
+              "kind": "lecture",
+              "path": "General/Revision/02_Mesh_analysis_clean.pdf",
+              "est": 60
             },
             {
               "title": "Nodal analysis",
-              "kind": "lecture"
+              "kind": "lecture",
+              "path": "General/Revision/03_Nodal_analysis_clean.pdf",
+              "est": 60
             },
             {
               "title": "Superposition",
-              "kind": "lecture"
+              "kind": "lecture",
+              "path": "General/Revision/05_Superposition_clean.pdf",
+              "est": 60
             },
             {
               "title": "Thevenin",
-              "kind": "lecture"
+              "kind": "lecture",
+              "path": "General/Revision/06_Thevenin_clean.pdf",
+              "est": 60
             },
             {
               "title": "Sheet 2 problems + Star-Delta",
-              "kind": "sheet"
+              "kind": "sheet",
+              "path": "General/Revision/Sheet_2_Problems +Star_Delta.mp4",
+              "est": 45
             }
           ]
         },
@@ -111,7 +151,9 @@
           "items": [
             {
               "title": "Midterm 2025-2026 solutions",
-              "kind": "sheet"
+              "kind": "sheet",
+              "path": "General/Revision/Midterm_2025_2026_Sol.pdf",
+              "est": 45
             }
           ]
         }
@@ -121,7 +163,7 @@
       "title": "أخلاقيات",
       "course": "أخلاقيات",
       "examAt": "",
-      "sig": 3,
+      "sig": 5,
       "chapters": [
         {
           "title": "المحاضرات",
@@ -129,27 +171,39 @@
           "items": [
             {
               "title": "Lecture 1",
-              "kind": "lecture"
+              "kind": "lecture",
+              "path": "General/Class Materials/Lecture1 PE Fall 26.pdf",
+              "est": 60
             },
             {
               "title": "Lecture 2",
-              "kind": "lecture"
+              "kind": "lecture",
+              "path": "General/Class Materials/Lecture2 PE Fall 26.pdf",
+              "est": 60
             },
             {
               "title": "Lecture 3",
-              "kind": "lecture"
+              "kind": "lecture",
+              "path": "General/Class Materials/Lecture3 PE Fall 26.pdf",
+              "est": 60
             },
             {
               "title": "Lecture 4",
-              "kind": "lecture"
+              "kind": "lecture",
+              "path": "General/Class Materials/Lecture4 PE Fall 26.pdf",
+              "est": 60
             },
             {
               "title": "Lecture 5",
-              "kind": "lecture"
+              "kind": "lecture",
+              "path": "General/Class Materials/Lecture5 PE Fall 26.pdf",
+              "est": 60
             },
             {
               "title": "Lecture 6",
-              "kind": "lecture"
+              "kind": "lecture",
+              "path": "General/Class Materials/Lecture6 PE Fall 26.pdf",
+              "est": 60
             }
           ]
         },
@@ -159,11 +213,15 @@
           "items": [
             {
               "title": "QB 2",
-              "kind": "sheet"
+              "kind": "sheet",
+              "path": "General/Class Materials/QB 2.pdf",
+              "est": 45
             },
             {
               "title": "QB Ethics",
-              "kind": "sheet"
+              "kind": "sheet",
+              "path": "General/Class Materials/QB Ethics..docx",
+              "est": 45
             }
           ]
         }
@@ -173,7 +231,7 @@
       "title": "فاينل ميكاترونكس",
       "course": "ميكاترونكس",
       "examAt": "2027-01-17T10:00",
-      "sig": 3,
+      "sig": 5,
       "chapters": [
         {
           "title": "المحاضرات",
@@ -182,7 +240,9 @@
             {
               "title": "Lecture 1-5",
               "kind": "lecture",
-              "src": "Lecture_1 to Lecture_5_MET452 Mechatronics_Horous2026.pdf"
+              "src": "Lecture_1 to Lecture_5_MET452 Mechatronics_Horous2026.pdf",
+              "path": "General/Lecture_1 to Lecture_5_MET452 Mechatronics_Horous2026.pdf",
+              "est": 300
             },
             {
               "title": "Lecture 6,7",
@@ -190,12 +250,16 @@
               "src": [
                 "Lecture6&7_Mechatronics1_Horus2027.pdf",
                 "Lecture 6,7.pdf"
-              ]
+              ],
+              "path": "General · General/sec",
+              "est": 120
             },
             {
               "title": "Lecture 8",
               "kind": "lecture",
-              "src": "Lecture8_Mechatronics1_Horus.pdf"
+              "src": "Lecture8_Mechatronics1_Horus.pdf",
+              "path": "General/Lecture8_Mechatronics1_Horus.pdf",
+              "est": 60
             }
           ]
         },
@@ -206,22 +270,30 @@
             {
               "title": "Sec 1,2",
               "kind": "lecture",
-              "src": "Sec1,2 full 1.pdf"
+              "src": "Sec1,2 full 1.pdf",
+              "path": "General/sec/Sec1,2 full 1.pdf",
+              "est": 120
             },
             {
               "title": "Lecture five (sensitivity analysis)",
               "kind": "lecture",
-              "src": "Lecture five (sensitivity analysis).pdf"
+              "src": "Lecture five (sensitivity analysis).pdf",
+              "path": "General/sec/Lecture five (sensitivity analysis).pdf",
+              "est": 60
             },
             {
               "title": "Sheet 1 section slides",
               "kind": "sheet",
-              "src": "MET-452_Sheet1_Section_Slides.pdf"
+              "src": "MET-452_Sheet1_Section_Slides.pdf",
+              "path": "General/sec/MET-452_Sheet1_Section_Slides.pdf",
+              "est": 45
             },
             {
               "title": "x3x 3x3_202609280000_34469",
               "kind": "lecture",
-              "src": "x3x 3x3_202609280000_34469.pdf"
+              "src": "x3x 3x3_202609280000_34469.pdf",
+              "path": "General/sec/x3x 3x3_202609280000_34469.pdf",
+              "est": 60
             }
           ]
         },
@@ -232,17 +304,23 @@
             {
               "title": "Sheet 1",
               "kind": "sheet",
-              "src": "Sheet 1 (1).pdf"
+              "src": "Sheet 1 (1).pdf",
+              "path": "General/sheet/Sheet 1 (1).pdf",
+              "est": 45
             },
             {
               "title": "Sheet 1 Answer",
               "kind": "sheet",
-              "src": "Sheet 1 Answer Introduction to Mechatronics 1.pdf"
+              "src": "Sheet 1 Answer Introduction to Mechatronics 1.pdf",
+              "path": "General/sheet/Sheet 1 Answer Introduction to Mechatronics 1.pdf",
+              "est": 45
             },
             {
               "title": "Answer Sheet 2",
               "kind": "sheet",
-              "src": "Answer Sheet 2 Introduction to Mechatron_0109.pdf"
+              "src": "Answer Sheet 2 Introduction to Mechatron_0109.pdf",
+              "path": "General/sheet/Answer Sheet 2 Introduction to Mechatron_0109.pdf",
+              "est": 45
             }
           ]
         },
@@ -253,12 +331,16 @@
             {
               "title": "Midterm_MET 452_Horus 2026-2027",
               "kind": "sheet",
-              "src": "Midterm_MET 452_Horus 2026-2027.pdf"
+              "src": "Midterm_MET 452_Horus 2026-2027.pdf",
+              "path": "General/sheet/Midterm_MET 452_Horus 2026-2027.pdf",
+              "est": 45
             },
             {
               "title": "ModelAnswer_Midterm_MET 452_Horus 2026-2027",
               "kind": "sheet",
-              "src": "ModelAnswer_Midterm_MET 452_Horus 2026-2027.pdf"
+              "src": "ModelAnswer_Midterm_MET 452_Horus 2026-2027.pdf",
+              "path": "General/sheet/ModelAnswer_Midterm_MET 452_Horus 2026-2027.pdf",
+              "est": 45
             }
           ]
         },
@@ -269,7 +351,9 @@
             {
               "title": "lab1",
               "kind": "lab",
-              "src": "lab1.pdf"
+              "src": "lab1.pdf",
+              "path": "General/labs/lab1.pdf",
+              "est": 30
             },
             {
               "title": "lab2",
@@ -277,17 +361,23 @@
               "src": [
                 "lab2.pdf",
                 "lab2.mp4"
-              ]
+              ],
+              "path": "General/labs",
+              "est": 30
             },
             {
               "title": "lab3",
               "kind": "lab",
-              "src": "lab3.pdf"
+              "src": "lab3.pdf",
+              "path": "General/labs/lab3.pdf",
+              "est": 30
             },
             {
               "title": "lab4",
               "kind": "lab",
-              "src": "lab4.pdf"
+              "src": "lab4.pdf",
+              "path": "General/labs/lab4.pdf",
+              "est": 30
             }
           ]
         },
@@ -297,47 +387,69 @@
           "items": [
             {
               "title": "Lecture 1 recording (Sep 26)",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Lecture 1 recording (Sep 26).mp4",
+              "est": 90
             },
             {
               "title": "Meeting in General recording Oct 3",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Meeting in General recording Oct 3.mp4",
+              "est": 90
             },
             {
               "title": "Meeting in General recording Oct 10",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Meeting in General recording Oct 10.mp4",
+              "est": 90
             },
             {
               "title": "Meeting in General recording Oct 17",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Meeting in General recording Oct 17.mp4",
+              "est": 90
             },
             {
               "title": "Meeting in General recording Oct 24",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Meeting in General recording Oct 24.mp4",
+              "est": 90
             },
             {
               "title": "Meeting in General recording Nov 14",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Meeting in General recording Nov 14.mp4",
+              "est": 90
             },
             {
               "title": "Meeting in General recording Nov 21",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Meeting in General recording Nov 21.mp4",
+              "est": 90
             },
             {
               "title": "Meeting in General recording Nov 28",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Meeting in General recording Nov 28.mp4",
+              "est": 90
             },
             {
               "title": "Revision Midtern recording (Nov 11)",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Revision Midtern recording (Nov 11).mp4",
+              "est": 90
             },
             {
               "title": "revision sec. recording (Oct 21)",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/revision sec. recording (Oct 21).mp4",
+              "est": 90
             },
             {
               "title": "sensetivity analysis",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/sensetivity analysis.mov",
+              "est": 90
             }
           ]
         },
@@ -348,17 +460,23 @@
             {
               "title": "Ch_Sensors",
               "kind": "lecture",
-              "src": "Ch_Sensors.pdf"
+              "src": "Ch_Sensors.pdf",
+              "path": "General/Ch_Sensors.pdf",
+              "est": 60
             },
             {
               "title": "Introduction to Mechatronics Projects",
               "kind": "file",
-              "src": "Introduction to Mechatronics Projects.pdf"
+              "src": "Introduction to Mechatronics Projects.pdf",
+              "path": "General/Introduction to Mechatronics Projects.pdf",
+              "est": 30
             },
             {
               "title": "Introduction to Mechatronics_marks_2026-10-07",
               "kind": "file",
-              "src": "Introduction to Mechatronics_marks_2026-10-07.pdf"
+              "src": "Introduction to Mechatronics_marks_2026-10-07.pdf",
+              "path": "General/Introduction to Mechatronics_marks_2026-10-07.pdf",
+              "est": 30
             }
           ]
         }
@@ -368,13 +486,15 @@
       "title": "فاينل ألماني",
       "course": "ألماني",
       "examAt": "2027-01-12T13:00",
-      "sig": 3,
+      "sig": 5,
       "chapters": [],
       "items": [
         {
           "title": "german_language_sorted",
           "kind": "file",
-          "src": "german_language_sorted.pdf"
+          "src": "german_language_sorted.pdf",
+          "path": "General/german_language_sorted.pdf",
+          "est": 30
         }
       ]
     },
@@ -382,7 +502,7 @@
       "title": "فاينل الرسم والتجميع",
       "course": "رسم",
       "examAt": "2027-01-02T13:00",
-      "sig": 3,
+      "sig": 5,
       "chapters": [
         {
           "title": "المحاضرات",
@@ -391,32 +511,44 @@
             {
               "title": "Lec 1 ABET",
               "kind": "lecture",
-              "src": "Lec 1 ABET.pdf"
+              "src": "Lec 1 ABET.pdf",
+              "path": "General/Class Materials/Lec 1 ABET.pdf",
+              "est": 60
             },
             {
               "title": "Lec 2 ABET – threads and Fasteners",
               "kind": "lecture",
-              "src": "Lec 2 ABET – threads and Fasteners.pdf"
+              "src": "Lec 2 ABET – threads and Fasteners.pdf",
+              "path": "General/Class Materials/Lec 2 ABET – threads and Fasteners.pdf",
+              "est": 60
             },
             {
               "title": "Lec 3 ABET – threads and Fasteners",
               "kind": "lecture",
-              "src": "Lec 3 ABET – threads and Fasteners.pdf"
+              "src": "Lec 3 ABET – threads and Fasteners.pdf",
+              "path": "General/Class Materials/Lec 3 ABET – threads and Fasteners.pdf",
+              "est": 60
             },
             {
               "title": "Lec 4 ABET – Fasteners Connections",
               "kind": "lecture",
-              "src": "Lec 4 ABET – Fasteners Connections.pdf"
+              "src": "Lec 4 ABET – Fasteners Connections.pdf",
+              "path": "General/Class Materials/Lec 4 ABET – Fasteners Connections.pdf",
+              "est": 60
             },
             {
               "title": "Lec 5 ABET – Assembly",
               "kind": "lecture",
-              "src": "Lec 5 ABET – Assembly.pdf"
+              "src": "Lec 5 ABET – Assembly.pdf",
+              "path": "General/Class Materials/Lec 5 ABET – Assembly.pdf",
+              "est": 60
             },
             {
               "title": "Mechanical Drawing Assembly and CAD 21-22",
               "kind": "lecture",
-              "src": "Mechanical Drawing Assembly and CAD 21-22.pdf"
+              "src": "Mechanical Drawing Assembly and CAD 21-22.pdf",
+              "path": "General/Class Materials/Mechanical Drawing Assembly and CAD 21-22.pdf",
+              "est": 60
             }
           ]
         },
@@ -427,22 +559,30 @@
             {
               "title": "Solidworks exercises 4",
               "kind": "file",
-              "src": "Solidworks exercises 4.pdf"
+              "src": "Solidworks exercises 4.pdf",
+              "path": "General/solid works examples/Solidworks exercises 4.pdf",
+              "est": 30
             },
             {
               "title": "solidworks exercise 5",
               "kind": "file",
-              "src": "solidworks exercise 5.pdf"
+              "src": "solidworks exercise 5.pdf",
+              "path": "General/solid works examples/solidworks exercise 5.pdf",
+              "est": 30
             },
             {
               "title": "sec2,3 examples",
               "kind": "file",
-              "src": "sec2,3 examples.pdf"
+              "src": "sec2,3 examples.pdf",
+              "path": "General/solid works examples/sec2,3 examples.pdf",
+              "est": 60
             },
             {
               "title": "Solidworks Beginner",
               "kind": "file",
-              "src": "Solidworks Beginner.pdf"
+              "src": "Solidworks Beginner.pdf",
+              "path": "General/solid works examples/Solidworks Beginner.pdf",
+              "est": 30
             }
           ]
         },
@@ -453,22 +593,30 @@
             {
               "title": "Quiz 1",
               "kind": "file",
-              "src": "Quiz 1.pdf"
+              "src": "Quiz 1.pdf",
+              "path": "General/Quiz 1.pdf",
+              "est": 30
             },
             {
               "title": "Midterm Marks-Bylaw 2018",
               "kind": "file",
-              "src": "Midterm Marks-Bylaw 2018-Mechanical Drawing Assembly & CAD.pdf"
+              "src": "Midterm Marks-Bylaw 2018-Mechanical Drawing Assembly & CAD.pdf",
+              "path": "General/Midterm Marks-Bylaw 2018-Mechanical Drawing Assembly & CAD.pdf",
+              "est": 30
             },
             {
               "title": "Midterm Marks-Bylaw2025",
               "kind": "file",
-              "src": "Midterm Marks-Bylaw2025-Mechanical Drawing Assembly and CAD.pdf"
+              "src": "Midterm Marks-Bylaw2025-Mechanical Drawing Assembly and CAD.pdf",
+              "path": "General/Midterm Marks-Bylaw2025-Mechanical Drawing Assembly and CAD.pdf",
+              "est": 30
             },
             {
               "title": "Hue Exam Attendees Report",
               "kind": "file",
-              "src": "Hue Exam Attendees Report.pdf"
+              "src": "Hue Exam Attendees Report.pdf",
+              "path": "General/Hue Exam Attendees Report.pdf",
+              "est": 30
             }
           ]
         },
@@ -478,35 +626,51 @@
           "items": [
             {
               "title": "Meeting in General recording Sep 30",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Meeting in General recording Sep 30.mp4",
+              "est": 90
             },
             {
               "title": "Meeting in General recording Oct 7",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Meeting in General recording Oct 7.mp4",
+              "est": 90
             },
             {
               "title": "Meeting in General recording Oct 14",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Meeting in General recording Oct 14.mp4",
+              "est": 90
             },
             {
               "title": "Meeting in General recording Oct 21",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Meeting in General recording Oct 21.mp4",
+              "est": 90
             },
             {
               "title": "Meeting in General recording Oct 28",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Meeting in General recording Oct 28.mp4",
+              "est": 90
             },
             {
               "title": "Meeting in General recording Nov 4",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Meeting in General recording Nov 4.mp4",
+              "est": 90
             },
             {
               "title": "Meeting in General recording Nov 25",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Meeting in General recording Nov 25.mp4",
+              "est": 90
             },
             {
               "title": "Meeting in General recording Dec 2",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Meeting in General recording Dec 2.mp4",
+              "est": 90
             }
           ]
         },
@@ -517,7 +681,9 @@
             {
               "title": "E118-Bylaw 2018",
               "kind": "file",
-              "src": "E118-Bylaw 2018.pdf"
+              "src": "E118-Bylaw 2018.pdf",
+              "path": "General/E118-Bylaw 2018.pdf",
+              "est": 30
             }
           ]
         }
@@ -527,7 +693,7 @@
       "title": "فاينل ماث 3",
       "course": "ماث",
       "examAt": "2027-01-14T13:00",
-      "sig": 3,
+      "sig": 5,
       "chapters": [
         {
           "title": "المحاضرات",
@@ -536,22 +702,30 @@
             {
               "title": "Lec 1",
               "kind": "lecture",
-              "src": "Lecture 1 Math 3.pdf"
+              "src": "Lecture 1 Math 3.mp4",
+              "path": "General/Lecture 1 Math 3.mp4",
+              "est": 60
             },
             {
               "title": "Lecture-1-First-Order Differential Equations (intro & separable)",
               "kind": "lecture",
-              "src": "Lecture-1-First-Order Differential Equations (intro & separable).pdf"
+              "src": "Lecture-1-First-Order Differential Equations (intro & separable).pdf",
+              "path": "General/Class Materials/lec 1/Lecture-1-First-Order Differential Equations (intro & separable).pdf",
+              "est": 60
             },
             {
               "title": "Lec 2",
               "kind": "lecture",
-              "src": "Lecture 2.pdf"
+              "src": "Lecture 2.pdf",
+              "path": "General/Lecture 2.pdf",
+              "est": 60
             },
             {
               "title": "Lecture-2-First-Order Differential Equations (intro & separable)",
               "kind": "lecture",
-              "src": "Lecture-2-First-Order Differential Equations (intro & separable).pdf"
+              "src": "Lecture-2-First-Order Differential Equations (intro & separable).pdf",
+              "path": "General/lectures/Lecture-2-First-Order Differential Equations (intro & separable).pdf",
+              "est": 60
             },
             {
               "title": "Lec 3",
@@ -559,17 +733,23 @@
               "src": [
                 "Lec3.pdf",
                 "Lecture 3.pdf"
-              ]
+              ],
+              "path": "General/lectures · General",
+              "est": 60
             },
             {
               "title": "Lec 5",
               "kind": "lecture",
-              "src": "lec 5.pdf"
+              "src": "lec 5.pdf",
+              "path": "General/lectures/lec 5.pdf",
+              "est": 60
             },
             {
               "title": "Lec 6",
               "kind": "lecture",
-              "src": "lec 6.pdf"
+              "src": "lec 6.pdf",
+              "path": "General/lectures/lec 6.pdf",
+              "est": 60
             },
             {
               "title": "Lec 7",
@@ -577,17 +757,23 @@
               "src": [
                 "Lec 7.pdf",
                 "Lecture 7.pdf"
-              ]
+              ],
+              "path": "General/lectures · General",
+              "est": 60
             },
             {
               "title": "Lec 8",
               "kind": "lecture",
-              "src": "Lec 8.pdf"
+              "src": "Lec 8.pdf",
+              "path": "General/lectures/Lec 8.pdf",
+              "est": 60
             },
             {
               "title": "First-Order Ordinary Differential Equations final",
               "kind": "lecture",
-              "src": "First-Order Ordinary Differential Equations final.pdf"
+              "src": "First-Order Ordinary Differential Equations final.pdf",
+              "path": "General/lectures/First-Order Ordinary Differential Equations final.pdf",
+              "est": 60
             }
           ]
         },
@@ -598,22 +784,30 @@
             {
               "title": "sheet 1-1",
               "kind": "sheet",
-              "src": "sheet 1-1.pdf"
+              "src": "sheet 1-1.jpeg",
+              "path": "General/Class Materials/lec 1/sheet 1-1.jpeg",
+              "est": 45
             },
             {
               "title": "sheet 1-2",
               "kind": "sheet",
-              "src": "sheet 1-2.pdf"
+              "src": "sheet 1-2.jpeg",
+              "path": "General/Class Materials/lec 1/sheet 1-2.jpeg",
+              "est": 45
             },
             {
               "title": "sheet 1",
               "kind": "sheet",
-              "src": "sheet 1.pdf"
+              "src": "sheet 1.pdf",
+              "path": "General/sheet 1.pdf",
+              "est": 45
             },
             {
               "title": "First order ODE sheet",
               "kind": "sheet",
-              "src": "First order ODE sheet.pdf"
+              "src": "First order ODE sheet.pdf",
+              "path": "General/First order ODE sheet.pdf",
+              "est": 45
             }
           ]
         },
@@ -627,7 +821,9 @@
               "src": [
                 "lec 4 rev.pdf",
                 "lec 4 revision.pdf"
-              ]
+              ],
+              "path": "General/lectures",
+              "est": 60
             }
           ]
         },
@@ -637,11 +833,15 @@
           "items": [
             {
               "title": "Lec1 recording (Sep 26)",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Class Materials/lec 1/Lec1 recording (Sep 26).mp4",
+              "est": 90
             },
             {
               "title": "Meeting in General recording (Oct 24)",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Meeting in General recording (Oct 24).mp4",
+              "est": 90
             }
           ]
         },
@@ -652,12 +852,16 @@
             {
               "title": "Math3 Total Midterm Bylaw 18",
               "kind": "file",
-              "src": "Math3 Total Midterm Bylaw 18.pdf"
+              "src": "Math3 Total Midterm Bylaw 18.pdf",
+              "path": "General/Math3 Total Midterm Bylaw 18.pdf",
+              "est": 30
             },
             {
               "title": "Math3 Total Midterm Bylaw 25",
               "kind": "file",
-              "src": "Math3 Total Midterm Bylaw 25.pdf"
+              "src": "Math3 Total Midterm Bylaw 25.pdf",
+              "path": "General/Math3 Total Midterm Bylaw 25.pdf",
+              "est": 30
             }
           ]
         },
@@ -668,17 +872,23 @@
             {
               "title": "Math 3 - 2027",
               "kind": "file",
-              "src": "Math 3 - 2027.pdf"
+              "src": "Math 3 - 2027.pdf",
+              "path": "General/Math 3 - 2027.pdf",
+              "est": 30
             },
             {
               "title": "math3 workskop",
               "kind": "file",
-              "src": "math3 workskop.pdf"
+              "src": "math3 workskop.pdf",
+              "path": "General/math3 workskop.pdf",
+              "est": 30
             },
             {
               "title": "Full Lecture",
               "kind": "rec",
-              "src": "Full Lecture.mp4"
+              "src": "Full Lecture.pdf",
+              "path": "General/lectures/Full Lecture.pdf",
+              "est": 90
             }
           ]
         }
@@ -688,7 +898,7 @@
       "title": "فاينل التصنيع",
       "course": "تصنيع",
       "examAt": "2026-12-28T13:00",
-      "sig": 3,
+      "sig": 5,
       "chapters": [
         {
           "title": "المحاضرات",
@@ -697,17 +907,23 @@
             {
               "title": "Unit 01",
               "kind": "lecture",
-              "src": "Unit 01.pdf"
+              "src": "Unit 01.pdf",
+              "path": "General/Lectures Notes/Unit 01.pdf",
+              "est": 60
             },
             {
               "title": "Unit 02",
               "kind": "lecture",
-              "src": "Unit 02.pdf"
+              "src": "Unit 02.pdf",
+              "path": "General/Lectures Notes/Unit 02.pdf",
+              "est": 60
             },
             {
               "title": "Unit 03",
               "kind": "lecture",
-              "src": "Unit 03.pdf"
+              "src": "Unit 03.pdf",
+              "path": "General/Lectures Notes/Unit 03.pdf",
+              "est": 60
             }
           ]
         },
@@ -718,17 +934,23 @@
             {
               "title": "Sheet 1",
               "kind": "sheet",
-              "src": "Sheet 1 تصنيع.pdf"
+              "src": "Sheet 1 تصنيع.pdf",
+              "path": "General/Sheets/Sheet 1 تصنيع.pdf",
+              "est": 45
             },
             {
               "title": "Sheet 2",
               "kind": "sheet",
-              "src": "Sheet 2 تصنيع.pdf"
+              "src": "Sheet 2 تصنيع.pdf",
+              "path": "General/Sheets/Sheet 2 تصنيع.pdf",
+              "est": 45
             },
             {
               "title": "Sheet 3",
               "kind": "sheet",
-              "src": "Sheet 3 تصنيع.pdf"
+              "src": "Sheet 3 تصنيع.pdf",
+              "path": "General/Sheets/Sheet 3 تصنيع.pdf",
+              "est": 45
             }
           ]
         },
@@ -739,7 +961,9 @@
             {
               "title": "DME 121 Manufacturing Processes And Engineering Metrology Question BANK",
               "kind": "sheet",
-              "src": "DME 121 Manufacturing Processes And Engineering Metrology Question BANK.pdf"
+              "src": "DME 121 Manufacturing Processes And Engineering Metrology Question BANK.pdf",
+              "path": "General/Questions Bank/DME 121 Manufacturing Processes And Engineering Metrology Question BANK.pdf",
+              "est": 45
             }
           ]
         },
@@ -749,47 +973,69 @@
           "items": [
             {
               "title": "Lecture 01-20260928",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Lecture 01-20260928_111955-Meeting Recording.mp4",
+              "est": 90
             },
             {
               "title": "Lecture 02-20261005",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Lecture 02-20261005_112503-Meeting Recording.mp4",
+              "est": 90
             },
             {
               "title": "Lecture 03-20261012",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Lecture 03-20261012_112049-Meeting Recording.mp4",
+              "est": 90
             },
             {
               "title": "Lecture 04-20261019_111653",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Lecture 04-20261019_111653-Meeting Recording.mp4",
+              "est": 90
             },
             {
               "title": "Lecture 04-20261019_112454",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Lecture 04-20261019_112454-Meeting Recording.mp4",
+              "est": 90
             },
             {
               "title": "Lecture 05-20261026",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Lecture 05-20261026_113432-Meeting Recording.mp4",
+              "est": 90
             },
             {
               "title": "Lecture 06-20261102_113411",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Lecture 06-20261102_113411-Meeting Recording.mp4",
+              "est": 90
             },
             {
               "title": "Lecture 06-20261102_120040",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Lecture 06-20261102_120040-Meeting Recording.mp4",
+              "est": 90
             },
             {
               "title": "Lecture 07-20261123",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Lecture 07-20261123_112303-Meeting Recording.mp4",
+              "est": 90
             },
             {
               "title": "Lecture 08-20261130",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Lecture 08-20261130_112605-Meeting Recording.mp4",
+              "est": 90
             },
             {
               "title": "Meeting in General-20261115",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Recordings/Meeting in General-20261115_211813-Meeting Recording.mp4",
+              "est": 90
             }
           ]
         },
@@ -799,43 +1045,63 @@
           "items": [
             {
               "title": "Lecture 01-20241104",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Lectures Vedios/Lecture 01 Meeting in _General_-20241104_113235-Meeting Recording.mp4",
+              "est": 90
             },
             {
               "title": "Lecture 01-20251001",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Lectures Vedios/Lecture 01-20251001_113514-Meeting Recording.mp4",
+              "est": 90
             },
             {
               "title": "Lecture 02-20241111",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Lectures Vedios/Lecture 02 Meeting in _General_-20241111_114845-Meeting Recording.mp4",
+              "est": 90
             },
             {
               "title": "Lecture 03-20241125",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Lectures Vedios/Lecture 03 Meeting in _General_-20241125_112126-Meeting Recording.mp4",
+              "est": 90
             },
             {
               "title": "Lecture 04-20241202",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Lectures Vedios/Lecture 04 Meeting in _General_-20241202_113730-Meeting Recording.mp4",
+              "est": 90
             },
             {
               "title": "Lecture 05-20241209",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Lectures Vedios/Lecture 05 Meeting in _General_-20241209_112533-Meeting Recording.mp4",
+              "est": 90
             },
             {
               "title": "Lecture 06-20241216_094326",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Lectures Vedios/Lecture 06 Meeting in _General_-20241216_094326-Meeting Recording.mp4",
+              "est": 90
             },
             {
               "title": "Lecture 07-20241216_111944",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Lectures Vedios/Lecture 07 Meeting in _General_-20241216_111944-Meeting Recording.mp4",
+              "est": 90
             },
             {
               "title": "Lecture 08-20241223_094327",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Lectures Vedios/Lecture 08 Meeting in _General_-20241223_094327-Meeting Recording.mp4",
+              "est": 90
             },
             {
               "title": "Lecture 09-20241223_111935",
-              "kind": "rec"
+              "kind": "rec",
+              "path": "General/Lectures Vedios/Lecture 09 Meeting in _General_-20241223_111935-Meeting Recording.mp4",
+              "est": 90
             }
           ]
         },
@@ -846,7 +1112,9 @@
             {
               "title": "Bylow 2025 manufacturing midterm grades",
               "kind": "file",
-              "src": "Bylow 2025 manufacturing midterm grades.pdf"
+              "src": "Bylow 2025 manufacturing midterm grades.pdf",
+              "path": "General/Bylow 2025 manufacturing midterm grades.pdf",
+              "est": 30
             }
           ]
         },
@@ -857,12 +1125,16 @@
             {
               "title": "Manufcaturing Processes and Enineering Metrology Book HUE DME 121 Pro",
               "kind": "file",
-              "src": "Manufcaturing Processes and Enineering Metrology Book HUE DME 121 Pro.pdf"
+              "src": "Manufcaturing Processes and Enineering Metrology Book HUE DME 121 Pro.pdf",
+              "path": "General/Book/Manufcaturing Processes and Enineering Metrology Book HUE DME 121 Pro.pdf",
+              "est": 30
             },
             {
               "title": "Mid-Term Courses Signature List and Rooms",
               "kind": "file",
-              "src": "Mid-Term Courses Signature List and Rooms.pdf"
+              "src": "Mid-Term Courses Signature List and Rooms.pdf",
+              "path": "General/Mid-Term Courses Signature List and Rooms.pdf",
+              "est": 30
             }
           ]
         }
