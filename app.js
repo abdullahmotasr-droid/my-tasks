@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v41';
+const BUILD = 'v42';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -42,12 +42,13 @@ function subjectColor(course) {
 
 /* ================= data layer ================= */
 
-function emptyStore() { return { v: 2, base: [], edits: {}, added: [], removed: [], seen: [], log: {}, meta: {}, notified: {}, dismissedSug: {}, review: { subjects: [], seeded: false } }; }
+function emptyStore() { return { v: 2, base: [], edits: {}, added: [], removed: [], seen: [], log: {}, meta: {}, notified: {}, dismissedSug: {}, localFiles: {}, review: { subjects: [], seeded: false } }; }
 
 const DB_NAME = 'matloub';
 const DB_STORE = 'kv';
 const DB_KEY = 'state';
 const DB_SAFETY = 'safety';
+const DB_FILES = 'files';
 
 let db = null;
 let store = null;
@@ -56,10 +57,11 @@ let safetyInfo = null;
 function openDB() {
   return new Promise(function (resolve, reject) {
     if (!window.indexedDB) { reject(new Error('no indexedDB')); return; }
-    const req = indexedDB.open(DB_NAME, 1);
+    const req = indexedDB.open(DB_NAME, 2);
     req.onupgradeneeded = function () {
       const d = req.result;
       if (!d.objectStoreNames.contains(DB_STORE)) d.createObjectStore(DB_STORE);
+      if (!d.objectStoreNames.contains(DB_FILES)) d.createObjectStore(DB_FILES);
     };
     req.onsuccess = function () { resolve(req.result); };
     req.onerror = function () { reject(req.error); };
@@ -95,6 +97,7 @@ function normalizeStore(p) {
   if (!p.prefs || typeof p.prefs !== 'object') p.prefs = {};
   if (!p.notified || typeof p.notified !== 'object') p.notified = {};
   if (!p.dismissedSug || typeof p.dismissedSug !== 'object') p.dismissedSug = {};
+  if (!p.localFiles || typeof p.localFiles !== 'object') p.localFiles = {};
   if (!p.review || typeof p.review !== 'object' || !Array.isArray(p.review.subjects)) p.review = { subjects: [], seeded: false };
   p.review.subjects = p.review.subjects.filter(function (s) {
     return !(s && s.id === 'subj-met452' && !(s.topics || []).length);
@@ -127,6 +130,7 @@ let state = { items: [] };
 let ui = {
   reviewChapter: null,
   chpNote: false,
+  confirmDelLocal: '',
   tab: 'today',
   query: '',
   searchOpen: false,
@@ -1732,6 +1736,12 @@ function topicRowHtml(s, t, siblings, inner) {
       + (!isParent ? '<button type="button" class="mini" data-act="rtopic-move" data-subject="' + sid + '" data-topic="' + tid + '">انقل لفصل</button>' : '')
       + (srcUrl(s, t) ? '<a class="mini" href="' + esc(srcUrl(s, t)) + '" target="_blank" rel="noopener noreferrer">افتح المصدر</a>'
         + '<a class="mini" href="' + esc(srcUrl(s, t)) + '?download=1" target="_blank" rel="noopener noreferrer">نزّل</a>' : '')
+      + (!isParent ? (hasLocal(t)
+        ? '<button type="button" class="mini" data-act="open-local" data-subject="' + sid + '" data-topic="' + tid + '">افتح من الجهاز</button>'
+          + (ui.confirmDelLocal === tid
+            ? '<button type="button" class="mini warn" data-act="del-local" data-subject="' + sid + '" data-topic="' + tid + '">متأكد؟ امسح النسخة</button>'
+            : '<button type="button" class="mini" data-act="del-local-ask" data-subject="' + sid + '" data-topic="' + tid + '">امسح النسخة</button>')
+        : '<button type="button" class="mini" data-act="add-local" data-subject="' + sid + '" data-topic="' + tid + '">أضف نسخة على الجهاز</button>') : '')
       + '</div>'
       + info
     : '';
@@ -1775,9 +1785,11 @@ function topicRowHtml(s, t, siblings, inner) {
     + '<div class="t-body"><div class="t-line">' + titleHtml
     + (notes.length ? '<span class="t-notedot" aria-hidden="true"></span>' : '')
     + '<span class="t-kind">' + esc(kindWord) + '</span>'
-    + (srcUrl(s, t) ? '<a class="t-src" href="' + esc(srcUrl(s, t)) + '" target="_blank" rel="noopener noreferrer" aria-label="افتح الملف من تيمز">↗</a>' : '')
+    + (hasLocal(t)
+      ? '<button type="button" class="t-src is-local" data-act="open-local" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="افتح من الجهاز">▶</button>'
+      : (srcUrl(s, t) ? '<a class="t-src" href="' + esc(srcUrl(s, t)) + '" target="_blank" rel="noopener noreferrer" aria-label="افتح الملف من تيمز">↗</a>' : ''))
     + '</div>'
-    + (t.path ? '<div class="t-meta"><span class="t-path" dir="ltr">' + esc(t.path) + '</span></div>' : '')
+    + (t.path ? '<div class="t-meta"><span class="t-path" dir="ltr">' + esc(t.path) + '</span>' + (hasLocal(t) ? '<span class="t-local">على الجهاز · ' + fmtBytes((localMeta(t) || {}).size) + '</span>' : '') + '</div>' : '')
     + '</div>'
     + '<span class="t-pct">' + ipct + '%</span>'
     + '<button type="button" class="tr-more' + (menuOpen ? ' is-on' : '') + '" data-act="rtopic-menu" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خيارات">⋯</button>'
@@ -1855,6 +1867,181 @@ function renderReviewSheet() {
     <div class="section-label" style="margin-top:16px">ملاحظات<span class="count">${notesPending(s)}</span></div>
     ${notesBlockHtml(s, true)}
     <div class="sheet-actions" style="margin-top:14px"><button type="button" class="btn ghost" data-act="sheet-close">تم</button></div>`;
+}
+
+/* ---------- local copies (bytes kept on the device) ---------- */
+function fmtBytes(n) {
+  n = Number(n) || 0;
+  if (n < 1024) return n + ' بايت';
+  if (n < 1024 * 1024) return Math.round(n / 1024) + ' كيلو';
+  return (Math.round((n / (1024 * 1024)) * 10) / 10) + ' ميجا';
+}
+function localFilesMap() {
+  if (!store) return {};
+  if (!store.localFiles || typeof store.localFiles !== 'object') store.localFiles = {};
+  return store.localFiles;
+}
+function localKey(t) { return t ? (t.srcKey || ('p:' + (t.path || t.id))) : ''; }
+function localMeta(t) { return localFilesMap()[localKey(t)] || null; }
+function hasLocal(t) { return !!localMeta(t); }
+
+function fileGet(key) {
+  return new Promise(function (resolve) {
+    if (!db) { resolve(null); return; }
+    try {
+      const r = db.transaction(DB_FILES, 'readonly').objectStore(DB_FILES).get(key);
+      r.onsuccess = function () { resolve(r.result || null); };
+      r.onerror = function () { resolve(null); };
+    } catch (e) { resolve(null); }
+  });
+}
+function filePut(key, blob) {
+  return new Promise(function (resolve, reject) {
+    if (!db) { reject(new Error('no db')); return; }
+    const tx = db.transaction(DB_FILES, 'readwrite');
+    tx.objectStore(DB_FILES).put(blob, key);
+    tx.oncomplete = function () { resolve(true); };
+    tx.onerror = function () { reject(tx.error || new Error('put failed')); };
+  });
+}
+function fileDel(key) {
+  return new Promise(function (resolve) {
+    if (!db) { resolve(false); return; }
+    try {
+      const tx = db.transaction(DB_FILES, 'readwrite');
+      tx.objectStore(DB_FILES).delete(key);
+      tx.oncomplete = function () { resolve(true); };
+      tx.onerror = function () { resolve(false); };
+    } catch (e) { resolve(false); }
+  });
+}
+
+function pickLocalFile(sid, tid) {
+  const s = reviewSubject(sid);
+  const t = s ? topicById(s, tid) : null;
+  if (!t) return;
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.id = 'localFilePicker';
+  inp.style.position = 'fixed';
+  inp.style.left = '-9999px';
+  document.body.appendChild(inp);
+  inp.addEventListener('change', function () {
+    const f = inp.files && inp.files[0];
+    if (inp.parentNode) inp.parentNode.removeChild(inp);
+    if (f) saveLocalFile(t, f);
+  });
+  inp.click();
+}
+
+async function saveLocalFile(t, f) {
+  const key = localKey(t);
+  try {
+    try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
+    await filePut(key, f);
+    localFilesMap()[key] = { name: f.name, type: f.type || '', size: f.size || 0, at: Date.now() };
+    saveStore();
+    if (ui.sheet === 'subject') renderReviewSheet();
+    snack('اتحفظت على الجهاز · ' + fmtBytes(f.size), null);
+  } catch (e) {
+    snack('مقدرتش أحفظ الملف على الجهاز', null);
+  }
+}
+
+async function deleteLocal(sid, tid) {
+  const s = reviewSubject(sid);
+  const t = s ? topicById(s, tid) : null;
+  if (!t) return;
+  const key = localKey(t);
+  await fileDel(key);
+  const m = localFilesMap();
+  delete m[key];
+  saveStore();
+  ui.confirmDelLocal = '';
+  if (ui.sheet === 'subject') renderReviewSheet();
+  snack('النسخة اتمسحت من الجهاز', null);
+}
+
+async function openLocalTopic(sid, tid) {
+  const s = reviewSubject(sid);
+  const t = s ? topicById(s, tid) : null;
+  if (!t) return;
+  const blob = await fileGet(localKey(t));
+  if (!blob) { snack('مفيش نسخة على الجهاز', null); return; }
+  showViewer(t, blob);
+}
+
+let viewerUrl = '';
+let viewerPushed = false;
+
+function showViewer(t, blob) {
+  const meta = localMeta(t) || {};
+  const name = meta.name || t.title;
+  const type = blob.type || meta.type || '';
+  const wrap = document.getElementById('viewerWrap');
+  const body = document.getElementById('viewerBody');
+  if (!wrap || !body) return;
+  document.getElementById('viewerName').textContent = name;
+  if (viewerUrl) { try { URL.revokeObjectURL(viewerUrl); } catch (e) {} }
+  viewerUrl = URL.createObjectURL(blob);
+  body.innerHTML = '';
+  body.scrollTop = 0;
+  if (/^image\//.test(type)) {
+    body.innerHTML = '<img class="vw-img" src="' + viewerUrl + '" alt="">';
+  } else if (/^video\//.test(type)) {
+    body.innerHTML = '<video class="vw-video" src="' + viewerUrl + '" controls playsinline></video>';
+  } else if (/^audio\//.test(type)) {
+    body.innerHTML = '<audio class="vw-audio" src="' + viewerUrl + '" controls></audio>';
+  } else if (/pdf/i.test(type) || /\.pdf$/i.test(name)) {
+    renderPdfInto(body, viewerUrl, name);
+  } else {
+    body.innerHTML = '<div class="vw-none"><div>النوع ده مش بيتعرض جوه التطبيق</div>'
+      + '<a class="btn ghost" download="' + esc(name) + '" href="' + viewerUrl + '">نزّله</a></div>';
+  }
+  wrap.hidden = false;
+  if (!viewerPushed) {
+    try { history.pushState({ instViewer: 1 }, ''); viewerPushed = true; } catch (e) {}
+  }
+}
+
+function closeViewer() {
+  const wrap = document.getElementById('viewerWrap');
+  if (wrap) wrap.hidden = true;
+  const body = document.getElementById('viewerBody');
+  if (body) body.innerHTML = '';
+  if (viewerUrl) { try { URL.revokeObjectURL(viewerUrl); } catch (e) {} }
+  viewerUrl = '';
+}
+
+async function renderPdfInto(body, url, name) {
+  body.innerHTML = '<div class="vw-load">بيفتح الـ PDF…</div>';
+  try {
+    const pdfjs = await import('./pdf.min.mjs');
+    pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
+    const doc = await pdfjs.getDocument({ url: url, isEvalSupported: false, standardFontDataUrl: './standard_fonts/' }).promise;
+    body.innerHTML = '';
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const width = Math.min((body.clientWidth || 360) - 20, 820);
+    for (let i = 1; i <= doc.numPages; i++) {
+      if (!viewerUrl) return;
+      const page = await doc.getPage(i);
+      const base = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: (width / base.width) * dpr });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.floor(vp.width);
+      canvas.height = Math.floor(vp.height);
+      canvas.style.width = Math.floor(vp.width / dpr) + 'px';
+      canvas.className = 'vw-page';
+      canvas.setAttribute('dir', 'ltr');
+      body.appendChild(canvas);
+      const ctx = canvas.getContext('2d');
+      ctx.direction = 'ltr';
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    }
+  } catch (e) {
+    body.innerHTML = '<div class="vw-none"><div>مقدرتش أعرض الـ PDF جوه التطبيق</div>'
+      + '<a class="btn ghost" download="' + esc(name || 'file.pdf') + '" href="' + url + '">نزّله</a></div>';
+  }
 }
 
 function chapterPct(s, c) {
@@ -2482,7 +2669,20 @@ function closeSheet() {
   }
 }
 
+document.addEventListener('click', function (event) {
+  const x = event.target && event.target.closest && event.target.closest('#viewerClose');
+  if (!x) return;
+  if (viewerPushed) { try { history.back(); return; } catch (e) {} }
+  viewerPushed = false;
+  closeViewer();
+});
+
 window.addEventListener('popstate', function () {
+  if (viewerPushed) {
+    viewerPushed = false;
+    closeViewer();
+    return;
+  }
   if (chapterPushed) {
     chapterPushed = false;
     ui.reviewChapter = null;
@@ -2905,6 +3105,10 @@ document.addEventListener('click', function (event) {
     renderReviewSheet();
     return;
   }
+  if (act === 'add-local') { pickLocalFile(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
+  if (act === 'open-local') { openLocalTopic(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
+  if (act === 'del-local-ask') { ui.confirmDelLocal = btn.getAttribute('data-topic'); renderReviewSheet(); return; }
+  if (act === 'del-local') { deleteLocal(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
   if (act === 'chapter-open') {
     openChapterPage(btn.getAttribute('data-topic'));
     return;
