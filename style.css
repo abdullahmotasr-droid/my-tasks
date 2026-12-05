@@ -728,3 +728,13 @@ html, body { overscroll-behavior-y: contain; }
 }
 .topic-row.is-done .t-pct { color: var(--sc, var(--accent)); }
 .ch-meta b { font-weight: 700; color: var(--ink-2); }
+
+/* v40: source link chips are real anchors */
+.topic-row .t-src {
+  flex: 0 0 auto; width: 30px; height: 30px; margin-inline-start: 6px;
+  display: inline-grid; place-items: center; border-radius: 9px;
+  background: var(--bg-soft); color: var(--ink-2); text-decoration: none;
+  font-size: .92rem; line-height: 1;
+}
+.topic-row .t-src:active { transform: scale(.92); }
+.tr-menu a.mini { text-decoration: none; display: inline-flex; align-items: center; }
