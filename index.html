@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>المطلوب مني</title>
-<meta name="theme-color" content="#f4efec">
+<meta name="theme-color" content="#f6f1ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141210" media="(prefers-color-scheme: dark)">
 <meta name="description" content="كل اللي عليك في مكان واحد، من الأقرب للأبعد.">
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./icon-192.png">
@@ -13,12 +14,84 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="المطلوب مني">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="./style.css?v=3">
+<link rel="preload" href="./fonts/plex-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./fonts.css?v=6">
+<link rel="stylesheet" href="./style.css?v=6">
 </head>
 <body>
-<div id="app"></div>
-<noscript>لازم تشغّل الجافاسكريبت عشان الصفحة تشتغل.</noscript>
-<script src="./app.js?v=3"></script>
+<div class="shell">
+
+  <header class="topbar">
+    <div class="tb-row">
+      <div class="tb-text">
+        <h1>المطلوب مني</h1>
+        <div class="tb-date" id="tbDate"></div>
+      </div>
+      <div class="ring" id="ring" aria-hidden="true">
+        <svg viewBox="0 0 48 48">
+          <circle class="ring-bg" cx="24" cy="24" r="20"></circle>
+          <circle class="ring-fg" id="ringFg" cx="24" cy="24" r="20"></circle>
+        </svg>
+        <span id="ringPct">0%</span>
+      </div>
+    </div>
+    <div class="tb-sub">
+      <span class="tb-last" id="tbLast">بيحمّل…</span>
+      <div class="tb-actions">
+        <button type="button" class="icon-btn" id="btnSearch" aria-label="بحث">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>
+        </button>
+        <button type="button" class="icon-btn" id="btnFilter" aria-label="فلتر">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"></path></svg>
+        </button>
+      </div>
+    </div>
+    <div class="searchbar" id="searchbar" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>
+      <input id="searchInput" type="search" placeholder="دوّر على حاجة…" autocomplete="off" enterkeyhint="search">
+      <button type="button" id="searchClear" aria-label="مسح البحث">×</button>
+    </div>
+  </header>
+
+  <main class="view" id="view" tabindex="-1"></main>
+
+  <button type="button" class="fab" id="fab" aria-label="أضف حاجة">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+  </button>
+
+  <nav class="tabbar" id="tabbar">
+    <button type="button" data-tab="today" class="tab is-on">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"></rect><path d="M8 3v4M16 3v4M3.5 10h17"></path></svg>
+      <span>النهاردة</span>
+    </button>
+    <button type="button" data-tab="all" class="tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h13M4 12h13M4 17h8"></path></svg>
+      <span>كله</span>
+    </button>
+    <button type="button" data-tab="stats" class="tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V11M12 19V5M19 19v-6"></path></svg>
+      <span>إحصائيات</span>
+    </button>
+    <button type="button" data-tab="settings" class="tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"></circle><path d="M12 3.5v2.2M12 18.3v2.2M4.9 7.9l1.9 1.1M17.2 15l1.9 1.1M4.9 16.1l1.9-1.1M17.2 9l1.9-1.1"></path></svg>
+      <span>إعدادات</span>
+    </button>
+  </nav>
+
+  <input type="file" id="importFile" accept="application/json,.json" hidden>
+  <div class="sheet-wrap" id="sheetWrap" hidden>
+    <div class="sheet-backdrop" data-act="sheet-close"></div>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <div class="snackbar" id="snackbar" hidden>
+    <span id="snackText"></span>
+    <button type="button" id="snackUndo">رجّع</button>
+  </div>
+
+</div>
+
+<script src="./app.js?v=6"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
