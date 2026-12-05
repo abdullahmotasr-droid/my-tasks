@@ -1288,6 +1288,7 @@ function applyUrlParams() {
     if (f === 'sm' || f === 'md' || f === 'lg') prefs.fs = f;
     const tab = p.get('tab');
     if (['today', 'all', 'stats', 'settings'].indexOf(tab) >= 0) ui.tab = tab;
+    if (p.get('noanim') === '1') document.documentElement.classList.add('noanim');
   } catch (e) {}
 }
 
