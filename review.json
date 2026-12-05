@@ -410,6 +410,20 @@
               "kind": "rec"
             }
           ]
+        },
+        {
+          "title": "solid works examples",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "sec2,3 examples",
+              "kind": "file"
+            },
+            {
+              "title": "Solidworks Beginner",
+              "kind": "file"
+            }
+          ]
         }
       ],
       "items": [
@@ -440,6 +454,133 @@
         {
           "title": "Solidworks exercises 4",
           "kind": "file"
+        }
+      ]
+    },
+    {
+      "title": "فاينل ماث 3",
+      "course": "ماث",
+      "examAt": "2027-01-14T13:00",
+      "chapters": [
+        {
+          "title": "lec 1",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Lec1 recording (Sep 26)",
+              "kind": "rec"
+            },
+            {
+              "title": "Lecture-1-First-Order Differential Equations (intro & separable)",
+              "kind": "lecture"
+            },
+            {
+              "title": "sheet 1-1",
+              "kind": "sheet"
+            },
+            {
+              "title": "sheet 1-2",
+              "kind": "sheet"
+            }
+          ]
+        },
+        {
+          "title": "lectures",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "First-Order Ordinary Differential Equations final",
+              "kind": "lecture"
+            },
+            {
+              "title": "Full Lecture",
+              "kind": "lecture"
+            },
+            {
+              "title": "lec 4 rev",
+              "kind": "lecture"
+            },
+            {
+              "title": "lec 4 revision",
+              "kind": "lecture"
+            },
+            {
+              "title": "lec 5",
+              "kind": "lecture"
+            },
+            {
+              "title": "lec 6",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lec 7",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lec 8",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lec3",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lecture-2-First-Order Differential Equations (intro & separable)",
+              "kind": "lecture"
+            }
+          ]
+        },
+        {
+          "title": "Recordings",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Meeting in General recording (Oct 24)",
+              "kind": "rec"
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "title": "First order ODE sheet",
+          "kind": "sheet"
+        },
+        {
+          "title": "Lecture 1 Math 3",
+          "kind": "lecture"
+        },
+        {
+          "title": "Lecture 2",
+          "kind": "lecture"
+        },
+        {
+          "title": "Lecture 3",
+          "kind": "lecture"
+        },
+        {
+          "title": "Lecture 7",
+          "kind": "lecture"
+        },
+        {
+          "title": "Math 3 - 2027",
+          "kind": "file"
+        },
+        {
+          "title": "Math3 Total Midterm Bylaw 18",
+          "kind": "file"
+        },
+        {
+          "title": "Math3 Total Midterm Bylaw 25",
+          "kind": "file"
+        },
+        {
+          "title": "math3 workskop",
+          "kind": "file"
+        },
+        {
+          "title": "sheet 1",
+          "kind": "sheet"
         }
       ]
     }
