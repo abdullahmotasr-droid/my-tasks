@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v24';
+const BUILD = 'v25';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -825,7 +825,12 @@ function mergeReview(json, opts) {
           id: 'tp-rv-' + si + '-' + ci, title: ch.title, kind: ch.kind || 'chapter',
           done: false, doneAt: '', again: false, againAt: '', parentId: null, srcKey: chKey
         };
-        s.topics.push(parent);
+        let lastCh = -1;
+        s.topics.forEach(function (t, ti) {
+          if (t && t.srcKey && t.srcKey.indexOf('||chapter:') > -1) lastCh = ti;
+        });
+        if (lastCh > -1) s.topics.splice(lastCh + 1, 0, parent);
+        else s.topics.push(parent);
         res.changed = true;
         res.added++;
       } else if (!parent.srcKey) {
