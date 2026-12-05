@@ -547,3 +547,24 @@ html, body { overscroll-behavior-y: contain; }
 .set-row.times .field.inline { justify-content: space-between; width: 100%; }
 .set-row.times .field.inline span { font-size: .84rem; color: var(--ink-2); }
 .set-row.times input[type="time"] { width: 45%; max-width: 170px; }
+
+/* ---------- topic tree ---------- */
+.topic-row.is-child { padding-inline-start: 20px; }
+.topic-row.is-done input[type="text"] { color: var(--ink-3); text-decoration: line-through; }
+.mini.chev { transition: transform .18s var(--ease); transform: rotate(180deg); font-weight: 700; }
+.mini.chev.is-open { transform: rotate(90deg); }
+.mini.chev.is-empty { opacity: .18; }
+.t-indent { flex: 0 0 22px; width: 22px; }
+.topic-row .kind.kids { background: transparent; color: var(--ink-2); font-weight: 600; padding: 0 2px; }
+
+/* ---------- note cards ---------- */
+.nt-card { border: 1px solid var(--line); border-radius: 12px; background: var(--bg-soft); margin-bottom: 6px; overflow: hidden; }
+.nt-card.is-open { background: var(--card); }
+.nt-top { display: flex; align-items: center; gap: 6px; padding: 3px 6px; }
+.nt-sum { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; background: transparent; border: 0; padding: 7px 2px; font-family: inherit; text-align: start; cursor: pointer; }
+.nt-sum-text { font-size: .85rem; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.nt-sum-meta { font-size: .66rem; color: var(--ink-3); white-space: nowrap; }
+.nt-body { padding: 8px 10px 10px; border-top: 1px solid var(--line); }
+.nt-full { font-size: .86rem; }
+.nt-detail.muted { color: var(--ink-3); }
+.nt-card.is-done .nt-sum-text { text-decoration: line-through; color: var(--ink-3); }
