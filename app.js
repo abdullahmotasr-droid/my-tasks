@@ -253,7 +253,6 @@ function loadTasks() {
       if (!j || !Array.isArray(j.items)) throw new Error('bad tasks.json');
       applyBase(j.items, { updated: j.updated || '', fetchedAt: Date.now(), offline: !navigator.onLine });
       seedReview();
-      seedTopics();
       render();
       return true;
     })
@@ -261,7 +260,6 @@ function loadTasks() {
       if (store && store.base && store.base.length) {
         applyBase(store.base, Object.assign({}, store.meta || {}, { offline: true }));
         seedReview();
-      seedTopics();
         render();
       } else {
         state.items = [];
@@ -276,6 +274,8 @@ function refreshNow(manual) {
   ui.refreshing = true;
   updateRefreshLabel();
   loadTasks().then(function (ok) {
+    return loadReview().then(function () { return ok; });
+  }).then(function (ok) {
     ui.refreshing = false;
     updateRefreshLabel();
     if (manual) snack(ok ? 'اتحدثت القائمة' : 'مفيش نت · بستخدم النسخة المحفوظة', null);
@@ -762,86 +762,97 @@ function seedReview() {
   saveStore();
 }
 
-const SEED_TOPICS = [
-  {
-    match: /الدوائر/,
-    parents: [
-      {
-        title: 'المحاضرات',
-        kind: 'chapter',
-        children: [
-          ['Lec 1', 'lecture'], ['Lec 2', 'lecture'], ['Lec 3', 'lecture'],
-          ['Lec 4', 'lecture'], ['Lec 5', 'lecture'], ['Lec 6', 'lecture'],
-          ['Lec 7', 'lecture'], ['Lec 8', 'lecture'], ['Lec 9', 'lecture']
-        ]
-      },
-      {
-        title: 'الشيتات',
-        kind: 'chapter',
-        children: [
-          ['Sheet 1', 'sheet'], ['Sheet 2', 'sheet'], ['Sheet 3', 'sheet'],
-          ['Sheet 4', 'sheet'], ['Sheet 5', 'sheet'], ['Sheet 6', 'sheet']
-        ]
-      },
-      {
-        title: 'مراجعة',
-        kind: 'chapter',
-        children: [
-          ['Mesh analysis', 'lecture'],
-          ['Nodal analysis', 'lecture'],
-          ['Superposition', 'lecture'],
-          ['Thevenin', 'lecture'],
-          ['Midterm 2025-2026 solutions', 'sheet'],
-          ['Sheet 2 problems + Star-Delta', 'sheet']
-        ]
-      }
-    ]
-  },
-  {
-    match: /أخلاقيات/,
-    parents: [
-      {
-        title: 'المحاضرات',
-        kind: 'chapter',
-        children: [
-          ['Lecture 1', 'lecture'], ['Lecture 2', 'lecture'], ['Lecture 3', 'lecture'],
-          ['Lecture 4', 'lecture'], ['Lecture 5', 'lecture'], ['Lecture 6', 'lecture']
-        ]
-      },
-      {
-        title: 'بنك الأسئلة',
-        kind: 'chapter',
-        children: [['QB 2', 'sheet'], ['QB Ethics', 'sheet']]
-      }
-    ]
-  }
-];
+const REVIEW_URL = './review.json';
 
-function seedTopics() {
+function normTitle(v) {
+  return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+function reviewRemoved(rev) {
+  if (!rev.removed || typeof rev.removed !== 'object') rev.removed = {};
+  ['subjects', 'chapters', 'items'].forEach(function (k) {
+    if (!rev.removed[k] || typeof rev.removed[k] !== 'object') rev.removed[k] = {};
+  });
+  return rev.removed;
+}
+
+function mergeReview(json) {
+  if (!json || !Array.isArray(json.subjects)) return false;
   const rev = reviewState();
-  if (rev.topicsSeeded) return;
-  SEED_TOPICS.forEach(function (spec, si) {
-    const s = rev.subjects.filter(function (x) {
-      return spec.match.test(String(x.title || '') + ' ' + String(x.course || ''));
+  const gone = reviewRemoved(rev);
+  let changed = false;
+  json.subjects.forEach(function (js, si) {
+    if (!js || !js.title) return;
+    const subjKey = 'subject:' + normTitle(js.title);
+    if (gone.subjects[subjKey]) return;
+    let s = rev.subjects.filter(function (x) {
+      return x.srcKey === subjKey || normTitle(x.title) === normTitle(js.title);
     })[0];
-    if (!s) return;
-    if ((s.topics || []).length || (s.notes || []).length) return;
-    spec.parents.forEach(function (par, pi) {
-      const pid = 'tp-seed-' + si + '-' + pi;
-      s.topics.push({
-        id: pid, title: par.title, kind: par.kind || 'chapter',
-        done: false, doneAt: '', again: false, againAt: '', parentId: null
-      });
-      par.children.forEach(function (kid, ki) {
-        s.topics.push({
-          id: pid + '-' + ki, title: kid[0], kind: kid[1] || 'sheet',
-          done: false, doneAt: '', again: false, againAt: '', parentId: pid
+    if (!s) {
+      s = {
+        id: 'subj-rv-' + si, course: js.course || js.title, title: js.title,
+        examAt: js.examAt || '', topics: [], notes: [], srcKey: subjKey
+      };
+      rev.subjects.push(s);
+      changed = true;
+    } else if (!s.srcKey) {
+      s.srcKey = subjKey;
+      changed = true;
+    }
+    if (!s.examAt && js.examAt) { s.examAt = js.examAt; changed = true; }
+    if (!Array.isArray(s.topics)) s.topics = [];
+    (js.chapters || []).forEach(function (ch, ci) {
+      if (!ch || !ch.title) return;
+      const chKey = subjKey + '||chapter:' + normTitle(ch.title);
+      if (gone.chapters[chKey]) return;
+      let parent = s.topics.filter(function (t) {
+        return t.srcKey === chKey || (!t.parentId && normTitle(t.title) === normTitle(ch.title));
+      })[0];
+      if (!parent) {
+        parent = {
+          id: 'tp-rv-' + si + '-' + ci, title: ch.title, kind: ch.kind || 'chapter',
+          done: false, doneAt: '', again: false, againAt: '', parentId: null, srcKey: chKey
+        };
+        s.topics.push(parent);
+        changed = true;
+      } else if (!parent.srcKey) {
+        parent.srcKey = chKey;
+        changed = true;
+      }
+      (ch.items || []).forEach(function (item, ii) {
+        if (!item || !item.title) return;
+        const itKey = chKey + '||item:' + normTitle(item.title);
+        if (gone.items[itKey]) return;
+        const exists = s.topics.some(function (t) {
+          if (t.srcKey === itKey) return true;
+          return t.parentId === parent.id && normTitle(t.title) === normTitle(item.title);
         });
+        if (exists) return;
+        s.topics.push({
+          id: 'tp-rv-' + si + '-' + ci + '-' + ii, title: item.title, kind: item.kind || 'sheet',
+          done: false, doneAt: '', again: false, againAt: '', parentId: parent.id, srcKey: itKey
+        });
+        changed = true;
       });
     });
   });
-  rev.topicsSeeded = true;
-  saveStore();
+  return changed;
+}
+
+function loadReview() {
+  return fetch(REVIEW_URL + '?t=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) {
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.json();
+    })
+    .then(function (j) {
+      if (mergeReview(j)) {
+        saveStore();
+        render();
+      }
+      return true;
+    })
+    .catch(function () { return false; });
 }
 
 function daysLeftOf(s) {
@@ -2071,6 +2082,11 @@ document.addEventListener('click', function (event) {
     const t = s ? topicById(s, btn.getAttribute('data-topic')) : null;
     if (!s || !t) return;
     const kids = childrenOf(s, t.id);
+    const gone = reviewRemoved(reviewState());
+    if (t.srcKey) {
+      if (kids.length) gone.chapters[t.srcKey] = true;
+      else gone.items[t.srcKey] = true;
+    }
     const removed = [{ t: t, i: s.topics.indexOf(t) }];
     kids.forEach(function (k) { removed.push({ t: k, i: s.topics.indexOf(k) }); });
     s.topics = s.topics.filter(function (x) { return x !== t && kids.indexOf(x) < 0; });
@@ -2437,7 +2453,7 @@ async function boot() {
   if (!store) store = emptyStore();
   if (store && store.base.length) state.items = mergeItems(store.base);
   render();
-  loadTasks();
+  loadTasks().then(function () { loadReview(); });
   setTimeout(function () { checkReminders(false); }, 2500);
 }
 
