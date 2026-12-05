@@ -27,6 +27,7 @@ const SEED = [
   { id: 'lt-drawing', title: 'فاينل الرسم والتجميع', course: 'رسم', due: '2027-01-02T13:00', end: '2027-01-02T15:00', place: '', note: '', kind: 'exam', priority: 'normal', done: false },
   { id: 'lt-german', title: 'فاينل ألماني', course: 'ألماني', due: '2027-01-12T13:00', end: '2027-01-12T14:00', place: '', note: '', kind: 'exam', priority: 'normal', done: false },
   { id: 'lt-math', title: 'فاينل ماث 3', course: 'ماث', due: '2027-01-14T13:00', end: '2027-01-14T15:00', place: '', note: '', kind: 'exam', priority: 'normal', done: false },
+  { id: 'nd-ethics', title: 'مراجعة الأخلاقيات والألماني من الأول', course: 'أخلاقيات / ألماني', due: '', end: '', place: '', note: 'لسه مفتحتهمش خالص', kind: 'task', priority: 'high', done: false },
   { id: 'lt-met', title: 'فاينل ميكاترونكس', course: 'ميكاترونكس', due: '2027-01-17T10:00', end: '2027-01-17T12:00', place: '', note: '', kind: 'exam', priority: 'normal', done: false }
 ];
 
