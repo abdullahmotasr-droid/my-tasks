@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v39';
+const BUILD = 'v41';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -1716,7 +1716,7 @@ function topicRowHtml(s, t, siblings, inner) {
   const info = '<div class="tr-info">'
     + '<div class="tri-path" dir="auto">' + esc(t.path || folderOf(t)) + '</div>'
     + (Array.isArray(t.src) && t.src.length ? '<div class="tri-src">من تيمز · ' + esc(t.src.join(' · ')) + '</div>' : '')
-    + (srcUrl(s, t) ? '' : '<div class="tri-src">لينك الملف مش متسجل للمادة دي · المسار فوق</div>')
+    + (srcUrl(s, t) ? '<div class="tri-src">بيفتح بتسجيل دخول الجامعة · لو التطبيق مفتوح جوه واتساب أو غيره، افتحه في كروم الأول</div>' : '<div class="tri-src">لينك الملف مش متسجل للمادة دي · المسار فوق</div>')
     + estBlock
     + '</div>';
 
@@ -1730,8 +1730,8 @@ function topicRowHtml(s, t, siblings, inner) {
       + (isParent && siblings[idx + 1] ? '<button type="button" class="mini" data-act="rtopic-merge" data-subject="' + sid + '" data-topic="' + tid + '" data-target="' + esc(siblings[idx + 1].id) + '">دمج مع «' + esc(siblings[idx + 1].title) + '»</button>' : '')
       + (isParent ? '<button type="button" class="mini" data-act="rtopic-split" data-subject="' + sid + '" data-topic="' + tid + '">فصل جديد بعده</button>' : '')
       + (!isParent ? '<button type="button" class="mini" data-act="rtopic-move" data-subject="' + sid + '" data-topic="' + tid + '">انقل لفصل</button>' : '')
-      + (srcUrl(s, t) ? '<button type="button" class="mini" data-act="src-open" data-url="' + esc(srcUrl(s, t)) + '">افتح المصدر</button>'
-        + '<button type="button" class="mini" data-act="src-dl" data-url="' + esc(srcUrl(s, t)) + '">نزّل</button>' : '')
+      + (srcUrl(s, t) ? '<a class="mini" href="' + esc(srcUrl(s, t)) + '" target="_blank" rel="noopener noreferrer">افتح المصدر</a>'
+        + '<a class="mini" href="' + esc(srcUrl(s, t)) + '?download=1" target="_blank" rel="noopener noreferrer">نزّل</a>' : '')
       + '</div>'
       + info
     : '';
@@ -1775,6 +1775,7 @@ function topicRowHtml(s, t, siblings, inner) {
     + '<div class="t-body"><div class="t-line">' + titleHtml
     + (notes.length ? '<span class="t-notedot" aria-hidden="true"></span>' : '')
     + '<span class="t-kind">' + esc(kindWord) + '</span>'
+    + (srcUrl(s, t) ? '<a class="t-src" href="' + esc(srcUrl(s, t)) + '" target="_blank" rel="noopener noreferrer" aria-label="افتح الملف من تيمز">↗</a>' : '')
     + '</div>'
     + (t.path ? '<div class="t-meta"><span class="t-path" dir="ltr">' + esc(t.path) + '</span></div>' : '')
     + '</div>'
@@ -2915,20 +2916,6 @@ document.addEventListener('click', function (event) {
   if (act === 'chp-note') {
     ui.chpNote = !ui.chpNote;
     renderReviewSheet();
-    return;
-  }
-  if (act === 'src-open' || act === 'src-dl') {
-    const u = btn.getAttribute('data-url');
-    if (!u) return;
-    const href = act === 'src-dl' ? u + (u.indexOf('?') > -1 ? '&' : '?') + 'download=1' : u;
-    const a = document.createElement('a');
-    a.href = href;
-    a.target = '_blank';
-    a.rel = 'noopener';
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); }, 600);
-    snack(act === 'src-dl' ? 'بينزل من تيمز · مش بيتحفظ على الجهاز' : 'بيفتح في تيمز', null);
     return;
   }
   if (act === 'rsheet-done') {
