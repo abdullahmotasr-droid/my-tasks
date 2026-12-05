@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v25';
+const BUILD = 'v26';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -812,6 +812,7 @@ function mergeReview(json, opts) {
     }
     res.matched.push([js.title, s.title]);
     if (!s.examAt && js.examAt) { s.examAt = js.examAt; res.changed = true; }
+    if (js.note && s.srcNote !== js.note) { s.srcNote = js.note; res.changed = true; }
     if (!Array.isArray(s.topics)) s.topics = [];
     (js.chapters || []).forEach(function (ch, ci) {
       if (!ch || !ch.title) return;
@@ -1212,6 +1213,7 @@ function renderReviewSheet() {
     <div class="sheet-actions"><button type="button" class="btn primary" data-act="rsheet-add">أضف موضوع</button><button type="button" class="btn ghost" data-act="note-open" data-subject="${esc(s.id)}">ملاحظة</button></div>
     <div class="section-label" style="margin-top:16px">المواضيع<span class="count">${doneLeaves}/${leaves.length}</span></div>
     ${rows}
+    ${s.srcNote ? '<div class="rev-note">' + esc(s.srcNote) + '</div>' : ''}
     <div class="section-label" style="margin-top:16px">ملاحظات<span class="count">${notesPending(s)}</span></div>
     ${notesBlockHtml(s, true)}
     <div class="sheet-actions" style="margin-top:14px"><button type="button" class="btn ghost" data-act="sheet-close">تم</button></div>`;
