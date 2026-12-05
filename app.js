@@ -135,6 +135,8 @@ let ui = {
   installBannerHidden: false,
   reviewSubject: null,
   refreshing: false,
+  openTopics: {},
+  noteOpen: null,
   noteComposer: null,
   noteEdit: null,
   openDays: {}
@@ -764,7 +766,27 @@ function daysLeftOf(s) {
   return Math.ceil((startOfDay(d) - startOfDay(new Date())) / 86400000);
 }
 
-function topicsLeftOf(s) { return (s.topics || []).filter(function (t) { return !t.done; }).length; }
+function topTopics(s) {
+  return (s.topics || []).filter(function (t) { return !t.parentId; });
+}
+
+function childrenOf(s, id) {
+  return (s.topics || []).filter(function (t) { return t.parentId === id; });
+}
+
+function topicDone(s, t) {
+  const kids = childrenOf(s, t.id);
+  if (kids.length) return kids.every(function (k) { return !!k.done; });
+  return !!t.done;
+}
+
+function leavesOf(s) {
+  return (s.topics || []).filter(function (t) { return !childrenOf(s, t.id).length; });
+}
+
+function topicsLeftOf(s) {
+  return leavesOf(s).filter(function (t) { return !t.done; }).length;
+}
 
 function notesOf(s) {
   if (!s.notes || !Array.isArray(s.notes)) s.notes = [];
@@ -788,22 +810,34 @@ function notesSorted(s) {
 }
 
 function noteRowHtml(s, n) {
-  const editing = ui.noteEdit === n.id;
+  const open = ui.noteOpen === n.id;
+  const editing = open && ui.noteEdit === n.id;
   const when = n.createdAt ? fmtDay(new Date(n.createdAt)) : '';
   const sid = esc(s.id), nid = esc(n.id);
-  const body = editing
-    ? '<input type="text" class="nt-input" data-note-edit value="' + esc(n.text) + '" data-act="note-noop">'
+  const summary = '<button type="button" class="nt-sum" data-act="note-expand" data-subject="' + sid + '" data-note="' + nid + '">'
+    + '<span class="nt-sum-text">' + esc(n.text) + '</span>'
+    + '<span class="nt-sum-meta">' + esc(when) + (n.done ? ' · اتعملت' : '') + '</span>'
+    + '</button>';
+  let body = '';
+  if (open) {
+    body = '<div class="nt-body">'
+      + (editing
+        ? '<input type="text" class="nt-input" data-note-edit value="' + esc(n.text) + '" data-act="note-noop">'
+        : (n.detail ? '<div class="nt-detail">' + esc(n.detail) + '</div>' : '<div class="nt-detail muted">مفيش تفاصيل زيادة</div>'))
       + '<div class="nt-actions">'
-      + '<button type="button" class="mini ok" data-act="note-save" data-subject="' + sid + '" data-note="' + nid + '">حفظ</button>'
-      + '<button type="button" class="mini" data-act="note-cancel" data-subject="' + sid + '" data-note="' + nid + '">إلغاء</button>'
-      + '</div>'
-    : '<div class="nt-text" data-act="note-edit" data-subject="' + sid + '" data-note="' + nid + '">' + esc(n.text) + '</div>'
-      + (n.detail ? '<div class="nt-detail">' + esc(n.detail) + '</div>' : '');
-  return '<div class="nt-row' + (n.done ? ' is-done' : '') + '">'
+      + (editing
+        ? '<button type="button" class="mini ok" data-act="note-save" data-subject="' + sid + '" data-note="' + nid + '">حفظ</button>'
+          + '<button type="button" class="mini" data-act="note-cancel" data-subject="' + sid + '" data-note="' + nid + '">إلغاء</button>'
+        : '<button type="button" class="mini" data-act="note-edit" data-subject="' + sid + '" data-note="' + nid + '">تعديل</button>'
+          + '<button type="button" class="mini" data-act="note-expand" data-subject="' + sid + '" data-note="' + nid + '">اقفل</button>')
+      + '</div></div>';
+  }
+  return '<div class="nt-card' + (n.done ? ' is-done' : '') + (open ? ' is-open' : '') + '">'
+    + '<div class="nt-top">'
     + '<button type="button" class="mini' + (n.done ? ' ok' : '') + '" data-act="note-done" data-subject="' + sid + '" data-note="' + nid + '" aria-label="اتعملت">✓</button>'
-    + '<div class="nt-main">' + body + '<div class="nt-meta">' + esc(when) + (n.done ? ' · اتعملت' : '') + '</div></div>'
+    + summary
     + '<button type="button" class="mini" data-act="note-del" data-subject="' + sid + '" data-note="' + nid + '" aria-label="امسح">×</button>'
-    + '</div>';
+    + '</div>' + body + '</div>';
 }
 
 function notesBlockHtml(s, inSheet) {
@@ -825,8 +859,9 @@ function notesBlockHtml(s, inSheet) {
   const rows = list.length
     ? list.map(function (n) { return noteRowHtml(s, n); }).join('')
     : (open ? '' : '<div class="nt-empty">مفيش ملاحظات لسه</div>');
+  const head = inSheet ? '' : '<div class="nt-head"><span class="nt-title">ملاحظات' + (list.length ? '<span class="count">' + pending + '</span>' : '') + '</span>' + addBtn + '</div>';
   return '<div class="sc-notes" data-act="note-noop">'
-    + '<div class="nt-head"><span class="nt-title">ملاحظات' + (list.length ? '<span class="count">' + pending + '</span>' : '') + '</span>' + addBtn + '</div>'
+    + head
     + composer + rows
     + '</div>';
 }
@@ -859,7 +894,7 @@ function dailyReview() {
   const rev = reviewState();
   const out = [];
   rev.subjects.forEach(function (s) {
-    const queue = (s.topics || []).filter(function (t) { return !t.done; });
+    const queue = leavesOf(s).filter(function (t) { return !t.done; });
     const back = queue.filter(isBackToday);
     const fresh = queue.filter(function (t) {
       if (back.indexOf(t) >= 0) return false;
@@ -884,9 +919,11 @@ function dailyReview() {
 function reviewTopicHtml(subject, topic, compact) {
   const color = subjectColor(subject.course);
   const kind = TOPIC_KINDS[topic.kind] || '';
+  const parent = topic.parentId ? topicById(subject, topic.parentId) : null;
+  const where = [subject.title, parent ? parent.title : '', kind].filter(Boolean).join(' · ');
   return `<div class="rev-topic" style="--sc:${color}" data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}">
     <span class="dot"></span>
-    <div class="t"><b>${esc(topic.title)}</b><span>${esc(subject.title)}${kind ? ' · ' + esc(kind) : ''}${topic.again ? ' · محتاج إعادة' : ''}</span></div>
+    <div class="t"><b>${esc(topic.title)}</b><span>${esc(where)}${topic.again ? ' · محتاج إعادة' : ''}</span></div>
     <div class="rev-actions">
       <button type="button" class="mini ok" data-act="topic-done" data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}" aria-label="خلص">✓</button>
       <button type="button" class="mini warn" data-act="topic-again" data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}" aria-label="محتاج إعادة">↻</button>
@@ -896,8 +933,9 @@ function reviewTopicHtml(subject, topic, compact) {
 
 function subjectCardHtml(s) {
   const color = subjectColor(s.course);
-  const total = (s.topics || []).length;
-  const done = (s.topics || []).filter(function (t) { return t.done; }).length;
+  const leaves = leavesOf(s);
+  const total = leaves.length;
+  const done = leaves.filter(function (t) { return t.done; }).length;
   const pct = total ? Math.round((done / total) * 100) : 0;
   const dl = daysLeftOf(s);
   const d = parseDue(s.examAt);
@@ -911,7 +949,7 @@ function subjectCardHtml(s) {
       <div class="sc-days">${esc(days)}</div>
     </div>
     <div class="progress"><i style="width:${pct}%"></i></div>
-    <div class="sc-foot"><span>${done}/${total} موضوع</span><span>${target ? 'هدف النهاردة: ' + target : 'مفيش مواضيع لسه'}</span></div>
+    <div class="sc-foot"><span>${done}/${total} عنصر</span><span>${target ? 'هدف النهاردة: ' + target : 'مفيش مواضيع لسه'}</span></div>
     ${notesBlockHtml(s)}
   </article>`;
 }
@@ -943,20 +981,47 @@ function topicById(s, id) {
   return null;
 }
 
+function topicRowHtml(s, t, siblings) {
+  const idx = siblings.indexOf(t);
+  const kids = childrenOf(s, t.id);
+  const isParent = kids.length > 0;
+  const open = !!ui.openTopics[t.id];
+  const done = topicDone(s, t);
+  const doneKids = kids.filter(function (k) { return k.done; }).length;
+  const sid = esc(s.id), tid = esc(t.id);
+  const lead = t.parentId
+    ? '<span class="t-indent" aria-hidden="true"></span>'
+    : '<button type="button" class="mini chev' + (isParent ? '' : ' is-empty') + (open ? ' is-open' : '') + '" data-act="rtopic-toggle" data-topic="' + tid + '" aria-label="افتح أو اقفل"' + (isParent ? '' : ' disabled') + '>›</button>';
+  const badge = isParent ? (doneKids + '/' + kids.length) : (TOPIC_KINDS[t.kind] || 'فصل');
+  return '<div class="topic-row' + (t.parentId ? ' is-child' : '') + (done ? ' is-done' : '') + '" data-subject="' + sid + '" data-topic="' + tid + '">'
+    + lead
+    + '<button type="button" class="mini' + (done ? ' ok' : '') + '" data-act="rsheet-done" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خلص">✓</button>'
+    + '<input type="text" value="' + esc(t.title) + '" data-act="rsheet-rename" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="اسم الموضوع">'
+    + '<span class="kind' + (isParent ? ' kids' : '') + '">' + esc(badge) + '</span>'
+    + '<button type="button" class="mini" data-act="rsheet-up" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="فوق"' + (idx === 0 ? ' disabled' : '') + '>↑</button>'
+    + '<button type="button" class="mini" data-act="rsheet-down" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="تحت"' + (idx === siblings.length - 1 ? ' disabled' : '') + '>↓</button>'
+    + '<button type="button" class="mini" data-act="rsheet-del" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="امسح">×</button>'
+    + '</div>';
+}
+
 function renderReviewSheet() {
   const s = reviewSubject(ui.reviewSubject);
   if (!s) return;
   const d = parseDue(s.examAt);
-  const rows = (s.topics || []).map(function (t, idx) {
-    return `<div class="topic-row" data-subject="${esc(s.id)}" data-topic="${esc(t.id)}">
-      <button type="button" class="mini ${t.done ? 'ok' : ''}" data-act="rsheet-done" data-subject="${esc(s.id)}" data-topic="${esc(t.id)}" aria-label="خلص">✓</button>
-      <input type="text" value="${esc(t.title)}" data-act="rsheet-rename" data-subject="${esc(s.id)}" data-topic="${esc(t.id)}" aria-label="اسم الموضوع">
-      <span class="kind">${esc(TOPIC_KINDS[t.kind] || 'فصل')}</span>
-      <button type="button" class="mini" data-act="rsheet-up" data-subject="${esc(s.id)}" data-topic="${esc(t.id)}" aria-label="فوق" ${idx === 0 ? 'disabled' : ''}>↑</button>
-      <button type="button" class="mini" data-act="rsheet-down" data-subject="${esc(s.id)}" data-topic="${esc(t.id)}" aria-label="تحت" ${idx === s.topics.length - 1 ? 'disabled' : ''}>↓</button>
-      <button type="button" class="mini" data-act="rsheet-del" data-subject="${esc(s.id)}" data-topic="${esc(t.id)}" aria-label="امسح">×</button>
-    </div>`;
+  const tops = topTopics(s);
+  const rows = tops.map(function (t) {
+    const kids = childrenOf(s, t.id);
+    let html = topicRowHtml(s, t, tops);
+    if (kids.length && ui.openTopics[t.id]) {
+      html += kids.map(function (k) { return topicRowHtml(s, k, kids); }).join('');
+    }
+    return html;
   }).join('');
+  const parentOptions = tops.map(function (t) {
+    return '<option value="' + esc(t.id) + '">' + esc(t.title) + '</option>';
+  }).join('');
+  const leaves = leavesOf(s);
+  const doneLeaves = leaves.filter(function (t) { return t.done; }).length;
   el.sheet.innerHTML = `
     <div class="sheet-grab"></div>
     <h2>${esc(s.title)}</h2>
@@ -973,10 +1038,16 @@ function renderReviewSheet() {
           <option value="lecture">محاضرة</option>
         </select>
       </div>
+      <div class="fieldrow" style="margin-top:8px">
+        <select id="rs-parent">
+          <option value="">بدون أب · فصل رئيسي</option>
+          ${parentOptions}
+        </select>
+      </div>
     </div>
     <div class="sheet-actions"><button type="button" class="btn primary" data-act="rsheet-add">أضف موضوع</button><button type="button" class="btn ghost" data-act="note-open" data-subject="${esc(s.id)}">ملاحظة</button></div>
-    <div class="section-label" style="margin-top:16px">المواضيع<span class="count">${(s.topics || []).length}</span></div>
-    ${rows || '<div class="note-box">لسه مفيش مواضيع. ضيف أول واحد فوق.</div>'}
+    <div class="section-label" style="margin-top:16px">المواضيع<span class="count">${doneLeaves}/${leaves.length}</span></div>
+    ${rows || '<div class="note-box">لسه مفيش مواضيع. ضيف فصل الأول، وبعد كده الشيتات والمحاضرات تحته.</div>'}
     <div class="section-label" style="margin-top:16px">ملاحظات<span class="count">${notesPending(s)}</span></div>
     ${notesBlockHtml(s, true)}
     <div class="sheet-actions" style="margin-top:14px"><button type="button" class="btn ghost" data-act="sheet-close">تم</button></div>`;
@@ -1865,18 +1936,70 @@ document.addEventListener('click', function (event) {
     }
     return;
   }
-  if (act === 'rsheet-done' || act === 'rsheet-up' || act === 'rsheet-down' || act === 'rsheet-del') {
+  if (act === 'rtopic-toggle') {
+    const key = btn.getAttribute('data-topic');
+    ui.openTopics[key] = !ui.openTopics[key];
+    renderReviewSheet();
+    return;
+  }
+  if (act === 'rsheet-done') {
     const s = reviewSubject(btn.getAttribute('data-subject'));
     const t = s ? topicById(s, btn.getAttribute('data-topic')) : null;
     if (!s || !t) return;
-    const idx = s.topics.indexOf(t);
-    if (act === 'rsheet-done') { t.done = !t.done; t.doneAt = t.done ? new Date().toISOString() : ''; if (t.done) { t.again = false; t.againAt = ''; } }
-    if (act === 'rsheet-up' && idx > 0) { s.topics.splice(idx, 1); s.topics.splice(idx - 1, 0, t); }
-    if (act === 'rsheet-down' && idx < s.topics.length - 1) { s.topics.splice(idx, 1); s.topics.splice(idx + 1, 0, t); }
-    if (act === 'rsheet-del') { s.topics.splice(idx, 1); }
+    const kids = childrenOf(s, t.id);
+    if (kids.length) {
+      const next = !kids.every(function (k) { return k.done; });
+      kids.forEach(function (k) {
+        k.done = next;
+        k.doneAt = next ? new Date().toISOString() : '';
+        if (next) { k.again = false; k.againAt = ''; }
+      });
+    } else {
+      t.done = !t.done;
+      t.doneAt = t.done ? new Date().toISOString() : '';
+      if (t.done) { t.again = false; t.againAt = ''; }
+    }
     saveStore();
     renderReviewSheet();
     render();
+    return;
+  }
+  if (act === 'rsheet-up' || act === 'rsheet-down') {
+    const s = reviewSubject(btn.getAttribute('data-subject'));
+    const t = s ? topicById(s, btn.getAttribute('data-topic')) : null;
+    if (!s || !t) return;
+    const sibs = t.parentId ? childrenOf(s, t.parentId) : topTopics(s);
+    const idx = sibs.indexOf(t);
+    const target = act === 'rsheet-up' ? idx - 1 : idx + 1;
+    if (target < 0 || target >= sibs.length) return;
+    const other = sibs[target];
+    const a = s.topics.indexOf(t), b = s.topics.indexOf(other);
+    s.topics[a] = other;
+    s.topics[b] = t;
+    saveStore();
+    renderReviewSheet();
+    render();
+    return;
+  }
+  if (act === 'rsheet-del') {
+    const s = reviewSubject(btn.getAttribute('data-subject'));
+    const t = s ? topicById(s, btn.getAttribute('data-topic')) : null;
+    if (!s || !t) return;
+    const kids = childrenOf(s, t.id);
+    const removed = [{ t: t, i: s.topics.indexOf(t) }];
+    kids.forEach(function (k) { removed.push({ t: k, i: s.topics.indexOf(k) }); });
+    s.topics = s.topics.filter(function (x) { return x !== t && kids.indexOf(x) < 0; });
+    saveStore();
+    renderReviewSheet();
+    render();
+    snack(kids.length ? 'اتمسح مع ' + kids.length + ' عنصر' : 'اتمسح', function () {
+      removed.sort(function (a, b) { return a.i - b.i; }).forEach(function (r) {
+        s.topics.splice(Math.min(r.i, s.topics.length), 0, r.t);
+      });
+      saveStore();
+      renderReviewSheet();
+      render();
+    });
     return;
   }
   if (act === 'rsheet-add') {
@@ -1884,13 +2007,25 @@ document.addEventListener('click', function (event) {
     const input = document.getElementById('rs-new');
     const kind = document.getElementById('rs-kind');
     if (!s || !input || !input.value.trim()) { snack('اكتب اسم الموضوع الأول', null); return; }
-    s.topics.push({ id: 'tp' + Date.now().toString(36), title: input.value.trim(), kind: kind ? kind.value : 'chapter', done: false, doneAt: '', again: false, againAt: '' });
+    const parentSel = document.getElementById('rs-parent');
+    const parentId = parentSel && parentSel.value ? parentSel.value : null;
+    s.topics.push({ id: 'tp' + Date.now().toString(36), title: input.value.trim(), kind: kind ? kind.value : 'chapter', done: false, doneAt: '', again: false, againAt: '', parentId: parentId });
+    if (parentId) ui.openTopics[parentId] = true;
     saveStore();
     renderReviewSheet();
     render();
     return;
   }
   if (act === 'note-noop') { return; }
+  if (act === 'note-expand') {
+    const s = reviewSubject(btn.getAttribute('data-subject'));
+    const n = s ? noteById(s, btn.getAttribute('data-note')) : null;
+    if (!s || !n) return;
+    ui.noteOpen = ui.noteOpen === n.id ? null : n.id;
+    ui.noteEdit = null;
+    notesChanged(s.id, null);
+    return;
+  }
   if (act === 'note-open') {
     const s = reviewSubject(btn.getAttribute('data-subject'));
     if (!s) return;
@@ -1959,6 +2094,7 @@ document.addEventListener('click', function (event) {
     const n = s ? noteById(s, btn.getAttribute('data-note')) : null;
     if (!s || !n) return;
     ui.noteEdit = n.id;
+    ui.noteOpen = n.id;
     notesChanged(s.id, 'edit');
     return;
   }
@@ -1972,7 +2108,7 @@ document.addEventListener('click', function (event) {
     const s = reviewSubject(btn.getAttribute('data-subject'));
     const n = s ? noteById(s, btn.getAttribute('data-note')) : null;
     if (!s || !n) return;
-    const row = btn.closest('.nt-row');
+    const row = btn.closest('.nt-card');
     const inp = row ? row.querySelector('[data-note-edit]') : null;
     const v = inp ? inp.value.trim() : '';
     if (v) n.text = v;
@@ -2066,7 +2202,7 @@ document.addEventListener('keydown', function (event) {
     if (add) add.click();
   } else if (t.hasAttribute('data-note-edit')) {
     event.preventDefault();
-    const row = t.closest('.nt-row');
+    const row = t.closest('.nt-card');
     const save = row ? row.querySelector('[data-act="note-save"]') : null;
     if (save) save.click();
   }
