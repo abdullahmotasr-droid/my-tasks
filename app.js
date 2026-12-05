@@ -1,42 +1,138 @@
 'use strict';
 
-const WEEKDAYS = ['الأحد', 'الاثنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
-const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-const COURSES = ['ميكاترونكس', 'دوائر', 'رسم', 'ماث', 'تصنيع', 'أخلاقيات', 'ألماني'];
-const KINDS = { exam: 'امتحان', quiz: 'كويز', submit: 'تسليم', task: 'مهمة' };
-const PRIOS = { high: 'عالية', normal: 'عادية', low: 'منخفضة' };
+/* ================= constants ================= */
+
+const APP_VERSION = '3.0';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
+const KEY_THEME = 'matloub.theme';
 const TASKS_URL = './tasks.json';
-const FIELDS = ['title', 'course', 'due', 'end', 'place', 'note', 'kind', 'priority', 'done'];
+const FIELDS = ['title', 'course', 'due', 'end', 'place', 'note', 'kind', 'priority', 'done', 'doneAt'];
 
-const app = document.getElementById('app');
-let ui = { tab: 'today', course: 'الكل', editing: null, adding: false, draft: null, toast: null, confirmDelete: false, snapshot: null };
-let toastTimer = null;
-let state = { items: store && store.base.length ? mergeItems(store.base) : [] };
+const WEEKDAYS = ['الأحد', 'الاثنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
+const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const SUBJECTS = [
+  { name: 'ميكاترونكس', color: '#3b6fd4' },
+  { name: 'دوائر', color: '#7b5bd6' },
+  { name: 'رسم', color: '#c98a2b' },
+  { name: 'ماث', color: '#1f9e8f' },
+  { name: 'تصنيع', color: '#d2691e' },
+  { name: 'أخلاقيات', color: '#c9506f' },
+  { name: 'ألماني', color: '#4b8b3b' }
+];
+const SUBJECT_COLOR = {};
+SUBJECTS.forEach(function (s) { SUBJECT_COLOR[s.name] = s.color; });
+const KINDS = { exam: 'امتحان', quiz: 'كويز', submit: 'تسليم', task: 'مهمة' };
+const PRIOS = { high: 'عالية', normal: 'عادية', low: 'منخفضة' };
+const PRIO_RANK = { high: 0, normal: 1, low: 2 };
+const SORTS = [
+  { id: 'due', label: 'الأقرب أولاً' },
+  { id: 'prio', label: 'الأولوية' },
+  { id: 'course', label: 'المادة' }
+];
 
-function emptyStore() { return { v: 2, base: [], edits: {}, added: [], removed: [], seen: [] }; }
+function subjectColor(course) {
+  if (!course) return '#8a8a8a';
+  if (SUBJECT_COLOR[course]) return SUBJECT_COLOR[course];
+  let h = 0;
+  for (let i = 0; i < course.length; i++) h = (h * 31 + course.charCodeAt(i)) % 360;
+  return 'hsl(' + h + ',42%,48%)';
+}
 
-function loadStore() {
+/* ================= data layer ================= */
+
+function emptyStore() { return { v: 2, base: [], edits: {}, added: [], removed: [], seen: [], log: {}, meta: {} }; }
+
+const DB_NAME = 'matloub';
+const DB_STORE = 'kv';
+const DB_KEY = 'state';
+const DB_SAFETY = 'safety';
+
+let db = null;
+let store = null;
+let safetyInfo = null;
+
+function openDB() {
+  return new Promise(function (resolve, reject) {
+    if (!window.indexedDB) { reject(new Error('no indexedDB')); return; }
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = function () {
+      const d = req.result;
+      if (!d.objectStoreNames.contains(DB_STORE)) d.createObjectStore(DB_STORE);
+    };
+    req.onsuccess = function () { resolve(req.result); };
+    req.onerror = function () { reject(req.error); };
+  });
+}
+
+function idbGet(key) {
+  return new Promise(function (resolve, reject) {
+    if (!db) { resolve(null); return; }
+    const tx = db.transaction(DB_STORE, 'readonly').objectStore(DB_STORE).get(key);
+    tx.onsuccess = function () { resolve(tx.result || null); };
+    tx.onerror = function () { reject(tx.error); };
+  });
+}
+
+function idbSet(key, value) {
+  return new Promise(function (resolve, reject) {
+    if (!db) { resolve(false); return; }
+    const tx = db.transaction(DB_STORE, 'readwrite').objectStore(DB_STORE).put(value, key);
+    tx.onsuccess = function () { resolve(true); };
+    tx.onerror = function () { reject(tx.error); };
+  });
+}
+
+function normalizeStore(p) {
+  if (!p || typeof p !== 'object' || !Array.isArray(p.base)) return null;
+  if (!p.edits || typeof p.edits !== 'object') p.edits = {};
+  if (!Array.isArray(p.added)) p.added = [];
+  if (!Array.isArray(p.removed)) p.removed = [];
+  if (!Array.isArray(p.seen)) p.seen = [];
+  if (!p.log || typeof p.log !== 'object') p.log = {};
+  if (!p.meta || typeof p.meta !== 'object') p.meta = {};
+  if (!p.prefs || typeof p.prefs !== 'object') p.prefs = {};
+  p.v = 2;
+  return p;
+}
+
+function legacyStore() {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const p = JSON.parse(raw);
-      if (p && p.v === 2 && Array.isArray(p.base)) {
-        if (!p.edits) p.edits = {};
-        if (!Array.isArray(p.added)) p.added = [];
-        if (!Array.isArray(p.removed)) p.removed = [];
-        if (!Array.isArray(p.seen)) p.seen = [];
-        return p;
-      }
+      const p = normalizeStore(JSON.parse(raw));
+      if (p) return p;
     }
   } catch (e) {}
   return null;
 }
 
-let store = loadStore();
+function saveStore() {
+  if (!store) return;
+  if (db) {
+    idbSet(DB_KEY, store).catch(function () {});
+  } else {
+    try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {}
+  }
+}
 let freshIds = {};
-let offlineEmpty = false;
+let state = { items: [] };
+let ui = {
+  tab: 'today',
+  query: '',
+  searchOpen: false,
+  filters: { courses: [], kinds: [], prios: [] },
+  sort: 'due',
+  sheet: null,
+  editingId: null,
+  draft: null,
+  confirmDelete: false,
+  confirmReset: false,
+  pendingImport: null
+};
+let drag = null;
+let suppressClick = false;
+let snackTimer = null;
 
 function mergeItems(base) {
   const gone = {};
@@ -84,11 +180,12 @@ function persist() {
     store.added = added;
     store.removed = removed;
     store.seen = seen;
-    localStorage.setItem(KEY, JSON.stringify(store));
+    store.prefs = prefs;
+    saveStore();
   } catch (e) {}
 }
 
-function applyBase(base) {
+function applyBase(base, meta) {
   if (!store) {
     store = emptyStore();
     let v1 = null;
@@ -120,16 +217,16 @@ function applyBase(base) {
     base.forEach(function (b) { if (!seen[b.id]) freshIds[b.id] = true; });
   }
   store.base = base;
+  if (meta) store.meta = meta;
   state.items = mergeItems(base);
   state.items.forEach(function (it) { it.fresh = !!freshIds[it.id]; });
-  offlineEmpty = false;
   persist();
   render();
   if (Object.keys(freshIds).length) {
     setTimeout(function () {
       state.items.forEach(function (it) { it.fresh = false; });
       render();
-    }, 10000);
+    }, 12000);
   }
 }
 
@@ -141,102 +238,661 @@ function loadTasks() {
     })
     .then(function (j) {
       if (!j || !Array.isArray(j.items)) throw new Error('bad tasks.json');
-      applyBase(j.items);
+      applyBase(j.items, { updated: j.updated || '', fetchedAt: Date.now(), offline: !navigator.onLine });
     })
     .catch(function () {
       if (store && store.base && store.base.length) {
-        applyBase(store.base);
+        applyBase(store.base, Object.assign({}, store.meta || {}, { offline: true }));
       } else {
         state.items = [];
-        offlineEmpty = true;
         render();
       }
     });
 }
+
+/* ================= dates ================= */
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
   });
 }
-
 function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
-
 function parseDue(v) {
   if (!v) return null;
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(v);
   if (!m) return null;
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), m[4] ? Number(m[4]) : 0, m[5] ? Number(m[5]) : 0);
-  return isNaN(d.getTime()) ? null : d;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), m[4] ? Number(m[4]) : 0, m[5] ? Number(m[5]) : 0);
 }
-
 function hasTime(v) { return !!v && /T\d{2}:\d{2}/.test(v); }
-
 function pad(n) { return String(n).padStart(2, '0'); }
-
 function hhmm(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
-
-function fmtDay(d) { return WEEKDAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
-
-function isoDate(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
-
-function isoDue(d, withTime) { return withTime ? isoDate(d) + 'T' + hhmm(d) : isoDate(d); }
-
-function sameDay(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
-
-function endOfWeekDate(from) {
-  const d = startOfDay(from);
-  const delta = (4 - d.getDay() + 7) % 7;
-  const add = delta === 0 ? 7 : delta;
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + add);
+function ampm(d) {
+  const h = d.getHours();
+  const t = (h % 12 === 0 ? 12 : h % 12) + ':' + pad(d.getMinutes());
+  return t + ' ' + (h < 12 ? 'ص' : 'م');
 }
+function fmtDay(d) { return WEEKDAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
+function fmtFull(d) { return WEEKDAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(); }
+function isoDate(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function isoDue(d, withTime) { return withTime ? isoDate(d) + 'T' + hhmm(d) : isoDate(d); }
+function sameDay(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
+function dayDiff(a, b) { return Math.round((startOfDay(a) - startOfDay(b)) / 86400000); }
+function weekStart(d) {
+  const s = startOfDay(d);
+  const first = typeof prefs !== 'undefined' && prefs.weekStart != null ? prefs.weekStart : 6;
+  const delta = (s.getDay() - first + 7) % 7;
+  return new Date(s.getFullYear(), s.getMonth(), s.getDate() - delta);
+}
+function addDays(d, n) {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+}
+function dayKey(d) { return isoDate(d); }
 
 function whenText(it) {
   const d = parseDue(it.due);
   if (!d) return 'من غير ميعاد';
-  if (!hasTime(it.due)) return fmtDay(d);
-  const e = parseDue(it.end);
-  return fmtDay(d) + '، ' + hhmm(d) + (e ? ' لـ ' + hhmm(e) : '');
+  const today = startOfDay(new Date());
+  const diff = dayDiff(d, today);
+  let label;
+  if (diff === 0) label = 'النهاردة';
+  else if (diff === 1) label = 'بكرة';
+  else if (diff === -1) label = 'امبارح';
+  else if (diff < 0) label = fmtDay(d);
+  else if (diff < 7) label = fmtDay(d);
+  else label = fmtDay(d);
+  return label + (hasTime(it.due) ? ' · ' + hhmm(d) : '');
 }
-
-function isLate(it, today) {
+function isLate(it) {
   const d = parseDue(it.due);
-  return !!d && !it.done && d < today;
+  if (!d || it.done) return false;
+  return d < new Date() && !sameDay(d, new Date());
 }
-
-function isToday(it, today) {
+function isToday(it) {
   const d = parseDue(it.due);
-  return !!d && sameDay(d, today);
+  return !!d && sameDay(d, new Date());
 }
 
-function sortRows(a, b) {
-  const da = parseDue(a.due);
-  const db = parseDue(b.due);
-  if (da && db && da.getTime() !== db.getTime()) return da.getTime() - db.getTime();
-  if (da && !db) return -1;
-  if (!da && db) return 1;
-  const rank = { high: 0, normal: 1, low: 2 };
-  return (rank[a.priority || 'normal'] || 1) - (rank[b.priority || 'normal'] || 1);
+/* ================= filtering / sorting ================= */
+
+function sortItems(list) {
+  const arr = list.slice();
+  const dueCmp = function (a, b) {
+    const da = parseDue(a.due), db = parseDue(b.due);
+    if (da && db) return da - db;
+    if (da) return -1;
+    if (db) return 1;
+    return String(a.title).localeCompare(String(b.title), 'ar');
+  };
+  if (ui.sort === 'prio') {
+    arr.sort(function (a, b) {
+      const r = (PRIO_RANK[a.priority] || 1) - (PRIO_RANK[b.priority] || 1);
+      return r !== 0 ? r : dueCmp(a, b);
+    });
+  } else if (ui.sort === 'course') {
+    arr.sort(function (a, b) {
+      const r = String(a.course || '').localeCompare(String(b.course || ''), 'ar');
+      return r !== 0 ? r : dueCmp(a, b);
+    });
+  } else {
+    arr.sort(dueCmp);
+  }
+  return arr;
 }
+
+function activeFilterCount() {
+  return ui.filters.courses.length + ui.filters.kinds.length + ui.filters.prios.length;
+}
+
+function filtered() {
+  const q = ui.query.trim().toLowerCase();
+  return state.items.filter(function (it) {
+    if (q) {
+      const hay = [it.title, it.course, it.note, it.place, KINDS[it.kind] || ''].join(' ').toLowerCase();
+      if (hay.indexOf(q) < 0) return false;
+    }
+    if (ui.filters.courses.length && ui.filters.courses.indexOf(it.course) < 0) return false;
+    if (ui.filters.kinds.length && ui.filters.kinds.indexOf(it.kind) < 0) return false;
+    if (ui.filters.prios.length && ui.filters.prios.indexOf(it.priority || 'normal') < 0) return false;
+    return true;
+  });
+}
+
+function coursesInData() {
+  const set = [];
+  state.items.forEach(function (it) {
+    if (it.course && set.indexOf(it.course) < 0) set.push(it.course);
+  });
+  SUBJECTS.forEach(function (s) { if (set.indexOf(s.name) < 0) set.push(s.name); });
+  return set;
+}
+
+/* ================= rendering ================= */
+
+const el = {
+  view: document.getElementById('view'),
+  tbDate: document.getElementById('tbDate'),
+  tbLast: document.getElementById('tbLast'),
+  ringFg: document.getElementById('ringFg'),
+  ringPct: document.getElementById('ringPct'),
+  btnSearch: document.getElementById('btnSearch'),
+  btnFilter: document.getElementById('btnFilter'),
+  searchbar: document.getElementById('searchbar'),
+  searchInput: document.getElementById('searchInput'),
+  searchClear: document.getElementById('searchClear'),
+  tabbar: document.getElementById('tabbar'),
+  fab: document.getElementById('fab'),
+  sheetWrap: document.getElementById('sheetWrap'),
+  sheet: document.getElementById('sheet'),
+  snackbar: document.getElementById('snackbar'),
+  snackText: document.getElementById('snackText'),
+  snackUndo: document.getElementById('snackUndo'),
+  topbar: document.querySelector('.topbar'),
+  importFile: document.getElementById('importFile')
+};
+
+function renderHeader() {
+  el.tbDate.textContent = fmtFull(new Date());
+  const total = state.items.length;
+  const done = state.items.filter(function (i) { return i.done; }).length;
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  el.ringFg.style.strokeDashoffset = String(125.66 * (1 - pct / 100));
+  el.ringPct.textContent = pct + '%';
+  el.tbLast.textContent = lastUpdateText();
+  el.btnFilter.classList.toggle('is-on', activeFilterCount() > 0);
+}
+
+function lastUpdateText() {
+  const meta = (store && store.meta) || {};
+  if (meta.offline) return 'آخر تحديث: نسخة محفوظة على الجهاز';
+  if (!meta.fetchedAt) return 'بيحمّل…';
+  const d = new Date(meta.fetchedAt);
+  const today = sameDay(d, new Date());
+  return 'آخر تحديث: ' + (today ? 'النهاردة ' + ampm(d) : fmtDay(d) + ' ' + ampm(d));
+}
+
+function renderTabs() {
+  Array.prototype.forEach.call(el.tabbar.querySelectorAll('.tab'), function (b) {
+    b.classList.toggle('is-on', b.getAttribute('data-tab') === ui.tab);
+  });
+  el.fab.hidden = (ui.tab === 'stats' || ui.tab === 'settings');
+}
+
+function cardHtml(it, index) {
+  const color = subjectColor(it.course);
+  const late = isLate(it);
+  return `
+  <div class="card-wrap" data-id="${esc(it.id)}">
+    <div class="swipe-hint start"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>خلصت</div>
+    <div class="swipe-hint end"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2"></path><circle cx="12" cy="12" r="8"></circle></svg>بكرة</div>
+    <article class="card${it.done ? ' is-done' : ''}" data-id="${esc(it.id)}" style="--sc:${color};--i:${index}">
+      <div class="card-stripe"></div>
+      <button type="button" class="check" data-act="toggle" data-id="${esc(it.id)}" aria-label="${it.done ? 'شيل التعليم' : 'علّم خلص'}" aria-pressed="${it.done ? 'true' : 'false'}">
+        <svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+      </button>
+      <div class="card-main" data-act="open" data-id="${esc(it.id)}">
+        <div class="card-top">
+          <h3 class="card-title">${esc(it.title)}</h3>
+          ${it.fresh ? '<span class="fresh">جديد</span>' : ''}
+        </div>
+        <div class="card-meta">
+          <span>${esc(whenText(it))}</span>
+          ${it.place ? '<span>· ' + esc(it.place) + '</span>' : ''}
+          ${late ? '<span class="late">متأخر</span>' : ''}
+        </div>
+        ${it.note ? '<div class="card-note">' + esc(it.note) + '</div>' : ''}
+        <div class="chips">
+          ${it.course ? '<span class="tag subject">' + esc(it.course) + '</span>' : ''}
+          ${it.kind ? '<span class="tag kind">' + esc(KINDS[it.kind] || it.kind) + '</span>' : ''}
+          <span class="tag prio-${esc(it.priority || 'normal')}">${esc(PRIOS[it.priority || 'normal'])}</span>
+        </div>
+      </div>
+    </article>
+  </div>`;
+}
+
+function groupHtml(label, rows) {
+  if (!rows.length) return '';
+  return `<div class="section-label">${esc(label)}<span class="count">${rows.length}</span></div>` +
+    rows.map(function (it, i) { return cardHtml(it, i); }).join('');
+}
+
+function toolbarHtml() {
+  const courses = coursesInData();
+  const sortLabel = (SORTS.find(function (s) { return s.id === ui.sort; }) || SORTS[0]).label;
+  return `<div class="toolbar">
+    <button type="button" class="chip${ui.filters.courses.length === 0 ? ' is-on' : ''}" data-act="course-all">الكل</button>
+    ${courses.map(function (c) {
+      const on = ui.filters.courses.indexOf(c) >= 0;
+      return `<button type="button" class="chip${on ? ' is-on' : ''}" data-act="course" data-course="${esc(c)}">${esc(c)}</button>`;
+    }).join('')}
+    <button type="button" class="chip sortbtn" data-act="sort">${esc(sortLabel)}</button>
+  </div>`;
+}
+
+function emptyHtml(title, sub) {
+  return `<div class="empty"><span class="emoji">🌿</span><b>${esc(title)}</b><small>${esc(sub)}</small></div>`;
+}
+
+function viewToday() {
+  const list = filtered().filter(function (i) { return !i.done; });
+  const late = sortItems(list.filter(isLate));
+  const today = sortItems(list.filter(function (i) { return isToday(i) && !isLate(i); }));
+  let html = toolbarHtml();
+  if (!late.length && !today.length) {
+    const next = sortItems(list).filter(function (i) { const d = parseDue(i.due); return d && d > new Date(); })[0];
+    html += emptyHtml('مفيش حاجة عليك النهاردة', next ? 'أقرب حاجة: ' + next.title + ' · ' + whenText(next) : 'استمتع بالهدوء، أو ضيف حاجة جديدة.');
+    return html;
+  }
+  html += groupHtml('متأخر', late);
+  html += groupHtml('النهاردة', today);
+  return html;
+}
+
+function viewAll() {
+  const list = filtered();
+  const open = sortItems(list.filter(function (i) { return !i.done; }));
+  const done = sortItems(list.filter(function (i) { return i.done; }));
+  const today = startOfDay(new Date());
+  const ws = weekStart(today);
+  const we = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + 7);
+  let html = toolbarHtml();
+  if (!list.length) {
+    html += activeFilterCount() || ui.query
+      ? emptyHtml('مفيش نتايج', 'جرّب تشيل الفلتر أو تغيّر كلمة البحث.')
+      : emptyHtml('لسه مفيش حاجات', 'اضغط + وابدأ ضيف اللي عليك.');
+    return html;
+  }
+  html += groupHtml('متأخر', open.filter(isLate));
+  html += groupHtml('النهاردة', open.filter(function (i) { return isToday(i) && !isLate(i); }));
+  html += groupHtml('الأسبوع ده', open.filter(function (i) {
+    const d = parseDue(i.due);
+    return d && d > today && !sameDay(d, today) && d < we;
+  }));
+  html += groupHtml('بعد كده', open.filter(function (i) {
+    const d = parseDue(i.due);
+    return d && d >= we;
+  }));
+  html += groupHtml('من غير ميعاد', open.filter(function (i) { return !parseDue(i.due); }));
+  if (done.length) html += groupHtml('خلصت', done);
+  return html;
+}
+
+function viewStats() {
+  const items = state.items;
+  const today = new Date();
+  const ws = weekStart(today);
+  const doneAll = items.filter(function (i) { return i.done; });
+  const doneWeek = doneAll.filter(function (i) {
+    const d = i.doneAt ? new Date(i.doneAt) : null;
+    return d && d >= ws;
+  }).length;
+  const log = (store && store.log) || {};
+  let streak = 0;
+  let cursor = startOfDay(today);
+  if (!log[dayKey(cursor)]) cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() - 1);
+  while (log[dayKey(cursor)]) {
+    streak++;
+    cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() - 1);
+  }
+  const lateCount = items.filter(isLate).length;
+  const openCount = items.filter(function (i) { return !i.done; }).length;
+
+  const bySubject = {};
+  items.forEach(function (i) {
+    const k = i.course || 'من غير مادة';
+    if (!bySubject[k]) bySubject[k] = { total: 0, done: 0 };
+    bySubject[k].total++;
+    if (i.done) bySubject[k].done++;
+  });
+  const bars = Object.keys(bySubject).sort(function (a, b) { return bySubject[b].total - bySubject[a].total; }).map(function (k) {
+    const s = bySubject[k];
+    const pct = Math.round((s.done / s.total) * 100);
+    return `<div class="bar-row" style="--sc:${subjectColor(k === 'من غير مادة' ? '' : k)}">
+      <div class="bar-top"><span>${esc(k)}</span><span>${s.done}/${s.total}</span></div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+    </div>`;
+  }).join('');
+
+  const finals = items.filter(function (i) {
+    const d = parseDue(i.due);
+    return i.kind === 'exam' && d && d > new Date() && !i.done;
+  }).sort(function (a, b) { return parseDue(a.due) - parseDue(b.due); }).slice(0, 3);
+
+  const finalsHtml = finals.length ? finals.map(function (f) {
+    const d = parseDue(f.due);
+    const days = dayDiff(d, new Date());
+    return `<div class="cd-row" style="--sc:${subjectColor(f.course)}">
+      <div><div class="cd-name">${esc(f.title)}</div><div class="cd-when">${esc(fmtDay(d))}${hasTime(f.due) ? ' · ' + hhmm(d) : ''}</div></div>
+      <div class="cd-days">${days === 0 ? 'النهاردة' : days === 1 ? 'بكرة' : 'فاضل ' + days + ' يوم'}</div>
+    </div>`;
+  }).join('') : '<div class="note-box">مفيش فاينالات جاية مسجلة.</div>';
+
+  return `
+    <div class="section-label">نظرة سريعة</div>
+    <div class="stat-grid">
+      <div class="stat"><div class="k">خلصت الأسبوع ده</div><div class="v">${doneWeek} <span class="u">حاجة</span></div></div>
+      <div class="stat"><div class="k">أيام ورا بعض</div><div class="v">${streak} <span class="u">يوم</span></div></div>
+      <div class="stat"><div class="k">مفتوح</div><div class="v">${openCount} <span class="u">حاجة</span></div></div>
+      <div class="stat"><div class="k">متأخر</div><div class="v" style="color:${lateCount ? 'var(--danger)' : 'inherit'}">${lateCount}</div></div>
+    </div>
+    <div class="section-label">حسب المادة</div>
+    <div class="stat wide"><div class="bars">${bars || '<div class="u">لسه مفيش بيانات.</div>'}</div></div>
+    <div class="section-label">الفاينالات الجاية</div>
+    <div class="countdown">${finalsHtml}</div>
+    <div class="note-box"><b>الأرقام دي على الجهاز ده</b>بتتحسب من اللي علّمته خلص هنا. أي تعديل على الكالندر مش بيوصل للتطبيق لوحده.</div>`;
+}
+
+function viewSettings() {
+  const seg = function (options, current, act) {
+    return '<div class="seg">' + options.map(function (o) {
+      return '<button type="button" data-act="' + act + '" data-val="' + o.id + '" class="' + (String(current) === String(o.id) ? 'is-on' : '') + '">' + o.label + '</button>';
+    }).join('') + '</div>';
+  };
+  const meta = (store && store.meta) || {};
+  const lastBackup = meta.lastBackup
+    ? fmtDay(new Date(meta.lastBackup)) + ' · ' + ampm(new Date(meta.lastBackup))
+    : 'لسه معملتش نسخة';
+  const safety = safetyInfo && safetyInfo.savedAt
+    ? fmtDay(new Date(safetyInfo.savedAt)) + ' · ' + ampm(new Date(safetyInfo.savedAt))
+    : null;
+
+  return `
+    <div class="section-label">الشكل</div>
+    <div class="set-card">
+      <div class="set-row">
+        <div><div class="label">الثيم</div><div class="sub">بيتبع النظام إلا لو اخترت بنفسك</div></div>
+        ${seg([{ id: 'system', label: 'النظام' }, { id: 'light', label: 'فاتح' }, { id: 'dark', label: 'غامق' }], prefs.theme, 'pref-theme')}
+      </div>
+      <div class="set-row">
+        <div><div class="label">حجم الخط</div><div class="sub">على الجهاز ده</div></div>
+        ${seg([{ id: 'sm', label: 'صغير' }, { id: 'md', label: 'عادي' }, { id: 'lg', label: 'كبير' }], prefs.fs, 'pref-fs')}
+      </div>
+    </div>
+
+    <div class="section-label">التخطيط</div>
+    <div class="set-card">
+      <div class="set-row">
+        <div><div class="label">بداية الأسبوع</div><div class="sub">بتحدد حساب «الأسبوع ده» في الإحصائيات</div></div>
+        ${seg([{ id: '6', label: 'السبت' }, { id: '0', label: 'الأحد' }, { id: '1', label: 'الاثنين' }], prefs.weekStart, 'pref-week')}
+      </div>
+      <div class="set-row">
+        <div><div class="label">التأجيل الافتراضي</div><div class="sub">لما تسحب السطر ناحية الشمال</div></div>
+        ${seg([{ id: '1', label: 'يوم' }, { id: '2', label: 'يومين' }, { id: '7', label: 'أسبوع' }], prefs.deferDays, 'pref-defer')}
+      </div>
+    </div>
+
+    <div class="section-label">النسخ الاحتياطي</div>
+    <div class="set-card">
+      <div class="set-row">
+        <div><div class="label">آخر نسخة</div><div class="sub">${esc(lastBackup)}</div></div>
+      </div>
+      <div class="set-actions">
+        <button type="button" class="btn small primary" data-act="backup-json">نزّل نسخة (JSON)</button>
+        <button type="button" class="btn small" data-act="backup-csv">نزّل جدول (CSV)</button>
+      </div>
+      <div class="set-actions">
+        <button type="button" class="btn small ghost" data-act="import-open">استرجع من ملف</button>
+        ${safety ? '<button type="button" class="btn small ghost" data-act="safety-restore">رجّع نسخة الأمان</button>' : ''}
+      </div>
+      <div class="set-row">
+        <div><div class="label">نسخة أمان تلقائية</div><div class="sub">${safety ? esc(safety) : 'بتتعمل لوحدها قبل أي استرجاع'}</div></div>
+      </div>
+    </div>
+
+    <div class="section-label">البيانات</div>
+    <div class="set-card">
+      <div class="set-row">
+        <div><div class="label">مسح بيانات الجهاز</div><div class="sub">التعليم والتعديلات اللي عملتها هنا</div></div>
+        ${ui.confirmReset
+          ? '<button type="button" class="danger-btn" data-act="reset-now">متأكد؟ امسح</button>'
+          : '<button type="button" class="danger-btn" data-act="reset-ask">امسح</button>'}
+      </div>
+    </div>
+
+    <div class="section-label">عن التطبيق</div>
+    <div class="set-card">
+      <div class="set-row">
+        <div><div class="label">الإصدار</div><div class="sub">${APP_VERSION} · القائمة ${esc(meta.updated || '—')}</div></div>
+      </div>
+      <div class="set-row">
+        <div><div class="label">آخر تحديث للقائمة</div><div class="sub">${esc(lastUpdateText())}</div></div>
+      </div>
+      <div class="set-row">
+        <div><div class="label">التنبيهات</div><div class="sub">التنبيهات بتيجي مني على واتساب، مش من التطبيق ده.</div></div>
+      </div>
+    </div>
+    <div class="note-box"><b>التطبيق ده نسخة من القائمة</b>الحاجات الجديدة بتنزل لوحدها من القائمة الأساسية. تعليمك وتعديلاتك بتفضل على الجهاز ده، وبتتقفل في أي وقت بنسخة احتياطية.</div>`;
+}
+
+/* ================= backup / restore ================= */
+
+function download(filename, text, mime) {
+  const blob = new Blob([text], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function () {
+    URL.revokeObjectURL(url);
+    if (a.parentNode) a.parentNode.removeChild(a);
+  }, 1500);
+}
+
+function buildBackup() {
+  return {
+    app: 'المطلوب مني',
+    version: APP_VERSION,
+    exportedAt: new Date().toISOString(),
+    prefs: prefs,
+    data: store || emptyStore()
+  };
+}
+
+function backupJson() {
+  download('my-tasks-backup-' + isoDate(new Date()) + '.json', JSON.stringify(buildBackup(), null, 2), 'application/json');
+  if (store) {
+    store.meta = Object.assign({}, store.meta, { lastBackup: Date.now() });
+    saveStore();
+  }
+  render();
+  snack('نزّلت النسخة', null);
+}
+
+function csvCell(v) {
+  const s = String(v == null ? '' : v);
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+function backupCsv() {
+  const rows = [['العنوان', 'المادة', 'النوع', 'الأولوية', 'الميعاد', 'الساعة', 'المكان', 'ملاحظة', 'خلص', 'تاريخ الإنجاز']];
+  sortItems(state.items).forEach(function (it) {
+    const d = parseDue(it.due);
+    rows.push([
+      it.title,
+      it.course || '',
+      KINDS[it.kind] || '',
+      PRIOS[it.priority || 'normal'],
+      d ? isoDate(d) : '',
+      d && hasTime(it.due) ? hhmm(d) : '',
+      it.place || '',
+      it.note || '',
+      it.done ? 'أيوه' : 'لأ',
+      it.doneAt ? isoDate(new Date(it.doneAt)) : ''
+    ]);
+  });
+  download('my-tasks-' + isoDate(new Date()) + '.csv', '\ufeff' + rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n'), 'text/csv;charset=utf-8');
+  snack('نزّلت الجدول', null);
+}
+
+function validateBackup(obj) {
+  if (!obj || typeof obj !== 'object') return 'الملف فاضي أو مش مقروء.';
+  const d = obj.data || obj;
+  if (!d || typeof d !== 'object' || !Array.isArray(d.base)) return 'الملف ده مش نسخة من التطبيق.';
+  if (d.edits != null && typeof d.edits !== 'object') return 'التعديلات اللي في الملف مش سليمة.';
+  if (d.added != null && !Array.isArray(d.added)) return 'السطور المضافة مش سليمة.';
+  if (d.removed != null && !Array.isArray(d.removed)) return 'بيانات الحذف مش سليمة.';
+  const bad = d.base.filter(function (r) { return !r || typeof r.id !== 'string' || typeof r.title !== 'string'; });
+  if (bad.length) return 'فيه ' + bad.length + ' سطر ناقص بياناته في الملف.';
+  return null;
+}
+
+function readImportFile(file) {
+  const reader = new FileReader();
+  reader.onload = function () {
+    let obj = null;
+    try { obj = JSON.parse(String(reader.result)); } catch (e) { snack('الملف مش JSON سليم', null); return; }
+    const err = validateBackup(obj);
+    if (err) { snack(err, null); return; }
+    ui.pendingImport = normalizeStore(JSON.parse(JSON.stringify(obj.data || obj)));
+    openSheet('import');
+  };
+  reader.onerror = function () { snack('مقدرتش أقرا الملف', null); };
+  reader.readAsText(file);
+}
+
+async function applyImport() {
+  const incoming = ui.pendingImport;
+  if (!incoming) return;
+  if (store && db) {
+    try {
+      await idbSet(DB_SAFETY, { savedAt: Date.now(), store: JSON.parse(JSON.stringify(store)) });
+      safetyInfo = { savedAt: Date.now() };
+    } catch (e) {}
+  }
+  store = incoming;
+  if (store.prefs) Object.assign(prefs, store.prefs);
+  state.items = mergeItems(store.base);
+  saveStore();
+  applyPrefs();
+  ui.pendingImport = null;
+  closeSheet();
+  render(true);
+  snack('اترجعت النسخة · ' + state.items.length + ' حاجة', null);
+}
+
+async function restoreSafety() {
+  if (!db) return;
+  const saved = await idbGet(DB_SAFETY);
+  if (!saved || !saved.store) { snack('مفيش نسخة أمان محفوظة', null); return; }
+  store = normalizeStore(saved.store);
+  if (store && store.prefs) Object.assign(prefs, store.prefs);
+  state.items = store ? mergeItems(store.base) : [];
+  saveStore();
+  applyPrefs();
+  render(true);
+  snack('رجعت نسخة الأمان', null);
+}
+
+function renderView(animate) {
+  let html = '';
+  if (ui.tab === 'today') html = viewToday();
+  else if (ui.tab === 'all') html = viewAll();
+  else if (ui.tab === 'stats') html = viewStats();
+  else html = viewSettings();
+  el.view.innerHTML = html;
+  if (animate) {
+    el.view.classList.remove('enter');
+    void el.view.offsetWidth;
+    el.view.classList.add('enter');
+  }
+}
+
+function render(animate) {
+  renderHeader();
+  renderTabs();
+  renderView(animate);
+}
+
+/* ================= snackbar ================= */
+
+function snack(msg, undoFn) {
+  el.snackText.textContent = msg;
+  el.snackUndo.hidden = !undoFn;
+  el.snackbar.hidden = false;
+  el.snackUndo.onclick = function () {
+    el.snackbar.hidden = true;
+    if (undoFn) undoFn();
+  };
+  clearTimeout(snackTimer);
+  snackTimer = setTimeout(function () { el.snackbar.hidden = true; }, 6000);
+}
+
+/* ================= mutations ================= */
 
 function find(id) {
   for (let i = 0; i < state.items.length; i++) if (state.items[i].id === id) return state.items[i];
   return null;
 }
 
+function logBump(delta) {
+  if (!store) store = emptyStore();
+  if (!store.log) store.log = {};
+  const k = dayKey(new Date());
+  store.log[k] = Math.max(0, (store.log[k] || 0) + delta);
+  if (!store.log[k]) delete store.log[k];
+}
+
+function setDone(id, done, animateCard) {
+  const it = find(id);
+  if (!it) return;
+  const before = { done: it.done, doneAt: it.doneAt || '' };
+  it.done = done;
+  it.doneAt = done ? new Date().toISOString() : '';
+  logBump(done ? 1 : -1);
+  persist();
+  if (animateCard && done) {
+    const card = el.view.querySelector('.card[data-id="' + id + '"]');
+    if (card) {
+      card.classList.add('is-done', 'is-completing');
+      setTimeout(function () { render(); }, 360);
+    } else render();
+  } else render();
+  snack(done ? 'تمام، اتعلّم خلص' : 'رجع للجدول', function () {
+    const cur = find(id);
+    if (!cur) return;
+    cur.done = before.done;
+    cur.doneAt = before.doneAt;
+    logBump(before.done ? 1 : -1);
+    persist();
+    render();
+  });
+}
+
+function deferTo(id, target) {
+  const it = find(id);
+  if (!it) return;
+  const before = { due: it.due || '', end: it.end || '' };
+  const withTime = hasTime(it.due);
+  const old = parseDue(it.due);
+  const nd = startOfDay(target);
+  if (withTime && old) nd.setHours(old.getHours(), old.getMinutes(), 0, 0);
+  it.due = isoDue(nd, withTime);
+  it.end = '';
+  persist();
+  render();
+  snack('اتأجل لـ ' + fmtDay(nd), function () {
+    const cur = find(id);
+    if (!cur) return;
+    cur.due = before.due;
+    cur.end = before.end;
+    persist();
+    render();
+  });
+}
+
 function uid() { return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
-function showToast(msg, undo) {
-  ui.toast = { msg: msg, undo: undo };
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(function () { ui.toast = null; render(); }, 6000);
-}
+/* ================= sheets ================= */
 
 function draftFrom(it) {
   const d = parseDue(it && it.due);
   return {
-    title: it ? it.title || '' : '',
-    course: it ? it.course || COURSES[0] : COURSES[0],
+    title: it ? it.title : '',
+    course: it && it.course ? it.course : (coursesInData()[0] || ''),
     date: d ? isoDate(d) : '',
     time: d && hasTime(it.due) ? hhmm(d) : '',
     note: it ? [it.place, it.note].filter(Boolean).join(' · ') : '',
@@ -244,129 +900,129 @@ function draftFrom(it) {
   };
 }
 
-function rowHtml(it, today) {
-  const late = isLate(it, today);
-  return '<div class="row' + (it.done ? ' is-done' : '') + '" dir="rtl">' +
-    '<button class="check" data-act="toggle" data-id="' + it.id + '" aria-pressed="' + (it.done ? 'true' : 'false') + '" aria-label="' + (it.done ? 'شيل التعليم' : 'علّم خلص') + '">' + (it.done ? '✓' : '') + '</button>' +
-    '<div class="body">' +
-      '<button class="titlebtn" data-act="edit" data-id="' + it.id + '">' +
-        '<span class="title">' + esc(it.title) + '</span>' +
-        '<span class="when">' + esc(whenText(it)) + (it.place ? ' · ' + esc(it.place) : '') + '</span>' +
-      '</button>' +
-      (it.note ? '<div class="note">' + esc(it.note) + '</div>' : '') +
-      '<div class="tags">' +
-        (it.course ? '<span class="tag">' + esc(it.course) + '</span>' : '') +
-        (it.kind ? '<span class="tag is-kind">' + esc(KINDS[it.kind] || it.kind) + '</span>' : '') +
-        '<span class="pri is-' + (it.priority || 'normal') + '">' + PRIOS[it.priority || 'normal'] + '</span>' +
-        (it.fresh ? '<span class="fresh">جديد</span>' : '') +
-        (late ? '<span class="late">متأخر</span>' : '') +
-      '</div>' +
-      (!it.done && ui.editing !== it.id ?
-        '<div class="actions">' +
-          '<button type="button" data-act="defer-tomorrow" data-id="' + it.id + '">بكرة</button>' +
-          '<button type="button" data-act="defer-week" data-id="' + it.id + '">آخر الأسبوع</button>' +
-          '<label class="datebtn">تاريخ<input type="date" data-act="defer-date" data-id="' + it.id + '"></label>' +
-        '</div>' : '') +
-      (ui.editing === it.id ? formHtml(it) : '') +
-    '</div>' +
-  '</div>';
+function openSheet(kind, id) {
+  ui.sheet = kind;
+  ui.editingId = id || null;
+  ui.confirmDelete = false;
+  ui.draft = kind === 'form' ? draftFrom(id ? find(id) : null) : null;
+  renderSheet();
+  el.sheetWrap.hidden = false;
 }
 
-function formHtml(it) {
-  const d = ui.draft || draftFrom(it);
-  return '<form class="form" dir="rtl" onsubmit="return false">' +
-    '<label class="field"><span>الحاجة</span><input id="f-title" value="' + esc(d.title) + '" placeholder="مثال: تسليم شيت 7" autocomplete="off"></label>' +
-    '<label class="field"><span>المادة</span><select id="f-course">' +
-      COURSES.map(function (c) { return '<option value="' + c + '"' + (d.course === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') +
-    '</select></label>' +
-    '<div class="fieldrow">' +
-      '<label class="field"><span>التاريخ</span><input type="date" id="f-date" value="' + d.date + '"></label>' +
-      '<label class="field"><span>الساعة</span><input type="time" id="f-time" value="' + d.time + '"></label>' +
-    '</div>' +
-    '<div class="field"><span>الأولوية</span><div class="seg">' +
-      ['high', 'normal', 'low'].map(function (p) {
-        return '<button type="button" data-act="prio" data-p="' + p + '" class="' + (d.priority === p ? 'is-on' : '') + '">' + PRIOS[p] + '</button>';
-      }).join('') +
-    '</div></div>' +
-    '<label class="field"><span>مكان أو ملاحظة</span><input id="f-note" value="' + esc(d.note) + '" placeholder="قاعة، أو ملاحظة قصيرة" autocomplete="off"></label>' +
-    '<div class="formactions">' +
-      '<button type="button" class="primary" data-act="save"' + (d.title.trim() ? '' : ' disabled') + '>' + (it ? 'احفظ' : 'أضف') + '</button>' +
-      '<button type="button" class="ghost" data-act="cancel">إلغاء</button>' +
-      (it ? '<button type="button" class="' + (ui.confirmDelete ? 'danger' : 'ghost') + '" data-act="' + (ui.confirmDelete ? 'delete-now' : 'delete-ask') + '" data-id="' + it.id + '">' + (ui.confirmDelete ? 'متأكد؟ امسح' : 'امسح') + '</button>' : '') +
-    '</div>' +
-  '</form>';
+function closeSheet() {
+  ui.sheet = null;
+  ui.editingId = null;
+  ui.draft = null;
+  ui.confirmDelete = false;
+  ui.pendingImport = null;
+  el.sheetWrap.hidden = true;
 }
 
-function render() {
-  const items = state.items;
-  const today = startOfDay(new Date());
-  const doneCount = items.filter(function (i) { return i.done; }).length;
-  const total = items.length;
-  const pct = total ? Math.round((doneCount / total) * 100) : 0;
-  const byCourse = items.filter(function (i) { return ui.course === 'الكل' || i.course === ui.course; });
-  const openList = byCourse.filter(function (i) { return !i.done; }).sort(sortRows);
-  const doneList = byCourse.filter(function (i) { return i.done; }).sort(sortRows);
-  const todayList = openList.filter(function (i) { return isToday(i, today) || isLate(i, today); });
-  const weekEnd = endOfWeekDate(today);
-  const weekLimit = new Date(weekEnd.getFullYear(), weekEnd.getMonth(), weekEnd.getDate(), 23, 59, 59);
-
-  const groups = [
-    { label: 'متأخر', rows: openList.filter(function (i) { return isLate(i, today); }) },
-    { label: 'النهاردة', rows: openList.filter(function (i) { return isToday(i, today); }) },
-    { label: 'الأسبوع ده', rows: openList.filter(function (i) { const d = parseDue(i.due); return !!d && d > today && !sameDay(d, today) && d <= weekLimit; }) },
-    { label: 'بعد كده', rows: openList.filter(function (i) { const d = parseDue(i.due); return !!d && d > weekLimit; }) },
-    { label: 'من غير ميعاد', rows: openList.filter(function (i) { return !parseDue(i.due); }) }
-  ].filter(function (g) { return g.rows.length > 0; });
-
-  let html = '<h1>المطلوب مني</h1>' +
-    '<p class="intro">اضغط على أي سطر تفتحه وتعدّله. علّم اللي خلص، وأجّل أي حاجة بضغطة.</p>' +
-    '<div class="progress"><div class="progress-top"><span class="progress-label">خلصت ' + doneCount + ' من ' + total + '</span><span class="progress-pct">' + pct + '%</span></div>' +
-    '<div class="bar"><div class="bar-fill" style="width:' + pct + '%"></div></div></div>' +
-    '<div class="tabs" role="tablist">' +
-      '<button type="button" data-act="tab" data-tab="today" class="' + (ui.tab === 'today' ? 'is-on' : '') + '">النهاردة <span class="count">' + todayList.length + '</span></button>' +
-      '<button type="button" data-act="tab" data-tab="all" class="' + (ui.tab === 'all' ? 'is-on' : '') + '">كله <span class="count">' + openList.length + '</span></button>' +
-      '<button type="button" data-act="tab" data-tab="done" class="' + (ui.tab === 'done' ? 'is-on' : '') + '">خلصت <span class="count">' + doneList.length + '</span></button>' +
-    '</div>' +
-    '<div class="chips">' + ['الكل'].concat(COURSES).map(function (c) {
-      return '<button type="button" class="chip' + (ui.course === c ? ' is-on' : '') + '" data-act="chip" data-course="' + c + '">' + c + '</button>';
-    }).join('') + '</div>';
-
-  if (ui.toast) {
-    html += '<div class="toast" role="status"><span>' + esc(ui.toast.msg) + '</span>' +
-      (ui.toast.undo ? '<button type="button" data-act="undo">تراجع</button>' : '') + '</div>';
+function renderSheet() {
+  if (!ui.sheet) return;
+  if (ui.sheet === 'form') {
+    const d = ui.draft;
+    const it = ui.editingId ? find(ui.editingId) : null;
+    const courses = coursesInData();
+    if (d.course && courses.indexOf(d.course) < 0) courses.push(d.course);
+    el.sheet.innerHTML = `
+      <div class="sheet-grab"></div>
+      <h2>${it ? 'تعديل' : 'حاجة جديدة'}</h2>
+      <label class="field"><span>الحاجة</span><input id="f-title" value="${esc(d.title)}" placeholder="مثال: تسليم شيت 7" autocomplete="off"></label>
+      <label class="field"><span>المادة</span><select id="f-course">
+        ${courses.map(function (c) { return `<option value="${esc(c)}"${d.course === c ? ' selected' : ''}>${esc(c)}</option>`; }).join('')}
+      </select></label>
+      <div class="fieldrow">
+        <label class="field"><span>التاريخ</span><input type="date" id="f-date" value="${esc(d.date)}"></label>
+        <label class="field"><span>الساعة</span><input type="time" id="f-time" value="${esc(d.time)}"></label>
+      </div>
+      <div class="field"><span>الأولوية</span>
+        <div class="seg">${['high', 'normal', 'low'].map(function (p) {
+          return `<button type="button" data-act="prio" data-p="${p}" class="${d.priority === p ? 'is-on' : ''}">${PRIOS[p]}</button>`;
+        }).join('')}</div>
+      </div>
+      <label class="field"><span>مكان أو ملاحظة</span><input id="f-note" value="${esc(d.note)}" placeholder="قاعة، أو ملاحظة قصيرة" autocomplete="off"></label>
+      <div class="sheet-actions">
+        <button type="button" class="btn primary" data-act="save"${d.title.trim() ? '' : ' disabled'}>${it ? 'احفظ' : 'أضف'}</button>
+        <button type="button" class="btn ghost" data-act="sheet-close">إلغاء</button>
+        ${it ? `<button type="button" class="btn ${ui.confirmDelete ? 'danger' : 'ghost'}" data-act="${ui.confirmDelete ? 'delete-now' : 'delete-ask'}">${ui.confirmDelete ? 'متأكد؟ امسح' : 'امسح'}</button>` : ''}
+      </div>`;
+    return;
   }
-
-  html += '<div class="list">';
-  if (ui.tab === 'today') {
-    if (!todayList.length) html += '<div class="empty">مفيش حاجة مستحقة النهاردة. شوف تاب «كله».</div>';
-    html += todayList.map(function (it) { return rowHtml(it, today); }).join('');
-  } else if (ui.tab === 'all') {
-    if (!groups.length) html += '<div class="empty">مفيش حاجة مفتوحة.</div>';
-    html += groups.map(function (g) {
-      return '<div class="group"><div class="group-label">' + g.label + ' <span class="count">' + g.rows.length + '</span></div>' +
-        g.rows.map(function (it) { return rowHtml(it, today); }).join('') + '</div>';
-    }).join('');
-    html += '<div class="note-box"><b>جدول الفاينالات مقترح</b>الكالندر مكتوب عليه إن الجدول مقترح ومش نهائي، فراجعه قبل ما تخطط.</div>';
-  } else {
-    if (!doneList.length) html += '<div class="empty">لسه مفيش حاجة خلصت.</div>';
-    html += doneList.map(function (it) { return rowHtml(it, today); }).join('');
+  if (ui.sheet === 'import') {
+    const d = ui.pendingImport || emptyStore();
+    const n = (d.base || []).length + (d.added || []).length;
+    el.sheet.innerHTML = `
+      <div class="sheet-grab"></div>
+      <h2>استرجاع نسخة</h2>
+      <div class="note-box"><b>${n} حاجة · ${Object.keys(d.edits || {}).length} تعديل</b>الملف سليم. الاسترجاع هيستبدل البيانات اللي على الجهاز، وهعمل نسخة أمان من الحالي قبلها.</div>
+      <div class="sheet-actions">
+        <button type="button" class="btn primary" data-act="import-now">استرجع</button>
+        <button type="button" class="btn ghost" data-act="sheet-close">إلغاء</button>
+      </div>`;
+    return;
   }
-  html += '</div>';
-
-  if (offlineEmpty) {
-    html += '<div class="note-box"><b>محتاج نت</b>افتح الصفحة مرة والنت شغال عشان تنزّل القائمة، وبعدها هتشتغل أوفلاين عادي.</div>';
+  if (ui.sheet === 'filters') {
+    const courses = coursesInData();
+    const chip = function (group, value, label) {
+      const on = ui.filters[group].indexOf(value) >= 0;
+      return `<button type="button" class="chip${on ? ' is-on' : ''}" data-act="filter" data-group="${group}" data-value="${esc(value)}">${esc(label)}</button>`;
+    };
+    el.sheet.innerHTML = `
+      <div class="sheet-grab"></div>
+      <h2>فلتر</h2>
+      <div class="filter-block"><h3>المادة</h3><div class="chip-grid">
+        ${courses.map(function (c) { return chip('courses', c, c); }).join('')}
+      </div></div>
+      <div class="filter-block"><h3>النوع</h3><div class="chip-grid">
+        ${Object.keys(KINDS).map(function (k) { return chip('kinds', k, KINDS[k]); }).join('')}
+      </div></div>
+      <div class="filter-block"><h3>الأولوية</h3><div class="chip-grid">
+        ${Object.keys(PRIOS).map(function (p) { return chip('prios', p, PRIOS[p]); }).join('')}
+      </div></div>
+      <div class="sheet-actions">
+        <button type="button" class="btn primary" data-act="sheet-close">تم</button>
+        <button type="button" class="btn ghost" data-act="filter-clear">امسح الفلتر</button>
+      </div>`;
+    return;
   }
-
-  if (ui.adding) {
-    html += formHtml(null);
-  } else {
-    html += '<button type="button" class="add" data-act="add-open">+ أضف حاجة</button>';
-  }
-
-  html += '<div class="closing">القائمة بتتحدّث لوحدها لما يبقى فيه جديد. تعليمك وتعديلاتك بتفضل محفوظة على الجهاز ده.</div>';
-
-  app.innerHTML = html;
 }
+
+/* ================= prefs / theme ================= */
+
+let prefs = { theme: 'system', fs: 'md', weekStart: 6, deferDays: 1 };
+
+function loadPrefsFast() {
+  try {
+    const raw = localStorage.getItem(KEY_THEME);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && typeof p === 'object') Object.assign(prefs, p);
+    }
+  } catch (e) {}
+}
+
+function effectiveTheme() {
+  if (prefs.theme === 'system') {
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  return prefs.theme;
+}
+
+function applyPrefs() {
+  document.documentElement.setAttribute('data-theme', effectiveTheme());
+  document.documentElement.setAttribute('data-fs', prefs.fs || 'md');
+}
+
+function savePrefs(patch) {
+  Object.assign(prefs, patch || {});
+  try { localStorage.setItem(KEY_THEME, JSON.stringify(prefs)); } catch (e) {}
+  if (store) { store.prefs = prefs; saveStore(); }
+  applyPrefs();
+  render();
+}
+
+/* ================= interactions ================= */
 
 function captureDraft() {
   if (!ui.draft) return;
@@ -382,25 +1038,12 @@ function captureDraft() {
   if (n) ui.draft.note = n.value;
 }
 
-function deferTo(it, target, label) {
-  const before = it.due || '';
-  const withTime = hasTime(it.due);
-  const old = parseDue(it.due);
-  const nd = startOfDay(target);
-  if (withTime && old) nd.setHours(old.getHours(), old.getMinutes(), 0, 0);
-  it.due = isoDue(nd, withTime);
-  it.end = '';
-  persist();
-  showToast('اتأجل لـ ' + label, function () { it.due = before; persist(); render(); });
-  render();
-}
-
 function saveForm() {
   captureDraft();
   const d = ui.draft;
   if (!d || !d.title.trim()) return;
   const due = d.date ? (d.time ? d.date + 'T' + d.time : d.date) : '';
-  const editingId = ui.editing;
+  const editingId = ui.editingId;
   if (editingId) {
     const it = find(editingId);
     if (it) {
@@ -413,92 +1056,260 @@ function saveForm() {
       it.note = d.note.trim();
       it.priority = d.priority;
       persist();
-      showToast('اتحفظ', function () { Object.assign(it, before); persist(); render(); });
+      snack('اتحفظ', function () {
+        const cur = find(editingId);
+        if (!cur) return;
+        Object.assign(cur, before);
+        persist();
+        render();
+      });
     }
   } else {
-    const row = { id: uid(), title: d.title.trim(), course: d.course, due: due, end: '', place: '', note: d.note.trim(), kind: 'task', priority: d.priority, done: false };
+    const row = {
+      id: uid(), title: d.title.trim(), course: d.course, due: due, end: '', place: '',
+      note: d.note.trim(), kind: 'task', priority: d.priority, done: false
+    };
     state.items.push(row);
     persist();
-    showToast('اتضاف', function () {
+    snack('اتضاف', function () {
       state.items = state.items.filter(function (i) { return i.id !== row.id; });
       persist();
       render();
     });
   }
-  ui.editing = null;
-  ui.adding = false;
-  ui.draft = null;
-  ui.confirmDelete = false;
-  render();
+  closeSheet();
+  render(true);
 }
 
-app.addEventListener('click', function (event) {
+function deleteItem(id) {
+  const it = find(id);
+  if (!it) return;
+  const index = state.items.indexOf(it);
+  const copy = Object.assign({}, it);
+  state.items.splice(index, 1);
+  persist();
+  closeSheet();
+  render(true);
+  snack('اتمسح', function () {
+    state.items.splice(Math.min(index, state.items.length), 0, copy);
+    persist();
+    render();
+  });
+}
+
+document.addEventListener('click', function (event) {
   const btn = event.target.closest('[data-act]');
   if (!btn) return;
   const act = btn.getAttribute('data-act');
   const id = btn.getAttribute('data-id');
-  const today = startOfDay(new Date());
+  if (suppressClick && act === 'open') { suppressClick = false; return; }
 
-  if (act === 'tab') { ui.tab = btn.getAttribute('data-tab'); ui.editing = null; ui.draft = null; render(); return; }
-  if (act === 'chip') { ui.course = btn.getAttribute('data-course'); render(); return; }
-  if (act === 'add-open') { ui.adding = true; ui.editing = null; ui.draft = draftFrom(null); render(); return; }
-  if (act === 'cancel') { ui.adding = false; ui.editing = null; ui.draft = null; ui.confirmDelete = false; render(); return; }
+  if (act === 'sheet-close') { closeSheet(); return; }
   if (act === 'save') { saveForm(); return; }
-  if (act === 'prio') { captureDraft(); if (ui.draft) ui.draft.priority = btn.getAttribute('data-p'); render(); return; }
-  if (act === 'undo') { const fn = ui.toast && ui.toast.undo; ui.toast = null; if (fn) fn(); render(); return; }
-
-  const it = id ? find(id) : null;
-  if (!it) return;
-
-  if (act === 'toggle') {
-    const before = !!it.done;
-    it.done = !before;
-    persist();
-    showToast(before ? 'رجع للجدول' : 'اتعلم خلص', function () { it.done = before; persist(); render(); });
+  if (act === 'delete-ask') { ui.confirmDelete = true; renderSheet(); return; }
+  if (act === 'delete-now') { deleteItem(ui.editingId); return; }
+  if (act === 'prio') { captureDraft(); ui.draft.priority = btn.getAttribute('data-p'); renderSheet(); return; }
+  if (act === 'sort') {
+    const i = SORTS.findIndex(function (s) { return s.id === ui.sort; });
+    ui.sort = SORTS[(i + 1) % SORTS.length].id;
+    render(true);
+    return;
+  }
+  if (act === 'course-all') { ui.filters.courses = []; render(true); return; }
+  if (act === 'course') {
+    const c = btn.getAttribute('data-course');
+    const at = ui.filters.courses.indexOf(c);
+    if (at >= 0) ui.filters.courses.splice(at, 1); else ui.filters.courses.push(c);
+    render(true);
+    return;
+  }
+  if (act === 'filter') {
+    const group = btn.getAttribute('data-group');
+    const value = btn.getAttribute('data-value');
+    const at = ui.filters[group].indexOf(value);
+    if (at >= 0) ui.filters[group].splice(at, 1); else ui.filters[group].push(value);
+    renderSheet();
     render();
     return;
   }
-  if (act === 'edit') {
-    if (ui.editing === id) { ui.editing = null; ui.draft = null; ui.confirmDelete = false; }
-    else { ui.editing = id; ui.adding = false; ui.draft = draftFrom(it); ui.confirmDelete = false; }
+  if (act === 'filter-clear') {
+    ui.filters = { courses: [], kinds: [], prios: [] };
+    renderSheet();
     render();
     return;
   }
-  if (act === 'defer-tomorrow') { deferTo(it, new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1), fmtDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1))); return; }
-  if (act === 'defer-week') { const w = endOfWeekDate(today); deferTo(it, w, fmtDay(w)); return; }
-  if (act === 'delete-ask') { ui.confirmDelete = true; render(); return; }
-  if (act === 'delete-now') {
-    const index = state.items.indexOf(it);
-    const copy = Object.assign({}, it);
-    state.items.splice(index, 1);
-    persist();
-    ui.editing = null;
-    ui.draft = null;
-    ui.confirmDelete = false;
-    showToast('اتمسح', function () { state.items.splice(index, 0, copy); persist(); render(); });
+  if (act === 'pref-theme') { savePrefs({ theme: btn.getAttribute('data-val') }); return; }
+  if (act === 'pref-fs') { savePrefs({ fs: btn.getAttribute('data-val') }); return; }
+  if (act === 'pref-week') { savePrefs({ weekStart: Number(btn.getAttribute('data-val')) }); render(true); return; }
+  if (act === 'pref-defer') { savePrefs({ deferDays: Number(btn.getAttribute('data-val')) }); render(true); return; }
+  if (act === 'backup-json') { backupJson(); return; }
+  if (act === 'backup-csv') { backupCsv(); return; }
+  if (act === 'import-open') { el.importFile.click(); return; }
+  if (act === 'import-now') { applyImport(); return; }
+  if (act === 'safety-restore') { restoreSafety(); return; }
+  if (act === 'reset-ask') { ui.confirmReset = true; render(); return; }
+  if (act === 'reset-now') {
+    store = null;
+    state.items = [];
+    ui.confirmReset = false;
+    if (db) idbSet(DB_KEY, null).catch(function () {});
+    try {
+      localStorage.removeItem(KEY);
+      localStorage.removeItem(KEY_V1);
+    } catch (e) {}
+    loadTasks();
     render();
+    snack('اتمسحت بيانات الجهاز', null);
     return;
   }
+  if (act === 'toggle') { setDone(id, true, true); return; }
+  if (act === 'open') { openSheet('form', id); return; }
 });
 
-app.addEventListener('change', function (event) {
-  const el = event.target;
-  if (!el || el.getAttribute('data-act') !== 'defer-date') return;
-  const id = el.getAttribute('data-id');
-  const it = id ? find(id) : null;
-  const d = parseDue(el.value);
-  if (it && d) deferTo(it, d, fmtDay(d));
+el.tabbar.addEventListener('click', function (event) {
+  const b = event.target.closest('.tab');
+  if (!b) return;
+  const tab = b.getAttribute('data-tab');
+  if (tab === ui.tab) {
+    el.view.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    return;
+  }
+  ui.tab = tab;
+  ui.confirmReset = false;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  render(true);
 });
 
-app.addEventListener('input', function (event) {
-  const el = event.target;
-  if (!el || !ui.draft) return;
-  if (el.id === 'f-title') { ui.draft.title = el.value; const save = app.querySelector('[data-act="save"]'); if (save) save.disabled = !el.value.trim(); }
-  else if (el.id === 'f-course') ui.draft.course = el.value;
-  else if (el.id === 'f-date') ui.draft.date = el.value;
-  else if (el.id === 'f-time') ui.draft.time = el.value;
-  else if (el.id === 'f-note') ui.draft.note = el.value;
+el.btnSearch.addEventListener('click', function () {
+  ui.searchOpen = !ui.searchOpen;
+  el.searchbar.hidden = !ui.searchOpen;
+  el.btnSearch.classList.toggle('is-on', ui.searchOpen);
+  if (ui.searchOpen) setTimeout(function () { el.searchInput.focus(); }, 30);
+  else { ui.query = ''; el.searchInput.value = ''; render(); }
 });
 
-render();
-loadTasks();
+el.searchInput.addEventListener('input', function () {
+  ui.query = el.searchInput.value;
+  render();
+});
+
+el.searchClear.addEventListener('click', function () {
+  el.searchInput.value = '';
+  ui.query = '';
+  el.searchInput.focus();
+  render();
+});
+
+el.btnFilter.addEventListener('click', function () { openSheet('filters'); });
+el.fab.addEventListener('click', function () { openSheet('form'); });
+
+el.sheet.addEventListener('input', function (event) {
+  const t = event.target;
+  if (!ui.draft) return;
+  if (t.id === 'f-title') {
+    ui.draft.title = t.value;
+    const save = el.sheet.querySelector('[data-act="save"]');
+    if (save) save.disabled = !t.value.trim();
+  } else if (t.id === 'f-course') ui.draft.course = t.value;
+  else if (t.id === 'f-date') ui.draft.date = t.value;
+  else if (t.id === 'f-time') ui.draft.time = t.value;
+  else if (t.id === 'f-note') ui.draft.note = t.value;
+});
+
+window.addEventListener('scroll', function () {
+  el.topbar.classList.toggle('is-scrolled', window.scrollY > 4);
+}, { passive: true });
+
+el.importFile.addEventListener('change', function () {
+  const f = el.importFile.files && el.importFile.files[0];
+  el.importFile.value = '';
+  if (f) readImportFile(f);
+});
+
+/* ---------- swipe ---------- */
+
+el.view.addEventListener('pointerdown', function (e) {
+  const card = e.target.closest('.card');
+  if (!card || e.target.closest('.check')) return;
+  drag = { card: card, wrap: card.closest('.card-wrap'), id: card.getAttribute('data-id'), x: e.clientX, y: e.clientY, dx: 0, active: false };
+});
+
+el.view.addEventListener('pointermove', function (e) {
+  if (!drag) return;
+  const dx = e.clientX - drag.x;
+  const dy = e.clientY - drag.y;
+  if (!drag.active) {
+    if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
+    if (Math.abs(dx) < 10) return;
+    drag.active = true;
+    drag.card.classList.add('is-dragging');
+  }
+  drag.dx = dx;
+  const x = Math.max(-130, Math.min(130, dx));
+  drag.card.style.transform = 'translateX(' + x + 'px)';
+  drag.wrap.classList.toggle('drag-complete', x > 20);
+  drag.wrap.classList.toggle('drag-defer', x < -20);
+});
+
+function endDrag() {
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  d.card.classList.remove('is-dragging');
+  d.wrap.classList.remove('drag-complete', 'drag-defer');
+  d.card.style.transform = '';
+  if (!d.active) return;
+  suppressClick = true;
+  setTimeout(function () { suppressClick = false; }, 350);
+  if (d.dx > 88) { setDone(d.id, true, true); return; }
+  if (d.dx < -88) {
+    deferTo(d.id, addDays(new Date(), prefs.deferDays || 1));
+  }
+}
+el.view.addEventListener('pointerup', endDrag);
+el.view.addEventListener('pointercancel', endDrag);
+
+/* ---------- theme follow ---------- */
+if (window.matchMedia) {
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  const onChange = function () { if (prefs.theme === 'system') applyPrefs(); };
+  if (mq.addEventListener) mq.addEventListener('change', onChange);
+  else if (mq.addListener) mq.addListener(onChange);
+}
+
+/* ================= boot ================= */
+
+function applyUrlParams() {
+  try {
+    const p = new URLSearchParams(location.search);
+    const t = p.get('theme');
+    if (t === 'light' || t === 'dark' || t === 'system') prefs.theme = t;
+    const f = p.get('fs');
+    if (f === 'sm' || f === 'md' || f === 'lg') prefs.fs = f;
+    const tab = p.get('tab');
+    if (['today', 'all', 'stats', 'settings'].indexOf(tab) >= 0) ui.tab = tab;
+  } catch (e) {}
+}
+
+async function boot() {
+  loadPrefsFast();
+  applyUrlParams();
+  applyPrefs();
+  try { db = await openDB(); } catch (e) { db = null; }
+  let saved = null;
+  try { saved = await idbGet(DB_KEY); } catch (e) {}
+  if (!saved) saved = legacyStore();
+  store = normalizeStore(saved);
+  if (store && store.prefs) Object.assign(prefs, store.prefs);
+  applyUrlParams();
+  applyPrefs();
+  try {
+    const s = await idbGet(DB_SAFETY);
+    if (s && s.savedAt) safetyInfo = { savedAt: s.savedAt };
+  } catch (e) {}
+  if (store && store.base.length) state.items = mergeItems(store.base);
+  render();
+  loadTasks();
+}
+
+boot();
