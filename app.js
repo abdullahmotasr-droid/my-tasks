@@ -253,6 +253,7 @@ function loadTasks() {
       if (!j || !Array.isArray(j.items)) throw new Error('bad tasks.json');
       applyBase(j.items, { updated: j.updated || '', fetchedAt: Date.now(), offline: !navigator.onLine });
       seedReview();
+      seedTopics();
       render();
       return true;
     })
@@ -260,6 +261,7 @@ function loadTasks() {
       if (store && store.base && store.base.length) {
         applyBase(store.base, Object.assign({}, store.meta || {}, { offline: true }));
         seedReview();
+      seedTopics();
         render();
       } else {
         state.items = [];
@@ -757,6 +759,88 @@ function seedReview() {
     rev.subjects.push({ id: e.id, course: e.course, title: e.title, examAt: e.examAt, topics: [] });
   });
   rev.seeded = true;
+  saveStore();
+}
+
+const SEED_TOPICS = [
+  {
+    match: /الدوائر/,
+    parents: [
+      {
+        title: 'المحاضرات',
+        kind: 'chapter',
+        children: [
+          ['Lec 1', 'lecture'], ['Lec 2', 'lecture'], ['Lec 3', 'lecture'],
+          ['Lec 4', 'lecture'], ['Lec 5', 'lecture'], ['Lec 6', 'lecture'],
+          ['Lec 7', 'lecture'], ['Lec 8', 'lecture'], ['Lec 9', 'lecture']
+        ]
+      },
+      {
+        title: 'الشيتات',
+        kind: 'chapter',
+        children: [
+          ['Sheet 1', 'sheet'], ['Sheet 2', 'sheet'], ['Sheet 3', 'sheet'],
+          ['Sheet 4', 'sheet'], ['Sheet 5', 'sheet'], ['Sheet 6', 'sheet']
+        ]
+      },
+      {
+        title: 'مراجعة',
+        kind: 'chapter',
+        children: [
+          ['Mesh analysis', 'lecture'],
+          ['Nodal analysis', 'lecture'],
+          ['Superposition', 'lecture'],
+          ['Thevenin', 'lecture'],
+          ['Midterm 2025-2026 solutions', 'sheet'],
+          ['Sheet 2 problems + Star-Delta', 'sheet']
+        ]
+      }
+    ]
+  },
+  {
+    match: /أخلاقيات/,
+    parents: [
+      {
+        title: 'المحاضرات',
+        kind: 'chapter',
+        children: [
+          ['Lecture 1', 'lecture'], ['Lecture 2', 'lecture'], ['Lecture 3', 'lecture'],
+          ['Lecture 4', 'lecture'], ['Lecture 5', 'lecture'], ['Lecture 6', 'lecture']
+        ]
+      },
+      {
+        title: 'بنك الأسئلة',
+        kind: 'chapter',
+        children: [['QB 2', 'sheet'], ['QB Ethics', 'sheet']]
+      }
+    ]
+  }
+];
+
+function seedTopics() {
+  const rev = reviewState();
+  if (rev.topicsSeeded) return;
+  SEED_TOPICS.forEach(function (spec, si) {
+    const s = rev.subjects.filter(function (x) {
+      return spec.match.test(String(x.title || '') + ' ' + String(x.course || ''));
+    })[0];
+    if (!s) return;
+    if ((s.topics || []).length || (s.notes || []).length) return;
+    spec.parents.forEach(function (par, pi) {
+      const pid = 'tp-seed-' + si + '-' + pi;
+      s.topics.push({
+        id: pid, title: par.title, kind: par.kind || 'chapter',
+        done: false, doneAt: '', again: false, againAt: '', parentId: null
+      });
+      par.children.forEach(function (kid, ki) {
+        s.topics.push({
+          id: pid + '-' + ki, title: kid[0], kind: kid[1] || 'sheet',
+          done: false, doneAt: '', again: false, againAt: '', parentId: pid
+        });
+      });
+    });
+  });
+  rev.topicsSeeded = true;
   saveStore();
 }
 
