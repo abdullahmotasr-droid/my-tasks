@@ -41,7 +41,7 @@ function subjectColor(course) {
 
 /* ================= data layer ================= */
 
-function emptyStore() { return { v: 2, base: [], edits: {}, added: [], removed: [], seen: [], log: {}, meta: {}, notified: {}, review: { subjects: [], seeded: false } }; }
+function emptyStore() { return { v: 2, base: [], edits: {}, added: [], removed: [], seen: [], log: {}, meta: {}, notified: {}, dismissedSug: {}, review: { subjects: [], seeded: false } }; }
 
 const DB_NAME = 'matloub';
 const DB_STORE = 'kv';
@@ -93,6 +93,7 @@ function normalizeStore(p) {
   if (!p.meta || typeof p.meta !== 'object') p.meta = {};
   if (!p.prefs || typeof p.prefs !== 'object') p.prefs = {};
   if (!p.notified || typeof p.notified !== 'object') p.notified = {};
+  if (!p.dismissedSug || typeof p.dismissedSug !== 'object') p.dismissedSug = {};
   if (!p.review || typeof p.review !== 'object' || !Array.isArray(p.review.subjects)) p.review = { subjects: [], seeded: false };
   p.v = 2;
   return p;
@@ -567,16 +568,73 @@ function installBanner() {
   </div>`;
 }
 
-function viewToday() {
+function dueTodayItems(list) {
+  const today = startOfDay(new Date());
+  return list.filter(function (it) {
+    const d = parseDue(it.due);
+    return !!d && sameDay(startOfDay(d), today);
+  });
+}
+
+function suggestionsFor(list) {
+  const today = startOfDay(new Date());
+  const stamp = isoDate(today);
+  const dismissed = (store && store.dismissedSug) || {};
+  const seen = {};
+  const out = [];
+  const isDueToday = function (it) {
+    const d = parseDue(it.due);
+    return !!d && sameDay(startOfDay(d), today);
+  };
+  const push = function (it, why) {
+    if (!it || seen[it.id] || dismissed[it.id] === stamp) return;
+    if (isDueToday(it)) return;
+    seen[it.id] = true;
+    out.push({ item: it, why: why });
+  };
+  sortItems(list.filter(function (it) { return isLate(it); })).forEach(function (it) { push(it, 'متأخر'); });
+  sortItems(list.filter(function (it) {
+    const d = parseDue(it.due);
+    if (!d) return false;
+    const diff = dayDiff(d, today);
+    return diff >= 1 && diff <= 2 && (it.priority || 'normal') === 'high';
+  })).forEach(function (it) { push(it, 'مهم وقريب'); });
+  sortItems(list.filter(function (it) { return !parseDue(it.due) && (it.priority || 'normal') === 'high'; }))
+    .forEach(function (it) { push(it, 'من غير ميعاد'); });
+  return out.slice(0, 4);
+}
+
+function suggestionsHtml() {
   const list = filtered().filter(function (i) { return !i.done; });
-  const groups = dayGroups(list);
+  const sug = suggestionsFor(list);
+  if (!sug.length) return '';
+  let html = '<div class="section-label">اقتراحات مني<span class="count">' + sug.length + '</span></div>';
+  html += '<div class="sug-note">مش مستحقة النهاردة · اقتراحات بس لو عايز تبدأ بحاجة</div>';
+  html += '<div class="sug-box">';
+  html += sug.map(function (r) {
+    const it = r.item;
+    return '<div class="sug-row">'
+      + '<button type="button" class="mini ok" data-act="toggle" data-id="' + esc(it.id) + '" aria-label="خلص">✓</button>'
+      + '<div class="sug-main"><div class="sug-title">' + esc(it.title) + '</div>'
+      + '<div class="sug-meta">' + esc(whenText(it)) + (it.course ? ' · ' + esc(it.course) : '') + ' · ' + esc(r.why) + '</div></div>'
+      + '<button type="button" class="mini" data-act="sug-dismiss" data-id="' + esc(it.id) + '" aria-label="شيل الاقتراح">×</button>'
+      + '</div>';
+  }).join('');
+  html += '</div>';
+  return html;
+}
+
+function viewToday() {
+  const open = filtered().filter(function (i) { return !i.done; });
+  const today = dueTodayItems(open);
   let html = installBanner() + toolbarHtml();
-  if (!groups.length) {
-    const next = sortItems(list)[0];
-    html += emptyHtml('مفيش حاجة عليك النهاردة', next ? 'أقرب حاجة: ' + next.title + ' · ' + whenText(next) : 'استمتع بالهدوء، أو ضيف حاجة جديدة.');
-    return html;
+  if (!today.length) {
+    html += emptyHtml('مفيش حاجة مستحقة النهاردة', 'مفيش حاجة ميعادها النهاردة. الاقتراحات تحت لو حبيت تبدأ بحاجة.');
+  } else {
+    html += '<div class="section-label">النهاردة<span class="count">' + today.length + '</span></div>';
+    html += sortItems(today).map(function (it, i) { return cardHtml(it, i); }).join('');
   }
-  html += groupsHtml(groups);
+  html += suggestionsHtml();
   return html;
 }
 
@@ -1714,6 +1772,21 @@ document.addEventListener('click', function (event) {
   if (act === 'install') { doInstall(); return; }
   if (act === 'install-hide') { ui.installBannerHidden = true; savePrefs({ hideInstall: true }); render(); return; }
   if (act === 'refresh-now') { refreshNow(true); return; }
+  if (act === 'sug-dismiss') {
+    if (!store) store = emptyStore();
+    if (!store.dismissedSug) store.dismissedSug = {};
+    const sid = btn.getAttribute('data-id');
+    const prev = store.dismissedSug[sid];
+    store.dismissedSug[sid] = isoDate(new Date());
+    saveStore();
+    render(true);
+    snack('شلت الاقتراح', function () {
+      if (prev) store.dismissedSug[sid] = prev; else delete store.dismissedSug[sid];
+      saveStore();
+      render();
+    });
+    return;
+  }
   if (act === 'notif-kind') {
     const np = notifPrefs();
     const k = btn.getAttribute('data-kind');
