@@ -489,12 +489,21 @@ html.noanim *, html.noanim *::before, html.noanim *::after { animation: none !im
 .progress i { display: block; height: 100%; border-radius: 999px; background: var(--sc, var(--accent)); transition: width .45s var(--ease); }
 .sc-foot { display: flex; justify-content: space-between; font-size: .74rem; color: var(--ink-3); }
 
-.topic-row { display: flex; align-items: center; gap: 6px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.topic-row { display: flex; flex-direction: column; align-items: stretch; gap: 5px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.topic-row .tr-main { display: flex; align-items: center; gap: 6px; }
+.topic-row .tr-ctl { display: flex; align-items: center; gap: 6px; padding-inline-start: 32px; }
+.topic-row .tr-ctl .kind { margin-inline-end: auto; }
 .topic-row:last-of-type { border-bottom: 0; }
 .topic-row input[type="text"] {
   flex: 1; min-width: 0; background: transparent; border: 0; outline: 0;
   font-size: .9rem; color: var(--ink); padding: 6px 2px;
 }
+.topic-row .t-name {
+  flex: 1; min-width: 0; font-size: .9rem; color: var(--ink); padding: 6px 2px;
+  overflow-wrap: anywhere; word-break: break-word; text-align: start; line-height: 1.35;
+}
+.topic-row .t-edit { flex: 1; min-width: 0; }
+.topic-row.is-done .t-name { color: var(--ink-3); text-decoration: line-through; }
 .topic-row .kind { font-size: .68rem; color: var(--ink-3); background: var(--bg-soft); padding: 2px 7px; border-radius: 7px; white-space: nowrap; }
 
 /* ---------- collapsible day headers ---------- */
