@@ -697,3 +697,34 @@ html, body { overscroll-behavior-y: contain; }
 .trm-hint { font-size: .66rem; color: var(--ink-3); margin-top: 9px; }
 .topic-row.is-child .t-meta { margin-top: 3px; }
 .topic-row.is-child .t-path { font-size: .66rem; color: var(--ink-3); line-height: 1.35; overflow-wrap: anywhere; }
+
+/* ---------- v38: chapter page + percentages ---------- */
+.sheet.is-page {
+  max-height: 100dvh; height: 100dvh; border-radius: 0;
+  padding-top: calc(env(safe-area-inset-top) + 6px);
+  animation: pageIn .26s var(--ease) both;
+}
+@keyframes pageIn { from { transform: translateX(14px); opacity: .6; } to { transform: none; opacity: 1; } }
+.chp-top { display: flex; align-items: flex-start; gap: 10px; margin: 2px 0 12px; }
+.chp-back {
+  flex: 0 0 auto; width: 38px; height: 38px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--bg-soft); color: var(--ink);
+  font-size: 1rem; line-height: 1; display: grid; place-items: center;
+}
+.chp-back:active { transform: scale(.94); }
+.chp-head { flex: 1; min-width: 0; }
+.chp-t { font-size: 1.06rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.chp-seq { font-size: .72rem; color: var(--ink-3); margin-top: 3px; }
+.chp-pct { flex: 0 0 auto; text-align: center; min-width: 46px; }
+.chp-pct b { display: block; font-size: 1.02rem; font-variant-numeric: tabular-nums; color: var(--sc, var(--accent)); }
+.chp-pct span { display: block; font-size: .66rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.chp-bar { height: 5px; border-radius: 999px; background: var(--bg-soft); overflow: hidden; }
+.chp-bar > i { display: block; height: 100%; border-radius: 999px; background: var(--sc, var(--accent)); transition: width .35s var(--ease); }
+.chp-meta { font-size: .72rem; color: var(--ink-3); margin-top: 8px; }
+.ch-seq { flex: 0 0 auto; font-size: .68rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.topic-row .t-pct {
+  flex: 0 0 auto; font-size: .68rem; font-weight: 600; color: var(--ink-3);
+  font-variant-numeric: tabular-nums; min-width: 30px; text-align: center;
+}
+.topic-row.is-done .t-pct { color: var(--sc, var(--accent)); }
+.ch-meta b { font-weight: 700; color: var(--ink-2); }
