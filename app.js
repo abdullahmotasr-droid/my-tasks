@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v33';
+const BUILD = 'v34';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -294,6 +294,97 @@ function updateRefreshLabel() {
   if (!el.tbLastText) return;
   el.tbLastText.textContent = ui.refreshing ? 'بيحدّث…' : lastUpdateText();
   if (el.tbLast) el.tbLast.classList.toggle('is-loading', !!ui.refreshing);
+}
+
+/* ================= تحديث التطبيق ================= */
+
+function updState() {
+  if (!ui.update || typeof ui.update !== 'object') ui.update = { avail: '', checkedAt: 0, dismissed: '', busy: false };
+  return ui.update;
+}
+
+function updTimeText(ts) {
+  if (!ts) return 'لسه مفحصتش';
+  const d = new Date(ts);
+  return pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+
+function updateSubText() {
+  const u = updState();
+  if (u.avail) return 'في نسخة جديدة ' + u.avail + ' · افحصت ' + updTimeText(u.checkedAt);
+  return 'إنت على آخر نسخة · افحصت ' + updTimeText(u.checkedAt);
+}
+
+function checkUpdate(manual) {
+  const u = updState();
+  return fetch('./version.json?t=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (j) {
+      const b = j && j.build ? String(j.build) : '';
+      u.checkedAt = Date.now();
+      u.avail = b && b !== BUILD ? b : '';
+      if (!u.avail) u.dismissed = '';
+      paintUpdateBar();
+      if (ui.tab === 'settings') render();
+      if (manual) snack(u.avail ? 'في نسخة جديدة ' + u.avail : 'إنت على آخر نسخة ' + BUILD, null);
+      return u.avail;
+    })
+    .catch(function () {
+      u.checkedAt = Date.now();
+      if (ui.tab === 'settings') render();
+      if (manual) snack('مش قادر أتأكد من التحديث دلوقتي', null);
+      return '';
+    });
+}
+
+function paintUpdateBar() {
+  const u = updState();
+  const bar = document.getElementById('updBar');
+  const show = !!u.avail && u.dismissed !== u.avail;
+  if (!show) { if (bar && bar.parentNode) bar.parentNode.removeChild(bar); return; }
+  let node = bar;
+  if (!node) {
+    const shell = document.querySelector('.shell');
+    if (!shell) return;
+    node = document.createElement('div');
+    node.id = 'updBar';
+    node.className = 'upd-bar';
+    const tabbar = document.getElementById('tabbar');
+    if (tabbar && tabbar.parentNode) tabbar.parentNode.insertBefore(node, tabbar);
+    else shell.appendChild(node);
+  }
+  node.innerHTML = '<span class="upd-txt">في نسخة جديدة · <b>' + esc(u.avail) + '</b></span>'
+    + '<button type="button" class="upd-go" data-act="update-apply">حدّث</button>'
+    + '<button type="button" class="upd-x" data-act="update-dismiss" aria-label="بعدين">×</button>';
+}
+
+async function applyUpdate() {
+  const u = updState();
+  if (u.busy) return;
+  u.busy = true;
+  snack('بحدّث…', null);
+  try { if (store) await idbSet(DB_KEY, store); } catch (e) {}
+  try {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(function (r) { return r.unregister().catch(function () {}); }));
+    }
+  } catch (e) {}
+  try {
+    const keys = await caches.keys();
+    await Promise.all(keys.map(function (k) { return caches.delete(k).catch(function () {}); }));
+  } catch (e) {}
+  const base = location.origin + location.pathname;
+  location.replace(base + '?v=' + Date.now());
+}
+
+function stripBust() {
+  try {
+    const u2 = new URL(location.href);
+    if (!u2.searchParams.has('v')) return;
+    u2.searchParams.delete('v');
+    history.replaceState(null, '', u2.pathname + (u2.search ? u2.search : '') + u2.hash);
+  } catch (e) {}
 }
 
 /* ================= dates ================= */
@@ -789,6 +880,8 @@ function mergeReview(json, opts) {
   const rev = reviewState();
   const gone = reviewRemoved(rev);
   const forceEmpty = !!(opts && opts.forceEmpty);
+  const docSig = json.sig == null ? '' : String(json.sig);
+  const docChanged = !!docSig && rev.srcDocSig !== docSig;
   json.subjects.forEach(function (js, si) {
     if (!js || !js.title) return;
     const subjKey = 'subject:' + normTitle(js.title);
@@ -819,9 +912,10 @@ function mergeReview(json, opts) {
     if (!Array.isArray(s.topics)) s.topics = [];
 
     const sig = js.sig || 1;
-    const rebuild = s.srcSig !== sig;
+    const rebuild = docChanged || s.srcSig !== sig;
     const prev = {};
     const prevC = {};
+    const prevP = {};
     if (rebuild) {
       s.topics.forEach(function (t) {
         if (!t || !t.title) return;
@@ -829,6 +923,10 @@ function mergeReview(json, opts) {
         const ck = k.replace(/[\s._-]+/g, '');
         if (!prev[k] || (!prev[k].done && t.done)) prev[k] = t;
         if (!prevC[ck] || (!prevC[ck].done && t.done)) prevC[ck] = t;
+        if (t.path) {
+          const pk = String(t.path);
+          if (!prevP[pk] || (!prevP[pk].done && t.done)) prevP[pk] = t;
+        }
       });
       const before = s.topics.length;
       s.topics = s.topics.filter(function (t) {
@@ -850,11 +948,12 @@ function mergeReview(json, opts) {
       if (pth && t.path !== pth) { t.path = pth; res.changed = true; }
       return t;
     };
-    const keepState = function (t) {
+    const keepState = function (t, item) {
       const k = normTitle(t.title);
       const a1 = prev[k];
       const a2 = prevC[k.replace(/[\s._-]+/g, '')];
-      let old = a1 || a2;
+      const a3 = item && item.path ? prevP[String(item.path)] : null;
+      let old = a1 || a2 || a3;
       if (a1 && a2 && !a1.done && a2.done) old = a2;
       if (old) {
         t.done = !!old.done; t.doneAt = old.doneAt || '';
@@ -873,7 +972,7 @@ function mergeReview(json, opts) {
         parent = keepState({
           id: 'tp-rv-' + si + '-' + ci, title: ch.title, kind: ch.kind || 'chapter',
           done: false, doneAt: '', again: false, againAt: '', parentId: null, srcKey: chKey
-        });
+        }, null);
         let lastCh = -1;
         s.topics.forEach(function (t, ti) {
           if (t && t.srcKey && t.srcKey.indexOf('||chapter:') > -1) lastCh = ti;
@@ -897,7 +996,7 @@ function mergeReview(json, opts) {
         s.topics.push(applySrc(keepState({
           id: 'tp-rv-' + si + '-' + ci + '-' + ii, title: item.title, kind: item.kind || 'sheet',
           done: false, doneAt: '', again: false, againAt: '', parentId: parent.id, srcKey: itKey
-        }), item));
+        }, item), item));
         res.changed = true;
         res.added++;
       });
@@ -913,11 +1012,12 @@ function mergeReview(json, opts) {
       s.topics.push(applySrc(keepState({
         id: 'tp-rv-' + si + '-top-' + ii, title: item.title, kind: item.kind || 'file',
         done: false, doneAt: '', again: false, againAt: '', parentId: null, srcKey: itKey
-      }), item));
+      }, item), item));
       res.changed = true;
       res.added++;
     });
   });
+  if (docChanged) { rev.srcDocSig = docSig; res.changed = true; }
   return res;
 }
 
@@ -1709,6 +1809,12 @@ function viewSettings() {
         <div><div class="label">الإصدار</div><div class="sub">${esc(BUILD)} · القائمة ${esc(meta.updated || '—')}</div></div>
       </div>
       <div class="set-row">
+        <div><div class="label">تحديث التطبيق</div><div class="sub">${esc(updateSubText())}</div></div>
+        ${updState().avail
+          ? '<button type="button" class="mini ok" data-act="update-apply">حدّث لـ ' + esc(updState().avail) + '</button>'
+          : '<button type="button" class="mini" data-act="update-check">افحص</button>'}
+      </div>
+      <div class="set-row">
         <div><div class="label">آخر تحديث للقائمة</div><div class="sub">${esc(lastUpdateText())}</div></div>
       </div>
       <div class="set-row">
@@ -2408,6 +2514,9 @@ document.addEventListener('click', function (event) {
   if (act === 'install') { doInstall(); return; }
   if (act === 'install-hide') { ui.installBannerHidden = true; savePrefs({ hideInstall: true }); render(); return; }
   if (act === 'refresh-now') { refreshNow(true); return; }
+  if (act === 'update-check') { checkUpdate(true); return; }
+  if (act === 'update-apply') { applyUpdate(); return; }
+  if (act === 'update-dismiss') { updState().dismissed = updState().avail; paintUpdateBar(); if (ui.tab === 'settings') render(); return; }
   if (act === 'review-refresh') {
     loadReview().then(function (res) {
       render();
@@ -3000,6 +3109,7 @@ function applyUrlParams() {
 }
 
 async function boot() {
+  stripBust();
   loadPrefsFast();
   applyUrlParams();
   applyPrefs();
@@ -3019,7 +3129,10 @@ async function boot() {
   if (store && store.base.length) state.items = mergeItems(store.base);
   render();
   loadTasks().then(function () {
-    loadReview().then(function () { reconcileSessions(); startTicker(); render(); });
+    loadReview().then(function () {
+      reconcileSessions(); startTicker(); render();
+      checkUpdate(false);
+    });
   });
   setTimeout(function () { checkReminders(false); }, 2500);
 }
@@ -3035,6 +3148,7 @@ document.addEventListener('visibilitychange', function () {
       if (ui.sheet === 'subject') renderReviewSheet();
     }
     startTicker();
+    if (Date.now() - updState().checkedAt > 60000) checkUpdate(false);
   } catch (e) {}
 });
 window.addEventListener('pagehide', function () {
