@@ -485,7 +485,16 @@ html.noanim *, html.noanim *::before, html.noanim *::after { animation: none !im
 .sc-name { font-size: 1rem; font-weight: 600; }
 .sc-when { font-size: .78rem; color: var(--ink-2); margin-top: 2px; }
 .sc-days { font-size: .76rem; font-weight: 700; color: var(--sc, var(--accent)); white-space: nowrap; }
-.progress { height: 7px; border-radius: 999px; background: var(--bg-soft); margin: 11px 0 7px; overflow: hidden; }
+.progress { height: 10px; border-radius: 999px; background: var(--bg-soft); margin: 11px 0 7px; overflow: hidden; }
+.sc-prog { display: flex; align-items: center; gap: 8px; }
+.sc-prog .progress { flex: 1; }
+.pct { font-size: .74rem; font-weight: 600; color: var(--ink-2); min-width: 34px; text-align: start; }
+.sh-prog { margin-top: 14px; }
+.sh-time { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .78rem; color: var(--ink-2); margin: 2px 0 4px; }
+.mini.sess { width: auto; padding: 5px 12px; font-size: .74rem; font-weight: 600; color: var(--accent); background: var(--bg-soft); border-radius: 9px; }
+.mini.sess.is-on { color: #fff; background: var(--accent); }
+.topic-row .t-bar { display: block; height: 5px; border-radius: 999px; background: var(--bg-soft); overflow: hidden; margin: 4px 0 1px; }
+.topic-row .t-bar > i { display: block; height: 100%; border-radius: 999px; background: var(--sc, var(--accent)); transition: width .35s var(--ease); }
 .progress i { display: block; height: 100%; border-radius: 999px; background: var(--sc, var(--accent)); transition: width .45s var(--ease); }
 .sc-foot { display: flex; justify-content: space-between; font-size: .74rem; color: var(--ink-3); }
 
@@ -499,6 +508,8 @@ html.noanim *, html.noanim *::before, html.noanim *::after { animation: none !im
   font-size: .9rem; color: var(--ink); padding: 6px 2px;
 }
 .rev-note { margin-top: 10px; padding: 9px 11px; background: var(--bg-soft); border-radius: 10px; font-size: .76rem; line-height: 1.55; color: var(--ink-3); }
+.topic-row .t-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.topic-row .t-src { font-size: .66rem; line-height: 1.4; color: var(--ink-3); overflow-wrap: anywhere; }
 .topic-row .t-name {
   flex: 1; min-width: 0; font-size: .9rem; color: var(--ink); padding: 6px 2px;
   overflow-wrap: anywhere; word-break: break-word; text-align: start; line-height: 1.35;
