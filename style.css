@@ -691,3 +691,9 @@ html, body { overscroll-behavior-y: contain; }
 .topic-row.is-child .t-name { flex: 0 1 auto; }
 .ch-kids .t-line { justify-content: flex-start; gap: 7px; }
 .ch-bar { background: var(--line); }
+.tr-move { margin: 0 12px 10px; padding: 10px 11px; background: var(--card-2); border: 1px solid var(--line); border-radius: 12px; }
+.trm-head { font-size: .74rem; color: var(--ink-2); margin-bottom: 8px; }
+.trm-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.trm-hint { font-size: .66rem; color: var(--ink-3); margin-top: 9px; }
+.topic-row.is-child .t-meta { margin-top: 3px; }
+.topic-row.is-child .t-path { font-size: .66rem; color: var(--ink-3); line-height: 1.35; overflow-wrap: anywhere; }
