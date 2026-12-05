@@ -15,8 +15,8 @@
 <meta name="apple-mobile-web-app-title" content="المطلوب مني">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preload" href="./fonts/plex-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./fonts.css?v=7">
-<link rel="stylesheet" href="./style.css?v=7">
+<link rel="stylesheet" href="./fonts.css?v=8">
+<link rel="stylesheet" href="./style.css?v=8">
 </head>
 <body>
 <div class="shell">
@@ -68,6 +68,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h13M4 12h13M4 17h8"></path></svg>
       <span>كله</span>
     </button>
+    <button type="button" data-tab="review" class="tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15.5H6.5A2.5 2.5 0 0 0 4 21z"></path><path d="M8 7.5h7M8 11h5"></path></svg>
+      <span>مراجعة</span>
+    </button>
     <button type="button" data-tab="stats" class="tab">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V11M12 19V5M19 19v-6"></path></svg>
       <span>إحصائيات</span>
@@ -91,7 +95,7 @@
 
 </div>
 
-<script src="./app.js?v=7"></script>
+<script src="./app.js?v=8"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
