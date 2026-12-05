@@ -15,8 +15,8 @@
 <meta name="apple-mobile-web-app-title" content="المطلوب مني">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preload" href="./fonts/plex-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./fonts.css?v=17">
-<link rel="stylesheet" href="./style.css?v=17">
+<link rel="stylesheet" href="./fonts.css?v=18">
+<link rel="stylesheet" href="./style.css?v=18">
 </head>
 <body>
 <div class="shell">
@@ -97,11 +97,19 @@
 
 </div>
 
-<script src="./app.js?v=17"></script>
+<script src="./app.js?v=18"></script>
 <script>
 if ('serviceWorker' in navigator) {
+  var swReloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (swReloaded) return;
+    swReloaded = true;
+    window.location.reload();
+  });
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js').catch(function () {});
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
+      if (reg.update) reg.update();
+    }).catch(function () {});
   });
 }
 </script>
