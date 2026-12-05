@@ -1,11 +1,23 @@
-const CACHE = 'matloub-v41';
+const CACHE = 'matloub-v42';
 const ASSETS = [
   './',
   './index.html',
-  './app.js?v=41',
-  './style.css?v=41',
-  './fonts.css?v=41',
+  './app.js?v=42',
+  './style.css?v=42',
+  './fonts.css?v=42',
   './manifest.json',
+  './pdf.min.mjs',
+  './pdf.worker.min.mjs',
+  './standard_fonts/FoxitDingbats.pfb',
+  './standard_fonts/FoxitFixed.pfb',
+  './standard_fonts/FoxitFixedBold.pfb',
+  './standard_fonts/FoxitFixedBoldItalic.pfb',
+  './standard_fonts/FoxitFixedItalic.pfb',
+  './standard_fonts/FoxitSerif.pfb',
+  './standard_fonts/FoxitSerifBold.pfb',
+  './standard_fonts/FoxitSerifBoldItalic.pfb',
+  './standard_fonts/FoxitSerifItalic.pfb',
+  './standard_fonts/LiberationSans-Regular.ttf',
   './tasks.json',
   './review.json',
   './fonts/plex-400-arabic.woff2',
@@ -113,10 +125,11 @@ const DB_KEY = 'state';
 function openDb() {
   return new Promise(function (resolve) {
     if (!self.indexedDB) { resolve(null); return; }
-    const req = indexedDB.open(DB_NAME, 1);
+    const req = indexedDB.open(DB_NAME, 2);
     req.onupgradeneeded = function () {
       const d = req.result;
       if (!d.objectStoreNames.contains(DB_STORE)) d.createObjectStore(DB_STORE);
+      if (!d.objectStoreNames.contains('files')) d.createObjectStore('files');
     };
     req.onsuccess = function () { resolve(req.result); };
     req.onerror = function () { resolve(null); };
