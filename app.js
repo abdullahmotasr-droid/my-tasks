@@ -132,7 +132,8 @@ let ui = {
   confirmReset: false,
   pendingImport: null,
   installBannerHidden: false,
-  reviewSubject: null
+  reviewSubject: null,
+  openDays: {}
 };
 
 let deferredPrompt = null;
@@ -493,25 +494,41 @@ function isEvent(it) {
 
 function dayGroups(list) {
   const today = startOfDay(new Date());
-  const tomorrow = addDays(today, 1);
-  const afterTomorrow = addDays(today, 2);
-  const ws = weekStart(today);
-  const weekEnd = addDays(ws, 7);
-  const diff = function (i) { const d = parseDue(i.due); return d ? dayDiff(d, today) : null; };
-  return [
-    { label: 'متأخر', rows: sortItems(list.filter(isLate)) },
-    { label: 'النهاردة', rows: sortItems(list.filter(function (i) { const k = diff(i); return k === 0 && !isLate(i); })) },
-    { label: 'بكرة', rows: sortItems(list.filter(function (i) { return diff(i) === 1; })) },
-    { label: 'بقية الأسبوع', rows: sortItems(list.filter(function (i) { const d = parseDue(i.due); return d && d >= afterTomorrow && d < weekEnd; })) },
-    { label: 'لاحقاً', rows: sortItems(list.filter(function (i) { const d = parseDue(i.due); return d && d >= weekEnd; })) },
-    { label: 'من غير ميعاد', rows: sortItems(list.filter(function (i) { return !parseDue(i.due); })) }
-  ].filter(function (g) { return g.rows.length > 0; });
+  const late = sortItems(list.filter(isLate));
+  const byDay = {};
+  const undated = [];
+  list.forEach(function (it) {
+    if (isLate(it)) return;
+    const d = parseDue(it.due);
+    if (!d) { undated.push(it); return; }
+    const key = isoDate(startOfDay(d));
+    if (!byDay[key]) byDay[key] = [];
+    byDay[key].push(it);
+  });
+  const groups = [];
+  if (late.length) groups.push({ key: 'late', label: 'متأخر', rows: late });
+  Object.keys(byDay).sort().forEach(function (key) {
+    const d = parseDue(key);
+    const diff = dayDiff(d, today);
+    const label = diff === 0 ? 'النهاردة' : diff === 1 ? 'بكرة' : fmtDay(d);
+    groups.push({ key: key, label: label, rows: sortItems(byDay[key]), collapsible: diff > 1, diff: diff });
+  });
+  if (undated.length) groups.push({ key: 'undated', label: 'من غير ميعاد', rows: sortItems(undated) });
+  return groups;
 }
 
 function groupsHtml(groups) {
   return groups.map(function (g) {
-    return '<div class="section-label">' + esc(g.label) + '<span class="count">' + g.rows.length + '</span></div>' +
-      g.rows.map(function (it, i) { return cardHtml(it, i); }).join('');
+    const open = !g.collapsible || !!ui.openDays[g.key];
+    const head = g.collapsible
+      ? `<button type="button" class="day-head is-collapsible${open ? ' is-open' : ''}" data-act="day-toggle" data-key="${esc(g.key)}">
+           <span class="dh-label">${esc(g.label)}</span>
+           <span class="count">${g.rows.length}</span>
+           <span class="chev" aria-hidden="true">›</span>
+         </button>`
+      : `<div class="section-label">${esc(g.label)}<span class="count">${g.rows.length}</span></div>`;
+    const body = open ? g.rows.map(function (it, i) { return cardHtml(it, i); }).join('') : '';
+    return head + body;
   }).join('');
 }
 
@@ -1523,6 +1540,12 @@ document.addEventListener('click', function (event) {
     loadTasks();
     render();
     snack('اتمسحت بيانات الجهاز', null);
+    return;
+  }
+  if (act === 'day-toggle') {
+    const key = btn.getAttribute('data-key');
+    ui.openDays[key] = !ui.openDays[key];
+    render();
     return;
   }
   if (act === 'subject-open') { openSheet('subject', id); return; }
