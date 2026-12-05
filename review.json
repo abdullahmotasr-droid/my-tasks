@@ -1,0 +1,165 @@
+{
+  "updated": "2026-12-05",
+  "subjects": [
+    {
+      "title": "فاينل الدوائر الكهربية",
+      "course": "دوائر",
+      "examAt": "2026-12-26T13:00",
+      "chapters": [
+        {
+          "title": "المحاضرات",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Lec 1",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lec 2",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lec 3",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lec 4",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lec 5",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lec 6",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lec 7",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lec 8",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lec 9",
+              "kind": "lecture"
+            }
+          ]
+        },
+        {
+          "title": "الشيتات",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Sheet 1",
+              "kind": "sheet"
+            },
+            {
+              "title": "Sheet 2",
+              "kind": "sheet"
+            },
+            {
+              "title": "Sheet 3",
+              "kind": "sheet"
+            },
+            {
+              "title": "Sheet 4",
+              "kind": "sheet"
+            },
+            {
+              "title": "Sheet 5",
+              "kind": "sheet"
+            },
+            {
+              "title": "Sheet 6",
+              "kind": "sheet"
+            }
+          ]
+        },
+        {
+          "title": "مراجعة",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Mesh analysis",
+              "kind": "lecture"
+            },
+            {
+              "title": "Nodal analysis",
+              "kind": "lecture"
+            },
+            {
+              "title": "Superposition",
+              "kind": "lecture"
+            },
+            {
+              "title": "Thevenin",
+              "kind": "lecture"
+            },
+            {
+              "title": "Midterm 2025-2026 solutions",
+              "kind": "sheet"
+            },
+            {
+              "title": "Sheet 2 problems + Star-Delta",
+              "kind": "sheet"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "أخلاقيات",
+      "course": "أخلاقيات",
+      "examAt": "",
+      "chapters": [
+        {
+          "title": "المحاضرات",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Lecture 1",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lecture 2",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lecture 3",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lecture 4",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lecture 5",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lecture 6",
+              "kind": "lecture"
+            }
+          ]
+        },
+        {
+          "title": "بنك الأسئلة",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "QB 2",
+              "kind": "sheet"
+            },
+            {
+              "title": "QB Ethics",
+              "kind": "sheet"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
