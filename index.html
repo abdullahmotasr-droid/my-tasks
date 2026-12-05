@@ -15,11 +15,13 @@
 <meta name="apple-mobile-web-app-title" content="المطلوب مني">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preload" href="./fonts/plex-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./fonts.css?v=10">
-<link rel="stylesheet" href="./style.css?v=10">
+<link rel="stylesheet" href="./fonts.css?v=11">
+<link rel="stylesheet" href="./style.css?v=11">
 </head>
 <body>
 <div class="shell">
+
+  <div class="pull-ind" id="pullInd" aria-hidden="true"><span class="spin"></span><span>اسحب للتحديث</span></div>
 
   <header class="topbar">
     <div class="tb-row">
@@ -36,7 +38,7 @@
       </div>
     </div>
     <div class="tb-sub">
-      <span class="tb-last" id="tbLast">بيحمّل…</span>
+      <button type="button" class="tb-last" id="tbLast" data-act="refresh-now" aria-label="حدّث القائمة من النت"><span class="spin" aria-hidden="true"></span><span class="tb-last-text" id="tbLastText">بيحمّل…</span></button>
       <div class="tb-actions">
         <button type="button" class="icon-btn" id="btnSearch" aria-label="بحث">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>
@@ -95,7 +97,7 @@
 
 </div>
 
-<script src="./app.js?v=10"></script>
+<script src="./app.js?v=11"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
