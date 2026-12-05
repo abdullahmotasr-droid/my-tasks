@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v28';
+const BUILD = 'v29';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -1128,7 +1128,7 @@ function subjectCardHtml(s) {
       <div class="sc-days">${esc(days)}</div>
     </div>
     <div class="sc-prog"><div class="progress"><i style="width:${pct}%"></i></div><span class="pct">${pct}%</span></div>
-    <div class="sc-foot"><span>${done}/${total} عنصر · <span data-time-for="${esc(s.id)}">${fmtDur(subjectTimeMs(s))}</span>${s.startedAt ? ' · شغال' : ''}</span><span>${target ? 'هدف النهاردة: ' + target : 'مفيش مواضيع لسه'}</span></div>
+    <div class="sc-foot"><span>${done}/${total} عنصر · <span data-time-for="${esc(s.id)}">${fmtDur(subjectTimeMs(s))}</span>${s.startedAt ? ' · شغال' : ''}${(!s.startedAt && s.lastChunk && s.lastChunk.auto) ? ' · جلسة اتقفلت لوحدها' : ''}</span><span>${target ? 'هدف النهاردة: ' + target : 'مفيش مواضيع لسه'}</span></div>
     ${notesBlockHtml(s)}
   </article>`;
 }
@@ -1167,7 +1167,9 @@ function viewReview() {
   return html;
 }
 
-const SESSION_MAX_CHUNK = 4 * 60 * 60 * 1000;
+const SESSION_MAX_CHUNK = 4 * 60 * 60 * 1000;   // أقصى مدة تتسجل لجلسة واحدة
+const SESSION_HB_GRACE = 90 * 1000;             // بنحسب لحد آخر نبضة + دقيقة ونص
+const SESSION_RESUME_GRACE = 2 * 60 * 1000;     // لو الصفحة عملت reload والساعة لسه سخنة نكمل نفس الجلسة
 let tickTimer = null;
 
 function arPlural(n, one, two, many) {
@@ -1177,15 +1179,16 @@ function arPlural(n, one, two, many) {
 }
 
 function fmtDur(ms) {
-  const mins = Math.floor((Number(ms) || 0) / 60000);
-  if (mins < 1) return 'أقل من دقيقة';
+  const total = Math.max(0, Number(ms) || 0);
+  if (total < 60000) return total ? 'أقل من دقيقة' : '0 دقيقة';
+  const mins = Math.floor(total / 60000);
   const h = Math.floor(mins / 60);
   const m = mins % 60;
   const hs = arPlural(h, 'ساعة', 'ساعتين', 'ساعات');
   const ms_ = arPlural(m, 'دقيقة', 'دقيقتين', 'دقائق');
   if (!h) return ms_;
   if (!m) return hs;
-  return hs + ' ' + ms_;
+  return hs + ' و' + ms_;
 }
 
 function subjectTimeMs(s) {
@@ -1194,18 +1197,66 @@ function subjectTimeMs(s) {
   return base + (st ? Math.max(0, Date.now() - st) : 0);
 }
 
+function sessionBeat(s) {
+  const st = Number(s && s.startedAt) || 0;
+  if (!st) return;
+  const now = Date.now();
+  if (now - (Number(s.hbAt) || 0) < 15000) return;
+  s.hbAt = now;
+  saveStore();
+}
+
+function sessionAliveUntil(s) {
+  const st = Number(s && s.startedAt) || 0;
+  if (!st) return 0;
+  const hb = Number(s && s.hbAt) || 0;
+  return Math.min(Date.now(), (hb || st) + SESSION_HB_GRACE);
+}
+
+function autoCloseSession(s) {
+  const st = Number(s && s.startedAt) || 0;
+  if (!st) return false;
+  let gap = sessionAliveUntil(s) - st;
+  let capped = false;
+  if (gap > SESSION_MAX_CHUNK) { gap = SESSION_MAX_CHUNK; capped = true; }
+  if (gap < 0) gap = 0;
+  s.timeMs = (Number(s.timeMs) || 0) + gap;
+  s.lastChunk = { ms: gap, at: Date.now(), auto: true, capped: capped };
+  s.startedAt = null;
+  s.hbAt = null;
+  saveStore();
+  return true;
+}
+
+// بيتشغل عند فتح التطبيق أو رجوعه للشاشة: بيقفل أي جلسة كانت شغالة
 function reconcileSessions() {
-  let changed = false;
+  let closed = false;
   reviewState().subjects.forEach(function (s) {
     const st = Number(s.startedAt) || 0;
     if (!st) return;
-    if (Date.now() - st > SESSION_MAX_CHUNK) {
-      s.timeMs = (Number(s.timeMs) || 0) + SESSION_MAX_CHUNK;
-      s.startedAt = Date.now();
-      changed = true;
+    const now = Date.now();
+    const alive = sessionAliveUntil(s);
+    if (now - alive <= SESSION_RESUME_GRACE && now - st <= SESSION_MAX_CHUNK) {
+      s.timeMs = (Number(s.timeMs) || 0) + Math.max(0, alive - st);
+      s.startedAt = now;
+      s.hbAt = now;
+      saveStore();
+      return;
     }
+    autoCloseSession(s);
+    closed = true;
   });
-  if (changed) saveStore();
+  return closed;
+}
+
+function undoLastChunk(sid) {
+  const s = reviewSubject(sid);
+  if (!s || !s.lastChunk) return;
+  s.timeMs = Math.max(0, (Number(s.timeMs) || 0) - (Number(s.lastChunk.ms) || 0));
+  s.lastChunk = null;
+  saveStore();
+  render();
+  if (ui.sheet === 'subject' && ui.reviewSubject === sid) renderReviewSheet();
 }
 
 function toggleSession(sid) {
@@ -1213,11 +1264,16 @@ function toggleSession(sid) {
   if (!s) return;
   const st = Number(s.startedAt) || 0;
   if (st) {
-    const gap = Math.min(Math.max(0, Date.now() - st), SESSION_MAX_CHUNK);
+    let gap = sessionAliveUntil(s) - st;
+    if (gap > SESSION_MAX_CHUNK) gap = SESSION_MAX_CHUNK;
+    if (gap < 0) gap = 0;
     s.timeMs = (Number(s.timeMs) || 0) + gap;
+    s.lastChunk = { ms: gap, at: Date.now(), auto: false, capped: false };
     s.startedAt = null;
+    s.hbAt = null;
   } else {
     s.startedAt = Date.now();
+    s.hbAt = Date.now();
   }
   saveStore();
   render();
@@ -1232,11 +1288,27 @@ function startTicker() {
     return;
   }
   if (tickTimer) return;
+  let beats = 0;
   tickTimer = setInterval(function () {
+    const now = Date.now();
+    let closed = false;
+    reviewState().subjects.forEach(function (s) {
+      const st = Number(s.startedAt) || 0;
+      if (st && now - st > SESSION_MAX_CHUNK) { if (autoCloseSession(s)) closed = true; }
+    });
+    if (closed) {
+      render();
+      if (ui.sheet === 'subject') renderReviewSheet();
+      return;
+    }
     document.querySelectorAll('[data-time-for]').forEach(function (node) {
       const s = reviewSubject(node.getAttribute('data-time-for'));
       if (s) node.textContent = fmtDur(subjectTimeMs(s));
     });
+    if (++beats >= 30) {
+      beats = 0;
+      if (document.visibilityState === 'visible') reviewState().subjects.forEach(sessionBeat);
+    }
   }, 1000);
 }
 
@@ -1346,6 +1418,7 @@ function renderReviewSheet() {
     <div class="sheet-actions"><button type="button" class="btn primary" data-act="rsheet-add">أضف موضوع</button><button type="button" class="btn ghost" data-act="note-open" data-subject="${esc(s.id)}">ملاحظة</button></div>
     <div class="sc-prog sh-prog"><div class="progress"><i style="width:${leaves.length ? Math.round((doneLeaves / leaves.length) * 100) : 0}%"></i></div><span class="pct">${leaves.length ? Math.round((doneLeaves / leaves.length) * 100) : 0}%</span></div>
     <div class="sh-time"><span data-time-for="${esc(s.id)}">${fmtDur(subjectTimeMs(s))}</span><button type="button" class="mini sess${s.startedAt ? ' is-on' : ''}" data-act="session-toggle" data-subject="${esc(s.id)}">${s.startedAt ? 'اقفل الجلسة' : 'ابدأ جلسة'}</button></div>
+    ${(!s.startedAt && s.lastChunk && s.lastChunk.auto) ? '<div class="sh-note"><span>الجلسة اللي فاتت اتقفلت لوحدها · اتسجلت ' + fmtDur(s.lastChunk.ms) + '</span><button type="button" class="mini" data-act="undo-chunk" data-subject="' + esc(s.id) + '">امسحها</button></div>' : ''}
     <div class="section-label" style="margin-top:16px">المواضيع<span class="count">${doneLeaves}/${leaves.length}</span></div>
     ${rows}
     ${s.srcNote ? '<div class="rev-note">' + esc(s.srcNote) + '</div>' : ''}
@@ -2131,6 +2204,7 @@ document.addEventListener('click', function (event) {
   if (suppressClick && act === 'open') { suppressClick = false; return; }
 
   if (act === 'session-toggle') { toggleSession(btn.getAttribute('data-subject')); return; }
+  if (act === 'undo-chunk') { undoLastChunk(btn.getAttribute('data-subject')); return; }
   if (act === 'sheet-close') { closeSheet(); return; }
   if (act === 'save') { saveForm(); return; }
   if (act === 'delete-ask') { ui.confirmDelete = true; renderSheet(); return; }
@@ -2719,5 +2793,22 @@ async function boot() {
   });
   setTimeout(function () { checkReminders(false); }, 2500);
 }
+
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'hidden') {
+    try { reviewState().subjects.forEach(sessionBeat); } catch (e) {}
+    return;
+  }
+  try {
+    if (reconcileSessions()) {
+      render();
+      if (ui.sheet === 'subject') renderReviewSheet();
+    }
+    startTicker();
+  } catch (e) {}
+});
+window.addEventListener('pagehide', function () {
+  try { reviewState().subjects.forEach(sessionBeat); } catch (e) {}
+});
 
 boot();
