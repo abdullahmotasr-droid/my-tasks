@@ -551,9 +551,10 @@ html, body { overscroll-behavior-y: contain; }
 /* ---------- topic tree ---------- */
 .topic-row.is-child { padding-inline-start: 20px; }
 .topic-row.is-done input[type="text"] { color: var(--ink-3); text-decoration: line-through; }
-.mini.chev { transition: transform .18s var(--ease); transform: rotate(180deg); font-weight: 700; }
-.mini.chev.is-open { transform: rotate(90deg); }
+.mini.chev { padding: 0; width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; }
 .mini.chev.is-empty { opacity: .18; }
+.chev-svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform .18s var(--ease); transform: rotate(180deg); }
+.mini.chev.is-open .chev-svg { transform: rotate(90deg); }
 .t-indent { flex: 0 0 22px; width: 22px; }
 .topic-row .kind.kids { background: transparent; color: var(--ink-2); font-weight: 600; padding: 0 2px; }
 
