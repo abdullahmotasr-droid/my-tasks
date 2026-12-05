@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v36';
+const BUILD = 'v37';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -894,6 +894,73 @@ function migrateTopicKeys(rev, oldKey, newKey) {
   return moved;
 }
 
+function reviewMoves(rev) {
+  if (!rev.moves || typeof rev.moves !== 'object') rev.moves = {};
+  return rev.moves;
+}
+
+function reviewMerged(rev) {
+  if (!rev.merged || typeof rev.merged !== 'object') rev.merged = {};
+  return rev.merged;
+}
+
+function resolveChapter(s, ref) {
+  if (!s || !ref) return null;
+  const r = String(ref);
+  const list = s.topics || [];
+  if (r.charAt(0) === '#') return list.filter(function (x) { return x.id === r.slice(1); })[0] || null;
+  return list.filter(function (x) { return x.srcKey === r; })[0] || null;
+}
+
+/* يحافظ على أي دمج أو نقل عمله هو لما البيانات تتحدّث من السيرفر */
+function applyStructureOverrides(rev, res) {
+  const merged = rev.merged && typeof rev.merged === 'object' ? rev.merged : {};
+  const moves = rev.moves && typeof rev.moves === 'object' ? rev.moves : {};
+  rev.subjects.forEach(function (s) {
+    const list = s.topics || [];
+    Object.keys(merged).forEach(function (fromKey) {
+      const from = list.filter(function (x) { return x.srcKey === fromKey; })[0];
+      if (!from) return;
+      const dest = resolveChapter(s, merged[fromKey]);
+      if (!dest || dest.id === from.id) return;
+      list.forEach(function (k) { if (k.parentId === from.id) k.parentId = dest.id; });
+      s.topics = list.filter(function (k) { return k.id !== from.id; });
+      res.changed = true;
+    });
+    (s.topics || []).forEach(function (t) {
+      if (!t.srcKey || !moves[t.srcKey]) return;
+      const dest = resolveChapter(s, moves[t.srcKey]);
+      if (!dest || dest.id === t.parentId || dest.id === t.id) return;
+      t.parentId = dest.id;
+      res.changed = true;
+    });
+  });
+}
+
+function normalizeTopicOrder(s) {
+  const list = (s.topics || []).slice();
+  const kids = {};
+  list.forEach(function (t) { if (t.parentId) { (kids[t.parentId] = kids[t.parentId] || []).push(t); } });
+  const chapters = list.filter(function (t) { return !t.parentId; });
+  const src = chapters.filter(function (c) { return !!c.srcKey; });
+  const usr = chapters.filter(function (c) { return !c.srcKey; });
+  const out = [];
+  const seen = {};
+  const push = function (c) {
+    if (!c || seen[c.id]) return;
+    seen[c.id] = 1;
+    out.push(c);
+    (kids[c.id] || []).forEach(function (k) { if (!seen[k.id]) { seen[k.id] = 1; out.push(k); } });
+  };
+  src.forEach(function (c) {
+    push(c);
+    usr.forEach(function (u) { if (u.anchor === c.srcKey) push(u); });
+  });
+  usr.forEach(push);
+  list.forEach(function (t) { if (!seen[t.id]) { seen[t.id] = 1; out.push(t); } });
+  s.topics = out;
+}
+
 function mergeReview(json, opts) {
   const res = { changed: false, added: 0, subjects: 0, matched: [], skipped: [] };
   if (!json || !Array.isArray(json.subjects)) return res;
@@ -1039,6 +1106,8 @@ function mergeReview(json, opts) {
     });
   });
   if (docChanged) { rev.srcDocSig = docSig; res.changed = true; }
+  applyStructureOverrides(rev, res);
+  rev.subjects.forEach(normalizeTopicOrder);
   return res;
 }
 
@@ -1644,8 +1713,24 @@ function topicRowHtml(s, t, siblings, inner) {
       + '<button type="button" class="mini" data-act="rsheet-up" data-subject="' + sid + '" data-topic="' + tid + '"' + (idx === 0 ? ' disabled' : '') + '>↑</button>'
       + '<button type="button" class="mini" data-act="rsheet-down" data-subject="' + sid + '" data-topic="' + tid + '"' + (idx === siblings.length - 1 ? ' disabled' : '') + '>↓</button>'
       + '<button type="button" class="mini warn" data-act="rsheet-del" data-subject="' + sid + '" data-topic="' + tid + '">امسح</button>'
+      + (isParent && siblings[idx + 1] ? '<button type="button" class="mini" data-act="rtopic-merge" data-subject="' + sid + '" data-topic="' + tid + '" data-target="' + esc(siblings[idx + 1].id) + '">دمج مع «' + esc(siblings[idx + 1].title) + '»</button>' : '')
+      + (isParent ? '<button type="button" class="mini" data-act="rtopic-split" data-subject="' + sid + '" data-topic="' + tid + '">فصل جديد بعده</button>' : '')
+      + (!isParent ? '<button type="button" class="mini" data-act="rtopic-move" data-subject="' + sid + '" data-topic="' + tid + '">انقل لفصل</button>' : '')
       + '</div>'
       + info
+    : '';
+
+  const movePanel = ui.moveTopic === t.id
+    ? '<div class="tr-move">'
+      + '<div class="trm-head">انقل «' + esc(t.title) + '» لفصل</div>'
+      + '<div class="trm-list">'
+      + '<button type="button" class="mini add" data-act="rtopic-move-to" data-topic="' + tid + '" data-target="#new">+ فصل جديد</button>'
+      + (s.topics || []).filter(function (x) { return !x.parentId && x.id !== t.parentId && x.id !== t.id; }).map(function (x) {
+        return '<button type="button" class="mini" data-act="rtopic-move-to" data-topic="' + tid + '" data-target="' + esc(x.id) + '">' + esc(x.title) + '</button>';
+      }).join('')
+      + '</div>'
+      + '<div class="trm-hint">تعليمك وملاحظاتك ووقتك بيفضلوا زي ما هما.</div>'
+      + '</div>'
     : '';
 
   if (isParent) {
@@ -1660,6 +1745,7 @@ function topicRowHtml(s, t, siblings, inner) {
       + '<button type="button" class="tr-more' + (menuOpen ? ' is-on' : '') + '" data-act="rtopic-menu" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خيارات">⋯</button>'
       + '</div>'
       + menu
+      + movePanel
       + (notesOpen ? topicNotesCardHtml(s, t) : '')
       + (inner || '')
       + '</div>';
@@ -1672,10 +1758,13 @@ function topicRowHtml(s, t, siblings, inner) {
     + '<div class="t-body"><div class="t-line">' + titleHtml
     + (notes.length ? '<span class="t-notedot" aria-hidden="true"></span>' : '')
     + '<span class="t-kind">' + esc(kindWord) + '</span>'
-    + '</div></div>'
+    + '</div>'
+    + (t.path ? '<div class="t-meta"><span class="t-path" dir="ltr">' + esc(t.path) + '</span></div>' : '')
+    + '</div>'
     + '<button type="button" class="tr-more' + (menuOpen ? ' is-on' : '') + '" data-act="rtopic-menu" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خيارات">⋯</button>'
     + '</div>'
     + menu
+    + movePanel
     + (notesOpen ? topicNotesCardHtml(s, t) : '')
     + '</div>';
 }
@@ -2786,6 +2875,79 @@ document.addEventListener('click', function (event) {
       renderReviewSheet();
       render();
     });
+    return;
+  }
+  if (act === 'rtopic-move') {
+    const k = btn.getAttribute('data-topic');
+    ui.moveTopic = ui.moveTopic === k ? null : k;
+    ui.rowMenu = null;
+    renderReviewSheet();
+    return;
+  }
+  if (act === 'rtopic-move-to') {
+    const s = reviewSubject(ui.reviewSubject);
+    const tid = btn.getAttribute('data-topic');
+    const t = s && (s.topics || []).filter(function (x) { return x.id === tid; })[0];
+    if (!s || !t) return;
+    const target = btn.getAttribute('data-target');
+    let dest = null;
+    if (target === '#new') {
+      const cur = t.parentId ? (s.topics || []).filter(function (x) { return x.id === t.parentId; })[0] : null;
+      dest = { id: 'tp' + Date.now().toString(36), title: 'فصل جديد', kind: 'chapter', done: false, doneAt: '', again: false, againAt: '', parentId: null, anchor: (cur && cur.srcKey) || '' };
+      let at = s.topics.length;
+      if (cur) {
+        at = s.topics.indexOf(cur) + 1;
+        for (let i = at; i < s.topics.length; i++) { if (s.topics[i].parentId === cur.id) at = i + 1; else break; }
+      }
+      s.topics.splice(at, 0, dest);
+    } else {
+      dest = (s.topics || []).filter(function (x) { return x.id === target; })[0];
+    }
+    if (!dest) return;
+    t.parentId = dest.id;
+    if (t.srcKey) reviewMoves(reviewState())[t.srcKey] = dest.srcKey || ('#' + dest.id);
+    ui.moveTopic = null;
+    ui.rowMenu = null;
+    ui.openTopics[dest.id] = true;
+    saveStore();
+    renderReviewSheet();
+    render();
+    snack('اتنقل لـ ' + dest.title, null);
+    return;
+  }
+  if (act === 'rtopic-merge') {
+    const s = reviewSubject(ui.reviewSubject);
+    const tid = btn.getAttribute('data-topic');
+    const targetId = btn.getAttribute('data-target');
+    const a = s && (s.topics || []).filter(function (x) { return x.id === tid; })[0];
+    const b = s && (s.topics || []).filter(function (x) { return x.id === targetId; })[0];
+    if (!s || !a || !b) return;
+    (s.topics || []).forEach(function (k) { if (k.parentId === a.id) k.parentId = b.id; });
+    if (a.srcKey) reviewMerged(reviewState())[a.srcKey] = b.srcKey || ('#' + b.id);
+    s.topics = s.topics.filter(function (k) { return k.id !== a.id; });
+    ui.rowMenu = null;
+    ui.openTopics[b.id] = true;
+    saveStore();
+    renderReviewSheet();
+    render();
+    snack('اتدمج في «' + b.title + '»', null);
+    return;
+  }
+  if (act === 'rtopic-split') {
+    const s = reviewSubject(ui.reviewSubject);
+    const tid = btn.getAttribute('data-topic');
+    const a = s && (s.topics || []).filter(function (x) { return x.id === tid; })[0];
+    if (!s || !a) return;
+    const dest = { id: 'tp' + Date.now().toString(36), title: 'فصل جديد', kind: 'chapter', done: false, doneAt: '', again: false, againAt: '', parentId: null, anchor: a.srcKey || '' };
+    let at = s.topics.indexOf(a) + 1;
+    for (let i = at; i < s.topics.length; i++) { if (s.topics[i].parentId === a.id) at = i + 1; else break; }
+    s.topics.splice(at, 0, dest);
+    ui.rowMenu = null;
+    ui.openTopics[dest.id] = true;
+    saveStore();
+    renderReviewSheet();
+    render();
+    snack('عملت فصل جديد · انقل فيه اللي تحبه', null);
     return;
   }
   if (act === 'rsheet-new-open') {
