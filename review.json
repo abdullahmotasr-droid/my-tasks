@@ -583,6 +583,176 @@
           "kind": "sheet"
         }
       ]
+    },
+    {
+      "title": "فاينل التصنيع",
+      "course": "تصنيع",
+      "examAt": "2026-12-28T13:00",
+      "note": "مجلد Class Materials في تيمز shortcut مش بيفتح من برة، فمحتواه مش موجود هنا.",
+      "chapters": [
+        {
+          "title": "Lectures Notes",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Unit 01",
+              "kind": "lecture"
+            },
+            {
+              "title": "Unit 02",
+              "kind": "lecture"
+            },
+            {
+              "title": "Unit 03",
+              "kind": "lecture"
+            }
+          ]
+        },
+        {
+          "title": "Sheets",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Sheet 1 تصنيع",
+              "kind": "sheet"
+            },
+            {
+              "title": "Sheet 2 تصنيع",
+              "kind": "sheet"
+            },
+            {
+              "title": "Sheet 3 تصنيع",
+              "kind": "sheet"
+            }
+          ]
+        },
+        {
+          "title": "Questions Bank",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "DME 121 Manufacturing Processes And Engineering Metrology Question BANK",
+              "kind": "sheet"
+            }
+          ]
+        },
+        {
+          "title": "Book",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Manufcaturing Processes and Enineering Metrology Book HUE DME 121 Pro",
+              "kind": "file"
+            }
+          ]
+        },
+        {
+          "title": "Recordings",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Lecture 01-20260928",
+              "kind": "rec"
+            },
+            {
+              "title": "Lecture 02-20261005",
+              "kind": "rec"
+            },
+            {
+              "title": "Lecture 03-20261012",
+              "kind": "rec"
+            },
+            {
+              "title": "Lecture 04-20261019_111653",
+              "kind": "rec"
+            },
+            {
+              "title": "Lecture 04-20261019_112454",
+              "kind": "rec"
+            },
+            {
+              "title": "Lecture 05-20261026",
+              "kind": "rec"
+            },
+            {
+              "title": "Lecture 06-20261102_113411",
+              "kind": "rec"
+            },
+            {
+              "title": "Lecture 06-20261102_120040",
+              "kind": "rec"
+            },
+            {
+              "title": "Lecture 07-20261123",
+              "kind": "rec"
+            },
+            {
+              "title": "Lecture 08-20261130",
+              "kind": "rec"
+            },
+            {
+              "title": "Meeting in General-20261115",
+              "kind": "rec"
+            }
+          ]
+        },
+        {
+          "title": "Recordings 2024-2025",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Lecture 01-20241104",
+              "kind": "rec"
+            },
+            {
+              "title": "Lecture 01-20251001",
+              "kind": "rec"
+            },
+            {
+              "title": "Lecture 02-20241111",
+              "kind": "rec"
+            },
+            {
+              "title": "Lecture 03-20241125",
+              "kind": "rec"
+            },
+            {
+              "title": "Lecture 04-20241202",
+              "kind": "rec"
+            },
+            {
+              "title": "Lecture 05-20241209",
+              "kind": "rec"
+            },
+            {
+              "title": "Lecture 06-20241216_094326",
+              "kind": "rec"
+            },
+            {
+              "title": "Lecture 07-20241216_111944",
+              "kind": "rec"
+            },
+            {
+              "title": "Lecture 08-20241223_094327",
+              "kind": "rec"
+            },
+            {
+              "title": "Lecture 09-20241223_111935",
+              "kind": "rec"
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "title": "Bylow 2025 manufacturing midterm grades",
+          "kind": "file"
+        },
+        {
+          "title": "Mid-Term Courses Signature List and Rooms",
+          "kind": "file"
+        }
+      ]
     }
   ]
 }
