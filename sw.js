@@ -1,4 +1,4 @@
-const CACHE = 'matloub-v37';
+const CACHE = 'matloub-v38';
 const ASSETS = [
   './',
   './index.html',
