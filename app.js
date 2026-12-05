@@ -133,6 +133,9 @@ let ui = {
   pendingImport: null,
   installBannerHidden: false,
   reviewSubject: null,
+  refreshing: false,
+  noteComposer: null,
+  noteEdit: null,
   openDays: {}
 };
 
@@ -238,7 +241,7 @@ function applyBase(base, meta) {
 }
 
 function loadTasks() {
-  fetch(TASKS_URL + '?t=' + Date.now(), { cache: 'no-store' })
+  return fetch(TASKS_URL + '?t=' + Date.now(), { cache: 'no-store' })
     .then(function (r) {
       if (!r.ok) throw new Error('http ' + r.status);
       return r.json();
@@ -248,6 +251,7 @@ function loadTasks() {
       applyBase(j.items, { updated: j.updated || '', fetchedAt: Date.now(), offline: !navigator.onLine });
       seedReview();
       render();
+      return true;
     })
     .catch(function () {
       if (store && store.base && store.base.length) {
@@ -258,7 +262,25 @@ function loadTasks() {
         state.items = [];
         render();
       }
+      return false;
     });
+}
+
+function refreshNow(manual) {
+  if (ui.refreshing) return;
+  ui.refreshing = true;
+  updateRefreshLabel();
+  loadTasks().then(function (ok) {
+    ui.refreshing = false;
+    updateRefreshLabel();
+    if (manual) snack(ok ? 'اتحدثت القائمة' : 'مفيش نت · بستخدم النسخة المحفوظة', null);
+  });
+}
+
+function updateRefreshLabel() {
+  if (!el.tbLastText) return;
+  el.tbLastText.textContent = ui.refreshing ? 'بيحدّث…' : lastUpdateText();
+  if (el.tbLast) el.tbLast.classList.toggle('is-loading', !!ui.refreshing);
 }
 
 /* ================= dates ================= */
@@ -399,6 +421,8 @@ const el = {
   snackText: document.getElementById('snackText'),
   snackUndo: document.getElementById('snackUndo'),
   topbar: document.querySelector('.topbar'),
+  tbLastText: document.getElementById('tbLastText'),
+  pullInd: document.getElementById('pullInd'),
   importFile: document.getElementById('importFile')
 };
 
@@ -409,7 +433,7 @@ function renderHeader() {
   const pct = total ? Math.round((done / total) * 100) : 0;
   el.ringFg.style.strokeDashoffset = String(125.66 * (1 - pct / 100));
   el.ringPct.textContent = pct + '%';
-  el.tbLast.textContent = lastUpdateText();
+  updateRefreshLabel();
   el.btnFilter.classList.toggle('is-on', activeFilterCount() > 0);
 }
 
@@ -684,6 +708,83 @@ function daysLeftOf(s) {
 
 function topicsLeftOf(s) { return (s.topics || []).filter(function (t) { return !t.done; }).length; }
 
+function notesOf(s) {
+  if (!s.notes || !Array.isArray(s.notes)) s.notes = [];
+  return s.notes;
+}
+
+function notesPending(s) {
+  return notesOf(s).filter(function (n) { return !n.done; }).length;
+}
+
+function noteById(s, id) {
+  const list = notesOf(s);
+  for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+  return null;
+}
+
+function notesSorted(s) {
+  return notesOf(s).slice().sort(function (a, b) {
+    return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+  });
+}
+
+function noteRowHtml(s, n) {
+  const editing = ui.noteEdit === n.id;
+  const when = n.createdAt ? fmtDay(new Date(n.createdAt)) : '';
+  const sid = esc(s.id), nid = esc(n.id);
+  const body = editing
+    ? '<input type="text" class="nt-input" data-note-edit value="' + esc(n.text) + '" data-act="note-noop">'
+      + '<div class="nt-actions">'
+      + '<button type="button" class="mini ok" data-act="note-save" data-subject="' + sid + '" data-note="' + nid + '">حفظ</button>'
+      + '<button type="button" class="mini" data-act="note-cancel" data-subject="' + sid + '" data-note="' + nid + '">إلغاء</button>'
+      + '</div>'
+    : '<div class="nt-text" data-act="note-edit" data-subject="' + sid + '" data-note="' + nid + '">' + esc(n.text) + '</div>'
+      + (n.detail ? '<div class="nt-detail">' + esc(n.detail) + '</div>' : '');
+  return '<div class="nt-row' + (n.done ? ' is-done' : '') + '">'
+    + '<button type="button" class="mini' + (n.done ? ' ok' : '') + '" data-act="note-done" data-subject="' + sid + '" data-note="' + nid + '" aria-label="اتعملت">✓</button>'
+    + '<div class="nt-main">' + body + '<div class="nt-meta">' + esc(when) + (n.done ? ' · اتعملت' : '') + '</div></div>'
+    + '<button type="button" class="mini" data-act="note-del" data-subject="' + sid + '" data-note="' + nid + '" aria-label="امسح">×</button>'
+    + '</div>';
+}
+
+function notesBlockHtml(s, inSheet) {
+  const list = notesSorted(s);
+  const pending = notesPending(s);
+  const open = ui.noteComposer === s.id;
+  const composer = open
+    ? '<div class="nt-composer">'
+      + '<input type="text" data-note-input placeholder="اكتب الملاحظة في سطر" autocomplete="off">'
+      + '<input type="text" data-note-detail placeholder="تفصيلة (اختياري)" autocomplete="off">'
+      + '<div class="nt-actions">'
+      + '<button type="button" class="btn small primary" data-act="note-add" data-subject="' + esc(s.id) + '">أضف</button>'
+      + '<button type="button" class="btn small ghost" data-act="note-close" data-subject="' + esc(s.id) + '">إلغاء</button>'
+      + '</div></div>'
+    : '';
+  const addBtn = (!open && !inSheet)
+    ? '<button type="button" class="mini add" data-act="note-open" data-subject="' + esc(s.id) + '">+ ملاحظة</button>'
+    : '';
+  const rows = list.length
+    ? list.map(function (n) { return noteRowHtml(s, n); }).join('')
+    : (open ? '' : '<div class="nt-empty">مفيش ملاحظات لسه</div>');
+  return '<div class="sc-notes" data-act="note-noop">'
+    + '<div class="nt-head"><span class="nt-title">ملاحظات' + (list.length ? '<span class="count">' + pending + '</span>' : '') + '</span>' + addBtn + '</div>'
+    + composer + rows
+    + '</div>';
+}
+
+function notesChanged(sid, focus) {
+  saveStore();
+  render();
+  if (ui.sheet === 'subject' && ui.reviewSubject === sid) renderReviewSheet();
+  if (focus) {
+    const box = (ui.sheet === 'subject' && ui.reviewSubject === sid ? el.sheet : el.view);
+    const sel = focus === 'new' ? '[data-note-input]' : '[data-note-edit]';
+    const inp = box.querySelector(sel);
+    if (inp) inp.focus();
+  }
+}
+
 function dailyTargetOf(s) {
   const left = topicsLeftOf(s);
   if (!left) return 0;
@@ -745,13 +846,15 @@ function subjectCardHtml(s) {
   const when = d ? fmtDay(d) + (hasTime(s.examAt) ? ' · ' + hhmm(d) : '') : 'لسه مفيش ميعاد · اضغط وحدده';
   const days = dl == null ? 'من غير ميعاد' : dl < 0 ? 'عدّى' : dl === 0 ? 'النهاردة' : dl === 1 ? 'بكرة' : 'فاضل ' + dl + ' يوم';
   const target = dailyTargetOf(s);
+  const notesLeft = notesPending(s);
   return `<article class="subject-card" style="--sc:${color}" data-act="subject-open" data-id="${esc(s.id)}">
     <div class="sc-head">
-      <div><div class="sc-name">${esc(s.title)}</div><div class="sc-when">${esc(when)}</div></div>
+      <div><div class="sc-name">${esc(s.title)}${notesLeft ? '<span class="nt-badge">' + notesLeft + '</span>' : ''}</div><div class="sc-when">${esc(when)}</div></div>
       <div class="sc-days">${esc(days)}</div>
     </div>
     <div class="progress"><i style="width:${pct}%"></i></div>
     <div class="sc-foot"><span>${done}/${total} موضوع</span><span>${target ? 'هدف النهاردة: ' + target : 'مفيش مواضيع لسه'}</span></div>
+    ${notesBlockHtml(s)}
   </article>`;
 }
 
@@ -813,9 +916,11 @@ function renderReviewSheet() {
         </select>
       </div>
     </div>
-    <div class="sheet-actions"><button type="button" class="btn primary" data-act="rsheet-add">أضف موضوع</button></div>
+    <div class="sheet-actions"><button type="button" class="btn primary" data-act="rsheet-add">أضف موضوع</button><button type="button" class="btn ghost" data-act="note-open" data-subject="${esc(s.id)}">ملاحظة</button></div>
     <div class="section-label" style="margin-top:16px">المواضيع<span class="count">${(s.topics || []).length}</span></div>
     ${rows || '<div class="note-box">لسه مفيش مواضيع. ضيف أول واحد فوق.</div>'}
+    <div class="section-label" style="margin-top:16px">ملاحظات<span class="count">${notesPending(s)}</span></div>
+    ${notesBlockHtml(s, true)}
     <div class="sheet-actions" style="margin-top:14px"><button type="button" class="btn ghost" data-act="sheet-close">تم</button></div>`;
 }
 
@@ -835,6 +940,10 @@ function viewSettings() {
 
   const standalone = isStandalone();
   const perm = notifSupport();
+  const np = notifPrefs();
+  const kindChip = function (k, label) {
+    return '<button type="button" class="chip' + (np.kinds[k] ? ' is-on' : '') + '" data-act="notif-kind" data-kind="' + k + '">' + label + '</button>';
+  };
   const permText = perm === 'granted' ? 'شغالة على الجهاز ده' : perm === 'denied' ? 'مقفولة من إعدادات المتصفح' : perm === 'unsupported' ? 'المتصفح ده مش بيدعمها' : 'لسه متفعّلتش';
 
   return `
@@ -853,6 +962,24 @@ function viewSettings() {
         <div><div class="label">تنبيهات من التطبيق</div><div class="sub">${permText}</div></div>
         ${perm === 'granted' || perm === 'unsupported' ? '' : '<button type="button" class="btn small primary" data-act="notif-enable">فعّل</button>'}
       </div>
+      <div class="set-row">
+        <label class="field inline"><span>تنبيه قبل اليوم</span><input type="time" data-notif="eve" value="${esc(np.eve)}"></label>
+        <label class="field inline"><span>تنبيه يوم التسليم</span><input type="time" data-notif="day" value="${esc(np.day)}"></label>
+      </div>
+      <div class="set-row"><div class="label">إيه اللي ينبهك</div></div>
+      <div class="set-actions"><div class="chips" style="margin:0">
+        ${kindChip('event', 'مواعيد')}${kindChip('submit', 'تسليمات')}${kindChip('exam', 'امتحانات')}${kindChip('review', 'مراجعة')}
+      </div></div>
+      <div class="set-row">
+        <div><div class="label">تنبيه مراجعة يومي</div><div class="sub">${np.daily.on ? 'شغال الساعة ' + esc(np.daily.at) : 'مقفول'}</div></div>
+        <button type="button" class="btn small ${np.daily.on ? 'ghost' : 'primary'}" data-act="notif-daily">${np.daily.on ? 'اقفله' : 'شغّله'}</button>
+      </div>
+      ${np.daily.on ? '<div class="set-row"><label class="field inline"><span>وقت المراجعة</span><input type="time" data-notif="daily-at" value="' + esc(np.daily.at) + '"></label></div>' : ''}
+      <div class="set-row">
+        <div><div class="label">ساعات الهدوء</div><div class="sub">${np.quiet.on ? 'مفيش تنبيه من ' + esc(np.quiet.from) + ' لـ ' + esc(np.quiet.to) : 'مقفولة'}</div></div>
+        <button type="button" class="btn small ${np.quiet.on ? 'ghost' : 'primary'}" data-act="notif-quiet">${np.quiet.on ? 'اقفلها' : 'شغّلها'}</button>
+      </div>
+      ${np.quiet.on ? '<div class="set-row"><label class="field inline"><span>من</span><input type="time" data-notif="quiet-from" value="' + esc(np.quiet.from) + '"><span>لـ</span><input type="time" data-notif="quiet-to" value="' + esc(np.quiet.to) + '"></label></div>' : ''}
       <div class="set-actions">
         <button type="button" class="btn small ghost" data-act="notif-test">جرّب تنبيه</button>
       </div>
@@ -1101,16 +1228,44 @@ function notifSupport() {
   return Notification.permission;
 }
 
+function notifKindOf(it) {
+  if (isEvent(it)) return 'event';
+  if (it.kind === 'submit') return 'submit';
+  if (it.kind === 'exam' || it.kind === 'quiz') return 'exam';
+  return 'review';
+}
+
+function atHM(base, hm) {
+  const parts = String(hm || '').split(':');
+  const h = parseInt(parts[0], 10);
+  const m = parseInt(parts[1], 10);
+  return new Date(base.getFullYear(), base.getMonth(), base.getDate(), isNaN(h) ? 0 : h, isNaN(m) ? 0 : m);
+}
+
+function inQuietHours(now, q) {
+  if (!q || !q.on) return false;
+  const f = atHM(now, q.from);
+  const t = atHM(now, q.to);
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const from = f.getHours() * 60 + f.getMinutes();
+  const to = t.getHours() * 60 + t.getMinutes();
+  if (from === to) return false;
+  return from < to ? (mins >= from && mins < to) : (mins >= from || mins < to);
+}
+
 function reminderList(items, now) {
+  const np = notifPrefs();
+  if (inQuietHours(now, np.quiet)) return [];
   const out = [];
   items.forEach(function (it) {
     if (it.done) return;
     const d = parseDue(it.due);
     if (!d) return;
+    if (!np.kinds[notifKindOf(it)]) return;
     const day = startOfDay(d);
     const stamp = isoDate(day);
-    const eve = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 1, 20, 0);
-    const morn = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 8, 0);
+    const eve = atHM(addDays(day, -1), np.eve);
+    const morn = atHM(day, np.day);
     const tail = whenText(it) + (it.place ? ' · ' + it.place : '');
     if (now >= eve && now < day) {
       out.push({ key: it.id + '|eve|' + stamp, title: 'بكرة: ' + it.title, body: tail });
@@ -1119,6 +1274,19 @@ function reminderList(items, now) {
       out.push({ key: it.id + '|morn|' + stamp, title: 'النهاردة: ' + it.title, body: tail });
     }
   });
+  if (np.daily && np.daily.on) {
+    const at = atHM(now, np.daily.at);
+    if (now >= at && now < addDays(startOfDay(now), 1)) {
+      const todays = dailyReview();
+      if (todays.length) {
+        out.push({
+          key: 'daily|' + isoDate(now),
+          title: 'مراجعة النهاردة',
+          body: todays.length + ' حاجة مستنية · ' + todays[0].subject.title
+        });
+      }
+    }
+  }
   return out;
 }
 
@@ -1366,7 +1534,32 @@ function renderSheet() {
 
 /* ================= prefs / theme ================= */
 
-let prefs = { theme: 'system', fs: 'md', weekStart: 6, deferDays: 1 };
+const NOTIF_DEFAULTS = {
+  eve: '20:00',
+  day: '08:00',
+  kinds: { event: true, submit: true, exam: true, review: true },
+  daily: { on: false, at: '21:00' },
+  quiet: { on: false, from: '23:00', to: '07:00' }
+};
+
+let prefs = { theme: 'system', fs: 'md', weekStart: 6, deferDays: 1, notif: null };
+
+function notifPrefs() {
+  if (!prefs.notif || typeof prefs.notif !== 'object') prefs.notif = JSON.parse(JSON.stringify(NOTIF_DEFAULTS));
+  const n = prefs.notif;
+  if (!n.kinds || typeof n.kinds !== 'object') n.kinds = JSON.parse(JSON.stringify(NOTIF_DEFAULTS.kinds));
+  Object.keys(NOTIF_DEFAULTS.kinds).forEach(function (k) { if (typeof n.kinds[k] !== 'boolean') n.kinds[k] = NOTIF_DEFAULTS.kinds[k]; });
+  if (!n.daily || typeof n.daily !== 'object') n.daily = JSON.parse(JSON.stringify(NOTIF_DEFAULTS.daily));
+  if (typeof n.daily.on !== 'boolean') n.daily.on = false;
+  if (!n.daily.at) n.daily.at = '21:00';
+  if (!n.quiet || typeof n.quiet !== 'object') n.quiet = JSON.parse(JSON.stringify(NOTIF_DEFAULTS.quiet));
+  if (typeof n.quiet.on !== 'boolean') n.quiet.on = false;
+  if (!n.quiet.from) n.quiet.from = '23:00';
+  if (!n.quiet.to) n.quiet.to = '07:00';
+  if (!n.eve) n.eve = '20:00';
+  if (!n.day) n.day = '08:00';
+  return n;
+}
 
 function loadPrefsFast() {
   try {
@@ -1520,6 +1713,27 @@ document.addEventListener('click', function (event) {
   if (act === 'pref-defer') { savePrefs({ deferDays: Number(btn.getAttribute('data-val')) }); render(true); return; }
   if (act === 'install') { doInstall(); return; }
   if (act === 'install-hide') { ui.installBannerHidden = true; savePrefs({ hideInstall: true }); render(); return; }
+  if (act === 'refresh-now') { refreshNow(true); return; }
+  if (act === 'notif-kind') {
+    const np = notifPrefs();
+    const k = btn.getAttribute('data-kind');
+    np.kinds[k] = !np.kinds[k];
+    savePrefs({});
+    return;
+  }
+  if (act === 'notif-daily') {
+    const np = notifPrefs();
+    np.daily.on = !np.daily.on;
+    savePrefs({});
+    snack(np.daily.on ? 'تنبيه المراجعة شغال' : 'تنبيه المراجعة مقفول', null);
+    return;
+  }
+  if (act === 'notif-quiet') {
+    const np = notifPrefs();
+    np.quiet.on = !np.quiet.on;
+    savePrefs({});
+    return;
+  }
   if (act === 'notif-enable') { enableNotifications(); return; }
   if (act === 'notif-test') { testNotification(); return; }
   if (act === 'backup-json') { backupJson(); return; }
@@ -1603,6 +1817,96 @@ document.addEventListener('click', function (event) {
     render();
     return;
   }
+  if (act === 'note-noop') { return; }
+  if (act === 'note-open') {
+    const s = reviewSubject(btn.getAttribute('data-subject'));
+    if (!s) return;
+    ui.noteComposer = ui.noteComposer === s.id ? null : s.id;
+    ui.noteEdit = null;
+    notesChanged(s.id, ui.noteComposer ? 'new' : null);
+    return;
+  }
+  if (act === 'note-close') {
+    const s = reviewSubject(btn.getAttribute('data-subject'));
+    ui.noteComposer = null;
+    if (s) notesChanged(s.id, null); else render();
+    return;
+  }
+  if (act === 'note-add') {
+    const s = reviewSubject(btn.getAttribute('data-subject'));
+    if (!s) return;
+    const wrap = btn.closest('.nt-composer');
+    const tIn = wrap ? wrap.querySelector('[data-note-input]') : null;
+    const dIn = wrap ? wrap.querySelector('[data-note-detail]') : null;
+    const text = tIn ? tIn.value.trim() : '';
+    if (!text) { snack('اكتب الملاحظة الأول', null); return; }
+    notesOf(s).push({
+      id: 'nt' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      text: text,
+      detail: dIn ? dIn.value.trim() : '',
+      createdAt: new Date().toISOString(),
+      done: false,
+      doneAt: ''
+    });
+    ui.noteComposer = null;
+    notesChanged(s.id, null);
+    snack('اتضافت الملاحظة', null);
+    return;
+  }
+  if (act === 'note-done') {
+    const s = reviewSubject(btn.getAttribute('data-subject'));
+    const n = s ? noteById(s, btn.getAttribute('data-note')) : null;
+    if (!s || !n) return;
+    n.done = !n.done;
+    n.doneAt = n.done ? new Date().toISOString() : '';
+    notesChanged(s.id, null);
+    snack(n.done ? 'اتعلمت: ' + n.text : 'رجعت للملاحظات', function () {
+      n.done = !n.done;
+      n.doneAt = '';
+      notesChanged(s.id, null);
+    });
+    return;
+  }
+  if (act === 'note-del') {
+    const s = reviewSubject(btn.getAttribute('data-subject'));
+    const n = s ? noteById(s, btn.getAttribute('data-note')) : null;
+    if (!s || !n) return;
+    const list = notesOf(s);
+    const idx = list.indexOf(n);
+    list.splice(idx, 1);
+    notesChanged(s.id, null);
+    snack('اتمسحت الملاحظة', function () {
+      notesOf(s).splice(Math.min(idx, notesOf(s).length), 0, n);
+      notesChanged(s.id, null);
+    });
+    return;
+  }
+  if (act === 'note-edit') {
+    const s = reviewSubject(btn.getAttribute('data-subject'));
+    const n = s ? noteById(s, btn.getAttribute('data-note')) : null;
+    if (!s || !n) return;
+    ui.noteEdit = n.id;
+    notesChanged(s.id, 'edit');
+    return;
+  }
+  if (act === 'note-cancel') {
+    const s = reviewSubject(btn.getAttribute('data-subject'));
+    ui.noteEdit = null;
+    if (s) notesChanged(s.id, null); else render();
+    return;
+  }
+  if (act === 'note-save') {
+    const s = reviewSubject(btn.getAttribute('data-subject'));
+    const n = s ? noteById(s, btn.getAttribute('data-note')) : null;
+    if (!s || !n) return;
+    const row = btn.closest('.nt-row');
+    const inp = row ? row.querySelector('[data-note-edit]') : null;
+    const v = inp ? inp.value.trim() : '';
+    if (v) n.text = v;
+    ui.noteEdit = null;
+    notesChanged(s.id, null);
+    return;
+  }
   if (act === 'toggle') { setDone(id, true, true); return; }
   if (act === 'open') { openSheet('form', id); return; }
 });
@@ -1676,6 +1980,72 @@ el.sheet.addEventListener('input', function (event) {
   else if (t.id === 'f-date') ui.draft.date = t.value;
   else if (t.id === 'f-time') ui.draft.time = t.value;
   else if (t.id === 'f-note') ui.draft.note = t.value;
+});
+
+document.addEventListener('keydown', function (event) {
+  if (event.key !== 'Enter') return;
+  const t = event.target;
+  if (!t || !t.hasAttribute) return;
+  if (t.hasAttribute('data-note-input')) {
+    event.preventDefault();
+    const wrap = t.closest('.nt-composer');
+    const add = wrap ? wrap.querySelector('[data-act="note-add"]') : null;
+    if (add) add.click();
+  } else if (t.hasAttribute('data-note-edit')) {
+    event.preventDefault();
+    const row = t.closest('.nt-row');
+    const save = row ? row.querySelector('[data-act="note-save"]') : null;
+    if (save) save.click();
+  }
+});
+
+document.addEventListener('change', function (event) {
+  const t = event.target;
+  if (!t || !t.getAttribute) return;
+  const key = t.getAttribute('data-notif');
+  if (!key) return;
+  const np = notifPrefs();
+  if (key === 'eve' && t.value) np.eve = t.value;
+  else if (key === 'day' && t.value) np.day = t.value;
+  else if (key === 'daily-at' && t.value) np.daily.at = t.value;
+  else if (key === 'quiet-from' && t.value) np.quiet.from = t.value;
+  else if (key === 'quiet-to' && t.value) np.quiet.to = t.value;
+  savePrefs({});
+  snack('اتحفظ', null);
+});
+
+/* ---------- pull to refresh ---------- */
+
+let pull = null;
+
+document.addEventListener('touchstart', function (e) {
+  if (window.scrollY > 0 || e.touches.length !== 1) return;
+  if (el.sheetWrap && !el.sheetWrap.hidden) return;
+  if (!el.pullInd) return;
+  pull = { y: e.touches[0].clientY, dy: 0 };
+}, { passive: true });
+
+document.addEventListener('touchmove', function (e) {
+  if (!pull) return;
+  const dy = e.touches[0].clientY - pull.y;
+  pull.dy = dy;
+  if (dy <= 0) return;
+  if (dy > 10 && e.cancelable) e.preventDefault();
+  const shift = Math.min(80, dy * 0.5);
+  el.pullInd.style.transform = 'translateY(' + shift + 'px)';
+  el.pullInd.classList.add('is-visible');
+  el.pullInd.classList.toggle('is-ready', dy > 120);
+}, { passive: false });
+
+document.addEventListener('touchend', function () {
+  if (!pull) return;
+  const dy = pull.dy;
+  pull = null;
+  if (el.pullInd) {
+    el.pullInd.style.transform = '';
+    el.pullInd.classList.remove('is-visible', 'is-ready');
+  }
+  if (dy > 120) refreshNow(true);
 });
 
 window.addEventListener('scroll', function () {
