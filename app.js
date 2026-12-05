@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v35';
+const BUILD = 'v36';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -879,6 +879,21 @@ function reviewRemoved(rev) {
   return rev.removed;
 }
 
+function migrateTopicKeys(rev, oldKey, newKey) {
+  if (!rev || !oldKey || !newKey || oldKey === newKey) return false;
+  let moved = false;
+  const maps = [rev.noteMap, rev.estMap];
+  maps.forEach(function (m) {
+    if (!m || typeof m !== 'object') return;
+    if (m['t:' + oldKey] !== undefined && m['t:' + newKey] === undefined) {
+      m['t:' + newKey] = m['t:' + oldKey];
+      delete m['t:' + oldKey];
+      moved = true;
+    }
+  });
+  return moved;
+}
+
 function mergeReview(json, opts) {
   const res = { changed: false, added: 0, subjects: 0, matched: [], skipped: [] };
   if (!json || !Array.isArray(json.subjects)) return res;
@@ -963,6 +978,7 @@ function mergeReview(json, opts) {
       if (old) {
         t.done = !!old.done; t.doneAt = old.doneAt || '';
         t.again = !!old.again; t.againAt = old.againAt || '';
+        if (old.srcKey && t.srcKey && old.srcKey !== t.srcKey) migrateTopicKeys(rev, old.srcKey, t.srcKey);
       }
       return t;
     };
@@ -1579,7 +1595,14 @@ function topicNotesCardHtml(s, t) {
   return '<div class="t-notes" data-act="note-noop">' + composer + rows + '</div>';
 }
 
-function topicRowHtml(s, t, siblings) {
+function folderOf(t) {
+  const p = String((t && t.path) || '');
+  if (!p) return '—';
+  if (/\.[a-z0-9]{2,5}$/i.test(p)) return p.replace(/\/[^/]+$/, '') || p;
+  return p;
+}
+
+function topicRowHtml(s, t, siblings, inner) {
   const idx = siblings.indexOf(t);
   const kids = childrenOf(s, t.id);
   const isParent = kids.length > 0;
@@ -1588,7 +1611,6 @@ function topicRowHtml(s, t, siblings) {
   const doneKids = kids.filter(function (k) { return k.done; }).length;
   const sid = esc(s.id), tid = esc(t.id);
   const notes = topicNotesOf(s, t);
-  const noteLeft = notes.filter(function (n) { return !n.done; }).length;
   const menuOpen = ui.rowMenu === t.id;
   const notesOpen = ui.topicNote === t.id;
   const pct = kids.length ? Math.round((doneKids / kids.length) * 100) : 0;
@@ -1598,40 +1620,59 @@ function topicRowHtml(s, t, siblings) {
     : (isParent
       ? '<button type="button" class="t-name t-name-btn' + (open ? ' is-open' : '') + '" data-act="rtopic-toggle" data-topic="' + tid + '"><span dir="auto">' + esc(t.title) + '</span>' + chev + '</button>'
       : '<span class="t-name" dir="auto">' + esc(t.title) + '</span>');
-  const noteChip = (notes.length)
-    ? '<button type="button" class="t-note-chip' + (noteLeft ? ' is-hot' : '') + '" data-act="rtopic-note" data-subject="' + sid + '" data-topic="' + tid + '">'
-      + (noteLeft ? noteLeft + ' ملاحظة' : notes.length + ' ملاحظات') + '</button>'
-    : '';
+
   const estMin = topicEstMin(s, t);
-  const estChip = ui.estEdit === t.id
+  const overridden = typeof estMap()[topicEstKey(s, t)] === 'number';
+  const estBlock = ui.estEdit === t.id
     ? '<span class="t-est-edit"><input type="number" class="t-est-input" min="0" step="5" value="' + estMin + '" data-act="est-noop" aria-label="دقايق تقديرية">'
       + '<button type="button" class="mini ok" data-act="est-save" data-subject="' + sid + '" data-topic="' + tid + '">حفظ</button>'
-      + (typeof estMap()[topicEstKey(s, t)] === 'number'
-        ? '<button type="button" class="mini" data-act="est-reset" data-subject="' + sid + '" data-topic="' + tid + '">رجّع تقديرنا</button>' : '')
+      + (overridden ? '<button type="button" class="mini" data-act="est-reset" data-subject="' + sid + '" data-topic="' + tid + '">رجّع تقديرنا</button>' : '')
       + '</span>'
-    : '<button type="button" class="t-est" data-act="est-edit" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="عدّل الوقت التقديري">≈ ' + fmtEst(estMin) + (isParent ? '' : ' <i>تقديري</i>') + '</button>';
+    : '<span class="tri-est">الوقت التقديري ≈ ' + fmtEst(estMin) + (overridden ? ' · وقتك' : '')
+      + ' <button type="button" class="mini" data-act="est-edit" data-subject="' + sid + '" data-topic="' + tid + '">عدّل</button></span>';
+
+  const info = '<div class="tr-info">'
+    + '<div class="tri-path" dir="auto">' + esc(t.path || folderOf(t)) + '</div>'
+    + (Array.isArray(t.src) && t.src.length ? '<div class="tri-src">من تيمز · ' + esc(t.src.join(' · ')) + '</div>' : '')
+    + estBlock
+    + '</div>';
+
   const menu = menuOpen
     ? '<div class="tr-menu">'
-      + '<button type="button" class="mini" data-act="rtopic-note" data-subject="' + sid + '" data-topic="' + tid + '">' + (notesOpen ? 'اقفل الملاحظات' : 'ملاحظة') + '</button>'
+      + '<button type="button" class="mini" data-act="rtopic-note" data-subject="' + sid + '" data-topic="' + tid + '">ملاحظة' + (notes.length ? ' (' + notes.length + ')' : '') + '</button>'
       + '<button type="button" class="mini" data-act="rsheet-edit" data-subject="' + sid + '" data-topic="' + tid + '">الاسم</button>'
       + '<button type="button" class="mini" data-act="rsheet-up" data-subject="' + sid + '" data-topic="' + tid + '"' + (idx === 0 ? ' disabled' : '') + '>↑</button>'
       + '<button type="button" class="mini" data-act="rsheet-down" data-subject="' + sid + '" data-topic="' + tid + '"' + (idx === siblings.length - 1 ? ' disabled' : '') + '>↓</button>'
       + '<button type="button" class="mini warn" data-act="rsheet-del" data-subject="' + sid + '" data-topic="' + tid + '">امسح</button>'
       + '</div>'
+      + info
     : '';
-  return '<div class="topic-row' + (isParent ? ' is-parent' : ' is-child') + (done ? ' is-done' : '') + '" data-subject="' + sid + '" data-topic="' + tid + '">'
+
+  if (isParent) {
+    return '<div class="topic-row is-parent' + (done ? ' is-done' : '') + '" data-subject="' + sid + '" data-topic="' + tid + '">'
+      + '<div class="tr-main">'
+      + '<button type="button" class="tr-tick' + (done ? ' ok' : '') + '" data-act="rsheet-done" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خلص">✓</button>'
+      + '<div class="t-body">'
+      + '<div class="ch-line">' + titleHtml + '<span class="ch-count">' + doneKids + '/' + kids.length + '</span></div>'
+      + '<span class="ch-bar"><i style="width:' + pct + '%"></i></span>'
+      + '<div class="ch-meta">' + kids.length + ' عناصر · ≈ ' + fmtEst(topicEstMin(s, t)) + '</div>'
+      + '</div>'
+      + '<button type="button" class="tr-more' + (menuOpen ? ' is-on' : '') + '" data-act="rtopic-menu" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خيارات">⋯</button>'
+      + '</div>'
+      + menu
+      + (notesOpen ? topicNotesCardHtml(s, t) : '')
+      + (inner || '')
+      + '</div>';
+  }
+
+  const kindWord = TOPIC_KINDS[t.kind] || 'ملف';
+  return '<div class="topic-row is-child' + (done ? ' is-done' : '') + (notes.length ? ' has-note' : '') + '" data-subject="' + sid + '" data-topic="' + tid + '">'
     + '<div class="tr-main">'
     + '<button type="button" class="tr-tick' + (done ? ' ok' : '') + '" data-act="rsheet-done" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خلص">✓</button>'
-    + '<div class="t-body">'
-    + '<div class="t-line">' + titleHtml
-    + (isParent ? '<span class="t-count">' + doneKids + '/' + kids.length + '</span>' : '<span class="kind">' + esc(TOPIC_KINDS[t.kind] || 'فصل') + '</span>')
-    + estChip
-    + '</div>'
-    + (isParent ? '<span class="t-bar"><i style="width:' + pct + '%"></i></span>' : '')
-    + (t.path ? '<div class="t-meta">' + pathLineHtml(t) + '</div>' : '')
-    + srcLineHtml(t)
-    + noteChip
-    + '</div>'
+    + '<div class="t-body"><div class="t-line">' + titleHtml
+    + (notes.length ? '<span class="t-notedot" aria-hidden="true"></span>' : '')
+    + '<span class="t-kind">' + esc(kindWord) + '</span>'
+    + '</div></div>'
     + '<button type="button" class="tr-more' + (menuOpen ? ' is-on' : '') + '" data-act="rtopic-menu" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خيارات">⋯</button>'
     + '</div>'
     + menu
@@ -1646,11 +1687,11 @@ function renderReviewSheet() {
   const tops = topTopics(s);
   const rows = tops.map(function (t) {
     const kids = childrenOf(s, t.id);
-    let html = topicRowHtml(s, t, tops);
+    let inner = '';
     if (kids.length && ui.openTopics[t.id]) {
-      html += kids.map(function (k) { return topicRowHtml(s, k, kids); }).join('');
+      inner = '<div class="ch-kids">' + kids.map(function (k) { return topicRowHtml(s, k, kids); }).join('') + '</div>';
     }
-    return html;
+    return topicRowHtml(s, t, tops, inner);
   }).join('');
   const parentOptions = tops.map(function (t) {
     return '<option value="' + esc(t.id) + '">' + esc(t.title) + '</option>';
@@ -1665,7 +1706,12 @@ function renderReviewSheet() {
       <label class="field"><span>ميعاد الفاينل</span><input type="date" id="rs-exam" value="${d ? isoDate(d) : ''}"></label>
       <label class="field"><span>الساعة</span><input type="time" id="rs-time" value="${d && hasTime(s.examAt) ? hhmm(d) : ''}"></label>
     </div>
-    <div class="field"><span>موضوع جديد</span>
+    <div class="sheet-actions">
+      <button type="button" class="btn primary" data-act="rsheet-new-open">موضوع +</button>
+      <button type="button" class="btn ghost" data-act="note-open" data-subject="${esc(s.id)}">ملاحظة</button>
+      ${subjectStarted(s) ? '<button type="button" class="btn ghost" data-act="subject-stop" data-id="' + esc(s.id) + '">وقف المادة</button>' : '<button type="button" class="btn ghost" data-act="subject-start" data-id="' + esc(s.id) + '">ابدأ المادة</button>'}
+    </div>
+    ${ui.newTopic ? `<div class="field"><span>موضوع جديد</span>
       <div class="fieldrow">
         <input type="text" id="rs-new" placeholder="فصل 5 · شيت 3 · محاضرة 7" autocomplete="off">
         <select id="rs-kind">
@@ -1680,8 +1726,11 @@ function renderReviewSheet() {
           ${parentOptions}
         </select>
       </div>
-    </div>
-    <div class="sheet-actions"><button type="button" class="btn primary" data-act="rsheet-add">أضف موضوع</button><button type="button" class="btn ghost" data-act="note-open" data-subject="${esc(s.id)}">ملاحظة</button>${subjectStarted(s) ? '<button type="button" class="btn ghost" data-act="subject-stop" data-id="' + esc(s.id) + '">وقف المادة</button>' : '<button type="button" class="btn primary" data-act="subject-start" data-id="' + esc(s.id) + '">ابدأ المادة</button>'}</div>
+      <div class="sheet-actions" style="margin-top:8px">
+        <button type="button" class="btn primary" data-act="rsheet-add">أضف</button>
+        <button type="button" class="btn ghost" data-act="rsheet-new-close">إلغاء</button>
+      </div>
+    </div>` : ''}
     <div class="sc-prog sh-prog"><div class="progress"><i style="width:${leaves.length ? Math.round((doneLeaves / leaves.length) * 100) : 0}%"></i></div><span class="pct">${leaves.length ? Math.round((doneLeaves / leaves.length) * 100) : 0}%</span></div>
     <div class="sh-time"><span data-time-for="${esc(s.id)}">${fmtDur(subjectTimeMs(s))}</span><button type="button" class="mini sess${s.startedAt ? ' is-on' : ''}" data-act="session-toggle" data-subject="${esc(s.id)}">${s.startedAt ? 'اقفل الجلسة' : 'ابدأ جلسة'}</button></div>
     <div class="sh-est-total">الوقت التقديري للمادة: <b>≈ ${fmtEst(subjectEstMin(s))}</b> <i>تقديري، من نوع الملف واسمه</i></div>
@@ -2739,6 +2788,14 @@ document.addEventListener('click', function (event) {
     });
     return;
   }
+  if (act === 'rsheet-new-open') {
+    ui.newTopic = true;
+    renderReviewSheet();
+    const box = document.getElementById('rs-new');
+    if (box) box.focus();
+    return;
+  }
+  if (act === 'rsheet-new-close') { ui.newTopic = false; renderReviewSheet(); return; }
   if (act === 'rsheet-add') {
     const s = reviewSubject(ui.reviewSubject);
     const input = document.getElementById('rs-new');
@@ -2748,6 +2805,7 @@ document.addEventListener('click', function (event) {
     const parentId = parentSel && parentSel.value ? parentSel.value : null;
     s.topics.push({ id: 'tp' + Date.now().toString(36), title: input.value.trim(), kind: kind ? kind.value : 'chapter', done: false, doneAt: '', again: false, againAt: '', parentId: parentId });
     if (parentId) ui.openTopics[parentId] = true;
+    ui.newTopic = false;
     saveStore();
     renderReviewSheet();
     render();
