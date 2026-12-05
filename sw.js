@@ -1,10 +1,10 @@
-const CACHE = 'matloub-v19';
+const CACHE = 'matloub-v20';
 const ASSETS = [
   './',
   './index.html',
-  './app.js?v=17',
-  './style.css?v=17',
-  './fonts.css?v=17',
+  './app.js?v=18',
+  './style.css?v=18',
+  './fonts.css?v=18',
   './manifest.json',
   './tasks.json',
   './review.json',
@@ -25,7 +25,11 @@ const ASSETS = [
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE).then(function (cache) {
-      return cache.addAll(ASSETS);
+      return Promise.all(ASSETS.map(function (url) {
+        return fetch(new Request(url, { cache: 'reload' })).then(function (res) {
+          if (res && (res.ok || res.type === 'opaque')) return cache.put(url, res);
+        }).catch(function () {});
+      }));
     }).then(function () {
       return self.skipWaiting();
     })
@@ -40,6 +44,12 @@ self.addEventListener('activate', function (event) {
       }));
     }).then(function () {
       return self.clients.claim();
+    }).then(function () {
+      return self.clients.matchAll({ type: 'window' }).then(function (list) {
+        list.forEach(function (client) {
+          try { client.navigate(client.url).catch(function () {}); } catch (e) {}
+        });
+      });
     })
   );
 });
