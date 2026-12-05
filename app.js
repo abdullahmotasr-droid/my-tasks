@@ -92,6 +92,7 @@ function normalizeStore(p) {
   if (!p.log || typeof p.log !== 'object') p.log = {};
   if (!p.meta || typeof p.meta !== 'object') p.meta = {};
   if (!p.prefs || typeof p.prefs !== 'object') p.prefs = {};
+  if (!p.notified || typeof p.notified !== 'object') p.notified = {};
   p.v = 2;
   return p;
 }
@@ -128,8 +129,11 @@ let ui = {
   draft: null,
   confirmDelete: false,
   confirmReset: false,
-  pendingImport: null
+  pendingImport: null,
+  installBannerHidden: false
 };
+
+let deferredPrompt = null;
 let drag = null;
 let suppressClick = false;
 let snackTimer = null;
@@ -421,13 +425,14 @@ function renderTabs() {
 function cardHtml(it, index) {
   const color = subjectColor(it.course);
   const late = isLate(it);
+  const event = isEvent(it);
   return `
   <div class="card-wrap" data-id="${esc(it.id)}">
     <div class="swipe-hint start"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>خلصت</div>
     <div class="swipe-hint end"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2"></path><circle cx="12" cy="12" r="8"></circle></svg>بكرة</div>
-    <article class="card${it.done ? ' is-done' : ''}" data-id="${esc(it.id)}" style="--sc:${color};--i:${index}">
+    <article class="card${it.done ? ' is-done' : ''}${event ? ' is-event' : ''}" data-id="${esc(it.id)}" style="--sc:${color};--i:${index}">
       <div class="card-stripe"></div>
-      <button type="button" class="check" data-act="toggle" data-id="${esc(it.id)}" aria-label="${it.done ? 'شيل التعليم' : 'علّم خلص'}" aria-pressed="${it.done ? 'true' : 'false'}">
+      <button type="button" class="check" data-act="toggle" data-id="${esc(it.id)}" aria-label="${it.done ? 'شيل التعليم' : (event ? 'علّم حضرت' : 'علّم خلص')}" aria-pressed="${it.done ? 'true' : 'false'}">
         <svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
       </button>
       <div class="card-main" data-act="open" data-id="${esc(it.id)}">
@@ -442,8 +447,10 @@ function cardHtml(it, index) {
         </div>
         ${it.note ? '<div class="card-note">' + esc(it.note) + '</div>' : ''}
         <div class="chips">
+          ${event ? '<span class="tag event">موعد</span>' : ''}
           ${it.course ? '<span class="tag subject">' + esc(it.course) + '</span>' : ''}
-          ${it.kind ? '<span class="tag kind">' + esc(KINDS[it.kind] || it.kind) + '</span>' : ''}
+          ${it.kind && KINDS[it.kind] ? '<span class="tag kind">' + esc(KINDS[it.kind]) + '</span>' : ''}
+          ${event && it.source ? '<span class="tag kind">' + esc(it.source) + '</span>' : ''}
           <span class="tag prio-${esc(it.priority || 'normal')}">${esc(PRIOS[it.priority || 'normal'])}</span>
         </div>
       </div>
@@ -474,28 +481,62 @@ function emptyHtml(title, sub) {
   return `<div class="empty"><span class="emoji">🌿</span><b>${esc(title)}</b><small>${esc(sub)}</small></div>`;
 }
 
+function isEvent(it) {
+  return it && (it.type === 'موعد' || it.type === 'event' || it.type === 'calendar');
+}
+
+function dayGroups(list) {
+  const today = startOfDay(new Date());
+  const tomorrow = addDays(today, 1);
+  const afterTomorrow = addDays(today, 2);
+  const ws = weekStart(today);
+  const weekEnd = addDays(ws, 7);
+  const diff = function (i) { const d = parseDue(i.due); return d ? dayDiff(d, today) : null; };
+  return [
+    { label: 'متأخر', rows: sortItems(list.filter(isLate)) },
+    { label: 'النهاردة', rows: sortItems(list.filter(function (i) { const k = diff(i); return k === 0 && !isLate(i); })) },
+    { label: 'بكرة', rows: sortItems(list.filter(function (i) { return diff(i) === 1; })) },
+    { label: 'بقية الأسبوع', rows: sortItems(list.filter(function (i) { const d = parseDue(i.due); return d && d >= afterTomorrow && d < weekEnd; })) },
+    { label: 'لاحقاً', rows: sortItems(list.filter(function (i) { const d = parseDue(i.due); return d && d >= weekEnd; })) },
+    { label: 'من غير ميعاد', rows: sortItems(list.filter(function (i) { return !parseDue(i.due); })) }
+  ].filter(function (g) { return g.rows.length > 0; });
+}
+
+function groupsHtml(groups) {
+  return groups.map(function (g) {
+    return '<div class="section-label">' + esc(g.label) + '<span class="count">' + g.rows.length + '</span></div>' +
+      g.rows.map(function (it, i) { return cardHtml(it, i); }).join('');
+  }).join('');
+}
+
+function installBanner() {
+  if (isStandalone() || prefs.hideInstall || ui.installBannerHidden) return '';
+  return `<div class="install-banner">
+    <div class="ib-text"><b>ثبّت التطبيق على الشاشة</b><span>افتح اللينك في كروم مش المتصفح اللي جوه واتساب، وبعدين اختار «إضافة إلى الشاشة الرئيسية».</span></div>
+    <div class="ib-actions">
+      ${deferredPrompt ? '<button type="button" class="btn small primary" data-act="install">ثبّت</button>' : ''}
+      <button type="button" class="ib-close" data-act="install-hide" aria-label="قفل">×</button>
+    </div>
+  </div>`;
+}
+
 function viewToday() {
   const list = filtered().filter(function (i) { return !i.done; });
-  const late = sortItems(list.filter(isLate));
-  const today = sortItems(list.filter(function (i) { return isToday(i) && !isLate(i); }));
-  let html = toolbarHtml();
-  if (!late.length && !today.length) {
-    const next = sortItems(list).filter(function (i) { const d = parseDue(i.due); return d && d > new Date(); })[0];
+  const groups = dayGroups(list);
+  let html = installBanner() + toolbarHtml();
+  if (!groups.length) {
+    const next = sortItems(list)[0];
     html += emptyHtml('مفيش حاجة عليك النهاردة', next ? 'أقرب حاجة: ' + next.title + ' · ' + whenText(next) : 'استمتع بالهدوء، أو ضيف حاجة جديدة.');
     return html;
   }
-  html += groupHtml('متأخر', late);
-  html += groupHtml('النهاردة', today);
+  html += groupsHtml(groups);
   return html;
 }
 
 function viewAll() {
   const list = filtered();
-  const open = sortItems(list.filter(function (i) { return !i.done; }));
+  const open = list.filter(function (i) { return !i.done; });
   const done = sortItems(list.filter(function (i) { return i.done; }));
-  const today = startOfDay(new Date());
-  const ws = weekStart(today);
-  const we = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + 7);
   let html = toolbarHtml();
   if (!list.length) {
     html += activeFilterCount() || ui.query
@@ -503,18 +544,11 @@ function viewAll() {
       : emptyHtml('لسه مفيش حاجات', 'اضغط + وابدأ ضيف اللي عليك.');
     return html;
   }
-  html += groupHtml('متأخر', open.filter(isLate));
-  html += groupHtml('النهاردة', open.filter(function (i) { return isToday(i) && !isLate(i); }));
-  html += groupHtml('الأسبوع ده', open.filter(function (i) {
-    const d = parseDue(i.due);
-    return d && d > today && !sameDay(d, today) && d < we;
-  }));
-  html += groupHtml('بعد كده', open.filter(function (i) {
-    const d = parseDue(i.due);
-    return d && d >= we;
-  }));
-  html += groupHtml('من غير ميعاد', open.filter(function (i) { return !parseDue(i.due); }));
-  if (done.length) html += groupHtml('خلصت', done);
+  html += groupsHtml(dayGroups(open));
+  if (done.length) {
+    html += '<div class="section-label">خلصت<span class="count">' + done.length + '</span></div>' +
+      done.map(function (it, i) { return cardHtml(it, i); }).join('');
+  }
   return html;
 }
 
@@ -597,7 +631,32 @@ function viewSettings() {
     ? fmtDay(new Date(safetyInfo.savedAt)) + ' · ' + ampm(new Date(safetyInfo.savedAt))
     : null;
 
+  const standalone = isStandalone();
+  const perm = notifSupport();
+  const permText = perm === 'granted' ? 'شغالة على الجهاز ده' : perm === 'denied' ? 'مقفولة من إعدادات المتصفح' : perm === 'unsupported' ? 'المتصفح ده مش بيدعمها' : 'لسه متفعّلتش';
+
   return `
+    <div class="section-label">التطبيق</div>
+    <div class="set-card">
+      <div class="set-row">
+        <div><div class="label">${standalone ? 'متثبت على الشاشة' : 'ثبّت التطبيق'}</div><div class="sub">${standalone ? 'بتفتحه من الأيقونة، وبيشتغل من غير نت' : 'أيقونة على الشاشة الرئيسية'}</div></div>
+        ${standalone ? '' : (deferredPrompt ? '<button type="button" class="btn small primary" data-act="install">ثبّت</button>' : '')}
+      </div>
+      ${standalone ? '' : '<div class="set-actions"><div class="sub">افتح اللينك في كروم مش المتصفح اللي جوه واتساب، وبعدين من القائمة اختار «إضافة إلى الشاشة الرئيسية».</div></div>'}
+    </div>
+
+    <div class="section-label">تنبيهات التطبيق</div>
+    <div class="set-card">
+      <div class="set-row">
+        <div><div class="label">تنبيهات من التطبيق</div><div class="sub">${permText}</div></div>
+        ${perm === 'granted' || perm === 'unsupported' ? '' : '<button type="button" class="btn small primary" data-act="notif-enable">فعّل</button>'}
+      </div>
+      <div class="set-actions">
+        <button type="button" class="btn small ghost" data-act="notif-test">جرّب تنبيه</button>
+      </div>
+      <div class="set-row"><div class="sub">أندرويد بيشغّلها في الخلفية كل فترة مش في وقت محدد، والآيفون مش بيدعمها من غير سيرفر. وبتتأكد كمان كل مرة تفتح التطبيق. واتساب تفضل الأساس.</div></div>
+    </div>
+
     <div class="section-label">الشكل</div>
     <div class="set-card">
       <div class="set-row">
@@ -805,6 +864,119 @@ function render(animate) {
   renderHeader();
   renderTabs();
   renderView(animate);
+}
+
+/* ================= install ================= */
+
+function isStandalone() {
+  return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+}
+
+window.addEventListener('beforeinstallprompt', function (e) {
+  e.preventDefault();
+  deferredPrompt = e;
+  render();
+});
+window.addEventListener('appinstalled', function () {
+  deferredPrompt = null;
+  render();
+  snack('اتثبت على الشاشة', null);
+});
+
+async function doInstall() {
+  if (!deferredPrompt) { snack('افتح اللينك في كروم عشان تقدر تثبته', null); return; }
+  deferredPrompt.prompt();
+  try { await deferredPrompt.userChoice; } catch (e) {}
+  deferredPrompt = null;
+  render();
+}
+
+/* ================= notifications ================= */
+
+function notifSupport() {
+  if (!('Notification' in window)) return 'unsupported';
+  return Notification.permission;
+}
+
+function reminderList(items, now) {
+  const out = [];
+  items.forEach(function (it) {
+    if (it.done) return;
+    const d = parseDue(it.due);
+    if (!d) return;
+    const day = startOfDay(d);
+    const stamp = isoDate(day);
+    const eve = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 1, 20, 0);
+    const morn = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 8, 0);
+    const tail = whenText(it) + (it.place ? ' · ' + it.place : '');
+    if (now >= eve && now < day) {
+      out.push({ key: it.id + '|eve|' + stamp, title: 'بكرة: ' + it.title, body: tail });
+    }
+    if (now >= morn && now < addDays(day, 1)) {
+      out.push({ key: it.id + '|morn|' + stamp, title: 'النهاردة: ' + it.title, body: tail });
+    }
+  });
+  return out;
+}
+
+async function showReminder(r) {
+  const reg = await navigator.serviceWorker.ready;
+  await reg.showNotification(r.title, {
+    body: r.body,
+    icon: './icon-192.png',
+    badge: './icon-192.png',
+    tag: r.key,
+    dir: 'rtl',
+    lang: 'ar',
+    data: { url: './' }
+  });
+}
+
+async function checkReminders(force) {
+  if (notifSupport() !== 'granted') return 0;
+  if (!store) store = emptyStore();
+  if (!store.notified) store.notified = {};
+  const due = reminderList(state.items, new Date());
+  const fresh = due.filter(function (r) { return !store.notified[r.key]; });
+  if (!fresh.length) return 0;
+  const limit = force ? 3 : 2;
+  for (let i = 0; i < Math.min(limit, fresh.length); i++) {
+    try {
+      await showReminder(fresh[i]);
+      store.notified[fresh[i].key] = Date.now();
+    } catch (e) {}
+  }
+  const keys = Object.keys(store.notified);
+  if (keys.length > 200) {
+    keys.sort(function (a, b) { return store.notified[a] - store.notified[b]; });
+    keys.slice(0, keys.length - 200).forEach(function (k) { delete store.notified[k]; });
+  }
+  saveStore();
+  return fresh.length;
+}
+
+async function enableNotifications() {
+  if (!('Notification' in window)) { snack('المتصفح ده مش بيدعم التنبيهات', null); return; }
+  let perm = Notification.permission;
+  if (perm === 'default') perm = await Notification.requestPermission();
+  if (perm !== 'granted') { snack('التنبيهات مقفولة · افتحها من إعدادات المتصفح', null); render(); return; }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    if (reg.periodicSync && reg.periodicSync.register) {
+      await reg.periodicSync.register('reminders', { minInterval: 12 * 60 * 60 * 1000 });
+    }
+  } catch (e) {}
+  const n = await checkReminders(true);
+  render();
+  snack(n ? 'التنبيهات اتفعّلت' : 'التنبيهات اتفعّلت · مفيش حاجة مستحقة دلوقتي', null);
+}
+
+async function testNotification() {
+  if (notifSupport() !== 'granted') { snack('فعّل التنبيهات الأول', null); return; }
+  try {
+    await showReminder({ key: 'test|' + Date.now(), title: 'المطلوب مني', body: 'التنبيهات شغالة على الجهاز ده.' });
+    snack('اتبعت تنبيه تجريبي', null);
+  } catch (e) { snack('مقدرتش أبعت التنبيه', null); }
 }
 
 /* ================= snackbar ================= */
@@ -1142,6 +1314,10 @@ document.addEventListener('click', function (event) {
   if (act === 'pref-fs') { savePrefs({ fs: btn.getAttribute('data-val') }); return; }
   if (act === 'pref-week') { savePrefs({ weekStart: Number(btn.getAttribute('data-val')) }); render(true); return; }
   if (act === 'pref-defer') { savePrefs({ deferDays: Number(btn.getAttribute('data-val')) }); render(true); return; }
+  if (act === 'install') { doInstall(); return; }
+  if (act === 'install-hide') { ui.installBannerHidden = true; savePrefs({ hideInstall: true }); render(); return; }
+  if (act === 'notif-enable') { enableNotifications(); return; }
+  if (act === 'notif-test') { testNotification(); return; }
   if (act === 'backup-json') { backupJson(); return; }
   if (act === 'backup-csv') { backupCsv(); return; }
   if (act === 'import-open') { el.importFile.click(); return; }
@@ -1311,6 +1487,7 @@ async function boot() {
   if (store && store.base.length) state.items = mergeItems(store.base);
   render();
   loadTasks();
+  setTimeout(function () { checkReminders(false); }, 2500);
 }
 
 boot();
