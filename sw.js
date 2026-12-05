@@ -1,10 +1,11 @@
-const CACHE = 'matloub-v3';
+const CACHE = 'matloub-v4';
 const ASSETS = [
   './',
   './index.html',
-  './app.js?v=2',
-  './style.css?v=2',
+  './app.js?v=3',
+  './style.css?v=3',
   './manifest.json',
+  './tasks.json',
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-512.png',
@@ -36,7 +37,27 @@ self.addEventListener('activate', function (event) {
 self.addEventListener('fetch', function (event) {
   const request = event.request;
   if (request.method !== 'GET') return;
-  if (new URL(request.url).origin !== self.location.origin) return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Tasks data: network first, cached copy when offline.
+  if (url.pathname.slice(-11) === '/tasks.json') {
+    const key = new Request(url.origin + url.pathname);
+    event.respondWith(
+      fetch(request, { cache: 'no-store' }).then(function (response) {
+        const copy = response.clone();
+        caches.open(CACHE).then(function (cache) { cache.put(key, copy); });
+        return response;
+      }).catch(function () {
+        return caches.match(key, { ignoreSearch: true }).then(function (cached) {
+          if (cached) return cached;
+          return new Response('{"items":[]}', { headers: { 'Content-Type': 'application/json' } });
+        });
+      })
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(request).then(function (cached) {
       if (cached) return cached;
