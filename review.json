@@ -160,6 +160,171 @@
           ]
         }
       ]
+    },
+    {
+      "title": "فاينل ميكاترونكس",
+      "course": "ميكاترونكس",
+      "examAt": "2027-01-17T10:00",
+      "chapters": [
+        {
+          "title": "Lectures",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Ch_Sensors",
+              "kind": "lecture"
+            },
+            {
+              "title": "Introduction to Mechatronics Projects",
+              "kind": "lecture"
+            },
+            {
+              "title": "Introduction to Mechatronics_marks_2026-10-07",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lecture_1 to Lecture_5_MET452 Mechatronics_Horous2026",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lecture6&7_Mechatronics1_Horus2027",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lecture8_Mechatronics1_Horus",
+              "kind": "lecture"
+            }
+          ]
+        },
+        {
+          "title": "sec",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Lecture 6,7",
+              "kind": "lecture"
+            },
+            {
+              "title": "Lecture five (sensitivity analysis)",
+              "kind": "lecture"
+            },
+            {
+              "title": "MET-452_Sheet1_Section_Slides",
+              "kind": "lecture"
+            },
+            {
+              "title": "Sec1,2 full 1",
+              "kind": "lecture"
+            },
+            {
+              "title": "x3x 3x3_202609280000_34469",
+              "kind": "lecture"
+            }
+          ]
+        },
+        {
+          "title": "sheet",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Answer Sheet 2 Introduction to Mechatron_0109",
+              "kind": "sheet"
+            },
+            {
+              "title": "Midterm_MET 452_Horus 2026-2027",
+              "kind": "sheet"
+            },
+            {
+              "title": "ModelAnswer_Midterm_MET 452_Horus 2026-2027",
+              "kind": "sheet"
+            },
+            {
+              "title": "Sheet 1 (1)",
+              "kind": "sheet"
+            },
+            {
+              "title": "Sheet 1 Answer Introduction to Mechatronics 1",
+              "kind": "sheet"
+            }
+          ]
+        },
+        {
+          "title": "labs",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "lab1",
+              "kind": "lab"
+            },
+            {
+              "title": "lab2.pdf",
+              "kind": "lab"
+            },
+            {
+              "title": "lab2.mp4",
+              "kind": "lab"
+            },
+            {
+              "title": "lab3",
+              "kind": "lab"
+            },
+            {
+              "title": "lab4",
+              "kind": "lab"
+            }
+          ]
+        },
+        {
+          "title": "Recordings",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Lecture 1 recording (Sep 26)",
+              "kind": "rec"
+            },
+            {
+              "title": "Meeting in General recording Oct 3",
+              "kind": "rec"
+            },
+            {
+              "title": "Meeting in General recording Oct 10",
+              "kind": "rec"
+            },
+            {
+              "title": "Meeting in General recording Oct 17",
+              "kind": "rec"
+            },
+            {
+              "title": "Meeting in General recording Oct 24",
+              "kind": "rec"
+            },
+            {
+              "title": "Meeting in General recording Nov 14",
+              "kind": "rec"
+            },
+            {
+              "title": "Meeting in General recording Nov 21",
+              "kind": "rec"
+            },
+            {
+              "title": "Meeting in General recording Nov 28",
+              "kind": "rec"
+            },
+            {
+              "title": "Revision Midtern recording (Nov 11)",
+              "kind": "rec"
+            },
+            {
+              "title": "revision sec. recording (Oct 21)",
+              "kind": "rec"
+            },
+            {
+              "title": "sensetivity analysis",
+              "kind": "rec"
+            }
+          ]
+        }
+      ]
     }
   ]
 }
