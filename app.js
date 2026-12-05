@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v34';
+const BUILD = 'v35';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -411,6 +411,11 @@ function ampm(d) {
 }
 function fmtDay(d) { return WEEKDAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
 function fmtFull(d) { return WEEKDAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(); }
+function listDateText(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v == null ? '' : v));
+  if (!m) return String(v == null ? '' : v) || '—';
+  return Number(m[3]) + ' ' + MONTHS[Number(m[2]) - 1] + ' ' + m[1];
+}
 function isoDate(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
 function isoDue(d, withTime) { return withTime ? isoDate(d) + 'T' + hhmm(d) : isoDate(d); }
 function sameDay(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
@@ -1806,7 +1811,7 @@ function viewSettings() {
     <div class="section-label">عن التطبيق</div>
     <div class="set-card">
       <div class="set-row">
-        <div><div class="label">الإصدار</div><div class="sub">${esc(BUILD)} · القائمة ${esc(meta.updated || '—')}</div></div>
+        <div><div class="label">الإصدار</div><div class="sub">${esc(BUILD)} · القائمة ${esc(listDateText(meta.updated))}</div></div>
       </div>
       <div class="set-row">
         <div><div class="label">تحديث التطبيق</div><div class="sub">${esc(updateSubText())}</div></div>
