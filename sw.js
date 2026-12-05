@@ -1,23 +1,11 @@
-const CACHE = 'matloub-v42';
+const CACHE = 'matloub-v43';
 const ASSETS = [
   './',
   './index.html',
-  './app.js?v=42',
-  './style.css?v=42',
-  './fonts.css?v=42',
+  './app.js?v=43',
+  './style.css?v=43',
+  './fonts.css?v=43',
   './manifest.json',
-  './pdf.min.mjs',
-  './pdf.worker.min.mjs',
-  './standard_fonts/FoxitDingbats.pfb',
-  './standard_fonts/FoxitFixed.pfb',
-  './standard_fonts/FoxitFixedBold.pfb',
-  './standard_fonts/FoxitFixedBoldItalic.pfb',
-  './standard_fonts/FoxitFixedItalic.pfb',
-  './standard_fonts/FoxitSerif.pfb',
-  './standard_fonts/FoxitSerifBold.pfb',
-  './standard_fonts/FoxitSerifBoldItalic.pfb',
-  './standard_fonts/FoxitSerifItalic.pfb',
-  './standard_fonts/LiberationSans-Regular.ttf',
   './tasks.json',
   './review.json',
   './fonts/plex-400-arabic.woff2',
@@ -33,6 +21,43 @@ const ASSETS = [
   './icon-maskable-512.png',
   './apple-touch-icon.png'
 ];
+
+const SHELL_TIMEOUT = 3000;
+
+function withTimeout(promise, ms) {
+  return new Promise(function (resolve, reject) {
+    const t = setTimeout(function () { reject(new Error('timeout')); }, ms);
+    promise.then(function (v) { clearTimeout(t); resolve(v); }, function (e) { clearTimeout(t); reject(e); });
+  });
+}
+
+function isShellRequest(request, url) {
+  if (request.mode === 'navigate') return true;
+  const p = url.pathname;
+  return /\/index\.html$/.test(p) || /\/app\.js$/.test(p) || /\/style\.css$/.test(p) || /\/fonts\.css$/.test(p) || /\/$/.test(p);
+}
+
+// network-first: a reload always gets the current build when there is a network,
+// and the cache is only the offline fallback.
+function shellFetch(request, url) {
+  const key = new Request(url.origin + url.pathname);
+  return caches.open(CACHE).then(function (cache) {
+    return withTimeout(fetch(request, { cache: 'no-store' }), SHELL_TIMEOUT).then(function (res) {
+      if (res && res.ok) cache.put(key, res.clone());
+      return res;
+    }).catch(function () {
+      return cache.match(key, { ignoreSearch: true }).then(function (cached) {
+        if (cached) return cached;
+        if (request.mode === 'navigate') {
+          return cache.match('./index.html', { ignoreSearch: true }).then(function (idx) {
+            return idx || new Response('', { status: 504, statusText: 'offline' });
+          });
+        }
+        return new Response('', { status: 504, statusText: 'offline' });
+      });
+    });
+  });
+}
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
@@ -60,9 +85,6 @@ self.addEventListener('activate', function (event) {
       return self.clients.matchAll({ type: 'window' }).then(function (list) {
         list.forEach(function (client) {
           try { client.postMessage({ type: 'app-updated', cache: CACHE }); } catch (e) {}
-          try {
-            if (client.navigate) client.navigate(client.url).catch(function () {});
-          } catch (e) {}
         });
       });
     })
@@ -98,6 +120,11 @@ self.addEventListener('fetch', function (event) {
         });
       })
     );
+    return;
+  }
+
+  if (isShellRequest(request, url)) {
+    event.respondWith(shellFetch(request, url));
     return;
   }
 
