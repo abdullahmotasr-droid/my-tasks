@@ -621,3 +621,37 @@ html, body { overscroll-behavior-y: contain; }
 .nt-full { font-size: .86rem; }
 .nt-detail.muted { color: var(--ink-3); }
 .nt-card.is-done .nt-sum-text { text-decoration: line-through; color: var(--ink-3); }
+
+/* ---------- update bar ---------- */
+.upd-bar {
+  position: fixed; z-index: 45;
+  bottom: calc(env(safe-area-inset-bottom) + 76px);
+  left: 50%; transform: translateX(-50%);
+  width: calc(100% - 24px); max-width: calc(var(--max) - 24px);
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 10px 9px 14px;
+  background: var(--card); color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow-2);
+  font-size: .84rem;
+  animation: rise .24s var(--ease) both;
+}
+.upd-txt { flex: 1 1 auto; min-width: 0; color: var(--ink-2); }
+.upd-txt b { color: var(--accent); font-weight: 700; }
+.upd-go {
+  flex: 0 0 auto; min-height: 34px; padding: 0 14px;
+  border: 0; border-radius: 10px;
+  background: var(--accent); color: var(--accent-ink);
+  font: inherit; font-weight: 700; font-size: .82rem;
+  cursor: pointer;
+}
+.upd-go:active { transform: scale(.96); }
+.upd-x {
+  flex: 0 0 auto; width: 30px; height: 30px;
+  display: grid; place-items: center;
+  border: 0; border-radius: 9px;
+  background: var(--bg-soft); color: var(--ink-2);
+  font: inherit; font-size: 1rem; line-height: 1;
+  cursor: pointer;
+}
