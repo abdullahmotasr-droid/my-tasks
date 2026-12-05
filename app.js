@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v22';
+const BUILD = 'v23';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -138,6 +138,7 @@ let ui = {
   pendingImport: null,
   installBannerHidden: false,
   reviewSubject: null,
+  editTopic: null,
   refreshing: false,
   openTopics: {},
   noteOpen: null,
@@ -1131,13 +1132,19 @@ function topicRowHtml(s, t, siblings) {
     : '<button type="button" class="mini chev' + (isParent ? '' : ' is-empty') + (open ? ' is-open' : '') + '" data-act="rtopic-toggle" data-topic="' + tid + '" aria-label="افتح أو اقفل"' + (isParent ? '' : ' disabled') + '>' + chev + '</button>';
   const badge = isParent ? (doneKids + '/' + kids.length) : (TOPIC_KINDS[t.kind] || 'فصل');
   return '<div class="topic-row' + (t.parentId ? ' is-child' : '') + (done ? ' is-done' : '') + '" data-subject="' + sid + '" data-topic="' + tid + '">'
+    + '<div class="tr-main">'
     + lead
+    + (ui.editTopic === t.id
+        ? '<input type="text" class="t-edit" value="' + esc(t.title) + '" data-act="rsheet-rename" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="اسم الموضوع">'
+        : '<span class="t-name" dir="auto" data-act="rsheet-edit" data-subject="' + sid + '" data-topic="' + tid + '">' + esc(t.title) + '</span>')
     + '<button type="button" class="mini' + (done ? ' ok' : '') + '" data-act="rsheet-done" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خلص">✓</button>'
-    + '<input type="text" value="' + esc(t.title) + '" data-act="rsheet-rename" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="اسم الموضوع">'
+    + '</div>'
+    + '<div class="tr-ctl">'
     + '<span class="kind' + (isParent ? ' kids' : '') + '">' + esc(badge) + '</span>'
     + '<button type="button" class="mini" data-act="rsheet-up" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="فوق"' + (idx === 0 ? ' disabled' : '') + '>↑</button>'
     + '<button type="button" class="mini" data-act="rsheet-down" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="تحت"' + (idx === siblings.length - 1 ? ' disabled' : '') + '>↓</button>'
     + '<button type="button" class="mini" data-act="rsheet-del" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="امسح">×</button>'
+    + '</div>'
     + '</div>';
 }
 
@@ -2081,6 +2088,13 @@ document.addEventListener('click', function (event) {
     }
     return;
   }
+  if (act === 'rsheet-edit') {
+    ui.editTopic = btn.getAttribute('data-topic');
+    renderReviewSheet();
+    const inp = el.sheet.querySelector('.t-edit');
+    if (inp) { inp.focus(); inp.select(); }
+    return;
+  }
   if (act === 'rtopic-toggle') {
     const key = btn.getAttribute('data-topic');
     ui.openTopics[key] = !ui.openTopics[key];
@@ -2324,8 +2338,21 @@ el.sheet.addEventListener('change', function (event) {
   }
   if (t.getAttribute && t.getAttribute('data-act') === 'rsheet-rename') {
     const topic = topicById(s, t.getAttribute('data-topic'));
-    if (topic) { topic.title = t.value.trim() || topic.title; saveStore(); render(); }
+    if (topic) { topic.title = t.value.trim() || topic.title; saveStore(); }
+    ui.editTopic = null;
+    renderReviewSheet();
+    render();
   }
+});
+
+el.sheet.addEventListener('focusout', function (event) {
+  const t = event.target;
+  if (!(t.getAttribute && t.getAttribute('data-act') === 'rsheet-rename')) return;
+  const next = event.relatedTarget;
+  if (next && next.closest && next.closest('.t-edit')) return;
+  setTimeout(function () {
+    if (ui.editTopic) { ui.editTopic = null; renderReviewSheet(); }
+  }, 140);
 });
 
 el.sheet.addEventListener('input', function (event) {
