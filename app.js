@@ -989,9 +989,10 @@ function topicRowHtml(s, t, siblings) {
   const done = topicDone(s, t);
   const doneKids = kids.filter(function (k) { return k.done; }).length;
   const sid = esc(s.id), tid = esc(t.id);
+  const chev = '<svg class="chev-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>';
   const lead = t.parentId
     ? '<span class="t-indent" aria-hidden="true"></span>'
-    : '<button type="button" class="mini chev' + (isParent ? '' : ' is-empty') + (open ? ' is-open' : '') + '" data-act="rtopic-toggle" data-topic="' + tid + '" aria-label="افتح أو اقفل"' + (isParent ? '' : ' disabled') + '>›</button>';
+    : '<button type="button" class="mini chev' + (isParent ? '' : ' is-empty') + (open ? ' is-open' : '') + '" data-act="rtopic-toggle" data-topic="' + tid + '" aria-label="افتح أو اقفل"' + (isParent ? '' : ' disabled') + '>' + chev + '</button>';
   const badge = isParent ? (doneKids + '/' + kids.length) : (TOPIC_KINDS[t.kind] || 'فصل');
   return '<div class="topic-row' + (t.parentId ? ' is-child' : '') + (done ? ' is-done' : '') + '" data-subject="' + sid + '" data-topic="' + tid + '">'
     + lead
