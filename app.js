@@ -506,6 +506,7 @@ function dayGroups(list) {
     byDay[key].push(it);
   });
   const groups = [];
+  if (undated.length) groups.push({ key: 'undated', label: 'من غير ميعاد', rows: sortItems(undated) });
   if (late.length) groups.push({ key: 'late', label: 'متأخر', rows: late });
   Object.keys(byDay).sort().forEach(function (key) {
     const d = parseDue(key);
@@ -513,7 +514,6 @@ function dayGroups(list) {
     const label = diff === 0 ? 'النهاردة' : diff === 1 ? 'بكرة' : fmtDay(d);
     groups.push({ key: key, label: label, rows: sortItems(byDay[key]), collapsible: diff > 1, diff: diff });
   });
-  if (undated.length) groups.push({ key: 'undated', label: 'من غير ميعاد', rows: sortItems(undated) });
   return groups;
 }
 
