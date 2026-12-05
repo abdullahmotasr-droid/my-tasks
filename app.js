@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v43';
+const BUILD = 'v44';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -1673,12 +1673,24 @@ function topicNotesCardHtml(s, t) {
 
 const SP_BASE = 'https://horusuni.sharepoint.com';
 
+// SharePoint document libraries are not all called "Shared Documents": some courses keep
+// their files in a library literally named "Class Materials". The stored path tells us which:
+// if it carries a "Class Materials" segment, the library is Class Materials and the path starts
+// there; otherwise it is the default library (Shared Documents) and the path is relative to it.
+function srcLibPath(p) {
+  const segs = String(p || '').split('/').filter(Boolean);
+  const at = segs.indexOf('Class Materials');
+  if (at >= 0) return { lib: 'Class Materials', rel: segs.slice(at + 1) };
+  return { lib: 'Shared Documents', rel: segs };
+}
+
 function srcUrl(s, t) {
   const site = s && s.srcSite ? String(s.srcSite) : '';
   const p = t && t.path ? String(t.path) : '';
   if (!site || !p || !/\.[a-z0-9]{2,5}$/i.test(p)) return '';
-  const segs = p.split('/').map(function (x) { return encodeURIComponent(x); }).join('/');
-  return SP_BASE + '/sites/' + site + '/Shared%20Documents/' + segs;
+  const parts = srcLibPath(p);
+  const rel = parts.rel.map(function (x) { return encodeURIComponent(x); }).join('/');
+  return SP_BASE + '/sites/' + site + '/' + encodeURIComponent(parts.lib) + '/' + rel;
 }
 
 function folderOf(t) {
