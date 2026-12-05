@@ -493,6 +493,8 @@ html.noanim *, html.noanim *::before, html.noanim *::after { animation: none !im
 .sh-time { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .78rem; color: var(--ink-2); margin: 2px 0 4px; }
 .mini.sess { width: auto; padding: 5px 12px; font-size: .74rem; font-weight: 600; color: var(--accent); background: var(--bg-soft); border-radius: 9px; }
 .mini.sess.is-on { color: #fff; background: var(--accent); }
+.sh-note { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .74rem; color: var(--ink-3); margin: 4px 0 2px; }
+.sh-note .mini { width: auto; height: auto; padding: 4px 10px; font-size: .72rem; font-weight: 600; color: var(--warn); background: var(--bg-soft); border-radius: 8px; }
 .topic-row .t-bar { display: block; height: 5px; border-radius: 999px; background: var(--bg-soft); overflow: hidden; margin: 4px 0 1px; }
 .topic-row .t-bar > i { display: block; height: 100%; border-radius: 999px; background: var(--sc, var(--accent)); transition: width .35s var(--ease); }
 .progress i { display: block; height: 100%; border-radius: 999px; background: var(--sc, var(--accent)); transition: width .45s var(--ease); }
