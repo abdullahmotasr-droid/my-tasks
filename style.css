@@ -533,3 +533,12 @@ html.noanim *, html.noanim *::before, html.noanim *::after { animation: none !im
 .field.inline span { font-size: .78rem; color: var(--ink-3); }
 .field.inline input[type="time"] { width: auto; }
 html, body { overscroll-behavior-y: contain; }
+
+/* ---------- suggestions (today tab) ---------- */
+.sug-note { font-size: .74rem; color: var(--ink-3); margin: -2px 2px 8px; }
+.sug-box { background: var(--card); border: 1px dashed var(--line); border-radius: var(--r-lg); padding: 2px 13px; }
+.sug-row { display: flex; align-items: flex-start; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.sug-row:last-child { border-bottom: 0; }
+.sug-main { flex: 1; min-width: 0; }
+.sug-title { font-size: .88rem; font-weight: 600; overflow-wrap: anywhere; }
+.sug-meta { font-size: .72rem; color: var(--ink-3); margin-top: 3px; overflow-wrap: anywhere; }
