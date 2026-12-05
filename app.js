@@ -5,52 +5,153 @@ const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'ماي�
 const COURSES = ['ميكاترونكس', 'دوائر', 'رسم', 'ماث', 'تصنيع', 'أخلاقيات', 'ألماني'];
 const KINDS = { exam: 'امتحان', quiz: 'كويز', submit: 'تسليم', task: 'مهمة' };
 const PRIOS = { high: 'عالية', normal: 'عادية', low: 'منخفضة' };
-const KEY = 'matloub.v1';
-
-const SEED = [
-  { id: 'od-prod', title: 'شيت الإنتاج', course: 'تصنيع', due: '2026-12-03', end: '', place: '', note: 'اتنقل للخميس 3 ديسمبر ولسه محتاج تأكيد إنه اتسلّم', kind: 'submit', priority: 'normal', done: false },
-  { id: 'od-intro', title: 'شيت الإنترو', course: 'ميكاترونكس', due: '2026-12-03', end: '', place: '', note: 'اتنقل للخميس 3 ديسمبر ولسه محتاج تأكيد إنه اتسلّم', kind: 'submit', priority: 'normal', done: false },
-  { id: 'td-quiz2', title: 'كويز 2 ميكاترونكس', course: 'ميكاترونكس', due: '2026-12-05T11:00', end: '2026-12-05T11:45', place: 'E422', note: '', kind: 'quiz', priority: 'high', done: false },
-  { id: 'td-arduino', title: 'تسليم وعرض مشروع الأردوينو', course: 'ميكاترونكس', due: '2026-12-05T11:00', end: '2026-12-05T11:45', place: 'E422', note: 'عرض 6 دقايق', kind: 'submit', priority: 'high', done: false },
-  { id: 'td-fidic', title: 'تسليم بحث FIDIC', course: 'أخلاقيات', due: '2026-12-08T23:59', end: '', place: '', note: 'اتسلّم 3 ديسمبر، 5:10 صباحًا · آخر ميعاد للتسليم 8 ديسمبر 11:59 بالليل', kind: 'submit', priority: 'high', done: true },
-  { id: 'td-idea', title: 'اختيار فكرة مشروع MET 452 وتسجيلها', course: 'ميكاترونكس', due: '2026-12-05', end: '', place: '', note: 'الفكرة لسه مااتحطتش في الفورم', kind: 'task', priority: 'high', done: false },
-  { id: 'wk-cswa', title: 'اسأل عن كود امتحان CSWA', course: 'رسم', due: '2026-12-06T09:00', end: '', place: '', note: 'كررها في كل سكشن رسم: الأحد 6، التلات 8، الأربع 9', kind: 'task', priority: 'low', done: false },
-  { id: 'wk-lab', title: 'امتحان معمل الدوائر 1', course: 'دوائر', due: '2026-12-07T09:30', end: '2026-12-07T10:30', place: '', note: '', kind: 'exam', priority: 'high', done: false },
-  { id: 'wk-sheet6', title: 'شيت 6 دوائر', course: 'دوائر', due: '2026-12-08', end: '', place: '', note: '', kind: 'submit', priority: 'normal', done: false },
-  { id: 'wk-mathquiz', title: 'كويز ماث 3', course: 'ماث', due: '2026-12-08T12:45', end: '', place: '', note: 'المعيد بيأجله كتير، ممكن يتنقل تاني', kind: 'quiz', priority: 'high', done: false },
-  { id: 'wk-sw', title: 'تسليم مشروع الرسم SolidWorks', course: 'رسم', due: '2026-12-09T11:00', end: '2026-12-09T12:30', place: 'E204', note: 'مجسم مجمّع + شيت 2D لكل جزء + رسم تجميع + سي دي + نسخة مطبوعة. ينفع طالبين لو الأجزاء أكتر من 5', kind: 'submit', priority: 'high', done: false },
-  { id: 'wk-tol', title: 'كويز الرسم (التفاوتات)', course: 'رسم', due: '2026-12-09T11:00', end: '2026-12-09T12:30', place: 'E204', note: 'نفس سلوت تسليم المشروع', kind: 'quiz', priority: 'high', done: false },
-  { id: 'wk-retake', title: 'إعادة ميدتيرم الرسم', course: 'رسم', due: '2026-12-10', end: '', place: '', note: 'الوقت والمكان لسه مش معروفين', kind: 'exam', priority: 'high', done: false },
-  { id: 'wk-circuits', title: 'تسليم ومناقشة مشروع الدوائر', course: 'دوائر', due: '2026-12-13', end: '', place: '', note: 'التسليم في شكل Brochure', kind: 'submit', priority: 'normal', done: false },
-  { id: 'lt-circuits', title: 'فاينل الدوائر الكهربية', course: 'دوائر', due: '2026-12-26T13:00', end: '2026-12-26T15:00', place: '', note: '', kind: 'exam', priority: 'normal', done: false },
-  { id: 'lt-manuf', title: 'فاينل التصنيع', course: 'تصنيع', due: '2026-12-28T13:00', end: '2026-12-28T15:00', place: '', note: '', kind: 'exam', priority: 'normal', done: false },
-  { id: 'lt-drawing', title: 'فاينل الرسم والتجميع', course: 'رسم', due: '2027-01-02T13:00', end: '2027-01-02T15:00', place: '', note: '', kind: 'exam', priority: 'normal', done: false },
-  { id: 'lt-german', title: 'فاينل ألماني', course: 'ألماني', due: '2027-01-12T13:00', end: '2027-01-12T14:00', place: '', note: '', kind: 'exam', priority: 'normal', done: false },
-  { id: 'lt-math', title: 'فاينل ماث 3', course: 'ماث', due: '2027-01-14T13:00', end: '2027-01-14T15:00', place: '', note: '', kind: 'exam', priority: 'normal', done: false },
-  { id: 'nd-ethics', title: 'مراجعة الأخلاقيات والألماني من الأول', course: 'أخلاقيات / ألماني', due: '', end: '', place: '', note: 'لسه مفتحتهمش خالص', kind: 'task', priority: 'high', done: false },
-  { id: 'lt-met', title: 'فاينل ميكاترونكس', course: 'ميكاترونكس', due: '2027-01-17T10:00', end: '2027-01-17T12:00', place: '', note: '', kind: 'exam', priority: 'normal', done: false }
-];
+const KEY = 'matloub.v2';
+const KEY_V1 = 'matloub.v1';
+const TASKS_URL = './tasks.json';
+const FIELDS = ['title', 'course', 'due', 'end', 'place', 'note', 'kind', 'priority', 'done'];
 
 const app = document.getElementById('app');
 let ui = { tab: 'today', course: 'الكل', editing: null, adding: false, draft: null, toast: null, confirmDelete: false, snapshot: null };
 let toastTimer = null;
-let state = loadState();
+let state = { items: store && store.base.length ? mergeItems(store.base) : [] };
 
-function loadState() {
+function emptyStore() { return { v: 2, base: [], edits: {}, added: [], removed: [], seen: [] }; }
+
+function loadStore() {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.v === 1 && Array.isArray(parsed.items)) return parsed;
+      const p = JSON.parse(raw);
+      if (p && p.v === 2 && Array.isArray(p.base)) {
+        if (!p.edits) p.edits = {};
+        if (!Array.isArray(p.added)) p.added = [];
+        if (!Array.isArray(p.removed)) p.removed = [];
+        if (!Array.isArray(p.seen)) p.seen = [];
+        return p;
+      }
     }
   } catch (e) {}
-  return { v: 1, items: SEED.map(function (r) { return Object.assign({}, r); }) };
+  return null;
+}
+
+let store = loadStore();
+let freshIds = {};
+let offlineEmpty = false;
+
+function mergeItems(base) {
+  const gone = {};
+  (store.removed || []).forEach(function (id) { gone[id] = true; });
+  const out = [];
+  (base || []).forEach(function (b) {
+    if (gone[b.id]) return;
+    const e = store.edits[b.id];
+    out.push(e ? Object.assign({}, b, e) : Object.assign({}, b));
+  });
+  (store.added || []).forEach(function (a) { out.push(Object.assign({}, a)); });
+  return out;
+}
+
+function diffOf(it, b) {
+  const diff = {};
+  FIELDS.forEach(function (f) {
+    const a = it[f] == null ? '' : it[f];
+    const c = b[f] == null ? '' : b[f];
+    if (a !== c) diff[f] = it[f];
+  });
+  return diff;
 }
 
 function persist() {
   try {
-    localStorage.setItem(KEY, JSON.stringify(state));
+    if (!store) store = emptyStore();
+    const baseById = {};
+    store.base.forEach(function (b) { baseById[b.id] = b; });
+    const edits = {};
+    const added = [];
+    const present = {};
+    state.items.forEach(function (it) {
+      present[it.id] = true;
+      const b = baseById[it.id];
+      if (!b) { const copy = Object.assign({}, it); delete copy.fresh; added.push(copy); return; }
+      const diff = diffOf(it, b);
+      if (Object.keys(diff).length) edits[it.id] = diff;
+    });
+    const removed = store.base.filter(function (b) { return !present[b.id]; }).map(function (b) { return b.id; });
+    const seen = store.seen.slice();
+    state.items.forEach(function (it) { if (seen.indexOf(it.id) < 0) seen.push(it.id); });
+    store.v = 2;
+    store.edits = edits;
+    store.added = added;
+    store.removed = removed;
+    store.seen = seen;
+    localStorage.setItem(KEY, JSON.stringify(store));
   } catch (e) {}
+}
+
+function applyBase(base) {
+  if (!store) {
+    store = emptyStore();
+    let v1 = null;
+    try {
+      const raw = localStorage.getItem(KEY_V1);
+      if (raw) v1 = JSON.parse(raw);
+    } catch (e) {}
+    const old = v1 && Array.isArray(v1.items) ? v1.items : null;
+    if (old) {
+      const baseById = {};
+      base.forEach(function (b) { baseById[b.id] = b; });
+      old.forEach(function (it) {
+        const b = baseById[it.id];
+        if (!b) { store.added.push(Object.assign({}, it)); return; }
+        const diff = diffOf(it, b);
+        if (Object.keys(diff).length) store.edits[it.id] = diff;
+      });
+      base.forEach(function (b) {
+        if (!old.some(function (i) { return i.id === b.id; })) store.removed.push(b.id);
+      });
+      store.seen = old.map(function (i) { return i.id; });
+    } else {
+      store.seen = base.map(function (b) { return b.id; });
+    }
+  } else {
+    const seen = {};
+    store.seen.forEach(function (id) { seen[id] = true; });
+    freshIds = {};
+    base.forEach(function (b) { if (!seen[b.id]) freshIds[b.id] = true; });
+  }
+  store.base = base;
+  state.items = mergeItems(base);
+  state.items.forEach(function (it) { it.fresh = !!freshIds[it.id]; });
+  offlineEmpty = false;
+  persist();
+  render();
+  if (Object.keys(freshIds).length) {
+    setTimeout(function () {
+      state.items.forEach(function (it) { it.fresh = false; });
+      render();
+    }, 10000);
+  }
+}
+
+function loadTasks() {
+  fetch(TASKS_URL + '?t=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) {
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.json();
+    })
+    .then(function (j) {
+      if (!j || !Array.isArray(j.items)) throw new Error('bad tasks.json');
+      applyBase(j.items);
+    })
+    .catch(function () {
+      if (store && store.base && store.base.length) {
+        applyBase(store.base);
+      } else {
+        state.items = [];
+        offlineEmpty = true;
+        render();
+      }
+    });
 }
 
 function esc(s) {
@@ -157,6 +258,7 @@ function rowHtml(it, today) {
         (it.course ? '<span class="tag">' + esc(it.course) + '</span>' : '') +
         (it.kind ? '<span class="tag is-kind">' + esc(KINDS[it.kind] || it.kind) + '</span>' : '') +
         '<span class="pri is-' + (it.priority || 'normal') + '">' + PRIOS[it.priority || 'normal'] + '</span>' +
+        (it.fresh ? '<span class="fresh">جديد</span>' : '') +
         (late ? '<span class="late">متأخر</span>' : '') +
       '</div>' +
       (!it.done && ui.editing !== it.id ?
@@ -251,13 +353,17 @@ function render() {
   }
   html += '</div>';
 
+  if (offlineEmpty) {
+    html += '<div class="note-box"><b>محتاج نت</b>افتح الصفحة مرة والنت شغال عشان تنزّل القائمة، وبعدها هتشتغل أوفلاين عادي.</div>';
+  }
+
   if (ui.adding) {
     html += formHtml(null);
   } else {
     html += '<button type="button" class="add" data-act="add-open">+ أضف حاجة</button>';
   }
 
-  html += '<div class="closing">الجدول مبني على الكالندر وبوستات تيمز لحد السبت 5 ديسمبر. التعديلات بتتحفظ على الجهاز ده لوحده.</div>';
+  html += '<div class="closing">القائمة بتتحدّث لوحدها لما يبقى فيه جديد. تعليمك وتعديلاتك بتفضل محفوظة على الجهاز ده.</div>';
 
   app.innerHTML = html;
 }
@@ -395,3 +501,4 @@ app.addEventListener('input', function (event) {
 });
 
 render();
+loadTasks();
