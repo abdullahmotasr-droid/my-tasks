@@ -252,6 +252,18 @@
       "kind": "exam",
       "priority": "normal",
       "done": false
+    },
+    {
+      "id": "td-sheet3-met",
+      "title": "شيت 3 ميكاترونكس",
+      "course": "ميكاترونكس",
+      "due": "2026-12-12",
+      "end": "",
+      "place": "",
+      "note": "من بوست في تيمز (ميكاترونكس)",
+      "kind": "submit",
+      "priority": "normal",
+      "done": false
     }
   ]
 }
