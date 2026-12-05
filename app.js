@@ -1020,7 +1020,7 @@ function viewSettings() {
         <div><div class="label">تنبيهات من التطبيق</div><div class="sub">${permText}</div></div>
         ${perm === 'granted' || perm === 'unsupported' ? '' : '<button type="button" class="btn small primary" data-act="notif-enable">فعّل</button>'}
       </div>
-      <div class="set-row">
+      <div class="set-row times">
         <label class="field inline"><span>تنبيه قبل اليوم</span><input type="time" data-notif="eve" value="${esc(np.eve)}"></label>
         <label class="field inline"><span>تنبيه يوم التسليم</span><input type="time" data-notif="day" value="${esc(np.day)}"></label>
       </div>
