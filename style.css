@@ -542,3 +542,8 @@ html, body { overscroll-behavior-y: contain; }
 .sug-main { flex: 1; min-width: 0; }
 .sug-title { font-size: .88rem; font-weight: 600; overflow-wrap: anywhere; }
 .sug-meta { font-size: .72rem; color: var(--ink-3); margin-top: 3px; overflow-wrap: anywhere; }
+
+.set-row.times { flex-direction: column; align-items: stretch; gap: 12px; }
+.set-row.times .field.inline { justify-content: space-between; width: 100%; }
+.set-row.times .field.inline span { font-size: .84rem; color: var(--ink-2); }
+.set-row.times input[type="time"] { width: 45%; max-width: 170px; }
