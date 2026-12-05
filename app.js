@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v37';
+const BUILD = 'v38';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -125,6 +125,8 @@ function saveStore() {
 let freshIds = {};
 let state = { items: [] };
 let ui = {
+  reviewChapter: null,
+  chpNote: false,
   tab: 'today',
   query: '',
   searchOpen: false,
@@ -984,7 +986,7 @@ function mergeReview(json, opts) {
     if (!s) {
       s = {
         id: 'subj-rv-' + si, course: js.course || js.title, title: js.title,
-        examAt: js.examAt || '', topics: [], notes: [], srcKey: subjKey
+        examAt: js.examAt || '', srcSite: js.srcSite || '', topics: [], notes: [], srcKey: subjKey
       };
       rev.subjects.push(s);
       res.changed = true;
@@ -996,6 +998,7 @@ function mergeReview(json, opts) {
     res.matched.push([js.title, s.title]);
     if (!s.examAt && js.examAt) { s.examAt = js.examAt; res.changed = true; }
     if (js.note && s.srcNote !== js.note) { s.srcNote = js.note; res.changed = true; }
+    if (js.srcSite && s.srcSite !== js.srcSite) { s.srcSite = js.srcSite; res.changed = true; }
     if (!Array.isArray(s.topics)) s.topics = [];
 
     const sig = js.sig || 1;
@@ -1664,6 +1667,16 @@ function topicNotesCardHtml(s, t) {
   return '<div class="t-notes" data-act="note-noop">' + composer + rows + '</div>';
 }
 
+const SP_BASE = 'https://horusuni.sharepoint.com';
+
+function srcUrl(s, t) {
+  const site = s && s.srcSite ? String(s.srcSite) : '';
+  const p = t && t.path ? String(t.path) : '';
+  if (!site || !p || !/\.[a-z0-9]{2,5}$/i.test(p)) return '';
+  const segs = p.split('/').map(function (x) { return encodeURIComponent(x); }).join('/');
+  return SP_BASE + '/sites/' + site + '/Shared%20Documents/' + segs;
+}
+
 function folderOf(t) {
   const p = String((t && t.path) || '');
   if (!p) return '—';
@@ -1687,7 +1700,7 @@ function topicRowHtml(s, t, siblings, inner) {
   const titleHtml = ui.editTopic === t.id
     ? '<input type="text" class="t-edit" value="' + esc(t.title) + '" data-act="rsheet-rename" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="اسم الموضوع">'
     : (isParent
-      ? '<button type="button" class="t-name t-name-btn' + (open ? ' is-open' : '') + '" data-act="rtopic-toggle" data-topic="' + tid + '"><span dir="auto">' + esc(t.title) + '</span>' + chev + '</button>'
+      ? '<button type="button" class="t-name t-name-btn" data-act="chapter-open" data-topic="' + tid + '"><span dir="auto">' + esc(t.title) + '</span>' + chev + '</button>'
       : '<span class="t-name" dir="auto">' + esc(t.title) + '</span>');
 
   const estMin = topicEstMin(s, t);
@@ -1703,6 +1716,7 @@ function topicRowHtml(s, t, siblings, inner) {
   const info = '<div class="tr-info">'
     + '<div class="tri-path" dir="auto">' + esc(t.path || folderOf(t)) + '</div>'
     + (Array.isArray(t.src) && t.src.length ? '<div class="tri-src">من تيمز · ' + esc(t.src.join(' · ')) + '</div>' : '')
+    + (srcUrl(s, t) ? '' : '<div class="tri-src">لينك الملف مش متسجل للمادة دي · المسار فوق</div>')
     + estBlock
     + '</div>';
 
@@ -1716,6 +1730,8 @@ function topicRowHtml(s, t, siblings, inner) {
       + (isParent && siblings[idx + 1] ? '<button type="button" class="mini" data-act="rtopic-merge" data-subject="' + sid + '" data-topic="' + tid + '" data-target="' + esc(siblings[idx + 1].id) + '">دمج مع «' + esc(siblings[idx + 1].title) + '»</button>' : '')
       + (isParent ? '<button type="button" class="mini" data-act="rtopic-split" data-subject="' + sid + '" data-topic="' + tid + '">فصل جديد بعده</button>' : '')
       + (!isParent ? '<button type="button" class="mini" data-act="rtopic-move" data-subject="' + sid + '" data-topic="' + tid + '">انقل لفصل</button>' : '')
+      + (srcUrl(s, t) ? '<button type="button" class="mini" data-act="src-open" data-url="' + esc(srcUrl(s, t)) + '">افتح المصدر</button>'
+        + '<button type="button" class="mini" data-act="src-dl" data-url="' + esc(srcUrl(s, t)) + '">نزّل</button>' : '')
       + '</div>'
       + info
     : '';
@@ -1738,9 +1754,9 @@ function topicRowHtml(s, t, siblings, inner) {
       + '<div class="tr-main">'
       + '<button type="button" class="tr-tick' + (done ? ' ok' : '') + '" data-act="rsheet-done" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خلص">✓</button>'
       + '<div class="t-body">'
-      + '<div class="ch-line">' + titleHtml + '<span class="ch-count">' + doneKids + '/' + kids.length + '</span></div>'
+      + '<div class="ch-line">' + titleHtml + (siblings.length > 1 ? '<span class="ch-seq">' + (idx + 1) + ' من ' + siblings.length + '</span>' : '') + '</div>'
       + '<span class="ch-bar"><i style="width:' + pct + '%"></i></span>'
-      + '<div class="ch-meta">' + kids.length + ' عناصر · ≈ ' + fmtEst(topicEstMin(s, t)) + '</div>'
+      + '<div class="ch-meta"><b>' + pct + '%</b> · ' + doneKids + '/' + kids.length + ' عنصر · ≈ ' + fmtEst(topicEstMin(s, t)) + '</div>'
       + '</div>'
       + '<button type="button" class="tr-more' + (menuOpen ? ' is-on' : '') + '" data-act="rtopic-menu" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خيارات">⋯</button>'
       + '</div>'
@@ -1752,6 +1768,7 @@ function topicRowHtml(s, t, siblings, inner) {
   }
 
   const kindWord = TOPIC_KINDS[t.kind] || 'ملف';
+  const ipct = done ? 100 : 0;
   return '<div class="topic-row is-child' + (done ? ' is-done' : '') + (notes.length ? ' has-note' : '') + '" data-subject="' + sid + '" data-topic="' + tid + '">'
     + '<div class="tr-main">'
     + '<button type="button" class="tr-tick' + (done ? ' ok' : '') + '" data-act="rsheet-done" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خلص">✓</button>'
@@ -1761,6 +1778,7 @@ function topicRowHtml(s, t, siblings, inner) {
     + '</div>'
     + (t.path ? '<div class="t-meta"><span class="t-path" dir="ltr">' + esc(t.path) + '</span></div>' : '')
     + '</div>'
+    + '<span class="t-pct">' + ipct + '%</span>'
     + '<button type="button" class="tr-more' + (menuOpen ? ' is-on' : '') + '" data-act="rtopic-menu" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خيارات">⋯</button>'
     + '</div>'
     + menu
@@ -1772,6 +1790,11 @@ function topicRowHtml(s, t, siblings, inner) {
 function renderReviewSheet() {
   const s = reviewSubject(ui.reviewSubject);
   if (!s) return;
+  if (ui.reviewChapter) {
+    const c = (s.topics || []).filter(function (x) { return x.id === ui.reviewChapter; })[0];
+    if (c) { renderChapterPage(s, c); return; }
+    ui.reviewChapter = null;
+  }
   const d = parseDue(s.examAt);
   const tops = topTopics(s);
   const rows = tops.map(function (t) {
@@ -1788,6 +1811,7 @@ function renderReviewSheet() {
   const leaves = leavesOf(s);
   const doneLeaves = leaves.filter(function (t) { return t.done; }).length;
   el.sheet.style.setProperty('--sc', subjectColor(s.course));
+  el.sheet.classList.remove('is-page');
   el.sheet.innerHTML = `
     <div class="sheet-grab"></div>
     <h2>${esc(s.title)}</h2>
@@ -1830,6 +1854,41 @@ function renderReviewSheet() {
     <div class="section-label" style="margin-top:16px">ملاحظات<span class="count">${notesPending(s)}</span></div>
     ${notesBlockHtml(s, true)}
     <div class="sheet-actions" style="margin-top:14px"><button type="button" class="btn ghost" data-act="sheet-close">تم</button></div>`;
+}
+
+function chapterPct(s, c) {
+  const kids = childrenOf(s, c.id);
+  const doneKids = kids.filter(function (k) { return k.done; }).length;
+  return { kids: kids, doneKids: doneKids, pct: kids.length ? Math.round((doneKids / kids.length) * 100) : 0 };
+}
+
+function renderChapterPage(s, c) {
+  const tops = topTopics(s);
+  const seq = tops.indexOf(c) + 1;
+  const st = chapterPct(s, c);
+  const notes = topicNotesOf(s, c);
+  el.sheet.style.setProperty('--sc', subjectColor(s.course));
+  el.sheet.classList.add('is-page');
+  el.sheet.innerHTML = `
+    <div class="sheet-grab"></div>
+    <div class="chp-top">
+      <button type="button" class="chp-back" data-act="chapter-close" aria-label="رجوع للفصول">→</button>
+      <div class="chp-head">
+        <div class="chp-t" dir="auto">${esc(c.title)}</div>
+        <div class="chp-seq">شابتر ${seq} من ${tops.length} · ${esc(s.title)}</div>
+      </div>
+      <div class="chp-pct"><b>${st.pct}%</b><span>${st.doneKids}/${st.kids.length}</span></div>
+    </div>
+    <div class="chp-bar"><i style="width:${st.pct}%"></i></div>
+    <div class="chp-meta">الوقت التقديري للفصل ≈ <b>${fmtEst(topicEstMin(s, c))}</b>${notes.length ? ' · ملاحظات: ' + notes.length : ''}</div>
+    <div class="sheet-actions">
+      <button type="button" class="btn ghost" data-act="chp-note" data-topic="${esc(c.id)}">${ui.chpNote ? 'اقفل الملاحظة' : 'ملاحظة الفصل' + (notes.length ? ' (' + notes.length + ')' : '')}</button>
+      <button type="button" class="btn ghost" data-act="rsheet-edit" data-subject="${esc(s.id)}" data-topic="${esc(c.id)}">غيّر الاسم</button>
+    </div>
+    ${ui.chpNote ? topicNotesCardHtml(s, c) : ''}
+    <div class="section-label" style="margin-top:16px">اللي جوه الفصل<span class="count">${st.doneKids}/${st.kids.length}</span></div>
+    ${st.kids.length ? st.kids.map(function (k) { return topicRowHtml(s, k, st.kids); }).join('') : '<div class="nt-empty">مفيش عناصر في الفصل ده</div>'}
+    <div class="sheet-actions" style="margin-top:16px"><button type="button" class="btn ghost" data-act="chapter-close">رجوع للفصول</button></div>`;
 }
 
 function viewSettings() {
@@ -2358,9 +2417,32 @@ function draftFrom(it) {
 }
 
 let sheetPushed = false;
+let chapterPushed = false;
+
+function openChapterPage(id) {
+  ui.reviewChapter = id;
+  ui.chpNote = false;
+  if (!chapterPushed) {
+    try { history.pushState({ instSheet: 'chapter' }, ''); chapterPushed = true; } catch (e) {}
+  }
+  renderReviewSheet();
+  el.sheetWrap.hidden = false;
+}
+
+function closeChapterPage() {
+  if (chapterPushed) {
+    try { history.back(); } catch (e) { chapterPushed = false; ui.reviewChapter = null; ui.chpNote = false; renderReviewSheet(); }
+    return;
+  }
+  ui.reviewChapter = null;
+  ui.chpNote = false;
+  renderReviewSheet();
+}
 
 function openSheet(kind, id) {
   ui.sheet = kind;
+  ui.reviewChapter = null;
+  ui.chpNote = false;
   pushSheetHistory();
   if (kind === 'subject') { ui.reviewSubject = id; renderReviewSheet(); el.sheetWrap.hidden = false; return; }
   ui.editingId = id || null;
@@ -2379,6 +2461,8 @@ function pushSheetHistory() {
 }
 
 function closeSheetNow() {
+  ui.reviewChapter = null;
+  ui.chpNote = false;
   ui.sheet = null;
   ui.editingId = null;
   ui.draft = null;
@@ -2388,15 +2472,23 @@ function closeSheetNow() {
 }
 
 function closeSheet() {
-  const pushed = sheetPushed;
+  const steps = (sheetPushed ? 1 : 0) + (chapterPushed ? 1 : 0);
   sheetPushed = false;
+  chapterPushed = false;
   closeSheetNow();
-  if (pushed) {
-    try { history.back(); } catch (e) {}
+  if (steps) {
+    try { history.go(-steps); } catch (e) {}
   }
 }
 
 window.addEventListener('popstate', function () {
+  if (chapterPushed) {
+    chapterPushed = false;
+    ui.reviewChapter = null;
+    ui.chpNote = false;
+    if (ui.sheet) renderReviewSheet();
+    return;
+  }
   if (!ui.sheet) { sheetPushed = false; return; }
   sheetPushed = false;
   closeSheetNow();
@@ -2810,6 +2902,33 @@ document.addEventListener('click', function (event) {
     const key = btn.getAttribute('data-topic');
     ui.openTopics[key] = !ui.openTopics[key];
     renderReviewSheet();
+    return;
+  }
+  if (act === 'chapter-open') {
+    openChapterPage(btn.getAttribute('data-topic'));
+    return;
+  }
+  if (act === 'chapter-close') {
+    closeChapterPage();
+    return;
+  }
+  if (act === 'chp-note') {
+    ui.chpNote = !ui.chpNote;
+    renderReviewSheet();
+    return;
+  }
+  if (act === 'src-open' || act === 'src-dl') {
+    const u = btn.getAttribute('data-url');
+    if (!u) return;
+    const href = act === 'src-dl' ? u + (u.indexOf('?') > -1 ? '&' : '?') + 'download=1' : u;
+    const a = document.createElement('a');
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); }, 600);
+    snack(act === 'src-dl' ? 'بينزل من تيمز · مش بيتحفظ على الجهاز' : 'بيفتح في تيمز', null);
     return;
   }
   if (act === 'rsheet-done') {
