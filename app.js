@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v26';
+const BUILD = 'v28';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -814,6 +814,46 @@ function mergeReview(json, opts) {
     if (!s.examAt && js.examAt) { s.examAt = js.examAt; res.changed = true; }
     if (js.note && s.srcNote !== js.note) { s.srcNote = js.note; res.changed = true; }
     if (!Array.isArray(s.topics)) s.topics = [];
+
+    const sig = js.sig || 1;
+    const rebuild = s.srcSig !== sig;
+    const prev = {};
+    const prevC = {};
+    if (rebuild) {
+      s.topics.forEach(function (t) {
+        if (!t || !t.title) return;
+        const k = normTitle(t.title);
+        const ck = k.replace(/[\s._-]+/g, '');
+        if (!prev[k] || (!prev[k].done && t.done)) prev[k] = t;
+        if (!prevC[ck] || (!prevC[ck].done && t.done)) prevC[ck] = t;
+      });
+      const before = s.topics.length;
+      s.topics = s.topics.filter(function (t) {
+        return !(t && t.srcKey && t.srcKey.indexOf(subjKey + '||') === 0);
+      });
+      if (s.topics.length !== before) res.changed = true;
+      s.srcSig = sig;
+      res.changed = true;
+    }
+    const applySrc = function (t, item) {
+      const src = item && item.src ? (Array.isArray(item.src) ? item.src.slice() : [item.src]) : null;
+      if (!src || !src.length) return t;
+      const cur = Array.isArray(t.src) ? t.src : [];
+      if (src.join('|') !== cur.join('|')) { t.src = src; res.changed = true; }
+      return t;
+    };
+    const keepState = function (t) {
+      const k = normTitle(t.title);
+      const a1 = prev[k];
+      const a2 = prevC[k.replace(/[\s._-]+/g, '')];
+      let old = a1 || a2;
+      if (a1 && a2 && !a1.done && a2.done) old = a2;
+      if (old) {
+        t.done = !!old.done; t.doneAt = old.doneAt || '';
+        t.again = !!old.again; t.againAt = old.againAt || '';
+      }
+      return t;
+    };
     (js.chapters || []).forEach(function (ch, ci) {
       if (!ch || !ch.title) return;
       const chKey = subjKey + '||chapter:' + normTitle(ch.title);
@@ -822,10 +862,10 @@ function mergeReview(json, opts) {
         return t.srcKey === chKey || (!t.parentId && normTitle(t.title) === normTitle(ch.title));
       })[0];
       if (!parent) {
-        parent = {
+        parent = keepState({
           id: 'tp-rv-' + si + '-' + ci, title: ch.title, kind: ch.kind || 'chapter',
           done: false, doneAt: '', again: false, againAt: '', parentId: null, srcKey: chKey
-        };
+        });
         let lastCh = -1;
         s.topics.forEach(function (t, ti) {
           if (t && t.srcKey && t.srcKey.indexOf('||chapter:') > -1) lastCh = ti;
@@ -842,15 +882,14 @@ function mergeReview(json, opts) {
         if (!item || !item.title) return;
         const itKey = chKey + '||item:' + normTitle(item.title);
         if (!ignoreGone && gone.items[itKey]) return;
-        const exists = s.topics.some(function (t) {
-          if (t.srcKey === itKey) return true;
-          return t.parentId === parent.id && normTitle(t.title) === normTitle(item.title);
-        });
-        if (exists) return;
-        s.topics.push({
+        const found = s.topics.filter(function (t) {
+          return t.srcKey === itKey || (t.parentId === parent.id && normTitle(t.title) === normTitle(item.title));
+        })[0];
+        if (found) { applySrc(found, item); return; }
+        s.topics.push(applySrc(keepState({
           id: 'tp-rv-' + si + '-' + ci + '-' + ii, title: item.title, kind: item.kind || 'sheet',
           done: false, doneAt: '', again: false, againAt: '', parentId: parent.id, srcKey: itKey
-        });
+        }), item));
         res.changed = true;
         res.added++;
       });
@@ -859,14 +898,14 @@ function mergeReview(json, opts) {
       if (!item || !item.title) return;
       const itKey = subjKey + '||top:' + normTitle(item.title);
       if (!ignoreGone && gone.items[itKey]) return;
-      const exists = s.topics.some(function (t) {
+      const found = s.topics.filter(function (t) {
         return t.srcKey === itKey || (!t.parentId && normTitle(t.title) === normTitle(item.title));
-      });
-      if (exists) return;
-      s.topics.push({
+      })[0];
+      if (found) { applySrc(found, item); return; }
+      s.topics.push(applySrc(keepState({
         id: 'tp-rv-' + si + '-top-' + ii, title: item.title, kind: item.kind || 'file',
         done: false, doneAt: '', again: false, againAt: '', parentId: null, srcKey: itKey
-      });
+      }), item));
       res.changed = true;
       res.added++;
     });
@@ -1088,8 +1127,8 @@ function subjectCardHtml(s) {
       <div><div class="sc-name">${esc(s.title)}${notesLeft ? '<span class="nt-badge">' + notesLeft + '</span>' : ''}</div><div class="sc-when">${esc(when)}</div></div>
       <div class="sc-days">${esc(days)}</div>
     </div>
-    <div class="progress"><i style="width:${pct}%"></i></div>
-    <div class="sc-foot"><span>${done}/${total} عنصر</span><span>${target ? 'هدف النهاردة: ' + target : 'مفيش مواضيع لسه'}</span></div>
+    <div class="sc-prog"><div class="progress"><i style="width:${pct}%"></i></div><span class="pct">${pct}%</span></div>
+    <div class="sc-foot"><span>${done}/${total} عنصر · <span data-time-for="${esc(s.id)}">${fmtDur(subjectTimeMs(s))}</span>${s.startedAt ? ' · شغال' : ''}</span><span>${target ? 'هدف النهاردة: ' + target : 'مفيش مواضيع لسه'}</span></div>
     ${notesBlockHtml(s)}
   </article>`;
 }
@@ -1128,6 +1167,79 @@ function viewReview() {
   return html;
 }
 
+const SESSION_MAX_CHUNK = 4 * 60 * 60 * 1000;
+let tickTimer = null;
+
+function arPlural(n, one, two, many) {
+  if (n === 1) return one;
+  if (n === 2) return two;
+  return n + ' ' + ((n >= 3 && n <= 10) ? many : one);
+}
+
+function fmtDur(ms) {
+  const mins = Math.floor((Number(ms) || 0) / 60000);
+  if (mins < 1) return 'أقل من دقيقة';
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  const hs = arPlural(h, 'ساعة', 'ساعتين', 'ساعات');
+  const ms_ = arPlural(m, 'دقيقة', 'دقيقتين', 'دقائق');
+  if (!h) return ms_;
+  if (!m) return hs;
+  return hs + ' ' + ms_;
+}
+
+function subjectTimeMs(s) {
+  const base = Number(s && s.timeMs) || 0;
+  const st = Number(s && s.startedAt) || 0;
+  return base + (st ? Math.max(0, Date.now() - st) : 0);
+}
+
+function reconcileSessions() {
+  let changed = false;
+  reviewState().subjects.forEach(function (s) {
+    const st = Number(s.startedAt) || 0;
+    if (!st) return;
+    if (Date.now() - st > SESSION_MAX_CHUNK) {
+      s.timeMs = (Number(s.timeMs) || 0) + SESSION_MAX_CHUNK;
+      s.startedAt = Date.now();
+      changed = true;
+    }
+  });
+  if (changed) saveStore();
+}
+
+function toggleSession(sid) {
+  const s = reviewSubject(sid);
+  if (!s) return;
+  const st = Number(s.startedAt) || 0;
+  if (st) {
+    const gap = Math.min(Math.max(0, Date.now() - st), SESSION_MAX_CHUNK);
+    s.timeMs = (Number(s.timeMs) || 0) + gap;
+    s.startedAt = null;
+  } else {
+    s.startedAt = Date.now();
+  }
+  saveStore();
+  render();
+  if (ui.sheet === 'subject' && ui.reviewSubject === sid) renderReviewSheet();
+  startTicker();
+}
+
+function startTicker() {
+  const any = reviewState().subjects.some(function (s) { return !!s.startedAt; });
+  if (!any) {
+    if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+    return;
+  }
+  if (tickTimer) return;
+  tickTimer = setInterval(function () {
+    document.querySelectorAll('[data-time-for]').forEach(function (node) {
+      const s = reviewSubject(node.getAttribute('data-time-for'));
+      if (s) node.textContent = fmtDur(subjectTimeMs(s));
+    });
+  }, 1000);
+}
+
 function reviewSubject(id) {
   const rev = reviewState();
   for (let i = 0; i < rev.subjects.length; i++) if (rev.subjects[i].id === id) return rev.subjects[i];
@@ -1137,6 +1249,22 @@ function reviewSubject(id) {
 function topicById(s, id) {
   for (let i = 0; i < (s.topics || []).length; i++) if (s.topics[i].id === id) return s.topics[i];
   return null;
+}
+
+function srcLineHtml(t) {
+  const src = Array.isArray(t.src) ? t.src.filter(Boolean) : [];
+  if (!src.length) return '';
+  let text;
+  if (src.length === 1) {
+    const base = src[0].replace(/\.[a-z0-9]{2,4}$/i, '');
+    if (normTitle(base) === normTitle(t.title)) return '';
+    text = 'من: ' + src[0];
+  } else if (src.length === 2) {
+    text = 'من ملفين: ' + src.join(' · ');
+  } else {
+    text = 'من ' + src.length + ' ملفات: ' + src.join(' · ');
+  }
+  return '<span class="t-src">' + esc(text) + '</span>';
 }
 
 function topicRowHtml(s, t, siblings) {
@@ -1155,9 +1283,13 @@ function topicRowHtml(s, t, siblings) {
   return '<div class="topic-row' + (t.parentId ? ' is-child' : '') + (done ? ' is-done' : '') + '" data-subject="' + sid + '" data-topic="' + tid + '">'
     + '<div class="tr-main">'
     + lead
+    + '<div class="t-body">'
+    + (isParent ? '<span class="t-bar"><i style="width:' + (kids.length ? Math.round((doneKids / kids.length) * 100) : 0) + '%"></i></span>' : '')
     + (ui.editTopic === t.id
         ? '<input type="text" class="t-edit" value="' + esc(t.title) + '" data-act="rsheet-rename" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="اسم الموضوع">'
         : '<span class="t-name" dir="auto" data-act="rsheet-edit" data-subject="' + sid + '" data-topic="' + tid + '">' + esc(t.title) + '</span>')
+    + srcLineHtml(t)
+    + '</div>'
     + '<button type="button" class="mini' + (done ? ' ok' : '') + '" data-act="rsheet-done" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خلص">✓</button>'
     + '</div>'
     + '<div class="tr-ctl">'
@@ -1187,6 +1319,7 @@ function renderReviewSheet() {
   }).join('');
   const leaves = leavesOf(s);
   const doneLeaves = leaves.filter(function (t) { return t.done; }).length;
+  el.sheet.style.setProperty('--sc', subjectColor(s.course));
   el.sheet.innerHTML = `
     <div class="sheet-grab"></div>
     <h2>${esc(s.title)}</h2>
@@ -1211,6 +1344,8 @@ function renderReviewSheet() {
       </div>
     </div>
     <div class="sheet-actions"><button type="button" class="btn primary" data-act="rsheet-add">أضف موضوع</button><button type="button" class="btn ghost" data-act="note-open" data-subject="${esc(s.id)}">ملاحظة</button></div>
+    <div class="sc-prog sh-prog"><div class="progress"><i style="width:${leaves.length ? Math.round((doneLeaves / leaves.length) * 100) : 0}%"></i></div><span class="pct">${leaves.length ? Math.round((doneLeaves / leaves.length) * 100) : 0}%</span></div>
+    <div class="sh-time"><span data-time-for="${esc(s.id)}">${fmtDur(subjectTimeMs(s))}</span><button type="button" class="mini sess${s.startedAt ? ' is-on' : ''}" data-act="session-toggle" data-subject="${esc(s.id)}">${s.startedAt ? 'اقفل الجلسة' : 'ابدأ جلسة'}</button></div>
     <div class="section-label" style="margin-top:16px">المواضيع<span class="count">${doneLeaves}/${leaves.length}</span></div>
     ${rows}
     ${s.srcNote ? '<div class="rev-note">' + esc(s.srcNote) + '</div>' : ''}
@@ -1738,8 +1873,11 @@ function draftFrom(it) {
   };
 }
 
+let sheetPushed = false;
+
 function openSheet(kind, id) {
   ui.sheet = kind;
+  pushSheetHistory();
   if (kind === 'subject') { ui.reviewSubject = id; renderReviewSheet(); el.sheetWrap.hidden = false; return; }
   ui.editingId = id || null;
   ui.confirmDelete = false;
@@ -1748,7 +1886,15 @@ function openSheet(kind, id) {
   el.sheetWrap.hidden = false;
 }
 
-function closeSheet() {
+function pushSheetHistory() {
+  if (sheetPushed) return;
+  try {
+    history.pushState({ instSheet: ui.sheet || 'sheet' }, '');
+    sheetPushed = true;
+  } catch (e) {}
+}
+
+function closeSheetNow() {
   ui.sheet = null;
   ui.editingId = null;
   ui.draft = null;
@@ -1756,6 +1902,22 @@ function closeSheet() {
   ui.pendingImport = null;
   el.sheetWrap.hidden = true;
 }
+
+function closeSheet() {
+  const pushed = sheetPushed;
+  sheetPushed = false;
+  closeSheetNow();
+  if (pushed) {
+    try { history.back(); } catch (e) {}
+  }
+}
+
+window.addEventListener('popstate', function () {
+  if (!ui.sheet) { sheetPushed = false; return; }
+  sheetPushed = false;
+  closeSheetNow();
+  render();
+});
 
 function renderSheet() {
   if (!ui.sheet) return;
@@ -1968,6 +2130,7 @@ document.addEventListener('click', function (event) {
   const id = btn.getAttribute('data-id');
   if (suppressClick && act === 'open') { suppressClick = false; return; }
 
+  if (act === 'session-toggle') { toggleSession(btn.getAttribute('data-subject')); return; }
   if (act === 'sheet-close') { closeSheet(); return; }
   if (act === 'save') { saveForm(); return; }
   if (act === 'delete-ask') { ui.confirmDelete = true; renderSheet(); return; }
@@ -2551,7 +2714,9 @@ async function boot() {
   if (!store) store = emptyStore();
   if (store && store.base.length) state.items = mergeItems(store.base);
   render();
-  loadTasks().then(function () { loadReview(); });
+  loadTasks().then(function () {
+    loadReview().then(function () { reconcileSessions(); startTicker(); render(); });
+  });
   setTimeout(function () { checkReminders(false); }, 2500);
 }
 
