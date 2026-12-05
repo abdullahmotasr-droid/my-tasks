@@ -5,6 +5,7 @@
       "title": "فاينل الدوائر الكهربية",
       "course": "دوائر",
       "examAt": "2026-12-26T13:00",
+      "sig": 2,
       "chapters": [
         {
           "title": "المحاضرات",
@@ -79,7 +80,7 @@
           ]
         },
         {
-          "title": "مراجعة",
+          "title": "المراجعة",
           "kind": "chapter",
           "items": [
             {
@@ -99,11 +100,17 @@
               "kind": "lecture"
             },
             {
-              "title": "Midterm 2025-2026 solutions",
-              "kind": "sheet"
-            },
-            {
               "title": "Sheet 2 problems + Star-Delta",
+              "kind": "sheet"
+            }
+          ]
+        },
+        {
+          "title": "الامتحانات",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Midterm 2025-2026 solutions",
               "kind": "sheet"
             }
           ]
@@ -114,6 +121,7 @@
       "title": "أخلاقيات",
       "course": "أخلاقيات",
       "examAt": "",
+      "sig": 2,
       "chapters": [
         {
           "title": "المحاضرات",
@@ -165,117 +173,126 @@
       "title": "فاينل ميكاترونكس",
       "course": "ميكاترونكس",
       "examAt": "2027-01-17T10:00",
+      "sig": 2,
       "chapters": [
         {
-          "title": "Lectures",
+          "title": "المحاضرات",
           "kind": "chapter",
           "items": [
             {
-              "title": "Ch_Sensors",
-              "kind": "lecture"
+              "title": "Lecture 1-5",
+              "kind": "lecture",
+              "src": "Lecture_1 to Lecture_5_MET452 Mechatronics_Horous2026.pdf"
             },
             {
-              "title": "Introduction to Mechatronics Projects",
-              "kind": "lecture"
+              "title": "Lecture 6,7",
+              "kind": "lecture",
+              "src": [
+                "Lecture6&7_Mechatronics1_Horus2027.pdf",
+                "Lecture 6,7.pdf"
+              ]
             },
             {
-              "title": "Introduction to Mechatronics_marks_2026-10-07",
-              "kind": "lecture"
-            },
-            {
-              "title": "Lecture_1 to Lecture_5_MET452 Mechatronics_Horous2026",
-              "kind": "lecture"
-            },
-            {
-              "title": "Lecture6&7_Mechatronics1_Horus2027",
-              "kind": "lecture"
-            },
-            {
-              "title": "Lecture8_Mechatronics1_Horus",
-              "kind": "lecture"
+              "title": "Lecture 8",
+              "kind": "lecture",
+              "src": "Lecture8_Mechatronics1_Horus.pdf"
             }
           ]
         },
         {
-          "title": "sec",
+          "title": "السكاشن",
           "kind": "chapter",
           "items": [
             {
-              "title": "Lecture 6,7",
-              "kind": "lecture"
+              "title": "Sec 1,2",
+              "kind": "lecture",
+              "src": "Sec1,2 full 1.pdf"
             },
             {
               "title": "Lecture five (sensitivity analysis)",
-              "kind": "lecture"
+              "kind": "lecture",
+              "src": "Lecture five (sensitivity analysis).pdf"
             },
             {
-              "title": "MET-452_Sheet1_Section_Slides",
-              "kind": "lecture"
-            },
-            {
-              "title": "Sec1,2 full 1",
-              "kind": "lecture"
+              "title": "Sheet 1 section slides",
+              "kind": "sheet",
+              "src": "MET-452_Sheet1_Section_Slides.pdf"
             },
             {
               "title": "x3x 3x3_202609280000_34469",
-              "kind": "lecture"
+              "kind": "lecture",
+              "src": "x3x 3x3_202609280000_34469.pdf"
             }
           ]
         },
         {
-          "title": "sheet",
+          "title": "الشيتات",
           "kind": "chapter",
           "items": [
             {
-              "title": "Answer Sheet 2 Introduction to Mechatron_0109",
-              "kind": "sheet"
+              "title": "Sheet 1",
+              "kind": "sheet",
+              "src": "Sheet 1 (1).pdf"
             },
             {
-              "title": "Midterm_MET 452_Horus 2026-2027",
-              "kind": "sheet"
+              "title": "Sheet 1 Answer",
+              "kind": "sheet",
+              "src": "Sheet 1 Answer Introduction to Mechatronics 1.pdf"
             },
             {
-              "title": "ModelAnswer_Midterm_MET 452_Horus 2026-2027",
-              "kind": "sheet"
-            },
-            {
-              "title": "Sheet 1 (1)",
-              "kind": "sheet"
-            },
-            {
-              "title": "Sheet 1 Answer Introduction to Mechatronics 1",
-              "kind": "sheet"
+              "title": "Answer Sheet 2",
+              "kind": "sheet",
+              "src": "Answer Sheet 2 Introduction to Mechatron_0109.pdf"
             }
           ]
         },
         {
-          "title": "labs",
+          "title": "الامتحانات",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Midterm_MET 452_Horus 2026-2027",
+              "kind": "sheet",
+              "src": "Midterm_MET 452_Horus 2026-2027.pdf"
+            },
+            {
+              "title": "ModelAnswer_Midterm_MET 452_Horus 2026-2027",
+              "kind": "sheet",
+              "src": "ModelAnswer_Midterm_MET 452_Horus 2026-2027.pdf"
+            }
+          ]
+        },
+        {
+          "title": "اللاب",
           "kind": "chapter",
           "items": [
             {
               "title": "lab1",
-              "kind": "lab"
+              "kind": "lab",
+              "src": "lab1.pdf"
             },
             {
-              "title": "lab2.pdf",
-              "kind": "lab"
-            },
-            {
-              "title": "lab2.mp4",
-              "kind": "lab"
+              "title": "lab2",
+              "kind": "lab",
+              "src": [
+                "lab2.pdf",
+                "lab2.mp4"
+              ]
             },
             {
               "title": "lab3",
-              "kind": "lab"
+              "kind": "lab",
+              "src": "lab3.pdf"
             },
             {
               "title": "lab4",
-              "kind": "lab"
+              "kind": "lab",
+              "src": "lab4.pdf"
             }
           ]
         },
         {
-          "title": "Recordings",
+          "title": "التسجيلات",
           "kind": "chapter",
           "items": [
             {
@@ -323,6 +340,27 @@
               "kind": "rec"
             }
           ]
+        },
+        {
+          "title": "مواد إضافية",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Ch_Sensors",
+              "kind": "lecture",
+              "src": "Ch_Sensors.pdf"
+            },
+            {
+              "title": "Introduction to Mechatronics Projects",
+              "kind": "file",
+              "src": "Introduction to Mechatronics Projects.pdf"
+            },
+            {
+              "title": "Introduction to Mechatronics_marks_2026-10-07",
+              "kind": "file",
+              "src": "Introduction to Mechatronics_marks_2026-10-07.pdf"
+            }
+          ]
         }
       ]
     },
@@ -330,11 +368,13 @@
       "title": "فاينل ألماني",
       "course": "ألماني",
       "examAt": "2027-01-12T13:00",
+      "sig": 2,
       "chapters": [],
       "items": [
         {
           "title": "german_language_sorted",
-          "kind": "file"
+          "kind": "file",
+          "src": "german_language_sorted.pdf"
         }
       ]
     },
@@ -342,39 +382,98 @@
       "title": "فاينل الرسم والتجميع",
       "course": "رسم",
       "examAt": "2027-01-02T13:00",
+      "sig": 2,
       "chapters": [
         {
-          "title": "Class Materials",
+          "title": "المحاضرات",
           "kind": "chapter",
           "items": [
             {
               "title": "Lec 1 ABET",
-              "kind": "lecture"
+              "kind": "lecture",
+              "src": "Lec 1 ABET.pdf"
             },
             {
               "title": "Lec 2 ABET – threads and Fasteners",
-              "kind": "lecture"
+              "kind": "lecture",
+              "src": "Lec 2 ABET – threads and Fasteners.pdf"
             },
             {
               "title": "Lec 3 ABET – threads and Fasteners",
-              "kind": "lecture"
+              "kind": "lecture",
+              "src": "Lec 3 ABET – threads and Fasteners.pdf"
             },
             {
               "title": "Lec 4 ABET – Fasteners Connections",
-              "kind": "lecture"
+              "kind": "lecture",
+              "src": "Lec 4 ABET – Fasteners Connections.pdf"
             },
             {
               "title": "Lec 5 ABET – Assembly",
-              "kind": "lecture"
+              "kind": "lecture",
+              "src": "Lec 5 ABET – Assembly.pdf"
             },
             {
               "title": "Mechanical Drawing Assembly and CAD 21-22",
-              "kind": "lecture"
+              "kind": "lecture",
+              "src": "Mechanical Drawing Assembly and CAD 21-22.pdf"
             }
           ]
         },
         {
-          "title": "Recordings",
+          "title": "التمارين",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Solidworks exercises 4",
+              "kind": "file",
+              "src": "Solidworks exercises 4.pdf"
+            },
+            {
+              "title": "solidworks exercise 5",
+              "kind": "file",
+              "src": "solidworks exercise 5.pdf"
+            },
+            {
+              "title": "sec2,3 examples",
+              "kind": "file",
+              "src": "sec2,3 examples.pdf"
+            },
+            {
+              "title": "Solidworks Beginner",
+              "kind": "file",
+              "src": "Solidworks Beginner.pdf"
+            }
+          ]
+        },
+        {
+          "title": "الامتحانات",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Quiz 1",
+              "kind": "file",
+              "src": "Quiz 1.pdf"
+            },
+            {
+              "title": "Midterm Marks-Bylaw 2018",
+              "kind": "file",
+              "src": "Midterm Marks-Bylaw 2018-Mechanical Drawing Assembly & CAD.pdf"
+            },
+            {
+              "title": "Midterm Marks-Bylaw2025",
+              "kind": "file",
+              "src": "Midterm Marks-Bylaw2025-Mechanical Drawing Assembly and CAD.pdf"
+            },
+            {
+              "title": "Hue Exam Attendees Report",
+              "kind": "file",
+              "src": "Hue Exam Attendees Report.pdf"
+            }
+          ]
+        },
+        {
+          "title": "التسجيلات",
           "kind": "chapter",
           "items": [
             {
@@ -412,48 +511,15 @@
           ]
         },
         {
-          "title": "solid works examples",
+          "title": "مواد إضافية",
           "kind": "chapter",
           "items": [
             {
-              "title": "sec2,3 examples",
-              "kind": "file"
-            },
-            {
-              "title": "Solidworks Beginner",
-              "kind": "file"
+              "title": "E118-Bylaw 2018",
+              "kind": "file",
+              "src": "E118-Bylaw 2018.pdf"
             }
           ]
-        }
-      ],
-      "items": [
-        {
-          "title": "E118-Bylaw 2018",
-          "kind": "file"
-        },
-        {
-          "title": "Hue Exam Attendees Report",
-          "kind": "file"
-        },
-        {
-          "title": "Midterm Marks-Bylaw 2018-Mechanical Drawing Assembly & CAD",
-          "kind": "file"
-        },
-        {
-          "title": "Midterm Marks-Bylaw2025-Mechanical Drawing Assembly and CAD",
-          "kind": "file"
-        },
-        {
-          "title": "Quiz 1",
-          "kind": "file"
-        },
-        {
-          "title": "solidworks exercise 5",
-          "kind": "file"
-        },
-        {
-          "title": "Solidworks exercises 4",
-          "kind": "file"
         }
       ]
     },
@@ -461,9 +527,117 @@
       "title": "فاينل ماث 3",
       "course": "ماث",
       "examAt": "2027-01-14T13:00",
+      "sig": 2,
       "chapters": [
         {
-          "title": "lec 1",
+          "title": "المحاضرات",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Lec 1",
+              "kind": "lecture",
+              "src": "Lecture 1 Math 3.pdf"
+            },
+            {
+              "title": "Lecture-1-First-Order Differential Equations (intro & separable)",
+              "kind": "lecture",
+              "src": "Lecture-1-First-Order Differential Equations (intro & separable).pdf"
+            },
+            {
+              "title": "Lec 2",
+              "kind": "lecture",
+              "src": "Lecture 2.pdf"
+            },
+            {
+              "title": "Lecture-2-First-Order Differential Equations (intro & separable)",
+              "kind": "lecture",
+              "src": "Lecture-2-First-Order Differential Equations (intro & separable).pdf"
+            },
+            {
+              "title": "Lec 3",
+              "kind": "lecture",
+              "src": [
+                "Lec3.pdf",
+                "Lecture 3.pdf"
+              ]
+            },
+            {
+              "title": "Lec 4",
+              "kind": "lecture",
+              "src": "lec 4.pdf"
+            },
+            {
+              "title": "Lec 5",
+              "kind": "lecture",
+              "src": "lec 5.pdf"
+            },
+            {
+              "title": "Lec 6",
+              "kind": "lecture",
+              "src": "lec 6.pdf"
+            },
+            {
+              "title": "Lec 7",
+              "kind": "lecture",
+              "src": [
+                "Lec 7.pdf",
+                "Lecture 7.pdf"
+              ]
+            },
+            {
+              "title": "Lec 8",
+              "kind": "lecture",
+              "src": "Lec 8.pdf"
+            },
+            {
+              "title": "First-Order Ordinary Differential Equations final",
+              "kind": "lecture",
+              "src": "First-Order Ordinary Differential Equations final.pdf"
+            }
+          ]
+        },
+        {
+          "title": "الشيتات",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "sheet 1-1",
+              "kind": "sheet",
+              "src": "sheet 1-1.pdf"
+            },
+            {
+              "title": "sheet 1-2",
+              "kind": "sheet",
+              "src": "sheet 1-2.pdf"
+            },
+            {
+              "title": "sheet 1",
+              "kind": "sheet",
+              "src": "sheet 1.pdf"
+            },
+            {
+              "title": "First order ODE sheet",
+              "kind": "sheet",
+              "src": "First order ODE sheet.pdf"
+            }
+          ]
+        },
+        {
+          "title": "المراجعة",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Lec 4 revision",
+              "kind": "lecture",
+              "src": [
+                "lec 4 rev.pdf",
+                "lec 4 revision.pdf"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "التسجيلات",
           "kind": "chapter",
           "items": [
             {
@@ -471,116 +645,47 @@
               "kind": "rec"
             },
             {
-              "title": "Lecture-1-First-Order Differential Equations (intro & separable)",
-              "kind": "lecture"
-            },
-            {
-              "title": "sheet 1-1",
-              "kind": "sheet"
-            },
-            {
-              "title": "sheet 1-2",
-              "kind": "sheet"
-            }
-          ]
-        },
-        {
-          "title": "lectures",
-          "kind": "chapter",
-          "items": [
-            {
-              "title": "First-Order Ordinary Differential Equations final",
-              "kind": "lecture"
-            },
-            {
-              "title": "Full Lecture",
-              "kind": "lecture"
-            },
-            {
-              "title": "lec 4 rev",
-              "kind": "lecture"
-            },
-            {
-              "title": "lec 4 revision",
-              "kind": "lecture"
-            },
-            {
-              "title": "lec 5",
-              "kind": "lecture"
-            },
-            {
-              "title": "lec 6",
-              "kind": "lecture"
-            },
-            {
-              "title": "Lec 7",
-              "kind": "lecture"
-            },
-            {
-              "title": "Lec 8",
-              "kind": "lecture"
-            },
-            {
-              "title": "Lec3",
-              "kind": "lecture"
-            },
-            {
-              "title": "Lecture-2-First-Order Differential Equations (intro & separable)",
-              "kind": "lecture"
-            }
-          ]
-        },
-        {
-          "title": "Recordings",
-          "kind": "chapter",
-          "items": [
-            {
               "title": "Meeting in General recording (Oct 24)",
               "kind": "rec"
             }
           ]
-        }
-      ],
-      "items": [
-        {
-          "title": "First order ODE sheet",
-          "kind": "sheet"
         },
         {
-          "title": "Lecture 1 Math 3",
-          "kind": "lecture"
+          "title": "الامتحانات",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Math3 Total Midterm Bylaw 18",
+              "kind": "file",
+              "src": "Math3 Total Midterm Bylaw 18.pdf"
+            },
+            {
+              "title": "Math3 Total Midterm Bylaw 25",
+              "kind": "file",
+              "src": "Math3 Total Midterm Bylaw 25.pdf"
+            }
+          ]
         },
         {
-          "title": "Lecture 2",
-          "kind": "lecture"
-        },
-        {
-          "title": "Lecture 3",
-          "kind": "lecture"
-        },
-        {
-          "title": "Lecture 7",
-          "kind": "lecture"
-        },
-        {
-          "title": "Math 3 - 2027",
-          "kind": "file"
-        },
-        {
-          "title": "Math3 Total Midterm Bylaw 18",
-          "kind": "file"
-        },
-        {
-          "title": "Math3 Total Midterm Bylaw 25",
-          "kind": "file"
-        },
-        {
-          "title": "math3 workskop",
-          "kind": "file"
-        },
-        {
-          "title": "sheet 1",
-          "kind": "sheet"
+          "title": "مواد إضافية",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Math 3 - 2027",
+              "kind": "file",
+              "src": "Math 3 - 2027.pdf"
+            },
+            {
+              "title": "math3 workskop",
+              "kind": "file",
+              "src": "math3 workskop.pdf"
+            },
+            {
+              "title": "Full Lecture",
+              "kind": "rec",
+              "src": "Full Lecture.mp4"
+            }
+          ]
         }
       ]
     },
@@ -588,66 +693,63 @@
       "title": "فاينل التصنيع",
       "course": "تصنيع",
       "examAt": "2026-12-28T13:00",
-      "note": "مجلد Class Materials في تيمز shortcut مش بيفتح من برة، فمحتواه مش موجود هنا.",
+      "sig": 2,
       "chapters": [
         {
-          "title": "Lectures Notes",
+          "title": "المحاضرات",
           "kind": "chapter",
           "items": [
             {
               "title": "Unit 01",
-              "kind": "lecture"
+              "kind": "lecture",
+              "src": "Unit 01.pdf"
             },
             {
               "title": "Unit 02",
-              "kind": "lecture"
+              "kind": "lecture",
+              "src": "Unit 02.pdf"
             },
             {
               "title": "Unit 03",
-              "kind": "lecture"
+              "kind": "lecture",
+              "src": "Unit 03.pdf"
             }
           ]
         },
         {
-          "title": "Sheets",
+          "title": "الشيتات",
           "kind": "chapter",
           "items": [
             {
-              "title": "Sheet 1 تصنيع",
-              "kind": "sheet"
+              "title": "Sheet 1",
+              "kind": "sheet",
+              "src": "Sheet 1 تصنيع.pdf"
             },
             {
-              "title": "Sheet 2 تصنيع",
-              "kind": "sheet"
+              "title": "Sheet 2",
+              "kind": "sheet",
+              "src": "Sheet 2 تصنيع.pdf"
             },
             {
-              "title": "Sheet 3 تصنيع",
-              "kind": "sheet"
+              "title": "Sheet 3",
+              "kind": "sheet",
+              "src": "Sheet 3 تصنيع.pdf"
             }
           ]
         },
         {
-          "title": "Questions Bank",
+          "title": "بنك الأسئلة",
           "kind": "chapter",
           "items": [
             {
               "title": "DME 121 Manufacturing Processes And Engineering Metrology Question BANK",
-              "kind": "sheet"
+              "kind": "sheet",
+              "src": "DME 121 Manufacturing Processes And Engineering Metrology Question BANK.pdf"
             }
           ]
         },
         {
-          "title": "Book",
-          "kind": "chapter",
-          "items": [
-            {
-              "title": "Manufcaturing Processes and Enineering Metrology Book HUE DME 121 Pro",
-              "kind": "file"
-            }
-          ]
-        },
-        {
-          "title": "Recordings",
+          "title": "التسجيلات",
           "kind": "chapter",
           "items": [
             {
@@ -697,7 +799,7 @@
           ]
         },
         {
-          "title": "Recordings 2024-2025",
+          "title": "تسجيلات 2024-2025",
           "kind": "chapter",
           "items": [
             {
@@ -741,18 +843,36 @@
               "kind": "rec"
             }
           ]
-        }
-      ],
-      "items": [
-        {
-          "title": "Bylow 2025 manufacturing midterm grades",
-          "kind": "file"
         },
         {
-          "title": "Mid-Term Courses Signature List and Rooms",
-          "kind": "file"
+          "title": "الامتحانات",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Bylow 2025 manufacturing midterm grades",
+              "kind": "file",
+              "src": "Bylow 2025 manufacturing midterm grades.pdf"
+            }
+          ]
+        },
+        {
+          "title": "مواد إضافية",
+          "kind": "chapter",
+          "items": [
+            {
+              "title": "Manufcaturing Processes and Enineering Metrology Book HUE DME 121 Pro",
+              "kind": "file",
+              "src": "Manufcaturing Processes and Enineering Metrology Book HUE DME 121 Pro.pdf"
+            },
+            {
+              "title": "Mid-Term Courses Signature List and Rooms",
+              "kind": "file",
+              "src": "Mid-Term Courses Signature List and Rooms.pdf"
+            }
+          ]
         }
-      ]
+      ],
+      "note": "مجلد Class Materials في تيمز shortcut مش بيفتح من برة، فمحتواه مش موجود هنا."
     }
   ]
 }
