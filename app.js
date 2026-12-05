@@ -3,6 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
+const BUILD = 'v20';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -776,35 +777,43 @@ function reviewRemoved(rev) {
   return rev.removed;
 }
 
-function mergeReview(json) {
-  if (!json || !Array.isArray(json.subjects)) return false;
+function mergeReview(json, opts) {
+  const res = { changed: false, added: 0, subjects: 0, matched: [], skipped: [] };
+  if (!json || !Array.isArray(json.subjects)) return res;
   const rev = reviewState();
   const gone = reviewRemoved(rev);
-  let changed = false;
+  const forceEmpty = !!(opts && opts.forceEmpty);
   json.subjects.forEach(function (js, si) {
     if (!js || !js.title) return;
     const subjKey = 'subject:' + normTitle(js.title);
-    if (gone.subjects[subjKey]) return;
     let s = rev.subjects.filter(function (x) {
       return x.srcKey === subjKey || normTitle(x.title) === normTitle(js.title);
     })[0];
+    const localCount = s ? (s.topics || []).length : 0;
+    const ignoreGone = forceEmpty && localCount === 0;
+    if (!ignoreGone && gone.subjects[subjKey]) {
+      res.skipped.push(js.title + ' (اتمسح)');
+      return;
+    }
     if (!s) {
       s = {
         id: 'subj-rv-' + si, course: js.course || js.title, title: js.title,
         examAt: js.examAt || '', topics: [], notes: [], srcKey: subjKey
       };
       rev.subjects.push(s);
-      changed = true;
+      res.changed = true;
+      res.subjects++;
     } else if (!s.srcKey) {
       s.srcKey = subjKey;
-      changed = true;
+      res.changed = true;
     }
-    if (!s.examAt && js.examAt) { s.examAt = js.examAt; changed = true; }
+    res.matched.push([js.title, s.title]);
+    if (!s.examAt && js.examAt) { s.examAt = js.examAt; res.changed = true; }
     if (!Array.isArray(s.topics)) s.topics = [];
     (js.chapters || []).forEach(function (ch, ci) {
       if (!ch || !ch.title) return;
       const chKey = subjKey + '||chapter:' + normTitle(ch.title);
-      if (gone.chapters[chKey]) return;
+      if (!ignoreGone && gone.chapters[chKey]) return;
       let parent = s.topics.filter(function (t) {
         return t.srcKey === chKey || (!t.parentId && normTitle(t.title) === normTitle(ch.title));
       })[0];
@@ -814,15 +823,16 @@ function mergeReview(json) {
           done: false, doneAt: '', again: false, againAt: '', parentId: null, srcKey: chKey
         };
         s.topics.push(parent);
-        changed = true;
+        res.changed = true;
+        res.added++;
       } else if (!parent.srcKey) {
         parent.srcKey = chKey;
-        changed = true;
+        res.changed = true;
       }
       (ch.items || []).forEach(function (item, ii) {
         if (!item || !item.title) return;
         const itKey = chKey + '||item:' + normTitle(item.title);
-        if (gone.items[itKey]) return;
+        if (!ignoreGone && gone.items[itKey]) return;
         const exists = s.topics.some(function (t) {
           if (t.srcKey === itKey) return true;
           return t.parentId === parent.id && normTitle(t.title) === normTitle(item.title);
@@ -832,27 +842,39 @@ function mergeReview(json) {
           id: 'tp-rv-' + si + '-' + ci + '-' + ii, title: item.title, kind: item.kind || 'sheet',
           done: false, doneAt: '', again: false, againAt: '', parentId: parent.id, srcKey: itKey
         });
-        changed = true;
+        res.changed = true;
+        res.added++;
       });
     });
   });
-  return changed;
+  return res;
+}
+
+function reviewSync() {
+  const rev = reviewState();
+  if (!rev.sync || typeof rev.sync !== 'object') rev.sync = {};
+  return rev.sync;
 }
 
 function loadReview() {
+  const rev = reviewState();
   return fetch(REVIEW_URL + '?t=' + Date.now(), { cache: 'no-store' })
     .then(function (r) {
-      if (!r.ok) throw new Error('http ' + r.status);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
     })
     .then(function (j) {
-      if (mergeReview(j)) {
-        saveStore();
-        render();
-      }
-      return true;
+      const res = mergeReview(j, { forceEmpty: true });
+      rev.sync = { at: Date.now(), added: res.added, error: '', matched: res.matched };
+      saveStore();
+      if (res.changed) render();
+      return res;
     })
-    .catch(function () { return false; });
+    .catch(function (e) {
+      rev.sync = { at: Date.now(), added: 0, error: (e && e.message) || 'fetch failed', matched: [] };
+      saveStore();
+      return { changed: false, added: 0, error: rev.sync.error, matched: [] };
+    });
 }
 
 function daysLeftOf(s) {
@@ -918,7 +940,7 @@ function noteRowHtml(s, n) {
     body = '<div class="nt-body">'
       + (editing
         ? '<input type="text" class="nt-input" data-note-edit value="' + esc(n.text) + '" data-act="note-noop">'
-        : (n.detail ? '<div class="nt-detail">' + esc(n.detail) + '</div>' : '<div class="nt-detail muted">مفيش تفاصيل زيادة</div>'))
+        : (n.detail ? '<div class="nt-detail">' + esc(n.detail) + '</div>' : ''))
       + '<div class="nt-actions">'
       + (editing
         ? '<button type="button" class="mini ok" data-act="note-save" data-subject="' + sid + '" data-note="' + nid + '">حفظ</button>'
@@ -1014,11 +1036,10 @@ function dailyReview() {
 function reviewTopicHtml(subject, topic, compact) {
   const color = subjectColor(subject.course);
   const kind = TOPIC_KINDS[topic.kind] || '';
-  const parent = topic.parentId ? topicById(subject, topic.parentId) : null;
-  const where = [subject.title, parent ? parent.title : '', kind].filter(Boolean).join(' · ');
+  const meta = [kind, topic.again ? 'محتاج إعادة' : ''].filter(Boolean).join(' · ');
   return `<div class="rev-topic" style="--sc:${color}" data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}">
     <span class="dot"></span>
-    <div class="t"><b>${esc(topic.title)}</b><span>${esc(where)}${topic.again ? ' · محتاج إعادة' : ''}</span></div>
+    <div class="t"><b>${esc(topic.title)}</b><span>${esc(meta)}</span></div>
     <div class="rev-actions">
       <button type="button" class="mini ok" data-act="topic-done" data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}" aria-label="خلص">✓</button>
       <button type="button" class="mini warn" data-act="topic-again" data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}" aria-label="محتاج إعادة">↻</button>
@@ -1049,19 +1070,37 @@ function subjectCardHtml(s) {
   </article>`;
 }
 
+function reviewSyncHtml() {
+  const rev = reviewState();
+  const sync = rev.sync || {};
+  let fromFile = 0;
+  rev.subjects.forEach(function (s) {
+    (s.topics || []).forEach(function (t) { if (t.srcKey) fromFile++; });
+  });
+  let text;
+  if (sync.error) text = 'آخر تحديث للمواضيع: فشل · ' + sync.error;
+  else if (!sync.at) text = 'لسه مجبتش مواضيع من الملف';
+  else {
+    const d = new Date(sync.at);
+    text = 'آخر تحديث للمواضيع: ' + (sameDay(d, new Date()) ? ampm(d) : fmtDay(d) + ' ' + ampm(d)) + ' · ' + fromFile + ' عنصر من الملف';
+  }
+  return '<div class="rev-sync"><span class="rev-sync-text">' + esc(text) + '</span>'
+    + '<button type="button" class="mini add" data-act="review-refresh">تحديث المواضيع</button></div>';
+}
+
 function viewReview() {
   const rev = reviewState();
   const today = dailyReview();
   let html = '';
+  html += reviewSyncHtml();
   html += '<div class="section-label">مراجعة النهاردة<span class="count">' + today.length + '</span></div>';
   if (!today.length) {
-    html += emptyHtml('مفيش حاجة محددة النهاردة', rev.subjects.some(function (s) { return (s.topics || []).length; }) ? 'ضيف مواضيع للمواد عشان أقسمها عليك بالأيام.' : 'ضيف مواضيع لكل مادة، وأنا هقسمها على الأيام اللي فاضلة.');
+    html += emptyHtml('مفيش حاجة النهاردة', '');
   } else {
     html += today.map(function (r) { return reviewTopicHtml(r.subject, r.topic, true); }).join('');
   }
   html += '<div class="section-label">المواد<span class="count">' + rev.subjects.length + '</span></div>';
   html += rev.subjects.map(subjectCardHtml).join('');
-  html += '<div class="note-box"><b>اليوم بيتقسم لوحده</b>كل مادة بتاخد هدف يومي = المواضيع الفاضلة ÷ الأيام الفاضلة. اللي بتعلّمه «محتاج إعادة» بيرجع تاني بكرة.</div>';
   return html;
 }
 
@@ -1143,7 +1182,7 @@ function renderReviewSheet() {
     </div>
     <div class="sheet-actions"><button type="button" class="btn primary" data-act="rsheet-add">أضف موضوع</button><button type="button" class="btn ghost" data-act="note-open" data-subject="${esc(s.id)}">ملاحظة</button></div>
     <div class="section-label" style="margin-top:16px">المواضيع<span class="count">${doneLeaves}/${leaves.length}</span></div>
-    ${rows || '<div class="note-box">لسه مفيش مواضيع. ضيف فصل الأول، وبعد كده الشيتات والمحاضرات تحته.</div>'}
+    ${rows}
     <div class="section-label" style="margin-top:16px">ملاحظات<span class="count">${notesPending(s)}</span></div>
     ${notesBlockHtml(s, true)}
     <div class="sheet-actions" style="margin-top:14px"><button type="button" class="btn ghost" data-act="sheet-close">تم</button></div>`;
@@ -1266,7 +1305,7 @@ function viewSettings() {
     <div class="section-label">عن التطبيق</div>
     <div class="set-card">
       <div class="set-row">
-        <div><div class="label">الإصدار</div><div class="sub">${APP_VERSION} · القائمة ${esc(meta.updated || '—')}</div></div>
+        <div><div class="label">الإصدار</div><div class="sub">${esc(BUILD)} · القائمة ${esc(meta.updated || '—')}</div></div>
       </div>
       <div class="set-row">
         <div><div class="label">آخر تحديث للقائمة</div><div class="sub">${esc(lastUpdateText())}</div></div>
@@ -1939,6 +1978,14 @@ document.addEventListener('click', function (event) {
   if (act === 'install') { doInstall(); return; }
   if (act === 'install-hide') { ui.installBannerHidden = true; savePrefs({ hideInstall: true }); render(); return; }
   if (act === 'refresh-now') { refreshNow(true); return; }
+  if (act === 'review-refresh') {
+    loadReview().then(function (res) {
+      render();
+      if (res.error) snack('مش قادر أجيب ملف المواضيع · ' + res.error, null);
+      else snack(res.added ? 'اتضاف ' + res.added + ' عنصر من الملف' : 'المواضيع محدثة · مفيش جديد', null);
+    });
+    return;
+  }
   if (act === 'sug-dismiss') {
     if (!store) store = emptyStore();
     if (!store.dismissedSug) store.dismissedSug = {};
