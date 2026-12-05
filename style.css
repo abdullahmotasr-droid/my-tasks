@@ -107,3 +107,5 @@ h1 { margin: 0; font-size: 26px; line-height: 1.25; font-weight: 700; letter-spa
 .note-box { margin-top: 18px; padding: 12px 14px; border-radius: 12px; background: var(--sand); font-size: 13px; color: var(--ink2); }
 .note-box b { display: block; color: var(--ink); margin-bottom: 4px; font-size: 13px; }
 .closing { margin-top: 22px; font-size: 13px; color: var(--ink2); }
+
+.fresh{background:#e7efe6;color:#3d6b3d;border-radius:8px;padding:2px 8px;font-size:12px;font-weight:600;align-self:center}
