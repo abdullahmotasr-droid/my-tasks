@@ -252,6 +252,18 @@
       "kind": "exam",
       "priority": "normal",
       "done": false
+    },
+    {
+      "id": "zz-live-test",
+      "title": "سطر تجربة مؤقت",
+      "course": "ماث",
+      "due": "",
+      "end": "",
+      "place": "",
+      "note": "هيتشال بعد التجربة",
+      "kind": "task",
+      "priority": "normal",
+      "done": false
     }
   ]
 }
