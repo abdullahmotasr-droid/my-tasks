@@ -41,7 +41,7 @@ function subjectColor(course) {
 
 /* ================= data layer ================= */
 
-function emptyStore() { return { v: 2, base: [], edits: {}, added: [], removed: [], seen: [], log: {}, meta: {} }; }
+function emptyStore() { return { v: 2, base: [], edits: {}, added: [], removed: [], seen: [], log: {}, meta: {}, notified: {}, review: { subjects: [], seeded: false } }; }
 
 const DB_NAME = 'matloub';
 const DB_STORE = 'kv';
@@ -93,6 +93,7 @@ function normalizeStore(p) {
   if (!p.meta || typeof p.meta !== 'object') p.meta = {};
   if (!p.prefs || typeof p.prefs !== 'object') p.prefs = {};
   if (!p.notified || typeof p.notified !== 'object') p.notified = {};
+  if (!p.review || typeof p.review !== 'object' || !Array.isArray(p.review.subjects)) p.review = { subjects: [], seeded: false };
   p.v = 2;
   return p;
 }
@@ -130,7 +131,8 @@ let ui = {
   confirmDelete: false,
   confirmReset: false,
   pendingImport: null,
-  installBannerHidden: false
+  installBannerHidden: false,
+  reviewSubject: null
 };
 
 let deferredPrompt = null;
@@ -243,10 +245,14 @@ function loadTasks() {
     .then(function (j) {
       if (!j || !Array.isArray(j.items)) throw new Error('bad tasks.json');
       applyBase(j.items, { updated: j.updated || '', fetchedAt: Date.now(), offline: !navigator.onLine });
+      seedReview();
+      render();
     })
     .catch(function () {
       if (store && store.base && store.base.length) {
         applyBase(store.base, Object.assign({}, store.meta || {}, { offline: true }));
+        seedReview();
+        render();
       } else {
         state.items = [];
         render();
@@ -419,7 +425,7 @@ function renderTabs() {
   Array.prototype.forEach.call(el.tabbar.querySelectorAll('.tab'), function (b) {
     b.classList.toggle('is-on', b.getAttribute('data-tab') === ui.tab);
   });
-  el.fab.hidden = (ui.tab === 'stats' || ui.tab === 'settings');
+  el.fab.hidden = (ui.tab === 'stats' || ui.tab === 'settings' || ui.tab === 'review');
 }
 
 function cardHtml(it, index) {
@@ -615,6 +621,185 @@ function viewStats() {
     <div class="section-label">الفاينالات الجاية</div>
     <div class="countdown">${finalsHtml}</div>
     <div class="note-box"><b>الأرقام دي على الجهاز ده</b>بتتحسب من اللي علّمته خلص هنا. أي تعديل على الكالندر مش بيوصل للتطبيق لوحده.</div>`;
+}
+
+/* ================= review ================= */
+
+const TOPIC_KINDS = { chapter: 'فصل', sheet: 'شيت', lecture: 'محاضرة' };
+
+function reviewState() {
+  if (!store) store = emptyStore();
+  if (!store.review || !Array.isArray(store.review.subjects)) store.review = { subjects: [], seeded: false };
+  return store.review;
+}
+
+function seedReview() {
+  const rev = reviewState();
+  if (rev.seeded) return;
+  const exams = state.items.filter(function (i) { return i.kind === 'exam' && parseDue(i.due) && /فاينل|final/i.test(i.title || ''); });
+  exams.forEach(function (i) {
+    if (rev.subjects.some(function (s) { return s.course === i.course; })) return;
+    rev.subjects.push({
+      id: 'subj-' + i.id,
+      course: i.course || i.title,
+      title: i.title,
+      examAt: i.due,
+      topics: []
+    });
+  });
+  const extras = [
+    { id: 'subj-met452', course: 'ميكاترونكس', title: 'MET 452', examAt: '' },
+    { id: 'subj-ethics', course: 'أخلاقيات', title: 'أخلاقيات', examAt: '' }
+  ];
+  extras.forEach(function (e) {
+    if (rev.subjects.some(function (s) { return s.title === e.title; })) return;
+    rev.subjects.push({ id: e.id, course: e.course, title: e.title, examAt: e.examAt, topics: [] });
+  });
+  rev.seeded = true;
+  saveStore();
+}
+
+function daysLeftOf(s) {
+  const d = parseDue(s.examAt);
+  if (!d) return null;
+  return Math.ceil((startOfDay(d) - startOfDay(new Date())) / 86400000);
+}
+
+function topicsLeftOf(s) { return (s.topics || []).filter(function (t) { return !t.done; }).length; }
+
+function dailyTargetOf(s) {
+  const left = topicsLeftOf(s);
+  if (!left) return 0;
+  const dl = daysLeftOf(s);
+  if (dl == null) return Math.min(left, 1);
+  return Math.max(1, Math.ceil(left / Math.max(1, dl)));
+}
+
+function isBackToday(t) {
+  return !!(t.again && t.againAt && parseDue(t.againAt) && parseDue(t.againAt) <= startOfDay(new Date()));
+}
+
+function dailyReview() {
+  const rev = reviewState();
+  const out = [];
+  rev.subjects.forEach(function (s) {
+    const queue = (s.topics || []).filter(function (t) { return !t.done; });
+    const back = queue.filter(isBackToday);
+    const fresh = queue.filter(function (t) {
+      if (back.indexOf(t) >= 0) return false;
+      if (t.again && t.againAt && parseDue(t.againAt) > startOfDay(new Date())) return false;
+      return true;
+    });
+    const target = dailyTargetOf(s);
+    const take = Math.max(0, target - back.length);
+    back.concat(fresh.slice(0, take)).forEach(function (t) { out.push({ subject: s, topic: t }); });
+  });
+  out.sort(function (a, b) {
+    const da = parseDue(a.subject.examAt);
+    const db = parseDue(b.subject.examAt);
+    if (da && db) return da - db;
+    if (da) return -1;
+    if (db) return 1;
+    return String(a.subject.title).localeCompare(String(b.subject.title), 'ar');
+  });
+  return out;
+}
+
+function reviewTopicHtml(subject, topic, compact) {
+  const color = subjectColor(subject.course);
+  const kind = TOPIC_KINDS[topic.kind] || '';
+  return `<div class="rev-topic" style="--sc:${color}" data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}">
+    <span class="dot"></span>
+    <div class="t"><b>${esc(topic.title)}</b><span>${esc(subject.title)}${kind ? ' · ' + esc(kind) : ''}${topic.again ? ' · محتاج إعادة' : ''}</span></div>
+    <div class="rev-actions">
+      <button type="button" class="mini ok" data-act="topic-done" data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}" aria-label="خلص">✓</button>
+      <button type="button" class="mini warn" data-act="topic-again" data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}" aria-label="محتاج إعادة">↻</button>
+    </div>
+  </div>`;
+}
+
+function subjectCardHtml(s) {
+  const color = subjectColor(s.course);
+  const total = (s.topics || []).length;
+  const done = (s.topics || []).filter(function (t) { return t.done; }).length;
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  const dl = daysLeftOf(s);
+  const d = parseDue(s.examAt);
+  const when = d ? fmtDay(d) + (hasTime(s.examAt) ? ' · ' + hhmm(d) : '') : 'لسه مفيش ميعاد · اضغط وحدده';
+  const days = dl == null ? 'من غير ميعاد' : dl < 0 ? 'عدّى' : dl === 0 ? 'النهاردة' : dl === 1 ? 'بكرة' : 'فاضل ' + dl + ' يوم';
+  const target = dailyTargetOf(s);
+  return `<article class="subject-card" style="--sc:${color}" data-act="subject-open" data-id="${esc(s.id)}">
+    <div class="sc-head">
+      <div><div class="sc-name">${esc(s.title)}</div><div class="sc-when">${esc(when)}</div></div>
+      <div class="sc-days">${esc(days)}</div>
+    </div>
+    <div class="progress"><i style="width:${pct}%"></i></div>
+    <div class="sc-foot"><span>${done}/${total} موضوع</span><span>${target ? 'هدف النهاردة: ' + target : 'مفيش مواضيع لسه'}</span></div>
+  </article>`;
+}
+
+function viewReview() {
+  const rev = reviewState();
+  const today = dailyReview();
+  let html = '';
+  html += '<div class="section-label">مراجعة النهاردة<span class="count">' + today.length + '</span></div>';
+  if (!today.length) {
+    html += emptyHtml('مفيش حاجة محددة النهاردة', rev.subjects.some(function (s) { return (s.topics || []).length; }) ? 'ضيف مواضيع للمواد عشان أقسمها عليك بالأيام.' : 'ضيف مواضيع لكل مادة، وأنا هقسمها على الأيام اللي فاضلة.');
+  } else {
+    html += today.map(function (r) { return reviewTopicHtml(r.subject, r.topic, true); }).join('');
+  }
+  html += '<div class="section-label">المواد<span class="count">' + rev.subjects.length + '</span></div>';
+  html += rev.subjects.map(subjectCardHtml).join('');
+  html += '<div class="note-box"><b>اليوم بيتقسم لوحده</b>كل مادة بتاخد هدف يومي = المواضيع الفاضلة ÷ الأيام الفاضلة. اللي بتعلّمه «محتاج إعادة» بيرجع تاني بكرة.</div>';
+  return html;
+}
+
+function reviewSubject(id) {
+  const rev = reviewState();
+  for (let i = 0; i < rev.subjects.length; i++) if (rev.subjects[i].id === id) return rev.subjects[i];
+  return null;
+}
+
+function topicById(s, id) {
+  for (let i = 0; i < (s.topics || []).length; i++) if (s.topics[i].id === id) return s.topics[i];
+  return null;
+}
+
+function renderReviewSheet() {
+  const s = reviewSubject(ui.reviewSubject);
+  if (!s) return;
+  const d = parseDue(s.examAt);
+  const rows = (s.topics || []).map(function (t, idx) {
+    return `<div class="topic-row" data-subject="${esc(s.id)}" data-topic="${esc(t.id)}">
+      <button type="button" class="mini ${t.done ? 'ok' : ''}" data-act="rsheet-done" data-subject="${esc(s.id)}" data-topic="${esc(t.id)}" aria-label="خلص">✓</button>
+      <input type="text" value="${esc(t.title)}" data-act="rsheet-rename" data-subject="${esc(s.id)}" data-topic="${esc(t.id)}" aria-label="اسم الموضوع">
+      <span class="kind">${esc(TOPIC_KINDS[t.kind] || 'فصل')}</span>
+      <button type="button" class="mini" data-act="rsheet-up" data-subject="${esc(s.id)}" data-topic="${esc(t.id)}" aria-label="فوق" ${idx === 0 ? 'disabled' : ''}>↑</button>
+      <button type="button" class="mini" data-act="rsheet-down" data-subject="${esc(s.id)}" data-topic="${esc(t.id)}" aria-label="تحت" ${idx === s.topics.length - 1 ? 'disabled' : ''}>↓</button>
+      <button type="button" class="mini" data-act="rsheet-del" data-subject="${esc(s.id)}" data-topic="${esc(t.id)}" aria-label="امسح">×</button>
+    </div>`;
+  }).join('');
+  el.sheet.innerHTML = `
+    <div class="sheet-grab"></div>
+    <h2>${esc(s.title)}</h2>
+    <div class="fieldrow">
+      <label class="field"><span>ميعاد الفاينل</span><input type="date" id="rs-exam" value="${d ? isoDate(d) : ''}"></label>
+      <label class="field"><span>الساعة</span><input type="time" id="rs-time" value="${d && hasTime(s.examAt) ? hhmm(d) : ''}"></label>
+    </div>
+    <div class="field"><span>موضوع جديد</span>
+      <div class="fieldrow">
+        <input type="text" id="rs-new" placeholder="فصل 5 · شيت 3 · محاضرة 7" autocomplete="off">
+        <select id="rs-kind">
+          <option value="chapter">فصل</option>
+          <option value="sheet">شيت</option>
+          <option value="lecture">محاضرة</option>
+        </select>
+      </div>
+    </div>
+    <div class="sheet-actions"><button type="button" class="btn primary" data-act="rsheet-add">أضف موضوع</button></div>
+    <div class="section-label" style="margin-top:16px">المواضيع<span class="count">${(s.topics || []).length}</span></div>
+    ${rows || '<div class="note-box">لسه مفيش مواضيع. ضيف أول واحد فوق.</div>'}
+    <div class="sheet-actions" style="margin-top:14px"><button type="button" class="btn ghost" data-act="sheet-close">تم</button></div>`;
 }
 
 function viewSettings() {
@@ -850,6 +1035,7 @@ function renderView(animate) {
   let html = '';
   if (ui.tab === 'today') html = viewToday();
   else if (ui.tab === 'all') html = viewAll();
+  else if (ui.tab === 'review') html = viewReview();
   else if (ui.tab === 'stats') html = viewStats();
   else html = viewSettings();
   el.view.innerHTML = html;
@@ -1074,6 +1260,7 @@ function draftFrom(it) {
 
 function openSheet(kind, id) {
   ui.sheet = kind;
+  if (kind === 'subject') { ui.reviewSubject = id; renderReviewSheet(); el.sheetWrap.hidden = false; return; }
   ui.editingId = id || null;
   ui.confirmDelete = false;
   ui.draft = kind === 'form' ? draftFrom(id ? find(id) : null) : null;
@@ -1338,6 +1525,61 @@ document.addEventListener('click', function (event) {
     snack('اتمسحت بيانات الجهاز', null);
     return;
   }
+  if (act === 'subject-open') { openSheet('subject', id); return; }
+  if (act === 'topic-done') {
+    const s = reviewSubject(btn.getAttribute('data-subject'));
+    const t = s ? topicById(s, btn.getAttribute('data-topic')) : null;
+    if (s && t) {
+      t.done = true;
+      t.doneAt = new Date().toISOString();
+      t.again = false;
+      t.againAt = '';
+      saveStore();
+      render(true);
+      snack('خلصت: ' + t.title, function () { t.done = false; t.doneAt = ''; saveStore(); render(); });
+    }
+    return;
+  }
+  if (act === 'topic-again') {
+    const s = reviewSubject(btn.getAttribute('data-subject'));
+    const t = s ? topicById(s, btn.getAttribute('data-topic')) : null;
+    if (s && t) {
+      const wasDone = t.done;
+      t.again = true;
+      t.againAt = isoDate(addDays(new Date(), 1));
+      t.done = false;
+      t.doneAt = '';
+      saveStore();
+      render(true);
+      snack('هيرجع بكرة: ' + t.title, function () { t.again = false; t.againAt = ''; t.done = wasDone; saveStore(); render(); });
+    }
+    return;
+  }
+  if (act === 'rsheet-done' || act === 'rsheet-up' || act === 'rsheet-down' || act === 'rsheet-del') {
+    const s = reviewSubject(btn.getAttribute('data-subject'));
+    const t = s ? topicById(s, btn.getAttribute('data-topic')) : null;
+    if (!s || !t) return;
+    const idx = s.topics.indexOf(t);
+    if (act === 'rsheet-done') { t.done = !t.done; t.doneAt = t.done ? new Date().toISOString() : ''; if (t.done) { t.again = false; t.againAt = ''; } }
+    if (act === 'rsheet-up' && idx > 0) { s.topics.splice(idx, 1); s.topics.splice(idx - 1, 0, t); }
+    if (act === 'rsheet-down' && idx < s.topics.length - 1) { s.topics.splice(idx, 1); s.topics.splice(idx + 1, 0, t); }
+    if (act === 'rsheet-del') { s.topics.splice(idx, 1); }
+    saveStore();
+    renderReviewSheet();
+    render();
+    return;
+  }
+  if (act === 'rsheet-add') {
+    const s = reviewSubject(ui.reviewSubject);
+    const input = document.getElementById('rs-new');
+    const kind = document.getElementById('rs-kind');
+    if (!s || !input || !input.value.trim()) { snack('اكتب اسم الموضوع الأول', null); return; }
+    s.topics.push({ id: 'tp' + Date.now().toString(36), title: input.value.trim(), kind: kind ? kind.value : 'chapter', done: false, doneAt: '', again: false, againAt: '' });
+    saveStore();
+    renderReviewSheet();
+    render();
+    return;
+  }
   if (act === 'toggle') { setDone(id, true, true); return; }
   if (act === 'open') { openSheet('form', id); return; }
 });
@@ -1378,6 +1620,27 @@ el.searchClear.addEventListener('click', function () {
 
 el.btnFilter.addEventListener('click', function () { openSheet('filters'); });
 el.fab.addEventListener('click', function () { openSheet('form'); });
+
+el.sheet.addEventListener('change', function (event) {
+  const t = event.target;
+  const s = reviewSubject(ui.reviewSubject);
+  if (!s) return;
+  if (t.id === 'rs-exam' || t.id === 'rs-time') {
+    const dateEl = document.getElementById('rs-exam');
+    const timeEl = document.getElementById('rs-time');
+    const date = dateEl ? dateEl.value : '';
+    const time = timeEl ? timeEl.value : '';
+    s.examAt = date ? (time ? date + 'T' + time : date) : '';
+    saveStore();
+    renderReviewSheet();
+    render();
+    return;
+  }
+  if (t.getAttribute && t.getAttribute('data-act') === 'rsheet-rename') {
+    const topic = topicById(s, t.getAttribute('data-topic'));
+    if (topic) { topic.title = t.value.trim() || topic.title; saveStore(); render(); }
+  }
+});
 
 el.sheet.addEventListener('input', function (event) {
   const t = event.target;
@@ -1463,7 +1726,7 @@ function applyUrlParams() {
     const f = p.get('fs');
     if (f === 'sm' || f === 'md' || f === 'lg') prefs.fs = f;
     const tab = p.get('tab');
-    if (['today', 'all', 'stats', 'settings'].indexOf(tab) >= 0) ui.tab = tab;
+    if (['today', 'all', 'review', 'stats', 'settings'].indexOf(tab) >= 0) ui.tab = tab;
     if (p.get('noanim') === '1') document.documentElement.classList.add('noanim');
   } catch (e) {}
 }
@@ -1484,6 +1747,7 @@ async function boot() {
     const s = await idbGet(DB_SAFETY);
     if (s && s.savedAt) safetyInfo = { savedAt: s.savedAt };
   } catch (e) {}
+  if (!store) store = emptyStore();
   if (store && store.base.length) state.items = mergeItems(store.base);
   render();
   loadTasks();
