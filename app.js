@@ -1128,7 +1128,7 @@ function subjectCardHtml(s) {
       <div class="sc-days">${esc(days)}</div>
     </div>
     <div class="sc-prog"><div class="progress"><i style="width:${pct}%"></i></div><span class="pct">${pct}%</span></div>
-    <div class="sc-foot"><span>${done}/${total} عنصر · <span data-time-for="${esc(s.id)}">${fmtDur(subjectTimeMs(s))}</span>${s.startedAt ? ' · شغال' : ''}${(!s.startedAt && s.lastChunk && s.lastChunk.auto) ? ' · جلسة اتقفلت لوحدها' : ''}</span><span>${target ? 'هدف النهاردة: ' + target : 'مفيش مواضيع لسه'}</span></div>
+    <div class="sc-foot"><span>${done}/${total} عنصر · <span data-time-for="${esc(s.id)}">${fmtDur(subjectTimeMs(s))}</span>${s.startedAt ? ' · شغال' : ''}${(!s.startedAt && s.lastChunk && s.lastChunk.auto) ? (s.lastChunk.capped ? ' · جلسة اتقفلت بعد 4 ساعات' : ' · جلسة اتقفلت لوحدها') : ''}</span><span>${target ? 'هدف النهاردة: ' + target : 'مفيش مواضيع لسه'}</span></div>
     ${notesBlockHtml(s)}
   </article>`;
 }
@@ -1418,7 +1418,7 @@ function renderReviewSheet() {
     <div class="sheet-actions"><button type="button" class="btn primary" data-act="rsheet-add">أضف موضوع</button><button type="button" class="btn ghost" data-act="note-open" data-subject="${esc(s.id)}">ملاحظة</button></div>
     <div class="sc-prog sh-prog"><div class="progress"><i style="width:${leaves.length ? Math.round((doneLeaves / leaves.length) * 100) : 0}%"></i></div><span class="pct">${leaves.length ? Math.round((doneLeaves / leaves.length) * 100) : 0}%</span></div>
     <div class="sh-time"><span data-time-for="${esc(s.id)}">${fmtDur(subjectTimeMs(s))}</span><button type="button" class="mini sess${s.startedAt ? ' is-on' : ''}" data-act="session-toggle" data-subject="${esc(s.id)}">${s.startedAt ? 'اقفل الجلسة' : 'ابدأ جلسة'}</button></div>
-    ${(!s.startedAt && s.lastChunk && s.lastChunk.auto) ? '<div class="sh-note"><span>الجلسة اللي فاتت اتقفلت لوحدها · اتسجلت ' + fmtDur(s.lastChunk.ms) + '</span><button type="button" class="mini" data-act="undo-chunk" data-subject="' + esc(s.id) + '">امسحها</button></div>' : ''}
+    ${(!s.startedAt && s.lastChunk && s.lastChunk.auto) ? '<div class="sh-note"><span>' + (s.lastChunk.capped ? 'الجلسة اللي فاتت اتقفلت لوحدها بعد 4 ساعات' : 'الجلسة اللي فاتت اتقفلت لوحدها') + ' · الوقت المسجل: ' + fmtDur(s.lastChunk.ms) + '</span><button type="button" class="mini" data-act="undo-chunk" data-subject="' + esc(s.id) + '">امسحها</button></div>' : ''}
     <div class="section-label" style="margin-top:16px">المواضيع<span class="count">${doneLeaves}/${leaves.length}</span></div>
     ${rows}
     ${s.srcNote ? '<div class="rev-note">' + esc(s.srcNote) + '</div>' : ''}
