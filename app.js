@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v23';
+const BUILD = 'v24';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -733,7 +733,7 @@ function viewStats() {
 
 /* ================= review ================= */
 
-const TOPIC_KINDS = { chapter: 'فصل', sheet: 'شيت', lecture: 'محاضرة', lab: 'لاب', rec: 'تسجيل' };
+const TOPIC_KINDS = { chapter: 'فصل', sheet: 'شيت', lecture: 'محاضرة', lab: 'لاب', rec: 'تسجيل', file: 'ملف' };
 
 function reviewState() {
   if (!store) store = emptyStore();
@@ -848,6 +848,21 @@ function mergeReview(json, opts) {
         res.changed = true;
         res.added++;
       });
+    });
+    (js.items || []).forEach(function (item, ii) {
+      if (!item || !item.title) return;
+      const itKey = subjKey + '||top:' + normTitle(item.title);
+      if (!ignoreGone && gone.items[itKey]) return;
+      const exists = s.topics.some(function (t) {
+        return t.srcKey === itKey || (!t.parentId && normTitle(t.title) === normTitle(item.title));
+      });
+      if (exists) return;
+      s.topics.push({
+        id: 'tp-rv-' + si + '-top-' + ii, title: item.title, kind: item.kind || 'file',
+        done: false, doneAt: '', again: false, againAt: '', parentId: null, srcKey: itKey
+      });
+      res.changed = true;
+      res.added++;
     });
   });
   return res;
