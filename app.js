@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v85';
+const BUILD = 'v86';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -1645,10 +1645,18 @@ function renderModal() {
     body = '<div class="m-sub">' + esc(modalWhere(s, t) + posTxt) + '</div>'
       + '<input class="m-input" data-note-input data-focus type="text" placeholder="اكتب الملاحظة في سطر" autocomplete="off" value="' + esc(m.text || '') + '">'
       + '<input class="m-input" data-note-detail type="text" placeholder="تفصيلة (اختياري)" autocomplete="off" value="' + esc(m.detail || '') + '">'
+      + ((ui.noteDraftImgs && ui.noteDraftImgs.length)
+        ? '<div class="m-draft-imgs">' + ui.noteDraftImgs.map(function (d, i) {
+            return '<span class="m-draft-img"><img src="' + d.url + '" alt=""><button type="button" data-act="note-attach-del" data-i="' + i + '" aria-label="شيل">✕</button></span>';
+          }).join('') + '</div>'
+        : '')
       + '<button type="button" class="m-flag' + (m.imp ? ' is-on' : '') + '" data-act="note-imp-draft">★ ' + (m.imp ? 'مهمة' : 'علّمها مهمة') + '</button>'
       + '<div class="m-actions">'
       + '<button type="button" class="btn primary" data-act="note-add"' + sidA + tidA + '>أضف الملاحظة</button>'
-      + '<button type="button" class="btn ghost" data-act="note-photo"' + sidA + tidA + '>صورة بدل الكتابة</button>'
+      + '<button type="button" class="btn ghost" data-act="note-attach"' + sidA + tidA + '>أضف صورة</button>'
+      + '</div>'
+      + '<div class="m-actions">'
+      + '<button type="button" class="btn ghost" data-act="note-photo"' + sidA + tidA + '>صورة لوحدها</button>'
       + '</div>';
   } else if (m.kind === 'crop') {
     title = 'المقتطف';
@@ -1657,6 +1665,10 @@ function renderModal() {
       + '<div class="m-actions">'
       + '<button type="button" class="btn ghost" data-act="crop-undo">امسح آخر خط</button>'
       + '<button type="button" class="btn ghost" data-act="crop-clear">امسح الكل</button>'
+      + '</div>'
+      + '<div class="m-actions crop-toggle">'
+      + '<button type="button" class="chip' + (ui.cropClean ? '' : ' is-on') + '" data-act="crop-inc">مع الرسم</button>'
+      + '<button type="button" class="chip' + (ui.cropClean ? ' is-on' : '') + '" data-act="crop-clean">من غير الرسم</button>'
       + '</div>'
       + '<div class="m-actions">'
       + '<button type="button" class="btn primary" data-act="crop-save">احفظ في الملاحظات</button>'
@@ -2624,6 +2636,16 @@ async function checkNotifyMark() {
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState === 'visible') { stopLoud(); checkNotifyMark(); }
 });
+document.addEventListener('input', function (e) {
+  if (!e.target || e.target.id !== 'stFilter') return;
+  ui.storageFilter = e.target.value;
+  clearTimeout(window.__stT);
+  window.__stT = setTimeout(function () {
+    paintStorage();
+    const i = document.getElementById('stFilter');
+    if (i) { try { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } catch (er) {} }
+  }, 350);
+});
 
 /* ---------- فحص الملفات: هل اللي نزل ملف فعلاً؟ ---------- */
 function sniffHead(bytes) {
@@ -2736,27 +2758,66 @@ function idbEntries() {
     } catch (e) { resolve(out); }
   });
 }
+function storageSubjectMap() {
+  const out = {};
+  const rev = reviewState();
+  rev.subjects.forEach(function (sub) {
+    (sub.topics || []).forEach(function (t) {
+      out[localKey(t)] = { sid: sub.id, subject: sub.title, title: t.title };
+      (t.notes || []).forEach(function (n) {
+        (n.images || []).forEach(function (k) { out[k] = { sid: sub.id, subject: sub.title, title: t.title, note: true }; });
+      });
+    });
+    (sub.notes || []).forEach(function (n) {
+      (n.images || []).forEach(function (k) { out[k] = { sid: sub.id, subject: sub.title, title: sub.title, note: true }; });
+    });
+  });
+  return out;
+}
+
 async function storageScan() {
   const ents = await idbEntries();
+  const smap = storageSubjectMap();
   const files = [];
+  const groups = {};
   let noteBytes = 0, noteCount = 0;
+  const bucket = function (name) {
+    const k = name || 'من غير مادة';
+    if (!groups[k]) groups[k] = { name: k, files: [], noteBytes: 0, noteCount: 0, bytes: 0 };
+    return groups[k];
+  };
   for (let i = 0; i < ents.length; i++) {
     const k = ents[i].key, blob = ents[i].blob;
     const size = (blob && blob.size) || 0;
-    if (k.indexOf('note:') === 0) { noteBytes += size; noteCount++; continue; }
+    const info0 = smap[k] || null;
+    const subjName = info0 ? info0.subject : 'من غير مادة';
+    if (k.indexOf('note:') === 0) {
+      noteBytes += size; noteCount++;
+      const g0 = bucket(subjName);
+      g0.noteBytes += size; g0.noteCount++; g0.bytes += size;
+      continue;
+    }
     const meta = localFilesMap()[k] || {};
     const name = meta.name || k;
     const info = blob ? await sniffBlob(blob) : { kind: 'other' };
     const want = expectedKind(name, meta.type || (blob && blob.type) || '', '');
     const bad = !blob || (want && info.kind !== want) || info.kind === 'html' || info.kind === 'login';
-    files.push({ key: k, size: size, name: name, type: meta.type || '', at: meta.at || 0, kind: info.kind, bad: bad });
+    const f = { key: k, size: size, name: name, type: meta.type || '', at: meta.at || 0, kind: info.kind, bad: bad, subject: subjName, title: info0 ? info0.title : name };
+    files.push(f);
+    const g = bucket(subjName);
+    g.files.push(f);
+    g.bytes += size;
   }
   files.sort(function (a, b) { return b.size - a.size; });
   let used = 0, quota = 0;
   try { const est = await navigator.storage.estimate(); used = est.usage || 0; quota = est.quota || 0; } catch (e) {}
-  storageCache = { files: files, noteBytes: noteBytes, noteCount: noteCount, used: used, quota: quota, at: Date.now() };
+  const glist = Object.keys(groups).map(function (k) { return groups[k]; })
+    .filter(function (g) { return g.files.length || g.noteCount; })
+    .sort(function (a, b) { return b.bytes - a.bytes; });
+  storageCache = { files: files, groups: glist, noteBytes: noteBytes, noteCount: noteCount, used: used, quota: quota, at: Date.now() };
   return storageCache;
 }
+
 async function deleteLocalCopy(key) {
   await fileDel(key);
   const m = localFilesMap();
@@ -3196,6 +3257,25 @@ function inkKeyFor(page) {
   const t = currentViewerTopic;
   return t ? 'ink:' + localKey(t) + ':' + page : '';
 }
+function hasInk(t) {
+  if (!t) return false;
+  const p = 'ink:' + localKey(t) + ':';
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.indexOf(p) === 0) return true;
+    }
+  } catch (e) {}
+  return false;
+}
+function outName(t, name) {
+  const nm = String(name || 'file');
+  if (!hasInk(t)) return nm;
+  const dot = nm.lastIndexOf('.');
+  const base = dot > 0 ? nm.slice(0, dot) : nm;
+  const ext = dot > 0 ? nm.slice(dot) : '';
+  return base + ' - المطلوب مني' + ext;
+}
 function inkGet(page) {
   const k = inkKeyFor(page);
   if (!k) return [];
@@ -3351,7 +3431,8 @@ function initCropEditor() {
   const img = new Image();
   img.onload = function () {
     const maxW = Math.max(180, Math.min(((el.modalBody ? el.modalBody.clientWidth : 360) || 360) - 34, 380));
-    const sc = Math.min(1, maxW / img.width);
+    const maxH = Math.max(160, Math.round((window.innerHeight || 720) * 0.42));
+    const sc = Math.min(1, maxW / img.width, maxH / img.height);
     cv.width = Math.max(1, Math.round(img.width * sc));
     cv.height = Math.max(1, Math.round(img.height * sc));
     cv.style.width = cv.width + 'px';
@@ -3426,9 +3507,14 @@ async function saveCropNote() {
 async function shareCrop() {
   const cv = document.getElementById('cropCanvas');
   if (!cv) return;
-  const blob = await new Promise(function (res) { cv.toBlob(function (b) { res(b); }, 'image/png'); });
+  let blob = null;
+  if (ui.cropClean && pendingCrop && pendingCrop.url) {
+    try { const r = await fetch(pendingCrop.url); blob = await r.blob(); } catch (e) { blob = null; }
+  }
+  if (!blob) blob = await new Promise(function (res) { cv.toBlob(function (b) { res(b); }, 'image/png'); });
   if (!blob) return;
   const name = 'مقتطف-' + (pendingCrop ? pendingCrop.page : 1) + '.png';
+  if (hasNativeOut()) { nativeOut('share', name, 'image/png', blob); return; }
   try {
     const f = new File([blob], name, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; }
@@ -3834,19 +3920,33 @@ function storageInner() {
   const total = libBytes + c.noteBytes;
   const pct = c.quota ? Math.min(100, Math.round((c.used / c.quota) * 100)) : 0;
   const bad = c.files.filter(function (f) { return f.bad; });
-  const rows = c.files.map(function (f) {
-    const confirm = ui.confirmStorageKey === f.key;
-    return '<div class="st-file">'
-      + '<div class="st-file-main"><b dir="auto">' + esc(f.name) + '</b><small>' + esc(fmtBytes(f.size)) + (f.bad ? ' · <span class="st-bad">مش سليم</span>' : '') + '</small></div>'
-      + '<button type="button" class="mini' + (confirm ? ' danger-btn' : '') + '" data-act="storage-del" data-key="' + esc(f.key) + '">' + (confirm ? 'متأكد؟' : 'حذف') + '</button>'
-      + '</div>';
+  const q = String(ui.storageFilter || '').trim();
+  const groups = (c.groups || []).filter(function (g) {
+    if (!q) return true;
+    return g.name.indexOf(q) !== -1 || g.files.some(function (f) { return f.name.indexOf(q) !== -1; });
+  });
+  const tree = groups.map(function (g) {
+    const rows = g.files.map(function (f) {
+      const confirm = ui.confirmStorageKey === f.key;
+      return '<div class="st-file">'
+        + '<div class="st-file-main"><b dir="auto">' + esc(f.name) + '</b><small>' + esc(fmtBytes(f.size)) + (f.bad ? ' · <span class="st-bad">مش سليم</span>' : '') + '</small></div>'
+        + '<button type="button" class="mini' + (confirm ? ' danger-btn' : '') + '" data-act="storage-del" data-key="' + esc(f.key) + '">' + (confirm ? 'متأكد؟' : 'حذف') + '</button>'
+        + '</div>';
+    }).join('');
+    const noteLine = g.noteCount
+      ? '<div class="st-file"><div class="st-file-main"><b>صور الملاحظات والمقتطفات</b><small>' + g.noteCount + ' صورة · ' + esc(fmtBytes(g.noteBytes)) + '</small></div></div>'
+      : '';
+    return '<div class="st-group"><div class="st-group-head"><span>' + esc(g.name) + '</span><small>' + esc(fmtBytes(g.bytes)) + '</small></div>' + rows + noteLine + '</div>';
   }).join('');
   return '<div class="set-row"><div style="flex:1"><div class="label">المكتبة</div><div class="sub">' + esc(fmtBytes(total)) + ' على الجهاز' + (c.quota ? ' · من أصل ' + esc(fmtBytes(c.quota)) + ' متاحة' : '') + '</div></div></div>'
     + '<div class="st-bar"><i style="width:' + Math.max(pct, total ? 2 : 0) + '%"></i></div>'
     + (bad.length ? '<div class="st-warn">' + bad.length + ' ملف محفوظ مش سليم (غالبًا صفحة تسجيل دخول). امسحه ونزّله تاني بعد ما تسجّل دخول.</div>' : '')
-    + '<div class="set-row"><div><div class="label">ملفات محفوظة</div><div class="sub">' + c.files.length + ' ملف · ' + esc(fmtBytes(libBytes)) + '</div></div>'
-    + (c.files.length ? '<button type="button" class="mini" data-act="storage-toggle">' + (ui.storageOpen ? 'اقفل' : 'اعرض') + '</button>' : '') + '</div>'
-    + (ui.storageOpen && c.files.length ? '<div class="st-list">' + rows + '</div>' : '')
+    + '<div class="set-row"><div><div class="label">ملفات وصور</div><div class="sub">' + c.files.length + ' ملف · ' + c.noteCount + ' صورة · ' + esc(fmtBytes(total)) + '</div></div>'
+    + '<button type="button" class="mini" data-act="storage-toggle">' + (ui.storageOpen ? 'اقفل' : 'اعرض') + '</button></div>'
+    + (ui.storageOpen
+      ? '<div class="st-filter"><input type="search" id="stFilter" placeholder="دوّر على مادة أو ملف…" value="' + esc(q) + '" autocomplete="off"></div>'
+        + (tree || '<div class="st-empty">مفيش حاجة محفوظة على الجهاز</div>')
+      : '')
     + '<div class="set-row"><div><div class="label">صور الملاحظات والمقتطفات</div><div class="sub">' + c.noteCount + ' صورة · ' + esc(fmtBytes(c.noteBytes)) + '</div></div>'
     + (c.noteCount ? '<button type="button" class="mini' + (ui.confirmClearNotes ? ' danger-btn' : '') + '" data-act="storage-clear-notes">' + (ui.confirmClearNotes ? 'متأكد؟' : 'امسح الكل') + '</button>' : '') + '</div>'
     + '<div class="set-row"><div><div class="label">كاش التطبيق</div><div class="sub">ملفات النسخ القديمة — بتمسح من غير ما تلمس بياناتك</div></div>'
@@ -4151,11 +4251,24 @@ function renderView(animate) {
   }
 }
 
+let splashDone = false;
+function hideSplash() {
+  if (splashDone) return;
+  splashDone = true;
+  const sp = document.getElementById('splash');
+  if (!sp) return;
+  setTimeout(function () {
+    sp.classList.add('is-gone');
+    setTimeout(function () { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 400);
+  }, 350);
+}
+
 function render(animate) {
   try { schedulePushReminders(); } catch (e) {}
   renderHeader();
   renderTabs();
   renderView(animate);
+  hideSplash();
   if (!window.__notifyPoll) { window.__notifyPoll = setInterval(checkNotifyMark, 30000); checkNotifyMark(); }
   if (ui.tab === 'settings') {
     if (storageCache) paintStorage();
@@ -4594,7 +4707,7 @@ document.addEventListener('click', function (event) {
   const sh = event.target && event.target.closest && event.target.closest('#viewerShare');
   if (sh) {
     if (!currentViewerBlob) return;
-    const nm = currentViewerName || 'file';
+    const nm = outName(currentViewerTopic, currentViewerName || 'file');
     if (hasNativeOut()) {
       nativeOut('share', nm, currentViewerBlob.type || 'application/octet-stream', currentViewerBlob);
       return;
@@ -4612,13 +4725,13 @@ document.addEventListener('click', function (event) {
   if (sv) {
     if (!currentViewerBlob || !viewerUrl) return;
     if (hasNativeOut()) {
-      nativeOut('save', currentViewerName || 'file', currentViewerBlob.type || 'application/octet-stream', currentViewerBlob);
+      nativeOut('save', outName(currentViewerTopic, currentViewerName || 'file'), currentViewerBlob.type || 'application/octet-stream', currentViewerBlob);
       snack('بيتحفظ في التنزيلات', null);
       return;
     }
     const a = document.createElement('a');
     a.href = viewerUrl;
-    a.download = currentViewerName || 'file';
+    a.download = outName(currentViewerTopic, currentViewerName || 'file');
     document.body.appendChild(a);
     a.click();
     setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); }, 3000);
@@ -5144,6 +5257,8 @@ document.addEventListener('click', function (event) {
   }
   if (act === 'crop-undo') { if (pendingCrop && pendingCrop.strokes && pendingCrop.strokes.length) { pendingCrop.strokes.pop(); pendingCrop.repaint(); } return; }
   if (act === 'crop-clear') { if (pendingCrop && pendingCrop.repaint) { pendingCrop.strokes = []; pendingCrop.repaint(); } return; }
+  if (act === 'crop-inc') { ui.cropClean = false; renderModal(); return; }
+  if (act === 'crop-clean') { ui.cropClean = true; renderModal(); return; }
   if (act === 'crop-save') { saveCropNote(); return; }
   if (act === 'crop-share') { shareCrop(); return; }
   if (act === 'file-open') { openFileFlow(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
@@ -5492,6 +5607,7 @@ document.addEventListener('click', function (event) {
     return;
   }
   if (act === 'note-open') {
+    ui.noteDraftImgs = [];
     openModal({ kind: 'note-new', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic') || null });
     return;
   }
@@ -5583,13 +5699,43 @@ document.addEventListener('click', function (event) {
     });
     return;
   }
+  if (act === 'note-attach') {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'image/*';
+    inp.multiple = true;
+    inp.style.position = 'fixed';
+    inp.style.left = '-9999px';
+    document.body.appendChild(inp);
+    inp.addEventListener('change', async function () {
+      const files = inp.files ? Array.prototype.slice.call(inp.files) : [];
+      if (inp.parentNode) inp.parentNode.removeChild(inp);
+      if (!ui.noteDraftImgs) ui.noteDraftImgs = [];
+      for (let i = 0; i < files.length; i++) {
+        try {
+          const blob = await shrinkImage(files[i], 1600);
+          ui.noteDraftImgs.push({ blob: blob, url: URL.createObjectURL(blob) });
+        } catch (e) {}
+      }
+      renderModal();
+    });
+    inp.click();
+    return;
+  }
+  if (act === 'note-attach-del') {
+    const i = parseInt(btn.getAttribute('data-i'), 10);
+    if (ui.noteDraftImgs && !isNaN(i)) ui.noteDraftImgs.splice(i, 1);
+    renderModal();
+    return;
+  }
   if (act === 'note-add') {
     const s = reviewSubject(btn.getAttribute('data-subject'));
     if (!s) return;
     const tIn = el.modalBody.querySelector('[data-note-input]');
     const dIn = el.modalBody.querySelector('[data-note-detail]');
     const text = tIn ? tIn.value.trim() : '';
-    if (!text) { snack('اكتب الملاحظة الأول', null); if (tIn) tIn.focus(); return; }
+    const imgs = (ui.noteDraftImgs || []).slice();
+    if (!text && !imgs.length) { snack('اكتب الملاحظة الأول', null); if (tIn) tIn.focus(); return; }
     const tid = btn.getAttribute('data-topic');
     let list;
     if (tid) {
@@ -5599,16 +5745,24 @@ document.addEventListener('click', function (event) {
     } else {
       list = notesOf(s);
     }
-    list.push({
-      id: 'nt' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+    const nid = 'nt' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    const note = {
+      id: nid,
       text: text,
       detail: dIn ? dIn.value.trim() : '',
+      images: [],
       createdAt: new Date().toISOString(),
       done: false,
       doneAt: '',
       imp: !!(ui.modal && ui.modal.imp),
       pos: (ui.modal && ui.modal.pos) || null
-    });
+    };
+    for (let i = 0; i < imgs.length; i++) {
+      const k = 'note:' + nid + ':' + i;
+      try { filePut(k, imgs[i].blob).then(null, function () {}); note.images.push(k); } catch (e) {}
+    }
+    list.push(note);
+    ui.noteDraftImgs = [];
     closeModal();
     notesChanged(s.id);
     snack('اتضافت الملاحظة', null);
