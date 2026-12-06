@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v123';
+const BUILD = 'v124';
 const APK_VERSION = '1.10';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -1774,6 +1774,19 @@ function renderModal() {
       + '<div class="m-actions"><button type="button" class="btn primary" data-act="page-save-gallery" data-page="' + (m.page || 0) + '">احفظ الصفحة في معرض التليفون</button></div>'
       + '<div class="m-actions"><button type="button" class="btn ghost" data-act="page-share" data-page="' + (m.page || 0) + '">شارك الصفحة</button></div>'
       + '<div class="m-sub" style="margin-top:8px">الصفحة بتتحفظ في المعرض جوه مجلد باسم المادة.</div>';
+  } else if (m.kind === 'img-source') {
+    const nS = noteByIdIn(noteListFor(s, m.tid || null), m.nid);
+    if (!nS) { closeModalNow(); return; }
+    title = 'صورة للملاحظة';
+    const nSA = ' data-note="' + esc(nS.id) + '"';
+    const sA2 = ' data-subject="' + esc(s.id) + '"' + (m.tid ? ' data-topic="' + esc(m.tid) + '"' : '');
+    body = '<div class="m-sub">' + esc(modalWhere(s, m.tid ? topicById(s, m.tid) : null)) + '</div>'
+      + '<div class="m-list">'
+      + '<button type="button" class="m-item" data-act="img-src-camera"' + sA2 + nSA + '><span>صورة بالكاميرا</span></button>'
+      + '<button type="button" class="m-item" data-act="img-src-gallery"' + sA2 + nSA + '><span>من معرض الصور</span></button>'
+      + '<button type="button" class="m-item" data-act="img-src-files"' + sA2 + nSA + '><span>من الملفات</span></button>'
+      + '</div>'
+      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="modal-close">إلغاء</button></div>';
   } else if (m.kind === 'crop') {
     title = 'المقتطف';
     body = '<div class="m-sub">' + esc(m.where || '') + '</div>'
@@ -1823,10 +1836,7 @@ function renderModal() {
           ? '<div class="m-actions"><button type="button" class="btn ghost" data-act="note-jump"' + sidA + tidA + nA + '>افتح الفيديو عند ' + esc(fmtClock(n.pos.t)) + '</button></div>'
           : '')
         + '<div class="m-actions">'
-        + '<button type="button" class="btn ghost" data-act="note-add-img"' + sidA + tidA + nA + '>أضف صورة</button>'
-        + '<button type="button" class="btn ghost" data-act="note-camera-add"' + sidA + tidA + nA + '>صورة بالكاميرا</button>'
-        + '</div>'
-        + '<div class="m-actions">'
+        + '<button type="button" class="btn ghost" data-act="note-img-source"' + sidA + tidA + nA + '>أضف صورة</button>'
         + (t ? '<button type="button" class="btn ghost" data-act="note-add-snippet"' + sidA + tidA + nA + '>أضف مقتطف</button>' : '')
         + '</div>'
         + '<div class="m-actions">'
@@ -7924,6 +7934,31 @@ document.addEventListener('click', function (event) {
     pendingSeek[localKey(tJ)] = nJ.pos.t;
     closeModal();
     openFileFlow(sJ.id, tJ.id);
+    return;
+  }
+  if (act === 'note-img-source') {
+    openModal({ kind: 'img-source', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic') || null, nid: btn.getAttribute('data-note') });
+    return;
+  }
+  if (act === 'img-src-camera' || act === 'img-src-gallery' || act === 'img-src-files') {
+    const sI = reviewSubject(btn.getAttribute('data-subject'));
+    const tidI = btn.getAttribute('data-topic') || null;
+    const nI = sI ? noteByIdIn(noteListFor(sI, tidI), btn.getAttribute('data-note')) : null;
+    if (!nI) return;
+    const inpI = document.createElement('input');
+    inpI.type = 'file';
+    inpI.accept = 'image/*';
+    if (act === 'img-src-camera') inpI.setAttribute('capture', 'environment');
+    else inpI.multiple = true;
+    inpI.style.position = 'fixed';
+    inpI.style.left = '-9999px';
+    document.body.appendChild(inpI);
+    inpI.addEventListener('change', function () {
+      const files = inpI.files ? Array.prototype.slice.call(inpI.files) : [];
+      if (inpI.parentNode) inpI.parentNode.removeChild(inpI);
+      if (files.length) addPhotosToNote(sI, tidI, nI, files);
+    });
+    inpI.click();
     return;
   }
   if (act === 'note-camera-add') {
