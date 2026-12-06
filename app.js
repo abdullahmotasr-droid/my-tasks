@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v88';
+const BUILD = 'v89';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -3308,11 +3308,11 @@ function hasInk(t) {
 }
 function outName(t, name) {
   const nm = String(name || 'file');
-  if (!hasInk(t)) return nm;
   const dot = nm.lastIndexOf('.');
   const base = dot > 0 ? nm.slice(0, dot) : nm;
   const ext = dot > 0 ? nm.slice(dot) : '';
-  return base + ' - المطلوب مني' + ext;
+  const tag = hasInk(t) ? ' - المطلوب مني - عليه رسم' : ' - المطلوب مني';
+  return base + tag + ext;
 }
 function inkGet(page) {
   const k = inkKeyFor(page);
