@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v100';
+const BUILD = 'v101';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -3000,8 +3000,20 @@ async function mtIngestOne(name, mime, b64) {
     if (ui.pendingOpen && ui.pendingOpen.key && localKey(hit.t) !== ui.pendingOpen.key) ui.pendingOpen = { key: localKey(hit.t), sid: hit.s.id, tid: hit.t.id };
     else if (!ui.pendingOpen) ui.pendingOpen = { key: localKey(hit.t), sid: hit.s.id, tid: hit.t.id };
     await saveLocalFile(hit.t, f);
+    /* كمان نسخة على جهاز التليفون + إشعار بالملف عشان يفتحه من بره التطبيق */
+    if (isAndroidApp()) { try { nativeOut('save', nm, f.type || mime || 'application/octet-stream', blob); } catch (e) {} }
+    notifyFileSaved(nm);
     return 'ok';
   } catch (e) { return 'err'; }
+}
+
+function notifyFileSaved(name) {
+  const body = 'الملف اتحفظ: ' + (name || 'ملف') + ' — تقدر تفتحه من المكتبة أو من تنزيلات التليفون';
+  try {
+    if (isAndroidApp() && window.Mataloub && window.Mataloub.notify) window.Mataloub.notify('الملف اتحفظ', body);
+    else if ('Notification' in window && Notification.permission === 'granted') new Notification('الملف اتحفظ', { body: body, tag: 'matloub-file' });
+  } catch (e) {}
+  snack(body, null);
 }
 function mtTellApp(status) {
   try { if (window.Mataloub && window.Mataloub.done) window.Mataloub.done(String(status)); } catch (e) {}
