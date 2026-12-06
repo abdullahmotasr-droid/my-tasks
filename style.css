@@ -715,6 +715,7 @@ html, body { overscroll-behavior-y: contain; }
 .chp-head { flex: 1; min-width: 0; }
 .chp-t { font-size: 1.06rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
 .chp-seq { font-size: .72rem; color: var(--ink-3); margin-top: 3px; }
+.chp-hint { margin: 10px 2px 4px; font-size: .74rem; line-height: 1.7; color: var(--ink-3); text-align: center; }
 .chp-pct { flex: 0 0 auto; text-align: center; min-width: 46px; }
 .chp-pct b { display: block; font-size: 1.02rem; font-variant-numeric: tabular-nums; color: var(--sc, var(--accent)); }
 .chp-pct span { display: block; font-size: .66rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
