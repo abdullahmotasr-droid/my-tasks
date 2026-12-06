@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v46';
+const BUILD = 'v47';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -1692,6 +1692,15 @@ function srcUrl(s, t) {
   const rel = parts.rel.map(function (x) { return encodeURIComponent(x); }).join('/');
   return SP_BASE + '/sites/' + site + '/' + encodeURIComponent(parts.lib) + '/' + rel;
 }
+// Opening a file must not download it: on Android Chrome a direct PDF link is saved to
+// Downloads first, and a slow or partial download then reads to the phone as "invalid format".
+// ?web=1 lands on SharePoint's own preview page instead, which renders in the browser and,
+// when the university session is missing, shows SharePoint's sign-in instead of a broken file.
+function srcViewUrl(s, t) {
+  const u = srcUrl(s, t);
+  return u ? u + '?web=1' : '';
+}
+
 
 function folderOf(t) {
   const p = String((t && t.path) || '');
@@ -1746,7 +1755,7 @@ function topicRowHtml(s, t, siblings, inner) {
       + (isParent && siblings[idx + 1] ? '<button type="button" class="mini" data-act="rtopic-merge" data-subject="' + sid + '" data-topic="' + tid + '" data-target="' + esc(siblings[idx + 1].id) + '">دمج مع «' + esc(siblings[idx + 1].title) + '»</button>' : '')
       + (isParent ? '<button type="button" class="mini" data-act="rtopic-split" data-subject="' + sid + '" data-topic="' + tid + '">فصل جديد بعده</button>' : '')
       + (!isParent ? '<button type="button" class="mini" data-act="rtopic-move" data-subject="' + sid + '" data-topic="' + tid + '">انقل لفصل</button>' : '')
-      + (srcUrl(s, t) ? '<a class="mini" href="' + esc(srcUrl(s, t)) + '" target="_blank" rel="noopener noreferrer">افتح المصدر</a>'
+      + (srcUrl(s, t) ? '<a class="mini" href="' + esc(srcViewUrl(s, t)) + '" target="_blank" rel="noopener noreferrer">افتح المصدر</a>'
         + '<a class="mini" href="' + esc(srcUrl(s, t)) + '?download=1" target="_blank" rel="noopener noreferrer">نزّل</a>' : '')
       + (!isParent ? (hasLocal(t)
         ? '<button type="button" class="mini" data-act="open-local" data-subject="' + sid + '" data-topic="' + tid + '">افتح من الجهاز</button>'
@@ -1799,7 +1808,7 @@ function topicRowHtml(s, t, siblings, inner) {
     + '<span class="t-kind">' + esc(kindWord) + '</span>'
     + (hasLocal(t)
       ? '<button type="button" class="t-src is-local" data-act="open-local" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="افتح من الجهاز">▶</button>'
-      : (srcUrl(s, t) ? '<a class="t-src" href="' + esc(srcUrl(s, t)) + '" target="_blank" rel="noopener noreferrer" aria-label="افتح الملف من تيمز">↗</a>' : ''))
+      : (srcUrl(s, t) ? '<a class="t-src" href="' + esc(srcViewUrl(s, t)) + '" target="_blank" rel="noopener noreferrer" aria-label="افتح الملف من تيمز">↗</a>' : ''))
     + '</div>'
     + (t.path ? '<div class="t-meta"><span class="t-path" dir="ltr">' + esc(t.path) + '</span>' + (hasLocal(t) ? '<span class="t-local">على الجهاز · ' + fmtBytes((localMeta(t) || {}).size) + '</span>' : '') + '</div>' : '')
     + '</div>'
@@ -2088,7 +2097,10 @@ function renderChapterPage(s, c) {
     ${ui.chpNote ? topicNotesCardHtml(s, c) : ''}
     <div class="section-label" style="margin-top:16px">اللي جوه الفصل<span class="count">${st.doneKids}/${st.kids.length}</span></div>
     ${st.kids.length ? st.kids.map(function (k) { return topicRowHtml(s, k, st.kids); }).join('') : '<div class="nt-empty">مفيش عناصر في الفصل ده</div>'}
-    <div class="sheet-actions" style="margin-top:16px"><button type="button" class="btn ghost" data-act="chapter-close">رجوع للفصول</button></div>`;
+    <div class="sheet-actions" style="margin-top:16px"><button type="button" class="btn ghost" data-act="chapter-close">رجوع للفصول</button></div>`
+    + (st.kids.some(function (k) { return !!srcUrl(s, k); })
+      ? '<div class="chp-hint">الملفات بتفتح في تيمز على نفس حساب الجامعة. لو ظهرت صفحة تسجيل دخول، سجّل دخولك مرة واحدة وبعدها كل اللينكات هتفتح.</div>'
+      : '');
 }
 
 function viewSettings() {
