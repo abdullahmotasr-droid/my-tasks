@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v127';
+const BUILD = 'v128';
 const APK_VERSION = '1.10';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -1832,7 +1832,8 @@ function renderModal() {
         ? '<button type="button" class="btn primary" data-act="crop-attach">ضيف المقتطف للملاحظة</button>'
         : '<button type="button" class="btn primary" data-act="crop-save">احفظ المقتطف في ملاحظة</button>')
       + '<button type="button" class="btn ghost" data-act="crop-share">شارك</button>'
-      + '</div>';
+      + '</div>'
+      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="crop-gallery">احفظ في معرض التليفون</button></div>';
   } else if (m.kind === 'note-view' || m.kind === 'note-edit') {
     const t = m.tid ? topicById(s, m.tid) : null;
     const n = noteByIdIn(noteListFor(s, m.tid), m.nid);
@@ -8196,6 +8197,25 @@ document.addEventListener('click', function (event) {
     closeModal();
     notesChanged(s2.id);
     snack('الملاحظة بقت على صفحة ' + pg2, null);
+    return;
+  }
+  if (act === 'crop-gallery') {
+    const cv = document.getElementById('cropCanvas');
+    if (!cv || !pendingCrop) return;
+    const pg3 = pendingCrop.page || 1;
+    const folder3 = viewerSubjectName();
+    cv.toBlob(function (b) {
+      if (!b) { snack('مقدرتش أجهز المقتطف', null); return; }
+      const nm3 = 'مقتطف - صفحة ' + pg3 + '.png';
+      closeModalNow();
+      if (hasNativeOut()) { nativeOut('gallery', nm3, 'image/png', b, folder3); return; }
+      const u3 = URL.createObjectURL(b);
+      const a3 = document.createElement('a');
+      a3.href = u3; a3.download = nm3;
+      document.body.appendChild(a3); a3.click(); a3.remove();
+      setTimeout(function () { URL.revokeObjectURL(u3); }, 4000);
+      notifyFileSaved(nm3, 'اتحفظ في تنزيلات المتصفح');
+    }, 'image/png');
     return;
   }
   if (act === 'page-save-gallery') {
