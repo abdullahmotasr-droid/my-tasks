@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v56';
+const BUILD = 'v57';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -662,18 +662,24 @@ function dayGroups(list) {
   return groups;
 }
 
+function doneBucketKey(it) {
+  const today = startOfDay(new Date());
+  const d = parseDue(it.due);
+  if (!d) return isoDate(today);                 // من غير ميعاد واتعلم خلص = النهاردة
+  const dd = startOfDay(d);
+  if (dd.getTime() < today.getTime()) return 'late';
+  return isoDate(dd);
+}
+
 function doneDayMap() {
   const map = {};
-  const base = filtered();
-  base.forEach(function (it) {
+  filtered().forEach(function (it) {
     if (!it.done) return;
-    let t = 0;
-    if (it.doneAt) { const d = new Date(it.doneAt); if (!isNaN(d)) t = d.getTime(); }
-    const key = t ? isoDate(startOfDay(new Date(t))) : 'undated';
+    const key = doneBucketKey(it);
     (map[key] = map[key] || []).push(it);
   });
   Object.keys(map).forEach(function (k) {
-    map[k].sort(function (a, b) { return String(b.doneAt || '').localeCompare(String(a.doneAt || '')); });
+    map[k] = sortItems(map[k]);
   });
   return map;
 }
