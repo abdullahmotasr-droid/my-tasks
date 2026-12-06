@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v151';
+const BUILD = 'v152';
 const APK_VERSION = '1.21';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -1913,6 +1913,11 @@ function renderModal() {
       + '</div>'
       + (syncUrlGet() ? '<div class="m-actions"><button type="button" class="btn ghost danger" data-act="sync-url-del">امسح الرابط من الجهاز</button></div>' : '')
       + '<div class="m-sub" id="syncUrlMsg"></div>'
+      + '<div class="m-sep"></div>'
+      + '<div class="label">الرفع</div>'
+      + '<div class="sub" id="syncLastState">' + esc(syncLastLine()) + '</div>'
+      + (syncUrlGet() ? '<div class="m-actions"><button type="button" class="btn primary" data-act="sync-upload">ارفع دلوقتي</button></div>' : '')
+      + '<div class="m-sub" id="syncUpMsg"></div>'
       + '<div class="m-actions"><button type="button" class="btn ghost" data-act="modal-close">تمام</button></div>';
     return;
   }
@@ -5880,6 +5885,40 @@ function deviceLabel(d) {
 }
 /* اللي هيترفع: الرسم والتظليل والنص لكل صفحة، والملاحظات بكل بياناتها، وهوية الجهاز.
    الملفات نفسها (PDF/فيديو) مش بتترفع. */
+const SYNC_LAST_KEY = 'mataloub.synclast';
+function syncLastGet() { try { return JSON.parse(localStorage.getItem(SYNC_LAST_KEY) || 'null'); } catch (e) { return null; } }
+function syncLastSet(o) { try { if (o) localStorage.setItem(SYNC_LAST_KEY, JSON.stringify(o)); else localStorage.removeItem(SYNC_LAST_KEY); } catch (e) {} }
+function syncLastLine() {
+  const t = syncLastGet();
+  if (!t || !t.at) return 'لسه مرفعتش حاجة من الجهاز ده';
+  let when = '';
+  try { when = ampm(new Date(t.at)); } catch (e) { when = ''; }
+  const kb = t.size ? (Math.round(t.size / 102.4) / 10) + ' كيلو' : '';
+  return (t.ok ? 'آخر رفع نجح' : 'آخر رفع فشل') + (kb ? ' · ' + kb : '') + (when ? ' · ' + when : '') + (t.ok ? '' : (t.msg ? ' · ' + t.msg : ''));
+}
+async function syncUpload() {
+  const u = syncUrlGet();
+  if (!u) return { ok: false, msg: 'مفيش رابط متسجل' };
+  let body = '';
+  try {
+    const p = syncPayload();
+    body = JSON.stringify({ action: 'upload', device: ((p || {}).device || {}).id || '', payload: p });
+  } catch (e) { return { ok: false, msg: 'مقدرتش أجهز البيانات' }; }
+  try {
+    const ctl = ('AbortController' in window) ? new AbortController() : null;
+    const tm = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 45000) : null;
+    const res = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body, signal: ctl ? ctl.signal : undefined });
+    if (tm) clearTimeout(tm);
+    const txt = await res.text();
+    let j = null;
+    try { j = JSON.parse(txt); } catch (e) {}
+    if (!res.ok) return { ok: false, msg: 'السيرفر رد ' + res.status, size: body.length };
+    if (j && j.ok) return { ok: true, msg: String(j.saved || 'اترفع'), size: body.length };
+    return { ok: false, msg: (j && j.error) ? String(j.error) : ('رد غير متوقع: ' + String(txt || '').slice(0, 140)), size: body.length };
+  } catch (e) {
+    return { ok: false, msg: String((e && e.message) || e), size: body.length };
+  }
+}
 /* ===== رابط النسخ (Apps Script): بيتخزن على الجهاز بس، مش بيتبعت مع أي بيانات ومش بيتعرض على الشاشة ===== */
 const SYNC_URL_KEY = 'mataloub.syncurl';
 const SYNC_TEST_KEY = 'mataloub.synctest';
@@ -7820,6 +7859,20 @@ document.addEventListener('click', function (event) {
     syncTestSet(null);
     snack('الرابط اتشال من الجهاز', null);
     openModal({ kind: 'sync-info', payload: syncPayload() });
+    return;
+  }
+  if (act === 'sync-upload') {
+    const msgU = document.getElementById('syncUpMsg');
+    if (!syncUrlGet()) { if (msgU) msgU.textContent = 'مفيش رابط متسجل'; return; }
+    if (msgU) msgU.textContent = 'برفع…';
+    syncUpload().then(function (r) {
+      syncLastSet({ ok: !!r.ok, at: Date.now(), msg: r.msg || '', size: r.size || 0 });
+      const stU = document.getElementById('syncLastState');
+      if (stU) stU.textContent = syncLastLine();
+      const m2U = document.getElementById('syncUpMsg');
+      if (m2U) m2U.textContent = (r.ok ? 'اترفع ✓ ' : 'فشل: ') + (r.msg || '');
+      snack(r.ok ? 'اترفع على جوجل درايف' : 'الرفع فشل', null);
+    });
     return;
   }
   if (act === 'sync-url-test') {
