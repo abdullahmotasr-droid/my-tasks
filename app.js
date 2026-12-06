@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v147';
+const BUILD = 'v148';
 const APK_VERSION = '1.21';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -1859,8 +1859,9 @@ function renderModal() {
       + '<button type="button" class="btn small ' + (ieTool === 'erase' ? 'primary' : 'ghost') + '" data-act="ie-tool-erase">ممحاة</button>'
       + '<button type="button" class="btn small ghost" data-act="ie-undo">تراجع</button>'
       + '</div>'
-      + '<input class="m-input" id="ieText" type="text" placeholder="اكتب النص اللي عايز تضيفه" autocomplete="off">'
-      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="ie-add-text">حط النص في الصورة</button></div>'
+      + '<input class="m-input" id="ieText" type="text" placeholder="اكتب النص، وبعدين دوس على الصورة في المكان اللي عايزه" autocomplete="off">'
+      + '<div class="m-sub">دوس على الصورة تحط النص في المكان اللي تختاره — أو استعمل الزرار اللي تحت تحطه في الوسط.</div>'
+      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="ie-add-text">حطه في وسط الصورة</button></div>'
       + '<div class="m-actions"><button type="button" class="btn primary" data-act="ie-save-note">' + (ieState && typeof ieState.draftIdx === 'number' ? 'احفظ التعديل في اللقطة' : 'احفظ في الملاحظة') + '</button></div>'
       + '<div class="m-actions">'
       + '<button type="button" class="btn ghost" data-act="ie-save-gallery">احفظ في المعرض</button>'
@@ -1889,16 +1890,6 @@ function renderModal() {
           return '<div class="sync-row"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>';
         }).join('') + '</div>'
       + '<div class="m-sub">الصور بتترفع لوحدها وبحجمها الكامل بعد كده (وتقدر تخليها على الواي فاي بس).</div>'
-      + '<div class="m-actions"><button type="button" class="btn primary" data-act="modal-close">تمام</button></div>';
-    return;
-  } else if (m.kind === 'save-info') {
-    el.modalTitle.textContent = 'اتحفظ في المعرض';
-    const kb = m.size ? (Math.round(m.size / 102.4) / 10) + ' كيلو' : '';
-    el.modalBody.innerHTML = '<div class="m-sub">الصورة اتحفظت هنا:</div>'
-      + '<div class="save-path">' + esc(m.path || 'مفيش مسار') + '</div>'
-      + '<div class="m-sub">ومكانها في معرض التليفون:</div>'
-      + '<div class="save-path">' + esc(m.uri || 'مفيش') + '</div>'
-      + (kb ? '<div class="m-sub">الحجم: ' + esc(kb) + '</div>' : '')
       + '<div class="m-actions"><button type="button" class="btn primary" data-act="modal-close">تمام</button></div>';
     return;
   }
@@ -2058,9 +2049,15 @@ function renderModal() {
         + (n.detail ? '<div class="m-note-detail">' + esc(n.detail) + '</div>' : '')
         + ((Array.isArray(n.images) && n.images.length)
           ? '<div class="nt-imgs">' + n.images.map(function (k) {
+              const tsI = n.imgT && typeof n.imgT[k] === 'number' ? n.imgT[k] : null;
               return '<button type="button" class="nt-img-btn" data-act="note-img" data-imgkey="' + esc(k) + '">'
-                + '<img class="nt-img" data-imgkey="' + esc(k) + '" alt=""></button>';
+                + '<img class="nt-img" data-imgkey="' + esc(k) + '" alt="">'
+                + (tsI === null ? '' : '<i class="nt-img-t">' + esc(fmtClock(tsI)) + '</i>')
+                + '</button>';
             }).join('') + '</div>'
+          : '')
+        + ((m.fromVideo && document.querySelector('#viewerBody video'))
+          ? '<div class="m-actions"><button type="button" class="btn ghost" data-act="note-shot-add"' + sidA + tidA + nA + '>زوّد لقطة من الفيديو دلوقتي</button></div>'
           : '')
         + '<div class="m-note-meta">' + esc(when) + (n.done ? ' · اتعملت' : '') + (n.imp ? ' · ★ مهمة' : '') + '</div>'
         + '<div class="m-actions">'
@@ -8864,6 +8861,9 @@ document.addEventListener('click', function (event) {
       iePaint();
     }
     if (ti) ti.value = '';
+    ieTextDraft = '';
+    const cvB = document.getElementById('ieCanvas');
+    if (cvB) cvB.classList.remove('ie-tap-text');
     return;
   }
   if (act === 'ie-save-note' || act === 'ie-save-gallery' || act === 'ie-share') {
@@ -8975,6 +8975,33 @@ document.addEventListener('click', function (event) {
     pickNotePhotos(sid2, tid2);
     return;
   }
+  if (act === 'note-shot-add') {
+    const sN = reviewSubject(btn.getAttribute('data-subject'));
+    const tidN = btn.getAttribute('data-topic') || null;
+    const nN = sN ? noteByIdIn(noteListFor(sN, tidN), btn.getAttribute('data-note')) : null;
+    const vidN = document.querySelector('#viewerBody video');
+    if (!sN || !nN) { snack('الملاحظة مش موجودة', null); return; }
+    if (!vidN || !vidN.videoWidth) { snack('شغّل الفيديو وجرب تاني', null); return; }
+    const secN = Math.round(vidN.currentTime || 0);
+    const cvN = document.createElement('canvas');
+    cvN.width = vidN.videoWidth; cvN.height = vidN.videoHeight;
+    try { cvN.getContext('2d').drawImage(vidN, 0, 0, cvN.width, cvN.height); } catch (e) { snack('مقدرتش آخد اللقطة', null); return; }
+    cvN.toBlob(function (b) {
+      if (!b) { snack('مقدرتش آخد اللقطة', null); return; }
+      nN.images = Array.isArray(nN.images) ? nN.images : [];
+      const kN = 'note:' + nN.id + ':' + nN.images.length;
+      filePut(kN, b).then(function () {
+        nN.images.push(kN);
+        nN.imgT = nN.imgT || {};
+        nN.imgT[kN] = secN;
+        saveStore();
+        notesChanged(sN.id);
+        openModal({ kind: 'note-view', sid: sN.id, tid: tidN, nid: nN.id, fromVideo: true });
+        snack('اللقطة اتضافت للملاحظة · ' + fmtClock(secN), null);
+      }, function () { snack('مقدرتش أحفظ اللقطة', null); });
+    }, 'image/png');
+    return;
+  }
   if (act === 'note-img') {
     stOpen(btn.getAttribute('data-imgkey'), true);
     return;
@@ -9063,7 +9090,11 @@ document.addEventListener('click', function (event) {
     };
     for (let i = 0; i < imgs.length; i++) {
       const k = 'note:' + nid + ':' + i;
-      try { filePut(k, imgs[i].blob).then(null, function () {}); note.images.push(k); } catch (e) {}
+      try {
+        filePut(k, imgs[i].blob).then(null, function () {});
+        note.images.push(k);
+        if (typeof imgs[i].t === 'number') { note.imgT = note.imgT || {}; note.imgT[k] = Math.round(imgs[i].t); }
+      } catch (e) {}
     }
     list.push(note);
     ui.noteDraftImgs = [];
@@ -9699,6 +9730,7 @@ document.addEventListener('change', function (e) {
 
 /* ===== تعديل صورة داخل الملاحظة: تظليل ونص، وحفظ في الملاحظة أو المعرض ===== */
 let ieState = null;   /* { key, img, scale, strokes: [], texts: [] } */
+let ieTextDraft = '';  /* النص اللي بيتكتب في المحرر — بيفضل موجود لو غيّر الأداة */
 let lastNoteCtx = null;   /* آخر ملاحظة اتفتحت — عشان نرجع لها بعد تعديل صورتها */
 let ieTool = 'mark';
 
@@ -9718,6 +9750,7 @@ function ieOpenBlob(blob, opts) {
     const maxW = Math.min(360, (window.innerWidth || 360) - 60);
     const scale = Math.min(1, maxW / (img.naturalWidth || 1));
     ieState = { key: o.key || null, draftIdx: (typeof o.draftIdx === 'number' ? o.draftIdx : null), img: img, scale: scale, strokes: [], texts: [], hist: [] };
+    ieTextDraft = '';
     ieTool = 'draw';
     const ov = document.getElementById('imgLight');
     if (ov) ov.classList.remove('is-on');
@@ -9779,17 +9812,24 @@ function iePaint() {
     };
     cv.addEventListener('pointerdown', function (e) {
       if (!ieState) return;
+      const tiA = document.getElementById('ieText');
+      const txtA = tiA ? String(tiA.value || '').trim() : '';
+      if (txtA) {
+        /* النص بيتحط في المكان اللي بيدوس عليه، بأي أداة كانت مفتوحة */
+        e.preventDefault();
+        const pA = pos(e);
+        const ntA = { s: txtA, x: pA[0], y: pA[1] };
+        ieState.texts.push(ntA);
+        (ieState.hist = ieState.hist || []).push({ k: 't', ref: ntA });
+        if (tiA) tiA.value = '';
+        ieTextDraft = '';
+        cv.classList.remove('ie-tap-text');
+        iePaint();
+        return;
+      }
       if (ieTool === 'text') {
         e.preventDefault();
-        const ti = document.getElementById('ieText');
-        const v = ti ? String(ti.value || '').trim() : '';
-        if (!v) { snack('اكتب النص الأول في الخانة', null); return; }
-        const p0 = pos(e);
-        const nt = { s: v, x: p0[0], y: p0[1] };
-        ieState.texts.push(nt);
-        (ieState.hist = ieState.hist || []).push({ k: 't', ref: nt });
-        if (ti) ti.value = '';
-        iePaint();
+        snack('اكتب النص الأول في الخانة', null);
         return;
       }
       if (ieTool === 'erase') { erasing = true; ieEraseAt(pos(e)); return; }
@@ -9816,6 +9856,19 @@ function iePaint() {
     const stop = function () { drawing = null; erasing = false; };
     cv.addEventListener('pointerup', stop);
     cv.addEventListener('pointercancel', stop);
+    /* خانة النص: بتفضل زي ما هي لما يغيّر الأداة، والمؤشر بيتحول لعلامة تحط نص */
+    const tiW = document.getElementById('ieText');
+    if (tiW && !tiW.dataset.wired) {
+      tiW.dataset.wired = '1';
+      tiW.value = ieTextDraft || '';
+      const syncTxt = function () {
+        ieTextDraft = String(tiW.value || '');
+        const cvW = document.getElementById('ieCanvas');
+        if (cvW) cvW.classList.toggle('ie-tap-text', !!ieTextDraft.trim());
+      };
+      tiW.addEventListener('input', syncTxt);
+      syncTxt();
+    }
   }
 }
 
@@ -9896,10 +9949,8 @@ window.mtDl = function (id, name, got, total, state) {
 
 /* التطبيق بيقولنا الملف اتكتب فين فعلاً، وبنوريه على الشاشة */
 window.mtSavedOut = function (kind, name, path, uri, size) {
+  /* بنسجّل مكان الحفظ بس (بيبان في «عن التطبيق») — التطبيق نفسه بيطلع توست قصير */
   try { noteOut(kind, name, size, path || ''); } catch (e) {}
-  if (kind === 'gallery') {
-    openModal({ kind: 'save-info', title: 'اتحفظ في المعرض', name: name, path: path, uri: uri, size: size });
-  }
 };
 
 boot();
