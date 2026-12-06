@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v148';
+const BUILD = 'v149';
 const APK_VERSION = '1.21';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -1008,7 +1008,7 @@ const TT_GRID = {
     { s: 'Introduction to Mechatronics', kind: 'محاضرة', from: '12:45' }
   ],
   sun: [
-    { s: 'Mathematics 3', kind: 'محاضرة', from: '11:00' },
+    { s: 'Mathematics 3', kind: 'محاضرة', from: '11:00', alt: 'على الكالندر فيه كمان محاضرة ماث 14:30–16:00 — مش متأكد أنهي واحدة الصح' },
     { s: 'Electrical Circuits 1', kind: 'محاضرة', from: '12:30' }
   ],
   mon: [
@@ -1028,6 +1028,12 @@ const TT_GRID = {
   fri: []
 };
 const TT_GAPS = 'الجدول اللي عندي ناقص: الخميس مش موجود خالص، والاثنين والثلاثاء فيهم مواعيد ناقصة، ومعظم الأماكن مش معروفة. ابعت الجدول كامل وأنا أكمّله.';
+/* الأيام اللي فيها مواعيد ناقصة أو مش موجودة خالص — بتتعلم على الشيب وبيظهر كارت جوه اليوم */
+const TT_PARTIAL = {
+  mon: 'عندي سكشن ولاب الدوائر بس — باقي يوم الاثنين مش معروف.',
+  tue: 'عندي سكشن الماث بس — باقي يوم الثلاثاء مش معروف.',
+  thu: 'الخميس مش موجود عندي خالص — مفيش ولا موعد واحد.'
+};
 const TT_EVENTS = [
   { d: '2026-12-07', from: '09:30', to: '10:30', s: 'امتحان معمل Electrical Circuits 1', kind: 'امتحان' },
   { d: '2026-12-08', from: '12:45', to: '14:15', s: 'كويز ماث 2 (B3)', kind: 'كويز' },
@@ -1086,24 +1092,28 @@ function viewTimetable() {
   const ds = isoDate(dayDate);
   const evs = ttEventsOn(ds);
   const chips = TT_DAYS.map(function (d) {
-    return '<button type="button" class="tt-chip' + (d.k === sel ? ' is-on' : '') + (d.k === todayK ? ' is-today' : '') + '" data-act="tt-day" data-day="' + d.k + '">' + d.n + '</button>';
+    const gap = !!TT_PARTIAL[d.k];
+    return '<button type="button" class="tt-chip' + (d.k === sel ? ' is-on' : '') + (d.k === todayK ? ' is-today' : '') + (gap ? ' is-gap' : '') + '" data-act="tt-day" data-day="' + d.k + '">' + d.n + (gap ? '<i class="tt-chip-dot" aria-hidden="true"></i>' : '') + '</button>';
   }).join('');
-  const cards = slots.length ? slots.map(function (sl, i) {
+  const cards = slots.map(function (sl, i) {
     const isNow = i === curIdx;
     const ev = evs.filter(function (e) { return e.from && ttMinutes(e.from) === ttMinutes(sl.from); })[0];
     return '<div class="tt-slot' + (isNow ? ' is-now' : '') + '"' + (isNow ? ' id="ttNowCard"' : '') + '>'
       + '<div class="tt-time"><b>' + esc(sl.from) + '</b>' + (sl.to ? '<i>' + esc(sl.to) + '</i>' : '') + '</div>'
       + '<div class="tt-main"><div class="tt-subj">' + esc(sl.s) + (isNow ? ' <span class="tt-now-tag">دلوقتي</span>' : '') + '</div>'
       + '<div class="tt-meta">' + esc(sl.kind) + ' · ' + esc(sl.p || 'المكان مش معروف') + '</div>'
+      + (sl.alt ? '<div class="tt-ev-inline">' + esc(sl.alt) + '</div>' : '')
       + (ev ? '<div class="tt-ev-inline">' + esc(ev.kind) + ': ' + esc(ev.s) + '</div>' : '')
       + '</div></div>';
-  }).join('') : '<div class="tt-empty">' + (sel === 'thu' ? 'الخميس مش موجود عندي — ناقص.' : 'مفيش مواعيد مسجلة لليوم ده عندي.') + '</div>';
+  }).join('') + (TT_PARTIAL[sel]
+    ? '<div class="tt-slot is-gap"><div class="tt-time"><b>؟</b></div><div class="tt-main"><div class="tt-subj">مواعيد ناقصة</div><div class="tt-meta">' + esc(TT_PARTIAL[sel]) + '</div></div></div>'
+    : '');
   const evHtml = evs.length ? evs.map(function (e) {
     return '<div class="tt-ev"><b>' + esc(e.kind) + '</b><span>' + esc(e.s) + '</span><small>' + esc(e.all ? 'طول اليوم' : (e.from + (e.to ? ' – ' + e.to : '')) + (e.p ? ' · ' + e.p : '')) + '</small></div>';
   }).join('') : '';
   const nxt = ttNextEvent();
   return '<div class="tt-wrap">'
-    + '<div class="tt-head"><div class="tt-title">جدول الجامعة</div><div class="tt-sub">' + esc(TT_DAYS.filter(function (d) { return d.k === sel; })[0].n) + ' · ' + esc(fmtDay(dayDate)) + '</div></div>'
+    + '<div class="tt-head"><div class="tt-title">جدول الجامعة</div><div class="tt-sub">' + esc(fmtDay(dayDate)) + '</div></div>'
     + '<div class="tt-chips">' + chips + '</div>'
     + '<div class="tt-gap">' + esc(TT_GAPS) + '</div>'
     + '<div class="tt-list">' + cards + '</div>'
@@ -1112,6 +1122,8 @@ function viewTimetable() {
     + '</div>';
 }
 function ttScrollToNow() {
+  const on = document.querySelector('.tt-chip.is-on');
+  if (on) { try { on.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) {} }
   const c = document.getElementById('ttNowCard');
   if (!c) return;
   try { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}

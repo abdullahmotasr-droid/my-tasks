@@ -1255,6 +1255,12 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .tt-list { display: flex; flex-direction: column; gap: 8px; }
 .tt-slot { display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
 .tt-slot.is-now { background: #fef2f2; border-color: var(--accent); box-shadow: 0 0 0 2px rgba(225,29,72,.12); }
+.tt-slot.is-gap { border-style: dashed; background: #fffbeb; border-color: #fcd34d; }
+.tt-slot.is-gap .tt-subj { color: #92400e; }
+.tt-slot.is-gap .tt-time b { color: #b45309; }
+.tt-chip.is-gap { border-style: dashed; }
+.tt-chip-dot { display: inline-block; width: 6px; height: 6px; margin-inline-start: 5px; border-radius: 50%; background: #d97706; vertical-align: middle; }
+.tt-chip.is-on .tt-chip-dot { background: var(--accent-ink); }
 .tt-time { flex: 0 0 58px; text-align: center; }
 .tt-time b { display: block; font-size: .92rem; font-weight: 800; }
 .tt-time i { display: block; font-size: .72rem; color: var(--ink-3); font-style: normal; }
