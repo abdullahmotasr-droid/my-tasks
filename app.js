@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v65';
+const BUILD = 'v66';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -2169,8 +2169,23 @@ function navSnapshot() {
     sheet: ui.sheet || null
   };
 }
+let navRestoring = true;
 function saveNav() {
+  if (navRestoring) return;
   try { localStorage.setItem(NAV_KEY, JSON.stringify(navSnapshot())); } catch (e) {}
+}
+function restoreNavWhenReady(raw, tries) {
+  tries = tries || 0;
+  let n = null;
+  try { n = JSON.parse(raw || localStorage.getItem(NAV_KEY) || 'null'); } catch (e) { n = null; }
+  if (!n || (!n.saved && !n.subject)) { navRestoring = false; saveNav(); return; }
+  if (!n.saved && n.subject && !reviewSubject(n.subject) && tries < 24) {
+    setTimeout(function () { restoreNavWhenReady(raw, tries + 1); }, 250);
+    return;
+  }
+  navRestoring = false;
+  restoreNav(raw);
+  saveNav();
 }
 function restoreNav(raw) {
   let n = null;
@@ -4409,7 +4424,7 @@ async function boot() {
   loadTasks().then(function () {
     loadReview().then(function () {
       const navRaw = localStorage.getItem(NAV_KEY);
-      reconcileSessions(); startTicker(); render(); restoreNav(navRaw);
+      reconcileSessions(); startTicker(); render(); restoreNavWhenReady(navRaw, 0);
       checkUpdate(false);
     });
   });
