@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v115';
+const BUILD = 'v116';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -3244,11 +3244,7 @@ function applyViewerZoom(k) {
     pgs[i].style.maxWidth = viewerZoom === 1 ? '' : 'none';
   }
   body.style.overflowX = viewerZoom === 1 ? '' : 'auto';
-  if (viewerZoom > 1) {
-    try { body.scrollLeft = Math.max(0, (body.scrollWidth - body.clientWidth) / 2); } catch (e) {}
-  } else {
-    try { body.scrollLeft = 0; } catch (e) {}
-  }
+  if (viewerZoom === 1) { try { body.scrollLeft = 0; } catch (e) {} }
   const pill = document.getElementById('viewerZoomPill');
   if (pill) {
     pill.hidden = viewerZoom === 1;
@@ -3270,7 +3266,18 @@ function wireViewerPinch() {
   body.addEventListener('touchmove', function (e) {
     if (!(e.touches && e.touches.length === 2) || !startD) return;
     const k = base * (dist(e.touches) / startD);
+    const r = body.getBoundingClientRect();
+    const cx = ((e.touches[0].clientX + e.touches[1].clientX) / 2) - r.left;
+    const cy = ((e.touches[0].clientY + e.touches[1].clientY) / 2) - r.top;
+    const before = { sw: body.scrollWidth || 1, sh: body.scrollHeight || 1, sl: body.scrollLeft, st: body.scrollTop };
+    const fx = (before.sl + cx) / before.sw;
+    const fy = (before.st + cy) / before.sh;
     applyViewerZoom(k);
+    /* نخلي اللي تحت الصوابع هو اللي يفضل تحتها بعد الزووم */
+    try {
+      body.scrollLeft = Math.max(0, fx * body.scrollWidth - cx);
+      body.scrollTop = Math.max(0, fy * body.scrollHeight - cy);
+    } catch (er) {}
     if (e.cancelable) e.preventDefault();
   }, { passive: false });
   body.addEventListener('touchend', function (e) {
@@ -5469,7 +5476,11 @@ function render(animate) {
       const st = document.getElementById('subTitle');
       const sb = document.getElementById('subScroll');
       if (st) st.textContent = part ? part.title : '';
-      if (sb) sb.innerHTML = part ? ((part.title.indexOf('المواد') !== -1) ? mngPageHtml() : part.html) : '';
+      if (sb) {
+        const keep = sb.scrollTop;
+        sb.innerHTML = part ? ((part.title.indexOf('المواد') !== -1) ? mngPageHtml() : part.html) : '';
+        if (keep) sb.scrollTop = keep;
+      }
       subEl.hidden = false;
     } else {
       subEl.hidden = true;
@@ -5479,7 +5490,11 @@ function render(animate) {
   if (spEl) {
     if (ui.tab === 'settings' && !ui.drivePage && !ui.sub && !ui.storagePage) {
       const body = document.getElementById('settingsScroll');
-      if (body) body.innerHTML = settingsListHtml();
+      if (body) {
+        const keepS = body.scrollTop;
+        body.innerHTML = settingsListHtml();
+        if (keepS) body.scrollTop = keepS;
+      }
       spEl.hidden = false;
     } else {
       spEl.hidden = true;
