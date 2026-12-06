@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v142';
+const BUILD = 'v143';
 const APK_VERSION = '1.20';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -3457,6 +3457,45 @@ function setPlayback(k, v) {
   m[k] = v;
   try { localStorage.setItem('matloub.pos', JSON.stringify(m)); } catch (e) {}
 }
+/* ملاحظات الفيديو: بتظهر تحت الفيديو، والضغط عليها بينقل الفيديو للدقيقة بتاعتها */
+function videoNotesFor(t) {
+  if (!t || !currentViewerSubject) return [];
+  const s = reviewSubject(currentViewerSubject.id) || currentViewerSubject;
+  return (noteListFor(s, t.id) || [])
+    .filter(function (n) { return n && n.pos && typeof n.pos.t === 'number'; })
+    .sort(function (a, b) { return Number(a.pos.t) - Number(b.pos.t); });
+}
+function renderVideoNotes(t) {
+  const box = document.getElementById('vwVNotes');
+  if (!box) return;
+  const list = videoNotesFor(t);
+  if (!list.length) {
+    box.innerHTML = '<div class="vw-vn-empty">مفيش ملاحظات على الفيديو لسه — وقّف عند الدقيقة اللي عايزها ودوس «ملاحظة على الدقيقة دي».</div>';
+    return;
+  }
+  box.innerHTML = '<div class="vw-vn-head">ملاحظات الفيديو · ' + list.length + '</div>'
+    + list.map(function (n) {
+        const sec = Math.round(Number(n.pos.t) || 0);
+        const imgs = (Array.isArray(n.images) && n.images.length) ? '<i class="vw-vn-i">📷</i>' : '';
+        return '<button type="button" class="vw-vn' + (n.imp ? ' is-imp' : '') + '" data-act="vnote-jump" data-t="' + sec + '" data-note="' + esc(n.id) + '">'
+          + '<b class="vw-vn-t">' + esc(fmtClock(sec)) + '</b>'
+          + '<span class="vw-vn-x">' + esc(String(n.text || '📷 صورة').slice(0, 90)) + (n.imp ? ' ★' : '') + '</span>'
+          + imgs
+          + '</button>';
+      }).join('');
+}
+function renderVideoShots() {
+  const box = document.getElementById('vwVShots');
+  if (!box) return;
+  const list = ui.videoShots || [];
+  if (!list.length) { box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  box.innerHTML = '<div class="vw-vs-head">لقطات هتتحفظ مع الملاحظة (' + list.length + ')</div>'
+    + '<div class="vw-vs-row">' + list.map(function (d, i) {
+        return '<span class="vw-vs"><img src="' + d.url + '" alt=""><button type="button" data-act="video-shot-del" data-i="' + i + '" aria-label="شيل">✕</button></span>';
+      }).join('') + '</div>';
+}
+
 let viewerPushed = false;
 let pdfScrollHandler = null;
 let viewerDraw = false, viewerCut = false, viewerPen = '#e11d48';
@@ -3502,8 +3541,13 @@ function showViewer(t, blob, s) {
     body.innerHTML = '<video class="vw-video" src="' + viewerUrl + '" controls playsinline></video>'
       + '<div class="vw-video-acts">'
       + '<button type="button" class="btn primary" data-act="note-at-minute"' + sidV + tidV + '>ملاحظة على الدقيقة دي</button>'
+      + '<button type="button" class="btn ghost" data-act="video-shot">لقطة من الفيديو</button>'
       + '<button type="button" class="btn ghost" data-act="video-save-phone">حفظ في تنزيلات التليفون</button>'
-      + '</div>';
+      + '</div>'
+      + '<div class="vw-vshots" id="vwVShots" hidden></div>'
+      + '<div class="vw-vnotes" id="vwVNotes"></div>';
+    ui.videoShots = [];
+    renderVideoNotes(t);
     const vid = body.querySelector('video');
     if (vid && t) {
       const wantT = pendingSeek[localKey(t)];
@@ -8310,8 +8354,43 @@ document.addEventListener('click', function (event) {
   if (act === 'note-at-minute') {
     const vid = document.querySelector('#viewerBody video');
     const sec = vid ? Math.round(vid.currentTime || 0) : Math.round(currentViewerTime || 0);
-    ui.noteDraftImgs = [];
+    ui.noteDraftImgs = (ui.videoShots || []).slice();
+    ui.videoShots = [];
+    renderVideoShots();
     openModal({ kind: 'note-new', sid: btn.getAttribute('data-subject') || '', tid: btn.getAttribute('data-topic') || null, pos: { t: sec } });
+    return;
+  }
+  if (act === 'vnote-jump') {
+    const sec = parseInt(btn.getAttribute('data-t') || '0', 10) || 0;
+    const vid = document.querySelector('#viewerBody video');
+    if (vid) {
+      try { vid.currentTime = sec; } catch (e) {}
+      try { vid.play().catch(function () {}); } catch (e) {}
+    }
+    const all = document.querySelectorAll('.vw-vn');
+    for (let i = 0; i < all.length; i++) all[i].classList.toggle('is-on', all[i] === btn);
+    snack('راح للدقيقة ' + fmtClock(sec), null);
+    return;
+  }
+  if (act === 'video-shot') {
+    const vid = document.querySelector('#viewerBody video');
+    if (!vid || !vid.videoWidth) { snack('الفيديو لسه مفتحش — شغّله ثانية وجرب تاني', null); return; }
+    const cv = document.createElement('canvas');
+    cv.width = vid.videoWidth; cv.height = vid.videoHeight;
+    try { cv.getContext('2d').drawImage(vid, 0, 0, cv.width, cv.height); } catch (e) { snack('مقدرتش آخد اللقطة', null); return; }
+    cv.toBlob(function (b) {
+      if (!b) { snack('مقدرتش آخد اللقطة', null); return; }
+      ui.videoShots = ui.videoShots || [];
+      ui.videoShots.push({ blob: b, url: URL.createObjectURL(b), t: Math.round(vid.currentTime || 0) });
+      renderVideoShots();
+      snack('اللقطة اتاخدت — هتتحفظ مع الملاحظة', null);
+    }, 'image/png');
+    return;
+  }
+  if (act === 'video-shot-del') {
+    const i0 = parseInt(btn.getAttribute('data-i') || '-1', 10);
+    if (ui.videoShots && i0 >= 0) ui.videoShots.splice(i0, 1);
+    renderVideoShots();
     return;
   }
   if (act === 'video-save-phone') {
@@ -8687,6 +8766,7 @@ document.addEventListener('click', function (event) {
     ui.noteDraftImgs = [];
     closeModal();
     notesChanged(s.id);
+    if (currentViewerTopic) { try { renderVideoNotes(currentViewerTopic); } catch (e) {} }
     snack('اتضافت الملاحظة', null);
     return;
   }
