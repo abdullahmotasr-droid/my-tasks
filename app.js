@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v57';
+const BUILD = 'v58';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -684,6 +684,29 @@ function doneDayMap() {
   return map;
 }
 
+function withDoneGroups(groups) {
+  const dm = (typeof doneMapCache !== 'undefined' && doneMapCache) ? doneMapCache : {};
+  const have = {};
+  groups.forEach(function (g) { have[g.key] = 1; });
+  const all = groups.slice();
+  Object.keys(dm).forEach(function (k) {
+    if (have[k] || !(dm[k] || []).length) return;
+    if (k === 'late') { all.push({ key: 'late', label: 'متأخر', rows: [] }); return; }
+    if (k === 'undated') { all.push({ key: 'undated', label: 'من غير ميعاد', rows: [] }); return; }
+    const d = parseDue(k);
+    if (!d) return;
+    const diff = dayDiff(d, startOfDay(new Date()));
+    all.push({ key: k, label: diff === 0 ? 'النهاردة' : diff === 1 ? 'بكرة' : fmtDay(d), rows: [], collapsible: diff > 1, diff: diff });
+  });
+  const rank = function (k) { return k === 'undated' ? 0 : k === 'late' ? 1 : 2; };
+  all.sort(function (a, b) {
+    const ra = rank(a.key), rb = rank(b.key);
+    if (ra !== rb) return ra - rb;
+    return String(a.key).localeCompare(String(b.key));
+  });
+  return all;
+}
+
 function dayDoneChip(key) {
   const dm = (typeof doneMapCache !== 'undefined' && doneMapCache) ? doneMapCache : {};
   const n = (dm[key] || []).length;
@@ -872,7 +895,7 @@ function viewAll() {
       : emptyHtml('لسه مفيش حاجات', 'اضغط + وابدأ ضيف اللي عليك.');
     return html;
   }
-  html += groupsHtml(dayGroups(open));
+  html += groupsHtml(withDoneGroups(dayGroups(open)));
   if (done.length) {
     html += '<div class="section-label">خلصت<span class="count">' + done.length + '</span></div>' +
       done.map(function (it, i) { return cardHtml(it, i); }).join('');
