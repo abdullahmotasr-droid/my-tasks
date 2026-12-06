@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v86';
+const BUILD = 'v87';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -1379,10 +1379,22 @@ function childrenOf(s, id) {
 }
 
 // نسبة إنجاز لكل ملف، مش خلص/مش خلص بس. الفصل والمادة بيتحسبوا من متوسط ملفاتهم.
+function readPos(t) {
+  if (!t) return null;
+  try {
+    const pages = parseInt(localStorage.getItem('pages:' + localKey(t)) || '0', 10);
+    const page = parseInt(playbackMap()['p:' + localKey(t)] || '0', 10);
+    if (pages > 1 && page > 0) return { page: Math.min(page, pages), pages: pages };
+  } catch (e) {}
+  return null;
+}
 function leafPct(t) {
   if (!t) return 0;
-  if (typeof t.pct === 'number' && isFinite(t.pct)) return Math.max(0, Math.min(100, Math.round(t.pct)));
-  return t.done ? 100 : 0;
+  const manual = (typeof t.pct === 'number' && isFinite(t.pct)) ? Math.max(0, Math.min(100, Math.round(t.pct))) : (t.done ? 100 : 0);
+  if (manual >= 100) return 100;
+  const pos = readPos(t);
+  if (pos) return Math.max(manual, Math.min(99, Math.round((pos.page / pos.pages) * 100)));
+  return manual;
 }
 
 function setLeafPct(t, v) {
@@ -1658,6 +1670,12 @@ function renderModal() {
       + '<div class="m-actions">'
       + '<button type="button" class="btn ghost" data-act="note-photo"' + sidA + tidA + '>صورة لوحدها</button>'
       + '</div>';
+  } else if (m.kind === 'share-file') {
+    title = 'مشاركة الملف';
+    body = '<div class="m-sub">الملف فيه رسم منك. تحب تشارك إيه؟</div>'
+      + '<div class="m-actions"><button type="button" class="btn primary" data-act="share-file-plain">الملف الأصلي</button></div>'
+      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="share-file-ink">صور الصفحات اللي عليها رسم</button></div>'
+      + '<div class="m-sub" style="margin-top:8px">«الملف الأصلي» بينزل بنفس اسم تيمز. الصور بتبقى بالرسم اللي انت رسمته.</div>';
   } else if (m.kind === 'crop') {
     title = 'المقتطف';
     body = '<div class="m-sub">' + esc(m.where || '') + '</div>'
@@ -1665,10 +1683,6 @@ function renderModal() {
       + '<div class="m-actions">'
       + '<button type="button" class="btn ghost" data-act="crop-undo">امسح آخر خط</button>'
       + '<button type="button" class="btn ghost" data-act="crop-clear">امسح الكل</button>'
-      + '</div>'
-      + '<div class="m-actions crop-toggle">'
-      + '<button type="button" class="chip' + (ui.cropClean ? '' : ' is-on') + '" data-act="crop-inc">مع الرسم</button>'
-      + '<button type="button" class="chip' + (ui.cropClean ? ' is-on' : '') + '" data-act="crop-clean">من غير الرسم</button>'
       + '</div>'
       + '<div class="m-actions">'
       + '<button type="button" class="btn primary" data-act="crop-save">احفظ في الملاحظات</button>'
@@ -3253,6 +3267,12 @@ function attachPdfTracking(t, body) {
 }
 
 /* ---------- الرسم على الصفحات والمقتطف (v78) ---------- */
+let lastInkPage = -1;
+let viewerErase = false;
+function inkTargetPage() {
+  if (lastInkPage >= 0) return lastInkPage;
+  return Math.max(0, (currentViewerPage || 1) - 1);
+}
 function inkKeyFor(page) {
   const t = currentViewerTopic;
   return t ? 'ink:' + localKey(t) + ':' + page : '';
@@ -3335,12 +3355,20 @@ function wireInkPage(pg) {
     try { ink.setPointerCapture(e.pointerId); } catch (er) {}
     const p = rel(e);
     if (viewerCut) { cutStart = { x: p.px, y: p.py }; cutRect = null; return; }
+    lastInkPage = page;
+    currentViewerPage = page + 1;
+    if (viewerErase) { eraseAt(ink, page, p.x, p.y); return; }
     cur = { c: viewerPen, w: 3 / (p.w || 360), p: [[p.x, p.y]] };
     paintInk(ink, page, cur);
   });
   ink.addEventListener('pointermove', function (e) {
     if (!viewerDraw && !viewerCut) return;
     const p = rel(e);
+    if (viewerErase && viewerDraw) {
+      e.preventDefault();
+      eraseAt(ink, page, p.x, p.y);
+      return;
+    }
     if (viewerCut) {
       if (!cutStart) return;
       e.preventDefault();
@@ -3380,6 +3408,32 @@ function wireInkPage(pg) {
   ink.addEventListener('pointercancel', fin);
 }
 
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const L = dx * dx + dy * dy;
+  let t = L ? ((px - ax) * dx + (py - ay) * dy) / L : 0;
+  t = Math.max(0, Math.min(1, t));
+  const cx = ax + t * dx, cy = ay + t * dy;
+  return Math.hypot(px - cx, py - cy);
+}
+function eraseAt(ink, page, x, y) {
+  const all = inkGet(page);
+  if (!all.length) return;
+  const R = 0.035;
+  const hit = function (st) {
+    if (!st || !st.p || !st.p.length) return false;
+    if (st.p.length === 1) return Math.hypot(st.p[0][0] - x, st.p[0][1] - y) < R;
+    for (let i = 1; i < st.p.length; i++) {
+      if (segDist(x, y, st.p[i - 1][0], st.p[i - 1][1], st.p[i][0], st.p[i][1]) < R) return true;
+    }
+    return false;
+  };
+  const keep = all.filter(function (st) { return !hit(st); });
+  if (keep.length === all.length) return;
+  inkSet(page, keep);
+  paintInk(ink, page, null);
+}
+
 function initInkPages(body) {
   const pgs = body.querySelectorAll('.vw-pg');
   for (let i = 0; i < pgs.length; i++) {
@@ -3391,6 +3445,11 @@ function initInkPages(body) {
 function setViewerMode(mode) {
   viewerDraw = mode === 'draw';
   viewerCut = mode === 'cut';
+  if (!viewerDraw) {
+    viewerErase = false;
+    const eb = document.getElementById('inkErase');
+    if (eb) eb.classList.remove('is-on');
+  }
   const body = document.getElementById('viewerBody');
   if (body) {
     body.classList.toggle('is-draw', viewerDraw);
@@ -3502,6 +3561,50 @@ async function saveCropNote() {
     closeModal();
     snack('اتحفظ المقتطف في ملاحظات الملف', null);
   } catch (e) { snack('مقدرتش أحفظ المقتطف', null); }
+}
+
+async function doShareViewer(blob, name) {
+  if (!blob) return;
+  if (hasNativeOut()) { nativeOut('share', name, blob.type || 'application/octet-stream', blob); return; }
+  try {
+    const f = new File([blob], name, { type: blob.type || 'application/octet-stream' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return; }
+  } catch (e) {}
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+}
+
+async function shareAnnotatedPages() {
+  const body = document.getElementById('viewerBody');
+  if (!body) return;
+  const pgs = Array.prototype.slice.call(body.querySelectorAll('.vw-pg'));
+  const files = [];
+  const base = String(currentViewerName || 'file').replace(/\.[a-z0-9]+$/i, '');
+  for (let i = 0; i < pgs.length; i++) {
+    const cv = pgs[i].querySelector('.vw-page');
+    const ink = pgs[i].querySelector('.vw-ink');
+    if (!cv || !ink) continue;
+    if (!inkGet(i).length) continue;
+    const out = document.createElement('canvas');
+    out.width = cv.width; out.height = cv.height;
+    const ctx = out.getContext('2d');
+    ctx.drawImage(cv, 0, 0);
+    ctx.drawImage(ink, 0, 0);
+    const blob = await new Promise(function (res) { out.toBlob(function (b) { res(b); }, 'image/png'); });
+    if (blob) files.push(new File([blob], base + ' - المطلوب مني - صفحة ' + (i + 1) + '.png', { type: 'image/png' }));
+  }
+  if (!files.length) { snack('مفيش صفحة عليها رسم', null); return; }
+  if (hasNativeOut()) {
+    for (let i = 0; i < files.length; i++) nativeOut('share', files[i].name, 'image/png', files[i]);
+    return;
+  }
+  try {
+    if (navigator.canShare && navigator.canShare({ files: files })) { await navigator.share({ files: files }); return; }
+  } catch (e) {}
+  for (let i = 0; i < files.length; i++) await doShareViewer(files[i], files[i].name);
 }
 
 async function shareCrop() {
@@ -3670,6 +3773,7 @@ async function renderPdfInto(body, url, name, t) {
     const isPdf = buf.byteLength > 4 && head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46;
     if (!isPdf) { renderPdfFallback(body, name, url, 'الملف اللي محفوظ مش PDF — غالبًا صفحة تسجيل دخول اتحفظت مكان الملف'); return; }
     const doc = await pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, standardFontDataUrl: './standard_fonts/' }).promise;
+    if (t) { try { localStorage.setItem('pages:' + localKey(t), String(doc.numPages)); } catch (e) {} }
     body.innerHTML = '';
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const width = Math.min((body.clientWidth || 360) - 20, 820);
@@ -4688,25 +4792,48 @@ document.addEventListener('click', function (event) {
   }
   const undoBtn = event.target && event.target.closest && event.target.closest('#inkUndo');
   if (undoBtn) {
-    const pg = Math.max(0, currentViewerPage - 1);
+    const pg = inkTargetPage();
     const all = inkGet(pg);
+    if (!all.length) { snack('مفيش رسم على الصفحة دي', null); return; }
     all.pop();
     inkSet(pg, all);
     repaintPage(pg);
+    snack(all.length ? 'اتشال آخر خط' : 'الصفحة بقت فاضية', null);
     return;
   }
   const clearBtn = event.target && event.target.closest && event.target.closest('#inkClear');
   if (clearBtn) {
-    const pg = Math.max(0, currentViewerPage - 1);
+    const pg = inkTargetPage();
     inkSet(pg, []);
     repaintPage(pg);
+    snack('اتمسح رسم الصفحة', null);
+    return;
+  }
+  const eraseBtn = event.target && event.target.closest && event.target.closest('#inkErase');
+  if (eraseBtn) {
+    viewerErase = !viewerErase;
+    eraseBtn.classList.toggle('is-on', viewerErase);
+    snack(viewerErase ? 'الممحاة شغالة — المس الخط عشان يمسح' : 'الممحاة اتقفلت', null);
     return;
   }
   const inkDoneBtn = event.target && event.target.closest && event.target.closest('#inkDone');
   if (inkDoneBtn) { setViewerMode('read'); return; }
+  const sfPlain = event.target && event.target.closest && event.target.closest('[data-act="share-file-plain"]');
+  if (sfPlain) {
+    closeModal();
+    doShareViewer(currentViewerBlob, currentViewerName || 'file');
+    return;
+  }
+  const sfInk = event.target && event.target.closest && event.target.closest('[data-act="share-file-ink"]');
+  if (sfInk) {
+    closeModal();
+    shareAnnotatedPages();
+    return;
+  }
   const sh = event.target && event.target.closest && event.target.closest('#viewerShare');
   if (sh) {
     if (!currentViewerBlob) return;
+    if (hasInk(currentViewerTopic)) { openModal({ kind: 'share-file', sid: currentViewerSubject ? currentViewerSubject.id : '' }); return; }
     const nm = outName(currentViewerTopic, currentViewerName || 'file');
     if (hasNativeOut()) {
       nativeOut('share', nm, currentViewerBlob.type || 'application/octet-stream', currentViewerBlob);
@@ -5257,8 +5384,6 @@ document.addEventListener('click', function (event) {
   }
   if (act === 'crop-undo') { if (pendingCrop && pendingCrop.strokes && pendingCrop.strokes.length) { pendingCrop.strokes.pop(); pendingCrop.repaint(); } return; }
   if (act === 'crop-clear') { if (pendingCrop && pendingCrop.repaint) { pendingCrop.strokes = []; pendingCrop.repaint(); } return; }
-  if (act === 'crop-inc') { ui.cropClean = false; renderModal(); return; }
-  if (act === 'crop-clean') { ui.cropClean = true; renderModal(); return; }
   if (act === 'crop-save') { saveCropNote(); return; }
   if (act === 'crop-share') { shareCrop(); return; }
   if (act === 'file-open') { openFileFlow(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
