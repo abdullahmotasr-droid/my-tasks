@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v121';
+const BUILD = 'v122';
 const APK_VERSION = '1.10';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -1707,9 +1707,10 @@ function renderModal() {
     const hasPageInk = inkGet(Math.max(0, (currentViewerPage || 1) - 1)).length > 0;
     const anyInk = viewerAnyInk();
     body = '<div class="m-sub">' + (anyInk
-        ? 'الملف كامل بيطلع PDF واحد ورسمك مدموج على صفحاته. ولو انت واقف على صفحة عليها رسم، تقدر تشارك الصفحة دي لوحدها.'
+        ? 'تقدر تبعت الملف كامل بالرسم اللي انت رسمته مدموج على صفحاته، أو الملف زي ما هو من غير رسم. ولو انت واقف على صفحة عليها رسم، تقدر تشارك الصفحة دي لوحدها.'
         : 'المشاركة بتبعت الملف كامل. ولو انت واقف على صفحة عليها رسم، تقدر تشارك الصفحة دي لوحدها.') + '</div>'
-      + '<div class="m-actions"><button type="button" class="btn primary" data-act="share-file-plain">' + (anyInk ? 'الملف كامل (PDF) بالرسم' : 'الملف كامل (PDF)') + '</button></div>'
+      + '<div class="m-actions"><button type="button" class="btn primary" data-act="share-file-plain">' + (anyInk ? 'الملف كامل بالرسم' : 'الملف كامل (PDF)') + '</button></div>'
+      + (anyInk ? '<div class="m-actions"><button type="button" class="btn ghost" data-act="share-file-orig">الملف كامل من غير الرسم</button></div>' : '')
       + (hasPageInk ? '<div class="m-actions"><button type="button" class="btn ghost" data-act="share-file-page">الصفحة اللي انا عليها بس</button></div>' : '')
       + '<div class="m-sub" style="margin-top:8px">الملف بينزل بنفس اسمه في تيمز + «المطلوب مني». الصفحة لوحدها بتطلع صورة PNG بالرسم اللي عليها.</div>';
   } else if (m.kind === 'mng-row-menu') {
@@ -3738,6 +3739,13 @@ function hasInk(t) {
     }
   } catch (e) {}
   return false;
+}
+function outNamePlain(t, name) {
+  const nm = String(name || 'file');
+  const dot = nm.lastIndexOf('.');
+  const base = dot > 0 ? nm.slice(0, dot) : nm;
+  const ext = dot > 0 ? nm.slice(dot) : '';
+  return base + ' - المطلوب مني' + ext;
 }
 function outName(t, name) {
   const nm = String(name || 'file');
@@ -6386,6 +6394,12 @@ document.addEventListener('click', function (event) {
   if (sfPlain) {
     closeModal();
     shareViewerFullPdf();
+    return;
+  }
+  const sfOrig = event.target && event.target.closest && event.target.closest('[data-act="share-file-orig"]');
+  if (sfOrig) {
+    closeModal();
+    doShareViewer(currentViewerBlob, outNamePlain(currentViewerTopic, currentViewerName || 'file'));
     return;
   }
   const sfPage = event.target && event.target.closest && event.target.closest('[data-act="share-file-page"]');
