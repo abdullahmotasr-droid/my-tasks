@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v131';
+const BUILD = 'v132';
 const APK_VERSION = '1.15';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -1699,6 +1699,17 @@ function renderModal() {
       h += '<div class="m-actions"><button type="button" class="btn ghost" data-act="share-existing">ضيفها على ملاحظة موجودة</button></div>';
     }
     el.modalBody.innerHTML = h;
+    return;
+  }
+  if (m.kind === 'save-info') {
+    el.modalTitle.textContent = 'اتحفظ في المعرض';
+    const kb = m.size ? (Math.round(m.size / 102.4) / 10) + ' كيلو' : '';
+    el.modalBody.innerHTML = '<div class="m-sub">الصورة اتحفظت هنا:</div>'
+      + '<div class="save-path">' + esc(m.path || 'مفيش مسار') + '</div>'
+      + '<div class="m-sub">ومكانها في معرض التليفون:</div>'
+      + '<div class="save-path">' + esc(m.uri || 'مفيش') + '</div>'
+      + (kb ? '<div class="m-sub">الحجم: ' + esc(kb) + '</div>' : '')
+      + '<div class="m-actions"><button type="button" class="btn primary" data-act="modal-close">تمام</button></div>';
     return;
   }
   const s = reviewSubject(m.sid);
@@ -8990,6 +9001,14 @@ document.addEventListener('change', function (e) {
   if (t.id === 'shSubject') { ui.modal.sid = t.value; ui.modal.tid = ''; renderModal(); }
   else if (t.id === 'shTopic') { ui.modal.tid = t.value; renderModal(); }
 });
+
+/* التطبيق بيقولنا الملف اتكتب فين فعلاً، وبنوريه على الشاشة */
+window.mtSavedOut = function (kind, name, path, uri, size) {
+  try { noteOut(kind, name, size, path || ''); } catch (e) {}
+  if (kind === 'gallery') {
+    openModal({ kind: 'save-info', title: 'اتحفظ في المعرض', name: name, path: path, uri: uri, size: size });
+  }
+};
 
 boot();
 
