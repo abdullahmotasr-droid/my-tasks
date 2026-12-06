@@ -1088,3 +1088,7 @@ html.is-booting body::after { content: ''; position: fixed; left: 50%; top: 50%;
 .vw-prog-t { font-size: .78rem; font-weight: 700; color: var(--ink-2); display: flex; justify-content: space-between; gap: 8px; }
 .vw-prog-bar { height: 8px; margin-top: 8px; border-radius: 999px; background: var(--bg-soft); overflow: hidden; }
 .vw-prog-bar > i { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--accent); transition: width .25s ease; }
+
+.vw-pg { position: relative; overflow: visible; }
+.vw-mark { position: absolute; top: 12px; right: 12px; left: auto; z-index: 6; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: .9rem; font-weight: 800; line-height: 1; box-shadow: 0 4px 10px rgba(0,0,0,.22); }
+.vw-mark b { font-size: .85rem; font-weight: 800; }

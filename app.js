@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v96';
+const BUILD = 'v99';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -2790,6 +2790,22 @@ function idbEntries() {
 function storageSubjectMap() {
   const out = {};
   const rev = reviewState();
+  /* الملاحظات بتتخزن في noteMap، والصور بتبع المادة/المحاضرة اللي الملاحظة فيها */
+  const nm = rev.noteMap || {};
+  Object.keys(nm).forEach(function (k) {
+    const arr = nm[k];
+    if (!Array.isArray(arr)) return;
+    let sid0 = '', subjName = '', title = '';
+    rev.subjects.forEach(function (sub) {
+      (sub.topics || []).forEach(function (t) {
+        const key0 = 't:' + (t.srcKey || ('id:' + t.id));
+        if (key0 === k) { sid0 = sub.id; subjName = sub.title; title = t.title; }
+      });
+    });
+    arr.forEach(function (n) {
+      (n.images || []).forEach(function (ik) { out[ik] = { sid: sid0, subject: subjName, title: title, note: true }; });
+    });
+  });
   rev.subjects.forEach(function (sub) {
     (sub.topics || []).forEach(function (t) {
       out[localKey(t)] = { sid: sub.id, subject: sub.title, title: t.title };
@@ -3260,6 +3276,33 @@ function closeViewer() {
   viewerUrl = '';
 }
 
+
+function renderPageMarks(body, t) {
+  if (!body || !t || !currentViewerSubject) return;
+  const s = reviewSubject(currentViewerSubject.id) || currentViewerSubject;
+  const list = noteListFor(s, t.id);
+  const byPage = {};
+  list.forEach(function (n) {
+    if (n && n.pos && n.pos.page) { const k = Number(n.pos.page); (byPage[k] = byPage[k] || []).push(n); }
+  });
+  const pgs = body.querySelectorAll('.vw-pg');
+  for (let i = 0; i < pgs.length; i++) {
+    const pg = pgs[i];
+    const old = pg.querySelector('.vw-mark');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    const notes = byPage[i + 1];
+    if (!notes || !notes.length) continue;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'vw-mark';
+    b.setAttribute('data-act', 'mark-open');
+    b.setAttribute('data-note', notes[0].id);
+    b.setAttribute('data-topic', t.id);
+    b.setAttribute('aria-label', 'ملاحظة على الصفحة دي');
+    b.innerHTML = '<b>' + (notes.length > 1 ? notes.length : '✎') + '</b>';
+    pg.appendChild(b);
+  }
+}
 function attachPdfTracking(t, body) {
   const canvases = Array.prototype.slice.call(body.querySelectorAll('.vw-page'));
   if (!canvases.length) return;
@@ -3877,6 +3920,7 @@ async function renderPdfInto(body, url, name, t) {
     const __prDone = document.getElementById('vwProg');
     if (__prDone && __prDone.parentNode) __prDone.parentNode.removeChild(__prDone);
     initInkPages(body);
+    renderPageMarks(body, t);
     attachPdfTracking(t, body);
   } catch (e) {
     renderPdfFallback(body, name, url, 'الصفحات مش اتعرضت على الجهاز ده');
@@ -5947,6 +5991,13 @@ document.addEventListener('click', function (event) {
   if (act === 'ms-switch') { store.meta = store.meta || {}; store.meta.msAccount = ''; saveStore(); render(); return; }
   if (act === 'storage-open-page') { ui.storagePage = true; render(); if (!storageCache) storageScan().then(function () { if (ui.storagePage) render(); }); return; }
   if (act === 'storage-close') { ui.storagePage = false; render(); return; }
+  if (act === 'mark-open') {
+    const nid0 = btn.getAttribute('data-note') || '';
+    const tid0 = btn.getAttribute('data-topic') || '';
+    if (!currentViewerSubject || !nid0) return;
+    openModal({ kind: 'note-view', sid: currentViewerSubject.id, tid: tid0, nid: nid0 });
+    return;
+  }
   if (act === 'st-open') { stOpen(btn.getAttribute('data-key'), btn.getAttribute('data-img') === '1'); return; }
   if (act === 'st-type') { ui.storageType = btn.getAttribute('data-val') || 'all'; paintStorage(); return; }
   if (act === 'st-size') { ui.storageSize = btn.getAttribute('data-val') || 'all'; paintStorage(); return; }
