@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v47';
+const BUILD = 'v48';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -1701,6 +1701,24 @@ function srcViewUrl(s, t) {
   return u ? u + '?web=1' : '';
 }
 
+// SharePoint's own file preview, rendered in a page that allows framing. Used for the in-app
+// viewer so the file never leaves the app: a direct PDF link is handed to whatever app the
+// phone has registered for PDFs (Google Drive on his), which cannot read a SharePoint file.
+function srcRelPath(s, t) {
+  const site = s && s.srcSite ? String(s.srcSite) : '';
+  const p = t && t.path ? String(t.path) : '';
+  if (!site || !p) return '';
+  const parts = srcLibPath(p);
+  return '/sites/' + site + '/' + parts.lib + '/' + parts.rel.join('/');
+}
+
+function srcEmbedUrl(s, t) {
+  const rel = srcRelPath(s, t);
+  if (!rel) return '';
+  const site = String(s.srcSite);
+  return SP_BASE + '/sites/' + site + '/_layouts/15/embed.aspx?id=' + encodeURIComponent(rel) + '&action=embedview';
+}
+
 
 function folderOf(t) {
   const p = String((t && t.path) || '');
@@ -1755,7 +1773,7 @@ function topicRowHtml(s, t, siblings, inner) {
       + (isParent && siblings[idx + 1] ? '<button type="button" class="mini" data-act="rtopic-merge" data-subject="' + sid + '" data-topic="' + tid + '" data-target="' + esc(siblings[idx + 1].id) + '">دمج مع «' + esc(siblings[idx + 1].title) + '»</button>' : '')
       + (isParent ? '<button type="button" class="mini" data-act="rtopic-split" data-subject="' + sid + '" data-topic="' + tid + '">فصل جديد بعده</button>' : '')
       + (!isParent ? '<button type="button" class="mini" data-act="rtopic-move" data-subject="' + sid + '" data-topic="' + tid + '">انقل لفصل</button>' : '')
-      + (srcUrl(s, t) ? '<a class="mini" href="' + esc(srcViewUrl(s, t)) + '" target="_blank" rel="noopener noreferrer">افتح المصدر</a>'
+      + (srcUrl(s, t) ? '<button type="button" class="mini" data-act="open-embed" data-subject="' + sid + '" data-topic="' + tid + '">افتح المصدر</button>'
         + '<a class="mini" href="' + esc(srcUrl(s, t)) + '?download=1" target="_blank" rel="noopener noreferrer">نزّل</a>' : '')
       + (!isParent ? (hasLocal(t)
         ? '<button type="button" class="mini" data-act="open-local" data-subject="' + sid + '" data-topic="' + tid + '">افتح من الجهاز</button>'
@@ -1808,7 +1826,7 @@ function topicRowHtml(s, t, siblings, inner) {
     + '<span class="t-kind">' + esc(kindWord) + '</span>'
     + (hasLocal(t)
       ? '<button type="button" class="t-src is-local" data-act="open-local" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="افتح من الجهاز">▶</button>'
-      : (srcUrl(s, t) ? '<a class="t-src" href="' + esc(srcViewUrl(s, t)) + '" target="_blank" rel="noopener noreferrer" aria-label="افتح الملف من تيمز">↗</a>' : ''))
+      : (srcUrl(s, t) ? '<button type="button" class="t-src" data-act="open-embed" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="افتح الملف جوه التطبيق">↗</button>' : ''))
     + '</div>'
     + (t.path ? '<div class="t-meta"><span class="t-path" dir="ltr">' + esc(t.path) + '</span>' + (hasLocal(t) ? '<span class="t-local">على الجهاز · ' + fmtBytes((localMeta(t) || {}).size) + '</span>' : '') + '</div>' : '')
     + '</div>'
@@ -1983,6 +2001,15 @@ async function deleteLocal(sid, tid) {
   snack('النسخة اتمسحت من الجهاز', null);
 }
 
+async function openEmbedTopic(sid, tid) {
+  const s = reviewSubject(sid);
+  const t = s ? topicById(s, tid) : null;
+  if (!t) return;
+  const src = srcEmbedUrl(s, t);
+  if (!src) { snack('مفيش لينك للملف ده', null); return; }
+  showEmbed(s, t, src);
+}
+
 async function openLocalTopic(sid, tid) {
   const s = reviewSubject(sid);
   const t = s ? topicById(s, tid) : null;
@@ -2019,6 +2046,23 @@ function showViewer(t, blob) {
     body.innerHTML = '<div class="vw-none"><div>النوع ده مش بيتعرض جوه التطبيق</div>'
       + '<a class="btn ghost" download="' + esc(name) + '" href="' + viewerUrl + '">نزّله</a></div>';
   }
+  wrap.hidden = false;
+  if (!viewerPushed) {
+    try { history.pushState({ instViewer: 1 }, ''); viewerPushed = true; } catch (e) {}
+  }
+}
+
+function showEmbed(s, t, src) {
+  const wrap = document.getElementById('viewerWrap');
+  const body = document.getElementById('viewerBody');
+  if (!wrap || !body) return;
+  const nameEl = document.getElementById('viewerName');
+  if (nameEl) nameEl.textContent = t.title || 'الملف';
+  if (viewerUrl) { try { URL.revokeObjectURL(viewerUrl); } catch (e) {} }
+  viewerUrl = '';
+  const direct = (s && srcViewUrl(s, t)) || '';
+  body.innerHTML = '<iframe class="vw-embed" src="' + esc(src) + '" title="' + esc(t.title || '') + '" loading="lazy" referrerpolicy="no-referrer"></iframe>'
+    + (direct ? '<div class="vw-embed-bar"><a class="mini" href="' + esc(direct) + '" target="_blank" rel="noopener noreferrer">افتح في تاب جديد</a><span class="vw-embed-note">بيفتح بحساب الجامعة</span></div>' : '');
   wrap.hidden = false;
   if (!viewerPushed) {
     try { history.pushState({ instViewer: 1 }, ''); viewerPushed = true; } catch (e) {}
@@ -3131,6 +3175,7 @@ document.addEventListener('click', function (event) {
   }
   if (act === 'add-local') { pickLocalFile(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
   if (act === 'open-local') { openLocalTopic(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
+  if (act === 'open-embed') { openEmbedTopic(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
   if (act === 'del-local-ask') { ui.confirmDelLocal = btn.getAttribute('data-topic'); renderReviewSheet(); return; }
   if (act === 'del-local') { deleteLocal(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
   if (act === 'chapter-open') {
