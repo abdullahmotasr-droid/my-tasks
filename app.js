@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v61';
+const BUILD = 'v62';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -2320,7 +2320,9 @@ async function deleteLocal(sid, tid) {
   delete m[key];
   saveStore();
   ui.confirmDelLocal = '';
+  if (ui.savedPage) { renderSavedPage(); render(); return; }
   if (ui.sheet === 'subject') renderReviewSheet();
+  render();
   snack('النسخة اتمسحت من الجهاز', null);
 }
 
