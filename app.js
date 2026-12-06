@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v55';
+const BUILD = 'v56';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -837,14 +837,18 @@ function viewToday() {
   doneMapCache = doneDayMap();
   const open = filtered().filter(function (i) { return !i.done; });
   const today = dueTodayItems(open);
+  const tKey = isoDate(startOfDay(new Date()));
+  const todayDone = ((doneMapCache || {})[tKey] || []).length;
   let html = installBanner() + toolbarHtml();
-  if (!today.length) {
-    html += emptyHtml('مفيش حاجة مستحقة النهاردة', 'مفيش حاجة ميعادها النهاردة. الاقتراحات تحت لو حبيت تبدأ بحاجة.');
-  } else {
-    const tKey = isoDate(startOfDay(new Date()));
+  if (today.length || todayDone) {
     html += '<div class="day-head-row"><div class="section-label">النهاردة<span class="count">' + today.length + '</span></div>' + dayDoneChip(tKey) + '</div>';
     html += dayDoneList(tKey);
     html += sortItems(today).map(function (it, i) { return cardHtml(it, i); }).join('');
+  }
+  if (!today.length) {
+    html += todayDone
+      ? '<div class="idle-hint">كل اللي ميعاده النهاردة خلص. لو حبيت تشوفه اضغط «اللي خلص» فوق.</div>'
+      : emptyHtml('مفيش حاجة مستحقة النهاردة', 'مفيش حاجة ميعادها النهاردة. الاقتراحات تحت لو حبيت تبدأ بحاجة.');
   }
   html += suggestionsHtml();
   return html;
