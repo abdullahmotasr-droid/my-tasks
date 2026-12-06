@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v58';
+const BUILD = 'v59';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -2288,41 +2288,61 @@ function chapterPct(s, c) {
   return { kids: kids, doneKids: doneKids, pct: kids.length ? Math.round((doneKids / kids.length) * 100) : 0 };
 }
 
+function baseName(p) {
+  const parts = String(p || '').split('/').filter(Boolean);
+  return parts.length ? parts[parts.length - 1] : '';
+}
+
 function renderItemPage(s, t) {
   const done = !!t.done;
-  const src = srcEmbedUrl(s, t);
-  const direct = srcViewUrl(s, t);
+  const openUrl = srcViewUrl(s, t);
+  const inApp = srcEmbedUrl(s, t);
   const dl = srcUrl(s, t) ? srcUrl(s, t) + '?download=1' : '';
   const sid = esc(s.id), tid = esc(t.id);
   const kids = childrenOf(s, t.id);
   const notes = topicNotesOf(s, t);
+  const local = hasLocal(t);
+  const lm = local ? (localMeta(t) || {}) : null;
+  const fname = (lm && lm.name) || baseName(t.path) || t.title;
+  const folder = String(t.path || '').split('/').slice(0, -1).join('/');
   el.sheet.style.setProperty('--sc', subjectColor(s.course));
   el.sheet.classList.add('is-page');
   el.sheet.innerHTML = `
-    <div class="chp-top">
-      <button type="button" class="chp-back" data-act="item-close" aria-label="رجوع">→</button>
-      <div class="chp-head">
-        <div class="chp-t" dir="auto">${esc(t.title)}</div>
-        <div class="chp-seq">${esc(s.title)} · ${esc(TOPIC_KINDS[t.kind] || 'ملف')}${done ? ' · خلصتها' : ''}</div>
+    <div class="pg-top">
+      <button type="button" class="pg-back" data-act="item-close" aria-label="رجوع">→</button>
+      <div class="pg-head">
+        <div class="pg-kicker">${esc(s.title)} · ${esc(TOPIC_KINDS[t.kind] || 'ملف')}</div>
+        <h1 class="pg-title" dir="auto">${esc(t.title)}</h1>
       </div>
+      ${done ? '<span class="pg-flag">خلصتها</span>' : ''}
     </div>
-    ${t.path ? '<div class="tri-path" dir="ltr">' + esc(t.path) + '</div>' : ''}
-    ${Array.isArray(t.src) && t.src.length ? '<div class="tri-src">من تيمز · ' + esc(t.src.join(' · ')) + '</div>' : ''}
-    <div class="sheet-actions">
-      ${src ? '<button type="button" class="btn primary" data-act="item-open-file" data-subject="' + sid + '" data-topic="' + tid + '">افتح الملف</button>' : ''}
-      ${direct ? '<a class="btn ghost" href="' + esc(direct) + '" target="_blank" rel="noopener noreferrer">تاب جديد</a>' : ''}
-      ${dl ? '<a class="btn ghost" href="' + esc(dl) + '" target="_blank" rel="noopener noreferrer">نزّل</a>' : ''}
+    ${t.path ? `<div class="pg-file">
+      <span class="pg-file-ico">${esc((fname.split('.').pop() || 'ملف').toUpperCase().slice(0, 4))}</span>
+      <span class="pg-file-body">
+        <b dir="auto">${esc(fname)}</b>
+        <small dir="ltr">${esc(folder || (Array.isArray(t.src) ? t.src.join(' · ') : ''))}</small>
+      </span>
+      <span class="pg-file-badge ${local ? 'is-local' : ''}">${local ? 'على الجهاز' : 'تيمز'}</span>
+    </div>` : ''}
+    ${local
+      ? `<button type="button" class="pg-main" data-act="open-local" data-subject="${sid}" data-topic="${tid}"><span>افتح الملف</span><small>من غير نت ومن غير تسجيل دخول</small></button>`
+      : (openUrl
+        ? `<a class="pg-main" href="${esc(openUrl)}" target="_blank" rel="noopener noreferrer"><span>افتح الملف</span><small>بيفتح في تاب بحساب الجامعة</small></a>`
+        : '')}
+    <div class="pg-grid">
+      ${openUrl ? (local
+        ? `<a class="pg-cell" href="${esc(openUrl)}" target="_blank" rel="noopener noreferrer"><b>من تيمز</b><small>النسخة الأصلية</small></a>`
+        : (inApp ? `<button type="button" class="pg-cell" data-act="item-open-file" data-subject="${sid}" data-topic="${tid}"><b>جوه التطبيق</b><small>من غير ما تسيب الصفحة</small></button>` : '')) : ''}
+      ${dl ? `<a class="pg-cell" href="${esc(dl)}" target="_blank" rel="noopener noreferrer"><b>نزّل</b><small>على الجهاز</small></a>` : ''}
+      ${!kids.length ? `<button type="button" class="pg-cell" data-act="add-local" data-subject="${sid}" data-topic="${tid}"><b>${local ? 'بدّل النسخة' : 'حفظ على الجهاز'}</b><small>${local ? 'اختار ملف تاني' : 'يفتح بعدها من غير نت'}</small></button>` : ''}
     </div>
-    <div class="sheet-actions">
-      <button type="button" class="btn ${done ? 'ghost' : 'primary'}" data-act="item-toggle" data-subject="${sid}" data-topic="${tid}">${done ? 'شيل التعليم' : 'علّم خلص'}</button>
-      <button type="button" class="btn ghost" data-act="item-note" data-subject="${sid}" data-topic="${tid}">ملاحظة${notes.length ? ' (' + notes.length + ')' : ''}</button>
-      ${!kids.length ? (hasLocal(t)
-        ? '<button type="button" class="btn ghost" data-act="open-local" data-subject="' + sid + '" data-topic="' + tid + '">افتح من الجهاز</button>'
-        : '<button type="button" class="btn ghost" data-act="add-local" data-subject="' + sid + '" data-topic="' + tid + '">نسخة على الجهاز</button>') : ''}
+    <div class="pg-state">
+      <button type="button" class="pg-pill ${done ? 'is-on' : ''}" data-act="item-toggle" data-subject="${sid}" data-topic="${tid}">${done ? '✓ خلصتها' : 'علّم خلص'}</button>
+      <button type="button" class="pg-pill" data-act="item-note" data-subject="${sid}" data-topic="${tid}">ملاحظة${notes.length ? ' · ' + notes.length : ''}</button>
     </div>
     ${ui.topicNote === t.id ? topicNotesCardHtml(s, t) : ''}
-    ${kids.length ? '<div class="section-label">جواه<span class="count">' + kids.length + '</span></div>' + kids.map(function (k) { return topicRowHtml(s, k, kids); }).join('') : ''}
-    <div class="chp-hint">الملف بيفتح جوه التطبيق بحساب الجامعة. لو ظهرت صفحة تسجيل دخول، سجّل دخولك مرة واحدة.</div>`;
+    ${kids.length ? '<div class="pg-sec">جواه<span>' + kids.length + '</span></div>' + kids.map(function (k) { return topicRowHtml(s, k, kids); }).join('') : ''}
+    <div class="pg-hint">الملفات اللي بتحفظها على الجهاز بتفتح بعد كده من غير نت ومن غير تسجيل دخول. والباقي بيفتح في تاب بحساب الجامعة عشان مايسألكش كل مرة.</div>`;
 }
 
 function renderChapterPage(s, c) {
@@ -2330,31 +2350,32 @@ function renderChapterPage(s, c) {
   const seq = tops.indexOf(c) + 1;
   const st = chapterPct(s, c);
   const notes = topicNotesOf(s, c);
+  const saved = st.kids.filter(function (k) { return hasLocal(k); }).length;
   el.sheet.style.setProperty('--sc', subjectColor(s.course));
   el.sheet.classList.add('is-page');
   el.sheet.innerHTML = `
-    <div class="sheet-grab"></div>
-    <div class="chp-top">
-      <button type="button" class="chp-back" data-act="chapter-close" aria-label="رجوع للفصول">→</button>
-      <div class="chp-head">
-        <div class="chp-t" dir="auto">${esc(c.title)}</div>
-        <div class="chp-seq">شابتر ${seq} من ${tops.length} · ${esc(s.title)}</div>
+    <div class="pg-top">
+      <button type="button" class="pg-back" data-act="chapter-close" aria-label="رجوع للفصول">→</button>
+      <div class="pg-head">
+        <div class="pg-kicker">شابتر ${seq} من ${tops.length} · ${esc(s.title)}</div>
+        <h1 class="pg-title" dir="auto">${esc(c.title)}</h1>
       </div>
-      <div class="chp-pct"><b>${st.pct}%</b><span>${st.doneKids}/${st.kids.length}</span></div>
+      <div class="pg-ring"><b>${st.pct}%</b><small>${st.doneKids}/${st.kids.length}</small></div>
     </div>
-    <div class="chp-bar"><i style="width:${st.pct}%"></i></div>
-    <div class="chp-meta">الوقت التقديري للفصل ≈ <b>${fmtEst(topicEstMin(s, c))}</b>${notes.length ? ' · ملاحظات: ' + notes.length : ''}</div>
-    <div class="sheet-actions">
-      <button type="button" class="btn ghost" data-act="chp-note" data-topic="${esc(c.id)}">${ui.chpNote ? 'اقفل الملاحظة' : 'ملاحظة الفصل' + (notes.length ? ' (' + notes.length + ')' : '')}</button>
-      <button type="button" class="btn ghost" data-act="rsheet-edit" data-subject="${esc(s.id)}" data-topic="${esc(c.id)}">غيّر الاسم</button>
+    <div class="pg-bar"><i style="width:${st.pct}%"></i></div>
+    <div class="pg-meta">
+      <span>الوقت التقديري ≈ <b>${fmtEst(topicEstMin(s, c))}</b></span>
+      ${saved ? '<span>' + saved + ' ملف على الجهاز</span>' : ''}
+      ${notes.length ? '<span>ملاحظات: ' + notes.length + '</span>' : ''}
+    </div>
+    <div class="pg-state">
+      <button type="button" class="pg-pill ${ui.chpNote ? 'is-on' : ''}" data-act="chp-note" data-topic="${esc(c.id)}">ملاحظة الفصل${notes.length ? ' · ' + notes.length : ''}</button>
+      <button type="button" class="pg-pill" data-act="rsheet-edit" data-subject="${esc(s.id)}" data-topic="${esc(c.id)}">غيّر الاسم</button>
     </div>
     ${ui.chpNote ? topicNotesCardHtml(s, c) : ''}
-    <div class="section-label" style="margin-top:16px">اللي جوه الفصل<span class="count">${st.doneKids}/${st.kids.length}</span></div>
+    <div class="pg-sec">اللي جوه الفصل<span>${st.doneKids}/${st.kids.length}</span></div>
     ${st.kids.length ? st.kids.map(function (k) { return topicRowHtml(s, k, st.kids); }).join('') : '<div class="nt-empty">مفيش عناصر في الفصل ده</div>'}
-    <div class="sheet-actions" style="margin-top:16px"><button type="button" class="btn ghost" data-act="chapter-close">رجوع للفصول</button></div>`
-    + (st.kids.some(function (k) { return !!srcUrl(s, k); })
-      ? '<div class="chp-hint">الملفات بتفتح في تيمز على نفس حساب الجامعة. لو ظهرت صفحة تسجيل دخول، سجّل دخولك مرة واحدة وبعدها كل اللينكات هتفتح.</div>'
-      : '');
+    <div class="pg-hint">اضغط على أي عنصر يفتح صفحته، ومن هناك تحفظ الملف على الجهاز مرة واحدة ويفتح بعدها من غير نت.</div>`;
 }
 
 function viewSettings() {
