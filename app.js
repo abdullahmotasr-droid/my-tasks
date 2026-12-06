@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v106';
+const BUILD = 'v107';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -4646,7 +4646,10 @@ async function driveBackup() {
   const sel = stSelected();
   const selKeys2 = Object.keys(sel);
   const sk0 = driveSkipped();
-  const keys = (selKeys2.length ? selKeys2 : c.files.concat(c.imgs).map(function (f) { return f.key; })).filter(function (k) { return !sk0[k]; });
+  const byKey = {};
+  c.files.concat(c.imgs).forEach(function (f) { byKey[f.key] = f; });
+  const keys = (selKeys2.length ? selKeys2 : c.files.concat(c.imgs).map(function (f) { return f.key; }))
+    .filter(function (k) { return !sk0[k] && driveAllowed(byKey[k] || { key: k, subject: '' }); });
   if (!keys.length) { snack('مفيش حاجة تترفع', null); return; }
   let folderId = '';
   try { folderId = await driveFolder(tok); } catch (e) { snack('مش قادر أعمل فولدر على درايف', null); return; }
@@ -4687,7 +4690,12 @@ async function driveAutoSync() {
   try {
     const folderId = await driveFolder(tok);
     const skA = driveSkipped();
-    const keys = Object.keys(autoBkPending).filter(function (k) { return !skA[k]; });
+    const smA = storageSubjectMap();
+    const keys = Object.keys(autoBkPending).filter(function (k) {
+      const info = smA[k];
+      const subj = info ? info.subject : 'من غير مادة';
+      return !skA[k] && driveAllowed({ key: k, subject: subj, img: k.indexOf('note:') === 0 });
+    });
     if (keys.length) {
       ui.driveBusy = { done: 0, total: keys.length };
       render();
@@ -4731,6 +4739,26 @@ async function driveAutoSync() {
 
 /* ================= v92: صفحة درايف ================= */
 function driveMode() { return driveCfg().mode || 'auto'; }
+function driveSubjectRules() { const c = driveCfg(); return (c.subjRules && typeof c.subjRules === 'object') ? c.subjRules : {}; }
+function driveRuleFor(name) {
+  const r = driveSubjectRules()[name || 'من غير مادة'];
+  return (r === 'none' || r === 'notes') ? r : 'all';
+}
+function driveRuleSet(name, v) {
+  const nm = name || 'من غير مادة';
+  const r = Object.assign({}, driveSubjectRules());
+  if (!v || v === 'all') delete r[nm]; else r[nm] = v;
+  driveSaveCfg({ subjRules: r });
+}
+/* قاعدة المادة: كل حاجة / صور الملاحظات بس / مستثناة */
+function driveAllowed(f) {
+  if (!f) return false;
+  const rule = driveRuleFor(f.subject);
+  if (rule === 'none') return false;
+  if (rule === 'notes' && !f.img) return false;
+  return !driveSkipped()[f.key];
+}
+
 function driveSkipped() { const c = driveCfg(); return c.skip && typeof c.skip === 'object' ? c.skip : {}; }
 function driveSetSkip(k, on) {
   const c = driveCfg();
@@ -4787,14 +4815,33 @@ function drivePageHtml() {
       + (f.webViewLink && !renaming ? '<button type="button" class="mini txt" data-act="drive-open-file" data-url="' + esc(f.webViewLink) + '">افتح</button>' : '')
       + '</div>';
   }).join('');
-  const localRows = (storageCache ? storageCache.files.concat(storageCache.imgs) : []).map(function (f) {
-    const on = !sk[f.key];
+  const fSel = ui.driveSelFilter || 'all';
+  const allLocal = storageCache ? storageCache.files.concat(storageCache.imgs) : [];
+  const localRows = allLocal.filter(function (f) {
+    if (fSel === 'files') return !f.img;
+    if (fSel === 'imgs') return !!f.img;
+    if (fSel === 'nosubj') return !f.subject || f.subject === 'من غير مادة';
+    if (fSel === 'excluded') return driveRuleFor(f.subject) !== 'all';
+    return true;
+  }).map(function (f) {
+    const allowed = driveAllowed(f);
+    const on = !sk[f.key] && driveRuleFor(f.subject) !== 'none' && !(driveRuleFor(f.subject) === 'notes' && !f.img);
     const nm = f.name || f.title || f.key;
+    const why = driveRuleFor(f.subject) === 'none' ? ' · مستثناة بقاعدة المادة' : (driveRuleFor(f.subject) === 'notes' && !f.img ? ' · قاعدة المادة: الملاحظات بس' : '');
     return '<div class="st-row">'
-      + '<div class="st-row-main"><b dir="auto">' + esc(nm) + '</b><small>' + esc(fmtBytes(f.size)) + (f.subject ? ' · ' + esc(f.subject) : '') + '</small></div>'
+      + '<div class="st-row-main"><b dir="auto">' + esc(nm) + '</b><small>' + esc(fmtBytes(f.size)) + (f.subject ? ' · ' + esc(f.subject) : '') + esc(why) + '</small></div>'
       + '<button type="button" class="st-check' + (on ? ' is-on' : '') + '" data-act="drive-skip" data-key="' + esc(f.key) + '" aria-label="يترفع">' + (on ? '✓' : '') + '</button>'
       + '</div>';
   }).join('');
+  const groups = (storageCache && storageCache.groups) ? storageCache.groups : [];
+  const ruleChips = function (name) {
+    const cur = driveRuleFor(name);
+    const c1 = function (v, label) {
+      return '<button type="button" class="chip' + (cur === v ? ' is-on' : '') + '" data-act="drive-subj-rule" data-subject="' + esc(name) + '" data-val="' + v + '">' + label + '</button>';
+    };
+    return '<div class="st-row"><div class="st-row-main"><b dir="auto">' + esc(name) + '</b><small>' + (cur === 'none' ? 'مش بيترفع' : cur === 'notes' ? 'صور الملاحظات بس' : 'المادة وملاحظاتها') + '</small></div></div>'
+      + '<div class="chips" style="margin:0 0 8px">' + c1('all', 'المادة + ملاحظاتها') + c1('notes', 'الملاحظات بس') + c1('none', 'مش تترفع') + '</div>';
+  };
   return '<div class="section-label">درايف</div>'
     + '<div class="set-card">'
     + '<div class="set-row"><div><div class="label">' + (live ? 'مربوط' : 'مش مربوط') + '</div><div class="sub">' + (cfg.lastAt ? 'آخر نسخ: ' + esc(fmtDay(new Date(cfg.lastAt))) + ' · ' + esc(ampm(new Date(cfg.lastAt))) : 'لسه محصلش نسخ') + '</div></div>'
@@ -4815,8 +4862,20 @@ function drivePageHtml() {
     + '<button type="button" class="mini txt" data-act="drive-refresh">' + (ui.driveLoading ? 'بيجيب…' : 'حدّث') + '</button></div>'
     + (rows || '<div class="set-row"><div class="sub">' + (live ? (ui.driveListOk === false ? 'مش قادر أقرا القائمة — جرّب تحديث' : 'مفيش ملفات لسه') : 'لسه مفيش ربط') + '</div></div>')
     + '</div>'
+    + '<div class="section-label">قواعد كل مادة</div>'
+    + '<div class="set-card">'
+    + (groups.length ? groups.map(function (g) { return ruleChips(g.name); }).join('')
+      : '<div class="set-row"><div class="sub">لسه مفيش مواد محفوظة على الجهاز</div></div>')
+    + '<div class="set-row"><div class="sub">«الملاحظات بس» بيرفع صور ملاحظات المادة من غير ملفاتها.</div></div>'
+    + '</div>'
     + '<div class="section-label">اللي يترفع</div>'
     + '<div class="set-card">'
+    + '<div class="chips" style="margin:0 0 10px">'
+    + '<button type="button" class="chip' + (fSel === 'all' ? ' is-on' : '') + '" data-act="drive-sel-filter" data-val="all">الكل</button>'
+    + '<button type="button" class="chip' + (fSel === 'files' ? ' is-on' : '') + '" data-act="drive-sel-filter" data-val="files">ملفات</button>'
+    + '<button type="button" class="chip' + (fSel === 'imgs' ? ' is-on' : '') + '" data-act="drive-sel-filter" data-val="imgs">صور</button>'
+    + '<button type="button" class="chip' + (fSel === 'excluded' ? ' is-on' : '') + '" data-act="drive-sel-filter" data-val="excluded">عليها قاعدة</button>'
+    + '</div>'
     + (localRows || '<div class="set-row"><div class="sub">مفيش حاجة محفوظة على الجهاز</div></div>')
     + '</div>';
 }
@@ -6249,6 +6308,16 @@ document.addEventListener('click', function (event) {
   if (act === 'sub-close') { closePageNow(true); return; }
   if (act === 'drive-open-page') { ui.drivePage = true; render(); pushPageHistory(); if (driveTokenLive() && !ui.driveFiles) driveRefresh(); return; }
   if (act === 'drive-close') { ui.driveRenameId = null; closePageNow(true); return; }
+  if (act === 'drive-subj-rule') {
+    driveRuleSet(btn.getAttribute('data-subject'), btn.getAttribute('data-val'));
+    render();
+    return;
+  }
+  if (act === 'drive-sel-filter') {
+    ui.driveSelFilter = btn.getAttribute('data-val') || 'all';
+    render();
+    return;
+  }
   if (act === 'drive-refresh') { driveRefresh(); return; }
   if (act === 'drive-open-file') { const u = btn.getAttribute('data-url'); if (u) window.open(u, '_blank'); return; }
   if (act === 'drive-rename') { ui.driveRenameId = btn.getAttribute('data-id'); render(); return; }
