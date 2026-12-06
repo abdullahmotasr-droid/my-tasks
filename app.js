@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v75';
+const BUILD = 'v76';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -3382,13 +3382,13 @@ function futureReminders(days) {
     const tail = whenText(it) + (it.place ? ' · ' + it.place : '');
     const eve = atHM(addDays(day, -1), np.eve);
     const morn = atHM(day, np.day);
-    if (eve > now && eve < horizon) out.push({ at: eve.getTime(), title: 'بكرة: ' + it.title, body: tail, key: it.id + '|eve|' + isoDate(day) });
-    if (morn > now && morn < horizon) out.push({ at: morn.getTime(), title: 'النهاردة: ' + it.title, body: tail, key: it.id + '|morn|' + isoDate(day) });
+    if (eve > now && eve < horizon && !inQuietHours(eve, np.quiet)) out.push({ at: eve.getTime(), title: 'بكرة: ' + it.title, body: tail, key: it.id + '|eve|' + isoDate(day) });
+    if (morn > now && morn < horizon && !inQuietHours(morn, np.quiet)) out.push({ at: morn.getTime(), title: 'النهاردة: ' + it.title, body: tail, key: it.id + '|morn|' + isoDate(day) });
   });
   if (np.daily && np.daily.on) {
     for (let i = 0; i < (days || 7); i++) {
       const at = atHM(addDays(startOfDay(now), i), np.daily.at);
-      if (at > now && at < horizon) out.push({ at: at.getTime(), title: 'مراجعة النهاردة', body: 'شوف اللي مستني النهاردة', key: 'daily|' + isoDate(at) });
+      if (at > now && at < horizon && !inQuietHours(at, np.quiet)) out.push({ at: at.getTime(), title: 'مراجعة النهاردة', body: 'شوف اللي مستني النهاردة', key: 'daily|' + isoDate(at) });
     }
   }
   out.sort(function (a, b) { return a.at - b.at; });
