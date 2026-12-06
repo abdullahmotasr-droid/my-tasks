@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v130';
+const BUILD = 'v131';
 const APK_VERSION = '1.15';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -3213,16 +3213,28 @@ window.mtSaveBlobUrl = function (url, name, mime) {
   }).catch(function () { });
   return 'started';
 };
+/* آخر عملية حفظ اتعملت: بنسجّلها عشان تبان في صفحة الإصدار ونعرف هي وصلت لأي طريق */
+function noteOut(kind, name, size, extra) {
+  try {
+    const meta = (store && store.meta) || {};
+    meta.lastOut = { k: kind, n: String(name || ''), s: Number(size) || 0, t: Date.now(), x: extra || '' };
+    if (store) { store.meta = meta; saveStore(); }
+  } catch (e) {}
+}
 async function nativeOut(kind, name, mime, blob, folder) {
   const id = 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   try {
+    noteOut(kind, name, blob && blob.size, folder || '');
     const b64 = await blobToB64(blob);
     if (window.Mataloub.outStartIn) window.Mataloub.outStartIn(id, kind, name, mime || 'application/octet-stream', folder || '');
     else window.Mataloub.outStart(id, kind, name, mime || 'application/octet-stream');
     const step = 96 * 1024;
     for (let i = 0; i < b64.length; i += step) window.Mataloub.outChunk(id, b64.slice(i, i + step));
     window.Mataloub.outEnd(id);
-  } catch (e) { snack('مقدرتش أكمّل العملية', null); }
+  } catch (e) {
+    noteOut(kind, name, 0, 'فشل: ' + String((e && e.message) || e));
+    snack('مقدرتش أكمّل العملية', null);
+  }
 }
 
 async function deleteLocal(sid, tid) {
@@ -5747,6 +5759,15 @@ function apkVersionLine() {
   if (isStandalone()) return 'مفتوح من الشاشة الرئيسية — أحدث نسخة للتطبيق: ' + APK_VERSION;
   return 'إنت فاتح في المتصفح — أحدث نسخة للتطبيق: ' + APK_VERSION;
 }
+function lastOutText(meta) {
+  const o = meta && meta.lastOut;
+  if (!o || !o.t) return 'لسه مفيش حاجة اتحفظت من التطبيق';
+  const kind = o.k === 'gallery' ? 'معرض' : (o.k === 'share' ? 'مشاركة' : 'تنزيل');
+  const kb = o.s ? (Math.round(o.s / 102.4) / 10) + ' كيلو' : 'بدون حجم';
+  let when = '';
+  try { when = new Date(o.t).toLocaleString('ar-EG'); } catch (e) { when = String(o.t); }
+  return kind + ' · ' + (o.n || '') + ' · ' + kb + ' · ' + when + (o.x ? ' · ' + o.x : '');
+}
 function aboutPageHtml() {
   const meta = (store && store.meta) || {};
   const u = updState();
@@ -5756,6 +5777,7 @@ function aboutPageHtml() {
     + '<div class="set-row"><div><div class="label">نسخة التطبيق (APK)</div><div class="sub">' + esc(apkVersionLine()) + '</div></div></div>'
     + '<div class="set-row"><div><div class="label">آخر تحديث للقائمة</div><div class="sub">' + esc(lastUpdateText()) + '</div></div></div>'
     + '<div class="set-row"><div><div class="label">آخر فحص للتحديث</div><div class="sub" id="updSub">' + esc(updateSubText()) + '</div></div></div>'
+    + '<div class="set-row"><div><div class="label">آخر حفظ من التطبيق</div><div class="sub">' + esc(lastOutText(meta)) + '</div></div></div>'
     + '</div>'
     + (u.avail ? '<div class="set-actions"><button type="button" class="btn primary" data-act="update-apply">حدّث لـ ' + esc(u.avail) + '</button></div>' : '')
     + '<div class="set-actions"><button type="button" class="btn ' + (u.avail ? 'ghost' : 'primary') + '" data-act="update-check">' + (u.busy ? 'بيفحص…' : 'افحص التحديث') + '</button></div>'
