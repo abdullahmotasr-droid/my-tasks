@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v50';
+const BUILD = 'v51';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -3609,7 +3609,7 @@ document.addEventListener('click', function (event) {
     notesChanged(s.id, null);
     return;
   }
-  if (act === 'toggle') { setDone(id, true, true); return; }
+  if (act === 'toggle') { const cur = find(id); setDone(id, !(cur && cur.done), true); return; }
   if (act === 'open') { openSheet('form', id); return; }
 });
 
