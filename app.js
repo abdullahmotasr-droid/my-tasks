@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v104';
+const BUILD = 'v105';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -3875,6 +3875,20 @@ async function shareCrop() {
   setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
 }
 
+/* محرّك العرض بيتحمّل مرة واحدة ويتخزن: بنجرّب كذا مرة قبل ما نقول إنه مش موجود،
+   لأن النت الضعيف كان بيوقّع التحميل ويدّي شاشة خطأ والملف أصلاً محفوظ على الجهاز. */
+async function ensurePdfjs() {
+  let last = null;
+  for (let i = 0; i < 3; i++) {
+    try { return await loadPdfjs(); } catch (e) {
+      last = e;
+      pdfjsPromise = null;
+      await new Promise(function (r) { setTimeout(r, 700 + i * 1400); });
+    }
+  }
+  throw last || new Error('pdfjs');
+}
+
 /* محرّك الـPDF: بنجرّب نسخة الموديولز الأول، ولو الويب فيو ما بيفهمهاش (أندرويد قديم)
    بنحمّل النسخة العادية بسكريبت عادي. الاتنين بيشتغلوا من غير نت بعد أول مرة. */
 let pdfjsPromise = null;
@@ -3988,8 +4002,27 @@ function studyTickStart() {
     }
   }, 1000);
 }
-function renderPdfFallback(body, name, url, why) {
+function renderPdfFallback(body, name, url, why, kind) {
   const safe = esc(name || 'ملف.pdf');
+  if (kind === 'engine') {
+    /* الملف نفسه محفوظ وسليم — اللي ناقص محرّك العرض، فبنحاول لوحده أول ما النت يرجع */
+    body.innerHTML = '<div class="vw-none">'
+      + '<div class="vw-none-t">الملف محفوظ على الجهاز</div>'
+      + '<div class="vw-none-s">ناقص محرّك العرض ينزل مرة واحدة. أول ما النت يرجع هيفتح لوحده.</div>'
+      + '<div class="vw-none-acts">'
+      + '<button type="button" class="btn primary" data-act="pdf-retry">جرّب تاني</button>'
+      + '</div>'
+      + '<div class="vw-none-h">الملف اللي على الجهاز مش هيتأثر.</div>'
+      + '</div>';
+    if (!window.__pdfOnlineHook) {
+      window.__pdfOnlineHook = 1;
+      window.addEventListener('online', function () {
+        const b = document.querySelector('[data-act="pdf-retry"]');
+        if (b) b.click();
+      });
+    }
+    return;
+  }
   body.innerHTML = '<div class="vw-none">'
     + '<div class="vw-none-t">مقدرتش أعرض الـ PDF جوه التطبيق</div>'
     + (why ? '<div class="vw-none-s">' + esc(why) + '</div>' : '')
@@ -4008,7 +4041,7 @@ function renderPdfFallback(body, name, url, why) {
 async function renderPdfInto(body, url, name, t) {
   body.innerHTML = '<div class="vw-load">بيفتح الـ PDF…</div>';
   let pdfjs = null;
-  try { pdfjs = await loadPdfjs(); } catch (e) { renderPdfFallback(body, name, url, 'محرّك العرض مش اتحمّل على الجهاز ده'); return; }
+  try { pdfjs = await ensurePdfjs(); } catch (e) { renderPdfFallback(body, name, url, '', 'engine'); return; }
   try {
     const resp = await fetch(url);
     const buf = await resp.arrayBuffer();
