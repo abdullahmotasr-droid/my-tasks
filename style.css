@@ -1100,6 +1100,8 @@ html.is-booting body::after { content: ''; position: fixed; left: 50%; top: 50%;
 .vw-mark-star { position: absolute; top: -7px; left: -7px; width: 15px; height: 15px; display: grid; place-items: center; border-radius: 50%; background: #fff; color: #b45309; font-size: .6rem; font-style: normal; line-height: 1; box-shadow: 0 1px 3px rgba(0,0,0,.28); }
 .m-note-row { display: flex; align-items: center; gap: 6px; }
 .m-note-row .m-item { flex: 1; min-width: 0; }
+.m-grab { flex: 0 0 auto; width: 34px; height: 38px; display: grid; place-items: center; color: var(--ink-3); font-size: 1rem; line-height: 1; touch-action: none; }
+.m-note-row.is-dragging { position: relative; z-index: 2; background: var(--card); border-radius: 10px; box-shadow: 0 8px 18px rgba(0,0,0,.18); }
 .m-order { display: flex; flex-direction: column; gap: 3px; }
 .m-ord { width: 30px; height: 26px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-soft); color: var(--ink-2); font: inherit; font-size: .7rem; line-height: 1; display: grid; place-items: center; }
 .m-ord:active { background: var(--line); }

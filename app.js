@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v122';
+const BUILD = 'v123';
 const APK_VERSION = '1.10';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -1734,23 +1734,17 @@ function renderModal() {
     const t = m.tid ? topicById(s, m.tid) : null;
     const list = (noteListFor(s, m.tid || null) || []).filter(function (n) { return n && n.pos && Number(n.pos.page) === Number(m.page); });
     title = 'ملاحظات صفحة ' + m.page;
-    const ordA = function (act, label, n, off) {
-      return '<button type="button" class="m-ord" data-act="' + act + '" data-subject="' + esc(s.id) + '"'
-        + (m.tid ? ' data-topic="' + esc(m.tid) + '"' : '') + ' data-note="' + esc(n.id) + '" data-page="' + Number(m.page) + '"'
-        + ' aria-label="' + label + '">' + (off < 0 ? '▲' : '▼') + '</button>';
-    };
     body = '<div class="m-sub">' + esc(modalWhere(s, t)) + '</div>'
-      + '<div class="m-list">' + list.map(function (n, i) {
-          return '<div class="m-note-row">'
+      + '<div class="m-list" id="noteOrderList" data-page="' + Number(m.page) + '">' + list.map(function (n) {
+          return '<div class="m-note-row" data-note="' + esc(n.id) + '">'
+            + '<span class="m-grab" aria-label="اسحب للترتيب">&#9776;</span>'
             + '<button type="button" class="m-item" data-act="note-open-one" data-subject="' + esc(s.id) + '"' + (m.tid ? ' data-topic="' + esc(m.tid) + '"' : '') + ' data-note="' + esc(n.id) + '">'
             + '<span dir="auto">' + esc(n.text || '📷 صورة') + '</span>'
             + (n.imp ? '<span>★</span>' : '') + '</button>'
-            + '<div class="m-order">'
-            + (i > 0 ? ordA('page-note-up', 'اطلع فوق', n, -1) : '')
-            + (i < list.length - 1 ? ordA('page-note-down', 'انزل تحت', n, 1) : '')
-            + '</div></div>';
+            + '</div>';
         }).join('') + '</div>'
-      + '<div class="set-row"><div class="sub">الترتيب هنا هو ترتيب العلامات على الصفحة. ولنقل ملاحظة لصفحة تانية: دوسة طويلة على علامتها واسحبها.</div></div>';
+      + '<div class="set-row"><div class="sub">اسحب الصف من المقبض عشان ترتب ملاحظات الصفحة، والترتيب هو ترتيب العلامات على الصفحة. ولنقل ملاحظة لصفحة تانية: دوسة طويلة على علامتها واسحبها.</div></div>';
+    noteOrderWire = { sid: s.id, tid: m.tid || null, page: Number(m.page) };
   } else if (m.kind === 'note-move') {
     const n = noteByIdIn(noteListFor(s, m.tid || null), m.nid);
     const cur = (n && n.pos && n.pos.page) ? Number(n.pos.page) : 1;
@@ -1830,6 +1824,9 @@ function renderModal() {
           : '')
         + '<div class="m-actions">'
         + '<button type="button" class="btn ghost" data-act="note-add-img"' + sidA + tidA + nA + '>أضف صورة</button>'
+        + '<button type="button" class="btn ghost" data-act="note-camera-add"' + sidA + tidA + nA + '>صورة بالكاميرا</button>'
+        + '</div>'
+        + '<div class="m-actions">'
         + (t ? '<button type="button" class="btn ghost" data-act="note-add-snippet"' + sidA + tidA + nA + '>أضف مقتطف</button>' : '')
         + '</div>'
         + '<div class="m-actions">'
@@ -1916,6 +1913,7 @@ function renderModal() {
 
   el.modalTitle.textContent = title;
   el.modalBody.innerHTML = body;
+  if (noteOrderWire) { const w = noteOrderWire; noteOrderWire = null; wireNoteOrder(w); }
   hydrateNoteImages();
   const f = el.modalBody.querySelector('[data-focus]');
   if (f) setTimeout(function () { try { f.focus(); if (f.select && f.type !== 'number') f.select(); } catch (e) {} }, 60);
@@ -4102,6 +4100,78 @@ async function saveCropNote() {
     closeModal();
     snack('اتحفظ المقتطف في ملاحظات الملف', null);
   } catch (e) { snack('مقدرتش أحفظ المقتطف', null); }
+}
+
+/* ترتيب ملاحظات الصفحة بالسحب من المقبض */
+let noteOrderWire = null;
+function wireNoteOrder(cfg) {
+  const list = document.getElementById('noteOrderList');
+  if (!list) return;
+  const rows = function () { return Array.prototype.slice.call(list.querySelectorAll('.m-note-row')); };
+  let drag = null;
+  const moveRow = function (y) {
+    if (!drag) return;
+    drag.dy = y - drag.y0;
+    drag.row.style.transform = 'translateY(' + drag.dy + 'px)';
+    const all = rows();
+    const others = all.filter(function (r) { return r !== drag.row; });
+    const rect = drag.row.getBoundingClientRect();
+    const mid = rect.top + rect.height / 2;
+    let before = null;
+    for (let i = 0; i < others.length; i++) {
+      const rr = others[i].getBoundingClientRect();
+      if (mid < rr.top + rr.height / 2) { before = others[i]; break; }
+    }
+    if (before) {
+      if (drag.row.nextElementSibling !== before) list.insertBefore(drag.row, before);
+    } else if (list.lastElementChild !== drag.row) {
+      list.appendChild(drag.row);
+    }
+  };
+  const finish = function () {
+    if (!drag) return;
+    const row = drag.row;
+    row.classList.remove('is-dragging');
+    row.style.transform = '';
+    drag = null;
+    const ids = rows().map(function (r) { return r.getAttribute('data-note'); });
+    const s2 = reviewSubject(cfg.sid);
+    const arr = s2 ? noteListFor(s2, cfg.tid) : null;
+    if (!arr) return;
+    const slots = [];
+    for (let i = 0; i < arr.length; i++) {
+      if (arr[i] && arr[i].pos && Number(arr[i].pos.page) === cfg.page) slots.push(i);
+    }
+    const byId = {};
+    arr.forEach(function (n) { if (n) byId[n.id] = n; });
+    slots.forEach(function (slot, k) {
+      const n = byId[ids[k]];
+      if (n) arr[slot] = n;
+    });
+    saveStore();
+    notesChanged(cfg.sid);
+    openModal({ kind: 'page-notes', sid: cfg.sid, tid: cfg.tid, page: cfg.page });
+  };
+  rows().forEach(function (row) {
+    const grab = row.querySelector('.m-grab');
+    if (!grab) return;
+    grab.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      try { grab.setPointerCapture(e.pointerId); } catch (er) {}
+      const r = row.getBoundingClientRect();
+      drag = { row: row, y0: r.top, dy: 0 };
+      row.classList.add('is-dragging');
+    });
+    grab.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      e.preventDefault();
+      moveRow(e.clientY);
+    });
+    const up = function (e) { if (drag) { e.preventDefault(); finish(); } };
+    grab.addEventListener('pointerup', up);
+    grab.addEventListener('pointercancel', up);
+  });
 }
 
 /* مقتطف بيتضاف لملاحظة موجودة: نفس محرر المقتطف، بس بيتحفظ جوه الملاحظة دي */
@@ -7854,6 +7924,26 @@ document.addEventListener('click', function (event) {
     pendingSeek[localKey(tJ)] = nJ.pos.t;
     closeModal();
     openFileFlow(sJ.id, tJ.id);
+    return;
+  }
+  if (act === 'note-camera-add') {
+    const sC = reviewSubject(btn.getAttribute('data-subject'));
+    const tidC = btn.getAttribute('data-topic') || null;
+    const nC = sC ? noteByIdIn(noteListFor(sC, tidC), btn.getAttribute('data-note')) : null;
+    if (!nC) return;
+    const inpC = document.createElement('input');
+    inpC.type = 'file';
+    inpC.accept = 'image/*';
+    inpC.setAttribute('capture', 'environment');
+    inpC.style.position = 'fixed';
+    inpC.style.left = '-9999px';
+    document.body.appendChild(inpC);
+    inpC.addEventListener('change', function () {
+      const files = inpC.files ? Array.prototype.slice.call(inpC.files) : [];
+      if (inpC.parentNode) inpC.parentNode.removeChild(inpC);
+      if (files.length) addPhotosToNote(sC, tidC, nC, files);
+    });
+    inpC.click();
     return;
   }
   if (act === 'note-add-img') {
