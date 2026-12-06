@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v49';
+const BUILD = 'v50';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -42,7 +42,7 @@ function subjectColor(course) {
 
 /* ================= data layer ================= */
 
-function emptyStore() { return { v: 2, base: [], edits: {}, added: [], removed: [], seen: [], log: {}, meta: {}, notified: {}, dismissedSug: {}, localFiles: {}, review: { subjects: [], seeded: false } }; }
+function emptyStore() { return { v: 2, base: [], edits: {}, added: [], removed: [], seen: [], log: {}, doneLog: [], meta: {}, notified: {}, dismissedSug: {}, localFiles: {}, review: { subjects: [], seeded: false } }; }
 
 const DB_NAME = 'matloub';
 const DB_STORE = 'kv';
@@ -136,6 +136,7 @@ let ui = {
   searchOpen: false,
   filters: { courses: [], kinds: [], prios: [] },
   sort: 'due',
+  doneOnly: false,
   sheet: null,
   editingId: null,
   draft: null,
@@ -246,6 +247,7 @@ function applyBase(base, meta) {
   store.base = base;
   if (meta) store.meta = meta;
   state.items = mergeItems(base);
+  doneLogEnsure();
   state.items.forEach(function (it) { it.fresh = !!freshIds[it.id]; });
   persist();
   render();
@@ -614,6 +616,7 @@ function toolbarHtml() {
   const courses = coursesInData();
   const sortLabel = (SORTS.find(function (s) { return s.id === ui.sort; }) || SORTS[0]).label;
   return `<div class="toolbar">
+    <button type="button" class="chip donechip${ui.doneOnly ? ' is-on' : ''}" data-act="done-only">خلصتها</button>
     <button type="button" class="chip${ui.filters.courses.length === 0 ? ' is-on' : ''}" data-act="course-all">الكل</button>
     ${courses.map(function (c) {
       const on = ui.filters.courses.indexOf(c) >= 0;
@@ -738,7 +741,65 @@ function suggestionsHtml() {
   return html;
 }
 
+function doneRows() {
+  const base = filtered().filter(function (i) { return i.done; });
+  const at = function (i) {
+    if (i.doneAt) { const d = new Date(i.doneAt); if (!isNaN(d)) return d.getTime(); }
+    const r = (store && Array.isArray(store.doneLog) ? store.doneLog : []).filter(function (x) { return x.id === i.id; })[0];
+    if (r && r.at) { const d = new Date(r.at); if (!isNaN(d)) return d.getTime(); }
+    return 0;
+  };
+  return base.map(function (i) { return { it: i, t: at(i) }; })
+    .sort(function (a, b) { return b.t - a.t; });
+}
+
+function doneViewHtml() {
+  const rows = doneRows();
+  let html = '<div class="done-bar"><span class="done-note">' + rows.length + ' حاجة خلصتها</span>'
+    + '<button type="button" class="mini" data-act="done-export">نزّل السجل</button></div>';
+  if (!rows.length) return html + emptyHtml('لسه مفيش حاجة خلصتها', 'أول ما تعلّم على حاجة خلص هتظهر هنا بتاريخها.');
+  const today = startOfDay(new Date());
+  const groups = [];
+  const map = {};
+  const undated = [];
+  rows.forEach(function (r) {
+    if (!r.t) { undated.push(r.it); return; }
+    const d = startOfDay(new Date(r.t));
+    const key = isoDate(d);
+    if (!map[key]) { map[key] = { key: key, d: d, rows: [] }; groups.push(map[key]); }
+    map[key].rows.push(r.it);
+  });
+  groups.sort(function (a, b) { return b.d - a.d; });
+  groups.forEach(function (g) {
+    const diff = Math.round((today - g.d) / 86400000);
+    const label = diff === 0 ? 'خلصتها النهاردة' : diff === 1 ? 'خلصتها امبارح' : 'خلصتها ' + fmtDay(g.d);
+    html += '<div class="section-label">' + esc(label) + '<span class="count">' + g.rows.length + '</span></div>'
+      + g.rows.map(function (it, i) { return cardHtml(it, i); }).join('');
+  });
+  if (undated.length) {
+    html += '<div class="section-label">من غير تاريخ<span class="count">' + undated.length + '</span></div>'
+      + undated.map(function (it, i) { return cardHtml(it, i); }).join('');
+  }
+  return html;
+}
+
+function exportDoneLog() {
+  doneLogEnsure();
+  const rows = store.doneLog.slice().sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
+  const payload = { app: 'المطلوب مني', kind: 'done-log', exportedAt: new Date().toISOString(), count: rows.length, entries: rows };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'done-log-' + isoDate(new Date()) + '.json';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} a.remove(); }, 1500);
+  snack('السجل نزل كملف JSON', null);
+}
+
 function viewToday() {
+  if (ui.doneOnly) return installBanner() + toolbarHtml() + doneViewHtml();
   const open = filtered().filter(function (i) { return !i.done; });
   const today = dueTodayItems(open);
   let html = installBanner() + toolbarHtml();
@@ -753,6 +814,7 @@ function viewToday() {
 }
 
 function viewAll() {
+  if (ui.doneOnly) return toolbarHtml() + doneViewHtml();
   const list = filtered();
   const open = list.filter(function (i) { return !i.done; });
   const done = sortItems(list.filter(function (i) { return i.done; }));
@@ -869,8 +931,6 @@ function viewStats() {
     <div class="stat wide"><div class="bars">${bars || '<div class="u">لسه مفيش بيانات.</div>'}</div></div>
     <div class="section-label">الفاينالات الجاية</div>
     <div class="countdown">${finalsHtml}</div>
-    <div class="section-label">خلصتها<span class="count">${doneAll.length}</span></div>
-    ${doneListHtml()}
     <div class="note-box"><b>الأرقام دي على الجهاز ده</b>بتتحسب من اللي علّمته خلص هنا. أي تعديل على الكالندر مش بيوصل للتطبيق لوحده.</div>`;
 }
 
@@ -2646,12 +2706,37 @@ function logBump(delta) {
   if (!store.log[k]) delete store.log[k];
 }
 
+function doneLogEnsure() {
+  if (!store) store = emptyStore();
+  if (!Array.isArray(store.doneLog)) store.doneLog = [];
+  const known = {};
+  store.doneLog.forEach(function (r) { if (r && r.id) known[r.id] = true; });
+  state.items.forEach(function (it) {
+    if (it.done && it.doneAt && !known[it.id]) {
+      store.doneLog.push({ id: it.id, title: it.title || '', course: it.course || '', kind: it.kind || '', at: it.doneAt });
+    }
+  });
+}
+
+function doneLogAdd(it) {
+  if (!store) store = emptyStore();
+  if (!Array.isArray(store.doneLog)) store.doneLog = [];
+  store.doneLog = store.doneLog.filter(function (r) { return r.id !== it.id; });
+  store.doneLog.push({ id: it.id, title: it.title || '', course: it.course || '', kind: it.kind || '', at: it.doneAt || new Date().toISOString() });
+}
+
+function doneLogRemove(id) {
+  if (!store || !Array.isArray(store.doneLog)) return;
+  store.doneLog = store.doneLog.filter(function (r) { return r.id !== id; });
+}
+
 function setDone(id, done, animateCard) {
   const it = find(id);
   if (!it) return;
   const before = { done: it.done, doneAt: it.doneAt || '' };
   it.done = done;
   it.doneAt = done ? new Date().toISOString() : '';
+  if (done) doneLogAdd(it); else doneLogRemove(it.id);
   logBump(done ? 1 : -1);
   persist();
   if (animateCard && done) {
@@ -2666,6 +2751,7 @@ function setDone(id, done, animateCard) {
     if (!cur) return;
     cur.done = before.done;
     cur.doneAt = before.doneAt;
+    if (before.done) doneLogAdd(cur); else doneLogRemove(cur.id);
     logBump(before.done ? 1 : -1);
     persist();
     render();
@@ -3214,10 +3300,12 @@ document.addEventListener('click', function (event) {
   if (act === 'add-local') { pickLocalFile(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
   if (act === 'open-local') { openLocalTopic(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
   if (act === 'open-embed') { openEmbedTopic(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
+  if (act === 'done-only') { ui.doneOnly = !ui.doneOnly; render(); return; }
+  if (act === 'done-export') { exportDoneLog(); return; }
   if (act === 'undo') {
     const id = btn.getAttribute('data-id');
     const it = state.items.filter(function (x) { return x.id === id; })[0];
-    if (it) { it.done = false; it.doneAt = ''; it.again = false; it.againAt = ''; persist(); render(); snack('رجّعتها للقائمة', null); }
+    if (it) { it.done = false; it.doneAt = ''; it.again = false; it.againAt = ''; doneLogRemove(it.id); persist(); render(); snack('رجّعتها للقائمة', null); }
     return;
   }
   if (act === 'del-local-ask') { ui.confirmDelLocal = btn.getAttribute('data-topic'); renderReviewSheet(); return; }
