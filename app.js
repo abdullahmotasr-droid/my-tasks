@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v67';
+const BUILD = 'v68';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -2588,6 +2588,7 @@ function renderItemPage(s, t) {
     ${kids.length ? '<div class="pg-sec">جواه<span>' + kids.length + '</span></div>' + kids.map(function (k) { return topicRowHtml(s, k, kids); }).join('') : ''}
     <div class="pg-hint">الملفات اللي بتحفظها على الجهاز بتفتح بعد كده من غير نت ومن غير تسجيل دخول. والباقي بيفتح في تاب بحساب الجامعة عشان مايسألكش كل مرة.</div>`;
   hydrateNoteImages();
+  saveNav();
 }
 
 function chapterNotesFeedHtml(s, c) {
@@ -2685,6 +2686,7 @@ function renderChapterPage(s, c) {
     ${chapterNotesFeedHtml(s, c)}
     <div class="pg-hint">اضغط على أي عنصر يفتح صفحته، ومن هناك تحفظ الملف على الجهاز مرة واحدة ويفتح بعدها من غير نت.</div>`;
   hydrateNoteImages();
+  saveNav();
 }
 
 function viewSettings() {
@@ -3250,6 +3252,7 @@ function openChapterPage(id) {
   }
   renderReviewSheet();
   el.sheetWrap.hidden = false;
+  saveNav();
 }
 
 function closeChapterPage() {
@@ -3267,7 +3270,7 @@ function openSheet(kind, id) {
   ui.reviewChapter = null;
   ui.chpNote = false;
   pushSheetHistory();
-  if (kind === 'subject') { ui.reviewSubject = id; renderReviewSheet(); el.sheetWrap.hidden = false; return; }
+  if (kind === 'subject') { ui.reviewSubject = id; renderReviewSheet(); el.sheetWrap.hidden = false; saveNav(); return; }
   ui.editingId = id || null;
   ui.confirmDelete = false;
   ui.draft = kind === 'form' ? draftFrom(id ? find(id) : null) : null;
