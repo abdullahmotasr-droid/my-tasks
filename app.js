@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v68';
+const BUILD = 'v69';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -131,8 +131,7 @@ let doneMapCache = {};
 
 let ui = {
   reviewChapter: null,
-  chpNote: false,
-  confirmDelLocal: '',
+  modal: null,
   tab: 'today',
   query: '',
   searchOpen: false,
@@ -149,15 +148,8 @@ let ui = {
   pendingImport: null,
   installBannerHidden: false,
   reviewSubject: null,
-  editTopic: null,
   refreshing: false,
   openTopics: {},
-  noteOpen: null,
-  noteComposer: null,
-  noteEdit: null,
-  rowMenu: null,
-  topicNote: null,
-  estEdit: null,
   openDays: {}
 };
 
@@ -538,6 +530,9 @@ const el = {
   fab: document.getElementById('fab'),
   sheetWrap: document.getElementById('sheetWrap'),
   sheet: document.getElementById('sheet'),
+  modalWrap: document.getElementById('modalWrap'),
+  modalTitle: document.getElementById('modalTitle'),
+  modalBody: document.getElementById('modalBody'),
   snackbar: document.getElementById('snackbar'),
   snackText: document.getElementById('snackText'),
   snackUndo: document.getElementById('snackUndo'),
@@ -657,7 +652,7 @@ function dayGroups(list) {
     const d = parseDue(key);
     const diff = dayDiff(d, today);
     const label = diff === 0 ? 'النهاردة' : diff === 1 ? 'بكرة' : fmtDay(d);
-    groups.push({ key: key, label: label, rows: sortItems(byDay[key]), collapsible: diff > 1, diff: diff });
+    groups.push({ key: key, label: label, rows: sortItems(byDay[key]), collapsible: false, diff: diff });
   });
   return groups;
 }
@@ -696,7 +691,7 @@ function withDoneGroups(groups) {
     const d = parseDue(k);
     if (!d) return;
     const diff = dayDiff(d, startOfDay(new Date()));
-    all.push({ key: k, label: diff === 0 ? 'النهاردة' : diff === 1 ? 'بكرة' : fmtDay(d), rows: [], collapsible: diff > 1, diff: diff });
+    all.push({ key: k, label: diff === 0 ? 'النهاردة' : diff === 1 ? 'بكرة' : fmtDay(d), rows: [], collapsible: false, diff: diff });
   });
   const rank = function (k) { return k === 'undated' ? 0 : k === 'late' ? 1 : 2; };
   all.sort(function (a, b) {
@@ -1390,80 +1385,229 @@ function notesListSorted(s, tid) {
 function notesSorted(s) { return notesListSorted(s, null); }
 
 function noteRowHtml(s, n, tid) {
-  const open = ui.noteOpen === n.id;
-  const editing = open && ui.noteEdit === n.id;
   const when = n.createdAt ? fmtDay(new Date(n.createdAt)) : '';
   const sid = esc(s.id), nid = esc(n.id);
   const tt = tid ? ' data-topic="' + esc(tid) + '"' : '';
-  const summary = '<button type="button" class="nt-sum" data-act="note-expand" data-subject="' + sid + '" data-note="' + nid + '"' + tt + '>'
-    + '<span class="nt-sum-text">' + (n.text ? esc(n.text) : '📷 صورة' + (n.images && n.images.length > 1 ? ' ×' + n.images.length : '')) + '</span>'
-    + '<span class="nt-sum-meta">' + esc(when) + (n.done ? ' · اتعملت' : '') + '</span>'
-    + '</button>';
-  let body = '';
-  if (open) {
-    body = '<div class="nt-body">'
-      + (editing
-        ? '<input type="text" class="nt-input" data-note-edit value="' + esc(n.text) + '" data-act="note-noop">'
-        : (n.detail ? '<div class="nt-detail">' + esc(n.detail) + '</div>' : ''))
-      + '<div class="nt-actions">'
-      + (editing
-        ? '<button type="button" class="mini ok" data-act="note-save" data-subject="' + sid + '" data-note="' + nid + '"' + tt + '>حفظ</button>'
-          + '<button type="button" class="mini" data-act="note-cancel" data-subject="' + sid + '" data-note="' + nid + '"' + tt + '>إلغاء</button>'
-        : '<button type="button" class="mini" data-act="note-edit" data-subject="' + sid + '" data-note="' + nid + '"' + tt + '>تعديل</button>'
-          + '<button type="button" class="mini" data-act="note-expand" data-subject="' + sid + '" data-note="' + nid + '"' + tt + '>اقفل</button>')
-      + '</div></div>';
-  }
   const imgs = (Array.isArray(n.images) && n.images.length)
     ? '<div class="nt-imgs">' + n.images.map(function (k) {
         return '<button type="button" class="nt-img-btn" data-act="note-img" data-imgkey="' + esc(k) + '">'
           + '<img class="nt-img" data-imgkey="' + esc(k) + '" alt=""></button>';
       }).join('') + '</div>'
     : '';
-  return '<div class="nt-card' + (n.done ? ' is-done' : '') + (open ? ' is-open' : '') + '">'
+  return '<div class="nt-card' + (n.done ? ' is-done' : '') + '">'
     + '<div class="nt-top">'
     + '<button type="button" class="mini' + (n.done ? ' ok' : '') + '" data-act="note-done" data-subject="' + sid + '" data-note="' + nid + '"' + tt + ' aria-label="اتعملت">✓</button>'
-    + summary
+    + '<button type="button" class="nt-sum" data-act="note-expand" data-subject="' + sid + '" data-note="' + nid + '"' + tt + '>'
+    + '<span class="nt-sum-text">' + (n.text ? esc(n.text) : '📷 صورة' + (n.images && n.images.length > 1 ? ' ×' + n.images.length : '')) + '</span>'
+    + '<span class="nt-sum-meta">' + esc(when) + (n.done ? ' · اتعملت' : '') + '</span>'
+    + '</button>'
     + '<button type="button" class="mini" data-act="note-del" data-subject="' + sid + '" data-note="' + nid + '"' + tt + ' aria-label="امسح">×</button>'
-    + '</div>' + imgs + body + '</div>';
+    + '</div>' + imgs + '</div>';
 }
 
+// The add button sits on its own line at the top of the notes area, and the notes
+// themselves sit below it. Never the two in one row.
 function notesBlockHtml(s, inSheet) {
   const list = notesSorted(s);
   const pending = notesPending(s);
-  const open = ui.noteComposer === s.id;
-  const composer = open
-    ? '<div class="nt-composer">'
-      + '<input type="text" data-note-input placeholder="اكتب الملاحظة في سطر" autocomplete="off">'
-      + '<input type="text" data-note-detail placeholder="تفصيلة (اختياري)" autocomplete="off">'
-      + '<div class="nt-actions">'
-      + '<button type="button" class="btn small primary" data-act="note-add" data-subject="' + esc(s.id) + '">أضف</button>'
-      + '<button type="button" class="btn small ghost" data-act="note-photo" data-subject="' + esc(s.id) + '">صورة</button>'
-      + '<button type="button" class="btn small ghost" data-act="note-close" data-subject="' + esc(s.id) + '">إلغاء</button>'
-      + '</div></div>'
-    : '';
-  const addBtn = (!open && !inSheet)
-    ? '<button type="button" class="mini add" data-act="note-open" data-subject="' + esc(s.id) + '">+ ملاحظة</button>'
-    : '';
+  const head = inSheet ? '' : '<div class="nt-head"><span class="nt-title">ملاحظات' + (list.length ? '<span class="count">' + pending + '</span>' : '') + '</span></div>';
+  const add = '<button type="button" class="nt-add" data-act="note-open" data-subject="' + esc(s.id) + '">+ أضف ملاحظة</button>';
   const rows = list.length
     ? list.map(function (n) { return noteRowHtml(s, n); }).join('')
-    : (open ? '' : '<div class="nt-empty">مفيش ملاحظات لسه</div>');
-  const head = inSheet ? '' : '<div class="nt-head"><span class="nt-title">ملاحظات' + (list.length ? '<span class="count">' + pending + '</span>' : '') + '</span>' + addBtn + '</div>';
-  return '<div class="sc-notes" data-act="note-noop">'
-    + head
-    + composer + rows
-    + '</div>';
+    : '<div class="nt-empty">مفيش ملاحظات لسه</div>';
+  return '<div class="sc-notes">' + head + add + rows + '</div>';
 }
 
-function notesChanged(sid, focus) {
+function notesSectionHtml(s, tid, label, emptyText) {
+  const list = notesListSorted(s, tid);
+  return '<div class="pg-sec">' + esc(label) + '<span>' + list.length + '</span></div>'
+    + '<button type="button" class="nt-add" data-act="note-open" data-subject="' + esc(s.id) + '" data-topic="' + esc(tid) + '">+ أضف ملاحظة</button>'
+    + (list.length ? list.map(function (n) { return noteRowHtml(s, n, tid); }).join('') : '<div class="nt-empty">' + esc(emptyText) + '</div>');
+}
+
+function notesChanged(sid) {
   saveStore();
   render();
   if (ui.sheet === 'subject' && ui.reviewSubject === sid) renderReviewSheet();
-  if (focus) {
-    const box = (ui.sheet === 'subject' && ui.reviewSubject === sid ? el.sheet : el.view);
-    const sel = focus === 'new' ? '[data-note-input]' : '[data-note-edit]';
-    const inp = box.querySelector(sel);
-    if (inp) inp.focus();
+}
+
+/* ---------- modal windows ----------
+   Anything that used to open a panel under the thing he tapped opens here instead:
+   one window with a title and its own body, never a strip of controls under the row. */
+let modalPushed = false;
+let modalBackPending = false;
+
+function openModal(m) {
+  ui.modal = m;
+  renderModal();
+  el.modalWrap.hidden = false;
+  if (!modalPushed) {
+    try { history.pushState({ instModal: 1 }, ''); modalPushed = true; } catch (e) {}
   }
+}
+
+function closeModalNow() {
+  ui.modal = null;
+  el.modalWrap.hidden = true;
+  el.modalBody.innerHTML = '';
+  el.modalTitle.textContent = '';
+}
+
+function closeModal() {
+  closeModalNow();
+  if (modalPushed) {
+    modalPushed = false;
+    modalBackPending = true;
+    try { history.back(); } catch (e) { modalBackPending = false; }
+  }
+}
+
+function modalWhere(s, t) {
+  if (!t) return s ? ('على ' + s.title) : '';
+  return (childrenOf(s, t.id).length ? 'على فصل: ' : 'على ملف: ') + t.title;
+}
+
+function mItem(act, label, sub, attrs, cls) {
+  return '<button type="button" class="m-item' + (cls ? ' ' + cls : '') + '" data-act="' + act + '"' + (attrs || '') + '>'
+    + '<span>' + label + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</button>';
+}
+
+function renderModal() {
+  const m = ui.modal;
+  if (!m) { el.modalWrap.hidden = true; return; }
+  const s = reviewSubject(m.sid);
+  if (!s) { closeModalNow(); return; }
+  const sidA = ' data-subject="' + esc(s.id) + '"';
+  const tidA = m.tid ? ' data-topic="' + esc(m.tid) + '"' : '';
+  let title = '';
+  let body = '';
+
+  if (m.kind === 'note-new') {
+    const t = m.tid ? topicById(s, m.tid) : null;
+    title = 'ملاحظة جديدة';
+    body = '<div class="m-sub">' + esc(modalWhere(s, t)) + '</div>'
+      + '<input class="m-input" data-note-input data-focus type="text" placeholder="اكتب الملاحظة في سطر" autocomplete="off">'
+      + '<input class="m-input" data-note-detail type="text" placeholder="تفصيلة (اختياري)" autocomplete="off">'
+      + '<div class="m-actions">'
+      + '<button type="button" class="btn primary" data-act="note-add"' + sidA + tidA + '>أضف الملاحظة</button>'
+      + '<button type="button" class="btn ghost" data-act="note-photo"' + sidA + tidA + '>صورة بدل الكتابة</button>'
+      + '</div>';
+  } else if (m.kind === 'note-view' || m.kind === 'note-edit') {
+    const t = m.tid ? topicById(s, m.tid) : null;
+    const n = noteByIdIn(noteListFor(s, m.tid), m.nid);
+    if (!n) { closeModalNow(); return; }
+    const when = n.createdAt ? fmtDay(new Date(n.createdAt)) : '';
+    const nA = ' data-note="' + esc(n.id) + '"';
+    if (m.kind === 'note-edit') {
+      title = 'تعديل الملاحظة';
+      body = '<div class="m-sub">' + esc(modalWhere(s, t)) + '</div>'
+        + '<input class="m-input" data-note-edit data-focus type="text" value="' + esc(n.text || '') + '">'
+        + '<input class="m-input" data-note-edit-detail type="text" value="' + esc(n.detail || '') + '" placeholder="تفصيلة (اختياري)">'
+        + '<div class="m-actions">'
+        + '<button type="button" class="btn primary" data-act="note-save"' + sidA + tidA + nA + '>حفظ</button>'
+        + '<button type="button" class="btn ghost" data-act="note-back"' + sidA + tidA + nA + '>رجوع</button>'
+        + '</div>';
+    } else {
+      title = 'الملاحظة';
+      body = '<div class="m-sub">' + esc(modalWhere(s, t)) + '</div>'
+        + '<div class="m-note-text">' + esc(n.text || '📷 صورة') + '</div>'
+        + (n.detail ? '<div class="m-note-detail">' + esc(n.detail) + '</div>' : '')
+        + ((Array.isArray(n.images) && n.images.length)
+          ? '<div class="nt-imgs">' + n.images.map(function (k) {
+              return '<button type="button" class="nt-img-btn" data-act="note-img" data-imgkey="' + esc(k) + '">'
+                + '<img class="nt-img" data-imgkey="' + esc(k) + '" alt=""></button>';
+            }).join('') + '</div>'
+          : '')
+        + '<div class="m-note-meta">' + esc(when) + (n.done ? ' · اتعملت' : '') + '</div>'
+        + '<div class="m-actions">'
+        + '<button type="button" class="btn primary" data-act="note-edit"' + sidA + tidA + nA + '>تعديل</button>'
+        + '<button type="button" class="btn ghost" data-act="note-done"' + sidA + tidA + nA + '>' + (n.done ? 'رجّعها' : 'اتعملت') + '</button>'
+        + '<button type="button" class="btn ghost" data-act="note-del"' + sidA + tidA + nA + '>امسح</button>'
+        + '</div>';
+    }
+  } else if (m.kind === 'topic-menu') {
+    const t = m.tid ? topicById(s, m.tid) : null;
+    if (!t) { closeModalNow(); return; }
+    const kids = childrenOf(s, t.id);
+    const isParent = kids.length > 0;
+    const sibs = t.parentId ? childrenOf(s, t.parentId) : topTopics(s);
+    const idx = sibs.indexOf(t);
+    const notes = topicNotesOf(s, t);
+    const has = hasLocal(t);
+    title = t.title;
+    let items = '';
+    items += mItem('note-open', 'ملاحظة' + (notes.length ? ' (' + notes.length + ')' : ''), isParent ? 'على الفصل' : 'على الملف', sidA + tidA);
+    items += mItem('rsheet-edit', 'تغيير الاسم', '', sidA + tidA);
+    const estM = topicEstMin(s, t);
+    items += mItem('est-edit', 'الوقت التقديري', estM > 0 ? '≈ ' + fmtEst(estM) : 'مش متحدد', sidA + tidA);
+    items += mItem('rsheet-up', 'فوق', '', sidA + tidA + (idx === 0 ? ' disabled' : ''));
+    items += mItem('rsheet-down', 'تحت', '', sidA + tidA + (idx === sibs.length - 1 ? ' disabled' : ''));
+    if (!isParent) items += mItem('rtopic-move', 'انقل لفصل', '', sidA + tidA);
+    if (isParent && sibs[idx + 1]) items += mItem('rtopic-merge', 'دمج مع «' + esc(sibs[idx + 1].title) + '»', '', sidA + tidA + ' data-target="' + esc(sibs[idx + 1].id) + '"');
+    if (isParent) items += mItem('rtopic-split', 'فصل جديد بعده', '', sidA + tidA);
+    if (srcUrl(s, t)) {
+      items += mItem('open-embed', 'افتح المصدر', 'من تيمز', sidA + tidA);
+      items += '<a class="m-item" href="' + esc(srcUrl(s, t)) + '?download=1" target="_blank" rel="noopener noreferrer"><span>نزّل</span><small>في التنزيلات</small></a>';
+    }
+    if (!isParent) {
+      items += has
+        ? mItem('open-local', 'افتح من الجهاز', 'من غير نت', sidA + tidA) + mItem('del-local-ask', 'امسح النسخة', 'من مكتبة التطبيق', sidA + tidA, 'warn')
+        : mItem('add-local', 'أضف نسخة على الجهاز', 'تفتح من غير نت', sidA + tidA);
+    }
+    items += mItem('rsheet-del', 'امسح العنصر', isParent ? 'ومعاه ' + kids.length + ' عنصر' : '', sidA + tidA, 'warn');
+    body = '<div class="m-list">' + items + '</div>'
+      + (t.path ? '<div class="m-sub" dir="auto" style="margin:12px 2px 0">' + esc(t.path) + '</div>' : '');
+  } else if (m.kind === 'move') {
+    const t = m.tid ? topicById(s, m.tid) : null;
+    if (!t) { closeModalNow(); return; }
+    title = 'انقل «' + t.title + '» لفصل';
+    const targets = (s.topics || []).filter(function (x) { return !x.parentId && x.id !== t.parentId && x.id !== t.id; });
+    body = '<div class="m-list">'
+      + mItem('rtopic-move-to', '+ فصل جديد', '', ' data-topic="' + esc(t.id) + '" data-target="#new"')
+      + targets.map(function (x) { return mItem('rtopic-move-to', esc(x.title), '', ' data-topic="' + esc(t.id) + '" data-target="' + esc(x.id) + '"'); }).join('')
+      + '</div><div class="m-sub" style="margin-top:10px">تعليمك وملاحظاتك ووقتك بيفضلوا زي ما هما.</div>';
+  } else if (m.kind === 'est') {
+    const t = m.tid ? topicById(s, m.tid) : null;
+    if (!t) { closeModalNow(); return; }
+    const overridden = typeof estMap()[topicEstKey(s, t)] === 'number';
+    title = 'الوقت التقديري';
+    body = '<div class="m-sub">' + esc(t.title) + '</div>'
+      + '<input class="m-input" type="number" min="0" step="5" inputmode="numeric" data-est-input data-focus value="' + topicEstMin(s, t) + '" aria-label="دقايق تقديرية">'
+      + '<div class="m-actions">'
+      + '<button type="button" class="btn primary" data-act="est-save"' + sidA + tidA + '>حفظ</button>'
+      + (overridden ? '<button type="button" class="btn ghost" data-act="est-reset"' + sidA + tidA + '>رجّع تقديرنا</button>' : '')
+      + '</div>';
+  } else if (m.kind === 'rename') {
+    const t = m.tid ? topicById(s, m.tid) : null;
+    if (!t) { closeModalNow(); return; }
+    title = 'تغيير الاسم';
+    body = '<input class="m-input" type="text" data-rename-input data-focus value="' + esc(t.title) + '" autocomplete="off">'
+      + '<div class="m-actions"><button type="button" class="btn primary" data-act="rename-save"' + sidA + tidA + '>حفظ</button></div>';
+  } else if (m.kind === 'new-topic') {
+    title = 'موضوع جديد';
+    const parentOptions = topTopics(s).map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.title) + '</option>'; }).join('');
+    body = '<input class="m-input" id="mNewTitle" data-focus type="text" placeholder="فصل 5 · شيت 3 · محاضرة 7" autocomplete="off">'
+      + '<select id="mNewKind"><option value="chapter">فصل</option><option value="sheet">شيت</option><option value="lecture">محاضرة</option></select>'
+      + '<select id="mNewParent"><option value="">بدون أب · فصل رئيسي</option>' + parentOptions + '</select>'
+      + '<div class="m-actions"><button type="button" class="btn primary" data-act="new-topic-add"' + sidA + '>أضف</button></div>';
+  } else if (m.kind === 'del-local') {
+    const t = m.tid ? topicById(s, m.tid) : null;
+    if (!t) { closeModalNow(); return; }
+    const nm = (localMeta(t) || {}).name || baseName(t.path) || t.title;
+    title = 'امسح النسخة؟';
+    body = '<div class="m-sub">' + esc(nm) + '</div>'
+      + '<div class="m-note-text">هتتشال من مكتبة التطبيق على تليفونه. الملف الأصلي على تيمز مش بيتأثر.</div>'
+      + '<div class="m-actions">'
+      + '<button type="button" class="btn danger" data-act="del-local"' + sidA + tidA + '>امسح النسخة</button>'
+      + '<button type="button" class="btn ghost" data-act="modal-close">إلغاء</button>'
+      + '</div>';
+  }
+
+  el.modalTitle.textContent = title;
+  el.modalBody.innerHTML = body;
+  hydrateNoteImages();
+  const f = el.modalBody.querySelector('[data-focus]');
+  if (f) setTimeout(function () { try { f.focus(); if (f.select && f.type !== 'number') f.select(); } catch (e) {} }, 60);
 }
 
 function dailyTargetOf(s) {
@@ -1975,21 +2119,6 @@ function hydrateNoteImages() {
   }
 }
 
-function topicNotesCardHtml(s, t) {
-  const sid = esc(s.id), tid = esc(t.id);
-  const list = notesListSorted(s, t.id);
-  const composer = '<div class="nt-composer">'
-    + '<input type="text" data-note-input placeholder="اكتب الملاحظة في سطر" autocomplete="off">'
-    + '<div class="nt-actions">'
-    + '<button type="button" class="btn small primary" data-act="note-add" data-subject="' + sid + '" data-topic="' + tid + '">أضف</button>'
-    + '<button type="button" class="btn small ghost" data-act="note-photo" data-subject="' + sid + '" data-topic="' + tid + '">صورة</button>'
-    + '</div></div>';
-  const rows = list.length
-    ? list.map(function (n) { return noteRowHtml(s, n, t.id); }).join('')
-    : '<div class="nt-empty">مفيش ملاحظات على الجزء ده</div>';
-  return '<div class="t-notes" data-act="note-noop">' + composer + rows + '</div>';
-}
-
 const SP_BASE = 'https://horusuni.sharepoint.com';
 
 // SharePoint document libraries are not all called "Shared Documents": some courses keep
@@ -2050,72 +2179,15 @@ function topicRowHtml(s, t, siblings, inner) {
   const idx = siblings.indexOf(t);
   const kids = childrenOf(s, t.id);
   const isParent = kids.length > 0;
-  const open = !!ui.openTopics[t.id];
   const done = topicDone(s, t);
   const doneKids = kids.filter(function (k) { return k.done; }).length;
   const sid = esc(s.id), tid = esc(t.id);
   const notes = topicNotesOf(s, t);
-  const menuOpen = ui.rowMenu === t.id;
-  const notesOpen = ui.topicNote === t.id;
   const pct = kids.length ? Math.round((doneKids / kids.length) * 100) : 0;
   const chev = '<svg class="chev-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>';
-  const titleHtml = ui.editTopic === t.id
-    ? '<input type="text" class="t-edit" value="' + esc(t.title) + '" data-act="rsheet-rename" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="اسم الموضوع">'
-    : (isParent
-      ? '<button type="button" class="t-name t-name-btn" data-act="chapter-open" data-topic="' + tid + '"><span dir="auto">' + esc(t.title) + '</span>' + chev + '</button>'
-      : '<button type="button" class="t-name t-name-btn" data-act="item-open" data-subject="' + sid + '" data-topic="' + tid + '"><span dir="auto">' + esc(t.title) + '</span>' + chev + '</button>');
-
-  const estMin = topicEstMin(s, t);
-  const overridden = typeof estMap()[topicEstKey(s, t)] === 'number';
-  const estBlock = ui.estEdit === t.id
-    ? '<span class="t-est-edit"><input type="number" class="t-est-input" min="0" step="5" value="' + estMin + '" data-act="est-noop" aria-label="دقايق تقديرية">'
-      + '<button type="button" class="mini ok" data-act="est-save" data-subject="' + sid + '" data-topic="' + tid + '">حفظ</button>'
-      + (overridden ? '<button type="button" class="mini" data-act="est-reset" data-subject="' + sid + '" data-topic="' + tid + '">رجّع تقديرنا</button>' : '')
-      + '</span>'
-    : '<span class="tri-est">الوقت التقديري ≈ ' + fmtEst(estMin) + (overridden ? ' · وقتك' : '')
-      + ' <button type="button" class="mini" data-act="est-edit" data-subject="' + sid + '" data-topic="' + tid + '">عدّل</button></span>';
-
-  const info = '<div class="tr-info">'
-    + '<div class="tri-path" dir="auto">' + esc(t.path || folderOf(t)) + '</div>'
-    + (Array.isArray(t.src) && t.src.length ? '<div class="tri-src">من تيمز · ' + esc(t.src.join(' · ')) + '</div>' : '')
-    + (srcUrl(s, t) ? '<div class="tri-src">بيفتح بتسجيل دخول الجامعة · لو التطبيق مفتوح جوه واتساب أو غيره، افتحه في كروم الأول</div>' : '<div class="tri-src">لينك الملف مش متسجل للمادة دي · المسار فوق</div>')
-    + estBlock
-    + '</div>';
-
-  const menu = menuOpen
-    ? '<div class="tr-menu">'
-      + '<button type="button" class="mini" data-act="rtopic-note" data-subject="' + sid + '" data-topic="' + tid + '">ملاحظة' + (notes.length ? ' (' + notes.length + ')' : '') + '</button>'
-      + '<button type="button" class="mini" data-act="rsheet-edit" data-subject="' + sid + '" data-topic="' + tid + '">الاسم</button>'
-      + '<button type="button" class="mini" data-act="rsheet-up" data-subject="' + sid + '" data-topic="' + tid + '"' + (idx === 0 ? ' disabled' : '') + '>↑</button>'
-      + '<button type="button" class="mini" data-act="rsheet-down" data-subject="' + sid + '" data-topic="' + tid + '"' + (idx === siblings.length - 1 ? ' disabled' : '') + '>↓</button>'
-      + '<button type="button" class="mini warn" data-act="rsheet-del" data-subject="' + sid + '" data-topic="' + tid + '">امسح</button>'
-      + (isParent && siblings[idx + 1] ? '<button type="button" class="mini" data-act="rtopic-merge" data-subject="' + sid + '" data-topic="' + tid + '" data-target="' + esc(siblings[idx + 1].id) + '">دمج مع «' + esc(siblings[idx + 1].title) + '»</button>' : '')
-      + (isParent ? '<button type="button" class="mini" data-act="rtopic-split" data-subject="' + sid + '" data-topic="' + tid + '">فصل جديد بعده</button>' : '')
-      + (!isParent ? '<button type="button" class="mini" data-act="rtopic-move" data-subject="' + sid + '" data-topic="' + tid + '">انقل لفصل</button>' : '')
-      + (srcUrl(s, t) ? '<button type="button" class="mini" data-act="open-embed" data-subject="' + sid + '" data-topic="' + tid + '">افتح المصدر</button>'
-        + '<a class="mini" href="' + esc(srcUrl(s, t)) + '?download=1" target="_blank" rel="noopener noreferrer">نزّل</a>' : '')
-      + (!isParent ? (hasLocal(t)
-        ? '<button type="button" class="mini" data-act="open-local" data-subject="' + sid + '" data-topic="' + tid + '">افتح من الجهاز</button>'
-          + (ui.confirmDelLocal === tid
-            ? '<button type="button" class="mini warn" data-act="del-local" data-subject="' + sid + '" data-topic="' + tid + '">متأكد؟ امسح النسخة</button>'
-            : '<button type="button" class="mini" data-act="del-local-ask" data-subject="' + sid + '" data-topic="' + tid + '">امسح النسخة</button>')
-        : '<button type="button" class="mini" data-act="add-local" data-subject="' + sid + '" data-topic="' + tid + '">أضف نسخة على الجهاز</button>') : '')
-      + '</div>'
-      + info
-    : '';
-
-  const movePanel = ui.moveTopic === t.id
-    ? '<div class="tr-move">'
-      + '<div class="trm-head">انقل «' + esc(t.title) + '» لفصل</div>'
-      + '<div class="trm-list">'
-      + '<button type="button" class="mini add" data-act="rtopic-move-to" data-topic="' + tid + '" data-target="#new">+ فصل جديد</button>'
-      + (s.topics || []).filter(function (x) { return !x.parentId && x.id !== t.parentId && x.id !== t.id; }).map(function (x) {
-        return '<button type="button" class="mini" data-act="rtopic-move-to" data-topic="' + tid + '" data-target="' + esc(x.id) + '">' + esc(x.title) + '</button>';
-      }).join('')
-      + '</div>'
-      + '<div class="trm-hint">تعليمك وملاحظاتك ووقتك بيفضلوا زي ما هما.</div>'
-      + '</div>'
-    : '';
+  const titleHtml = isParent
+    ? '<button type="button" class="t-name t-name-btn" data-act="chapter-open" data-topic="' + tid + '"><span dir="auto">' + esc(t.title) + '</span>' + chev + '</button>'
+    : '<button type="button" class="t-name t-name-btn" data-act="item-open" data-subject="' + sid + '" data-topic="' + tid + '"><span dir="auto">' + esc(t.title) + '</span>' + chev + '</button>';
 
   if (isParent) {
     return '<div class="topic-row is-parent' + (done ? ' is-done' : '') + '" data-subject="' + sid + '" data-topic="' + tid + '">'
@@ -2126,11 +2198,8 @@ function topicRowHtml(s, t, siblings, inner) {
       + '<span class="ch-bar"><i style="width:' + pct + '%"></i></span>'
       + '<div class="ch-meta"><b>' + pct + '%</b> · ' + doneKids + '/' + kids.length + ' عنصر · ≈ ' + fmtEst(topicEstMin(s, t)) + '</div>'
       + '</div>'
-      + '<button type="button" class="tr-more' + (menuOpen ? ' is-on' : '') + '" data-act="rtopic-menu" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خيارات">⋯</button>'
+      + '<button type="button" class="tr-more" data-act="topic-menu" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خيارات">⋯</button>'
       + '</div>'
-      + menu
-      + movePanel
-      + (notesOpen ? topicNotesCardHtml(s, t) : '')
       + (inner || '')
       + '</div>';
   }
@@ -2150,11 +2219,8 @@ function topicRowHtml(s, t, siblings, inner) {
     + (t.path ? '<div class="t-meta"><span class="t-path" dir="ltr">' + esc(t.path) + '</span>' + (hasLocal(t) ? '<span class="t-local">على الجهاز · ' + fmtBytes((localMeta(t) || {}).size) + '</span>' : '') + '</div>' : '')
     + '</div>'
     + '<span class="t-pct">' + ipct + '%</span>'
-    + '<button type="button" class="tr-more' + (menuOpen ? ' is-on' : '') + '" data-act="rtopic-menu" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خيارات">⋯</button>'
+    + '<button type="button" class="tr-more" data-act="topic-menu" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خيارات">⋯</button>'
     + '</div>'
-    + menu
-    + movePanel
-    + (notesOpen ? topicNotesCardHtml(s, t) : '')
     + '</div>';
 }
 
@@ -2251,29 +2317,9 @@ function renderReviewSheet() {
     </div>
     <div class="sheet-actions">
       <button type="button" class="btn primary" data-act="rsheet-new-open">موضوع +</button>
-      <button type="button" class="btn ghost" data-act="note-open" data-subject="${esc(s.id)}">ملاحظة</button>
       ${subjectStarted(s) ? '<button type="button" class="btn ghost" data-act="subject-stop" data-id="' + esc(s.id) + '">وقف المادة</button>' : '<button type="button" class="btn ghost" data-act="subject-start" data-id="' + esc(s.id) + '">ابدأ المادة</button>'}
     </div>
-    ${ui.newTopic ? `<div class="field"><span>موضوع جديد</span>
-      <div class="fieldrow">
-        <input type="text" id="rs-new" placeholder="فصل 5 · شيت 3 · محاضرة 7" autocomplete="off">
-        <select id="rs-kind">
-          <option value="chapter">فصل</option>
-          <option value="sheet">شيت</option>
-          <option value="lecture">محاضرة</option>
-        </select>
-      </div>
-      <div class="fieldrow" style="margin-top:8px">
-        <select id="rs-parent">
-          <option value="">بدون أب · فصل رئيسي</option>
-          ${parentOptions}
-        </select>
-      </div>
-      <div class="sheet-actions" style="margin-top:8px">
-        <button type="button" class="btn primary" data-act="rsheet-add">أضف</button>
-        <button type="button" class="btn ghost" data-act="rsheet-new-close">إلغاء</button>
-      </div>
-    </div>` : ''}
+    
     <div class="sc-prog sh-prog"><div class="progress"><i style="width:${leaves.length ? Math.round((doneLeaves / leaves.length) * 100) : 0}%"></i></div><span class="pct">${leaves.length ? Math.round((doneLeaves / leaves.length) * 100) : 0}%</span></div>
     <div class="sh-time"><span data-time-for="${esc(s.id)}">${fmtDur(subjectTimeMs(s))}</span><button type="button" class="mini sess${s.startedAt ? ' is-on' : ''}" data-act="session-toggle" data-subject="${esc(s.id)}">${s.startedAt ? 'اقفل الجلسة' : 'ابدأ جلسة'}</button></div>
     <div class="sh-est-total">الوقت التقديري للمادة: <b>≈ ${fmtEst(subjectEstMin(s))}</b> <i>تقديري، من نوع الملف واسمه</i></div>
@@ -2374,7 +2420,6 @@ async function deleteLocal(sid, tid) {
   const m = localFilesMap();
   delete m[key];
   saveStore();
-  ui.confirmDelLocal = '';
   if (ui.savedPage) { renderSavedPage(); render(); return; }
   if (ui.sheet === 'subject') renderReviewSheet();
   render();
@@ -2541,7 +2586,6 @@ function renderItemPage(s, t) {
   const done = !!t.done;
   const openUrl = srcViewUrl(s, t);
   const inApp = srcEmbedUrl(s, t);
-  const dl = srcUrl(s, t) ? srcUrl(s, t) + '?download=1' : '';
   const sid = esc(s.id), tid = esc(t.id);
   const kids = childrenOf(s, t.id);
   const notes = topicNotesOf(s, t);
@@ -2574,28 +2618,27 @@ function renderItemPage(s, t) {
         ? `<a class="pg-main" href="${esc(openUrl)}" target="_blank" rel="noopener noreferrer"><span>افتح الملف</span><small>بيفتح في تاب بحساب الجامعة</small></a>`
         : '')}
     <div class="pg-grid">
-      ${openUrl ? (local
-        ? `<a class="pg-cell" href="${esc(openUrl)}" target="_blank" rel="noopener noreferrer"><b>من تيمز</b><small>النسخة الأصلية</small></a>`
-        : (inApp ? `<button type="button" class="pg-cell" data-act="item-open-file" data-subject="${sid}" data-topic="${tid}"><b>جوه التطبيق</b><small>من غير ما تسيب الصفحة</small></button>` : '')) : ''}
-      ${local ? `<button type="button" class="pg-cell" data-act="item-download" data-subject="${sid}" data-topic="${tid}"><b>نزّل</b><small>ينزل في التنزيلات</small></button>` : ''}
-      ${!kids.length ? `<button type="button" class="pg-cell" data-act="add-local" data-subject="${sid}" data-topic="${tid}"><b>${local ? 'بدّل النسخة' : 'حفظ على الجهاز'}</b><small>${local ? 'اختار ملف تاني' : 'يفتح بعدها من غير نت'}</small></button>` : ''}
+      ${local
+        ? `<button type="button" class="pg-cell" data-act="item-download" data-subject="${sid}" data-topic="${tid}"><b>تنزيل</b><small>على تليفونه</small></button>
+           <button type="button" class="pg-cell" data-act="share-local" data-subject="${sid}" data-topic="${tid}"><b>مشاركة</b><small>واتساب أو أي تطبيق</small></button>`
+        : ((openUrl && inApp) ? `<button type="button" class="pg-cell" data-act="item-open-file" data-subject="${sid}" data-topic="${tid}"><b>جوه التطبيق</b><small>من غير ما تسيب الصفحة</small></button>` : '')
+          + `<button type="button" class="pg-cell" data-act="add-local" data-subject="${sid}" data-topic="${tid}"><b>حفظ على الجهاز</b><small>مرة واحدة ويفتح بعدها من غير نت</small></button>`}
     </div>
     <div class="pg-state">
       <button type="button" class="pg-pill ${done ? 'is-on' : ''}" data-act="item-toggle" data-subject="${sid}" data-topic="${tid}">${done ? '✓ خلصتها' : 'علّم خلص'}</button>
-      <button type="button" class="pg-pill" data-act="item-note" data-subject="${sid}" data-topic="${tid}">ملاحظة${notes.length ? ' · ' + notes.length : ''}</button>
     </div>
-    ${ui.topicNote === t.id ? topicNotesCardHtml(s, t) : ''}
+    ${notesSectionHtml(s, t.id, 'ملاحظات على الملف ده', 'مفيش ملاحظات على الملف ده لسه')}
     ${kids.length ? '<div class="pg-sec">جواه<span>' + kids.length + '</span></div>' + kids.map(function (k) { return topicRowHtml(s, k, kids); }).join('') : ''}
-    <div class="pg-hint">الملفات اللي بتحفظها على الجهاز بتفتح بعد كده من غير نت ومن غير تسجيل دخول. والباقي بيفتح في تاب بحساب الجامعة عشان مايسألكش كل مرة.</div>`;
+    <div class="pg-hint">الملفات اللي بتحفظها بتتخزن في مكتبة التطبيق على تليفونه، وبتفتح بعد كده من غير نت ومن غير تسجيل دخول. والباقي بيفتح في تاب بحساب الجامعة عشان مايسألكش كل مرة.</div>`;
   hydrateNoteImages();
   saveNav();
 }
 
 function chapterNotesFeedHtml(s, c) {
   const rows = [];
-  topicNotesOf(s, c).forEach(function (n) { rows.push({ n: n, tid: c.id, src: 'ملاحظة الفصل' }); });
+  topicNotesOf(s, c).forEach(function (n) { rows.push({ n: n, tid: c.id, src: 'على الفصل' }); });
   childrenOf(s, c.id).forEach(function (k) {
-    topicNotesOf(s, k).forEach(function (n) { rows.push({ n: n, tid: k.id, src: k.title }); });
+    topicNotesOf(s, k).forEach(function (n) { rows.push({ n: n, tid: k.id, src: 'على ملف: ' + k.title }); });
   });
   rows.sort(function (a, b) { return String(b.n.createdAt || '').localeCompare(String(a.n.createdAt || '')); });
   if (!rows.length) return '<div class="nt-empty">مفيش ملاحظات على الفصل ده لسه</div>';
@@ -2658,6 +2701,7 @@ function renderChapterPage(s, c) {
   const st = chapterPct(s, c);
   const notes = topicNotesOf(s, c);
   const saved = st.kids.filter(function (k) { return hasLocal(k); }).length;
+  const allNotes = topicNotesOf(s, c).length + childrenOf(s, c.id).reduce(function (a, k) { return a + topicNotesOf(s, k).length; }, 0);
   el.sheet.style.setProperty('--sc', subjectColor(s.course));
   el.sheet.classList.add('is-page');
   el.sheet.innerHTML = `
@@ -2673,18 +2717,17 @@ function renderChapterPage(s, c) {
     <div class="pg-meta">
       <span>الوقت التقديري ≈ <b>${fmtEst(topicEstMin(s, c))}</b></span>
       ${saved ? '<span>' + saved + ' ملف على الجهاز</span>' : ''}
-      ${notes.length ? '<span>ملاحظات: ' + notes.length + '</span>' : ''}
+      ${allNotes ? '<span>ملاحظات: ' + allNotes + '</span>' : ''}
     </div>
     <div class="pg-state">
-      <button type="button" class="pg-pill ${ui.chpNote ? 'is-on' : ''}" data-act="chp-note" data-topic="${esc(c.id)}">أضف ملاحظة</button>
       <button type="button" class="pg-pill" data-act="save-all" data-subject="${esc(s.id)}" data-topic="${esc(c.id)}">حفظ ملفات الفصل</button>
     </div>
-    ${ui.chpNote ? topicNotesCardHtml(s, c) : ''}
     <div class="pg-sec">اللي جوه الفصل<span>${st.doneKids}/${st.kids.length}</span></div>
     ${st.kids.length ? st.kids.map(function (k) { return topicRowHtml(s, k, st.kids); }).join('') : '<div class="nt-empty">مفيش عناصر في الفصل ده</div>'}
-    <div class="pg-sec">ملاحظات الفصل<span>${topicNotesOf(s, c).length + childrenOf(s, c.id).reduce(function (a, k) { return a + topicNotesOf(s, k).length; }, 0)}</span></div>
+    <div class="pg-sec">ملاحظات الفصل<span>${allNotes}</span></div>
+    <button type="button" class="nt-add" data-act="note-open" data-subject="${esc(s.id)}" data-topic="${esc(c.id)}">+ أضف ملاحظة على الفصل</button>
     ${chapterNotesFeedHtml(s, c)}
-    <div class="pg-hint">اضغط على أي عنصر يفتح صفحته، ومن هناك تحفظ الملف على الجهاز مرة واحدة ويفتح بعدها من غير نت.</div>`;
+    <div class="pg-hint">اضغط على أي عنصر يفتح صفحته، ومن هناك تحفظ الملف في مكتبة التطبيق مرة واحدة ويفتح بعدها من غير نت.</div>`;
   hydrateNoteImages();
   saveNav();
 }
@@ -3246,29 +3289,27 @@ let chapterPushed = false;
 
 function openChapterPage(id) {
   ui.reviewChapter = id;
-  ui.chpNote = false;
   if (!chapterPushed) {
     try { history.pushState({ instSheet: 'chapter' }, ''); chapterPushed = true; } catch (e) {}
   }
   renderReviewSheet();
   el.sheetWrap.hidden = false;
+  el.sheet.scrollTop = 0;
   saveNav();
 }
 
 function closeChapterPage() {
   if (chapterPushed) {
-    try { history.back(); } catch (e) { chapterPushed = false; ui.reviewChapter = null; ui.chpNote = false; renderReviewSheet(); }
+    try { history.back(); } catch (e) { chapterPushed = false; ui.reviewChapter = null; renderReviewSheet(); }
     return;
   }
   ui.reviewChapter = null;
-  ui.chpNote = false;
   renderReviewSheet();
 }
 
 function openSheet(kind, id) {
   ui.sheet = kind;
   ui.reviewChapter = null;
-  ui.chpNote = false;
   pushSheetHistory();
   if (kind === 'subject') { ui.reviewSubject = id; renderReviewSheet(); el.sheetWrap.hidden = false; saveNav(); return; }
   ui.editingId = id || null;
@@ -3288,7 +3329,6 @@ function pushSheetHistory() {
 
 function closeSheetNow() {
   ui.reviewChapter = null;
-  ui.chpNote = false;
   ui.sheet = null;
   ui.editingId = null;
   ui.draft = null;
@@ -3341,6 +3381,12 @@ document.addEventListener('click', function (event) {
 });
 
 window.addEventListener('popstate', function () {
+  if (modalBackPending) { modalBackPending = false; return; }
+  if (ui.modal) {
+    modalPushed = false;
+    closeModalNow();
+    return;
+  }
   if (viewerPushed) {
     viewerPushed = false;
     closeViewer();
@@ -3355,7 +3401,6 @@ window.addEventListener('popstate', function () {
   }
   if (ui.reviewItem) {
     ui.reviewItem = null;
-    ui.topicNote = null;
     renderReviewSheet();
     saveNav();
     return;
@@ -3363,8 +3408,7 @@ window.addEventListener('popstate', function () {
   if (chapterPushed) {
     chapterPushed = false;
     ui.reviewChapter = null;
-    ui.chpNote = false;
-    if (ui.sheet) renderReviewSheet();
+      if (ui.sheet) renderReviewSheet();
     return;
   }
   if (!ui.sheet) { sheetPushed = false; return; }
@@ -3587,6 +3631,40 @@ document.addEventListener('click', function (event) {
   if (act === 'session-toggle') { toggleSession(btn.getAttribute('data-subject')); return; }
   if (act === 'undo-chunk') { undoLastChunk(btn.getAttribute('data-subject')); return; }
   if (act === 'sheet-close') { closeSheet(); return; }
+  if (act === 'modal-close') { closeModal(); return; }
+  if (act === 'note-back') {
+    openModal({ kind: 'note-view', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic') || null, nid: btn.getAttribute('data-note') });
+    return;
+  }
+  if (act === 'rename-save') {
+    const s = reviewSubject(btn.getAttribute('data-subject'));
+    const t = s ? topicById(s, btn.getAttribute('data-topic')) : null;
+    if (!s || !t) return;
+    const inp = el.modalBody.querySelector('[data-rename-input]');
+    const v = inp ? inp.value.trim() : '';
+    if (v) t.title = v;
+    saveStore();
+    closeModal();
+    renderReviewSheet();
+    render();
+    return;
+  }
+  if (act === 'new-topic-add') {
+    const s = reviewSubject(btn.getAttribute('data-subject'));
+    if (!s) return;
+    const titleIn = document.getElementById('mNewTitle');
+    const kindSel = document.getElementById('mNewKind');
+    const parentSel = document.getElementById('mNewParent');
+    if (!titleIn || !titleIn.value.trim()) { snack('اكتب اسم الموضوع الأول', null); return; }
+    const parentId = parentSel && parentSel.value ? parentSel.value : null;
+    s.topics.push({ id: 'tp' + Date.now().toString(36), title: titleIn.value.trim(), kind: kindSel ? kindSel.value : 'chapter', done: false, doneAt: '', again: false, againAt: '', parentId: parentId });
+    if (parentId) ui.openTopics[parentId] = true;
+    saveStore();
+    closeModal();
+    renderReviewSheet();
+    render();
+    return;
+  }
   if (act === 'save') { saveForm(); return; }
   if (act === 'delete-ask') { ui.confirmDelete = true; renderSheet(); return; }
   if (act === 'delete-now') { deleteItem(ui.editingId); return; }
@@ -3734,20 +3812,17 @@ document.addEventListener('click', function (event) {
   if (act === 'subject-start') { setSubjectStarted(btn.getAttribute('data-id'), true); return; }
   if (act === 'subject-stop') { setSubjectStarted(btn.getAttribute('data-id'), false); return; }
   if (act === 'est-edit') {
-    ui.estEdit = btn.getAttribute('data-topic');
-    renderReviewSheet();
-    const inp = el.sheet.querySelector('.t-est-input');
-    if (inp) { inp.focus(); inp.select(); }
+    openModal({ kind: 'est', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic') });
     return;
   }
-  if (act === 'est-cancel') { ui.estEdit = null; renderReviewSheet(); return; }
+  if (act === 'est-cancel') { closeModal(); return; }
   if (act === 'est-reset') {
     const s = reviewSubject(btn.getAttribute('data-subject'));
     const t = s ? topicById(s, btn.getAttribute('data-topic')) : null;
     if (!s || !t) return;
     delete estMap()[topicEstKey(s, t)];
-    ui.estEdit = null;
     saveStore();
+    closeModal();
     renderReviewSheet();
     render();
     snack('رجّعت التقدير بتاعنا', null);
@@ -3757,23 +3832,19 @@ document.addEventListener('click', function (event) {
     const s = reviewSubject(btn.getAttribute('data-subject'));
     const t = s ? topicById(s, btn.getAttribute('data-topic')) : null;
     if (!s || !t) return;
-    const row = btn.closest('.t-est-edit');
-    const inp = row ? row.querySelector('.t-est-input') : null;
+    const inp = el.modalBody.querySelector('[data-est-input]');
     const v = inp ? parseInt(inp.value, 10) : NaN;
     if (!isFinite(v) || v < 0) { snack('اكتب دقايق صحيحة', null); return; }
     estMap()[topicEstKey(s, t)] = Math.min(v, 60 * 100);
-    ui.estEdit = null;
     saveStore();
+    closeModal();
     renderReviewSheet();
     render();
     snack('الوقت بقى ' + fmtEst(v) + ' (تقديرك)', null);
     return;
   }
   if (act === 'rsheet-edit') {
-    ui.editTopic = btn.getAttribute('data-topic');
-    renderReviewSheet();
-    const inp = el.sheet.querySelector('.t-edit');
-    if (inp) { inp.focus(); inp.select(); }
+    openModal({ kind: 'rename', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic') });
     return;
   }
   if (act === 'rtopic-toggle') {
@@ -3782,28 +3853,28 @@ document.addEventListener('click', function (event) {
     renderReviewSheet();
     return;
   }
-  if (act === 'add-local') { pickLocalFile(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
-  if (act === 'open-local') { openLocalTopic(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
-  if (act === 'open-embed') { openEmbedTopic(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
+  if (act === 'add-local') { closeModal(); pickLocalFile(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
+  if (act === 'open-local') { closeModal(); openLocalTopic(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
+  if (act === 'open-embed') { closeModal(); openEmbedTopic(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
   if (act === 'undo') {
     const id = btn.getAttribute('data-id');
     const it = state.items.filter(function (x) { return x.id === id; })[0];
     if (it) { it.done = false; it.doneAt = ''; it.again = false; it.againAt = ''; doneLogRemove(it.id); persist(); render(); snack('رجّعتها للقائمة', null); }
     return;
   }
-  if (act === 'del-local-ask') { ui.confirmDelLocal = btn.getAttribute('data-topic'); renderReviewSheet(); return; }
-  if (act === 'del-local') { deleteLocal(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
+  if (act === 'del-local-ask') { openModal({ kind: 'del-local', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic') }); return; }
+  if (act === 'del-local') { closeModal(); deleteLocal(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
   if (act === 'day-done') { const k = btn.getAttribute('data-key'); ui.doneDay[k] = !ui.doneDay[k]; render(); return; }
   if (act === 'item-open') {
     ui.reviewItem = btn.getAttribute('data-topic');
-    ui.topicNote = null;
     try { history.pushState({ instItem: 1 }, ''); } catch (e) {}
     renderReviewSheet();
     el.sheetWrap.hidden = false;
+    el.sheet.scrollTop = 0;
     saveNav();
     return;
   }
-  if (act === 'item-close') { ui.reviewItem = null; ui.topicNote = null; renderReviewSheet(); return; }
+  if (act === 'item-close') { ui.reviewItem = null; renderReviewSheet(); return; }
   if (act === 'item-open-file') { openEmbedTopic(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
   if (act === 'item-toggle') {
     const sid2 = btn.getAttribute('data-subject'), tid2 = btn.getAttribute('data-topic');
@@ -3812,9 +3883,7 @@ document.addEventListener('click', function (event) {
     return;
   }
   if (act === 'item-note') {
-    const tid3 = btn.getAttribute('data-topic');
-    ui.topicNote = ui.topicNote === tid3 ? null : tid3;
-    renderReviewSheet();
+    openModal({ kind: 'note-new', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic') || null });
     return;
   }
   if (act === 'chapter-open') {
@@ -3826,8 +3895,7 @@ document.addEventListener('click', function (event) {
     return;
   }
   if (act === 'chp-note') {
-    ui.chpNote = !ui.chpNote;
-    renderReviewSheet();
+    openModal({ kind: 'note-new', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic') || null });
     return;
   }
   if (act === 'rsheet-done') {
@@ -3883,6 +3951,7 @@ document.addEventListener('click', function (event) {
     kids.forEach(function (k) { removed.push({ t: k, i: s.topics.indexOf(k) }); });
     s.topics = s.topics.filter(function (x) { return x !== t && kids.indexOf(x) < 0; });
     saveStore();
+    closeModal();
     renderReviewSheet();
     render();
     snack(kids.length ? 'اتمسح مع ' + kids.length + ' عنصر' : 'اتمسح', function () {
@@ -3896,10 +3965,7 @@ document.addEventListener('click', function (event) {
     return;
   }
   if (act === 'rtopic-move') {
-    const k = btn.getAttribute('data-topic');
-    ui.moveTopic = ui.moveTopic === k ? null : k;
-    ui.rowMenu = null;
-    renderReviewSheet();
+    openModal({ kind: 'move', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic') });
     return;
   }
   if (act === 'rtopic-move-to') {
@@ -3924,10 +3990,9 @@ document.addEventListener('click', function (event) {
     if (!dest) return;
     t.parentId = dest.id;
     if (t.srcKey) reviewMoves(reviewState())[t.srcKey] = dest.srcKey || ('#' + dest.id);
-    ui.moveTopic = null;
-    ui.rowMenu = null;
     ui.openTopics[dest.id] = true;
     saveStore();
+    closeModal();
     renderReviewSheet();
     render();
     snack('اتنقل لـ ' + dest.title, null);
@@ -3943,9 +4008,9 @@ document.addEventListener('click', function (event) {
     (s.topics || []).forEach(function (k) { if (k.parentId === a.id) k.parentId = b.id; });
     if (a.srcKey) reviewMerged(reviewState())[a.srcKey] = b.srcKey || ('#' + b.id);
     s.topics = s.topics.filter(function (k) { return k.id !== a.id; });
-    ui.rowMenu = null;
     ui.openTopics[b.id] = true;
     saveStore();
+    closeModal();
     renderReviewSheet();
     render();
     snack('اتدمج في «' + b.title + '»', null);
@@ -3960,74 +4025,56 @@ document.addEventListener('click', function (event) {
     let at = s.topics.indexOf(a) + 1;
     for (let i = at; i < s.topics.length; i++) { if (s.topics[i].parentId === a.id) at = i + 1; else break; }
     s.topics.splice(at, 0, dest);
-    ui.rowMenu = null;
     ui.openTopics[dest.id] = true;
     saveStore();
+    closeModal();
     renderReviewSheet();
     render();
     snack('عملت فصل جديد · انقل فيه اللي تحبه', null);
     return;
   }
   if (act === 'rsheet-new-open') {
-    ui.newTopic = true;
-    renderReviewSheet();
-    const box = document.getElementById('rs-new');
-    if (box) box.focus();
+    openModal({ kind: 'new-topic', sid: btn.getAttribute('data-id') || ui.reviewSubject });
     return;
   }
-  if (act === 'rsheet-new-close') { ui.newTopic = false; renderReviewSheet(); return; }
-  if (act === 'rsheet-add') {
-    const s = reviewSubject(ui.reviewSubject);
-    const input = document.getElementById('rs-new');
-    const kind = document.getElementById('rs-kind');
-    if (!s || !input || !input.value.trim()) { snack('اكتب اسم الموضوع الأول', null); return; }
-    const parentSel = document.getElementById('rs-parent');
-    const parentId = parentSel && parentSel.value ? parentSel.value : null;
-    s.topics.push({ id: 'tp' + Date.now().toString(36), title: input.value.trim(), kind: kind ? kind.value : 'chapter', done: false, doneAt: '', again: false, againAt: '', parentId: parentId });
-    if (parentId) ui.openTopics[parentId] = true;
-    ui.newTopic = false;
-    saveStore();
-    renderReviewSheet();
-    render();
-    return;
-  }
+  if (act === 'rsheet-new-close') { closeModal(); return; }
+  if (act === 'rsheet-add') { return; }
   if (act === 'note-noop') { return; }
-  if (act === 'rtopic-menu') {
-    const k = btn.getAttribute('data-topic');
-    ui.rowMenu = ui.rowMenu === k ? null : k;
-    renderReviewSheet();
+  if (act === 'topic-menu') {
+    openModal({ kind: 'topic-menu', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic') });
     return;
   }
   if (act === 'rtopic-note') {
-    const k = btn.getAttribute('data-topic');
-    ui.topicNote = ui.topicNote === k ? null : k;
-    ui.rowMenu = null;
-    renderReviewSheet();
-    const inp = el.sheet.querySelector('.t-notes [data-note-input]');
-    if (inp && ui.topicNote) inp.focus();
+    openModal({ kind: 'note-new', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic') || null });
     return;
   }
   if (act === 'note-expand') {
-    const s = reviewSubject(btn.getAttribute('data-subject'));
-    const n = s ? noteByIdIn(noteListFor(s, btn.getAttribute('data-topic')), btn.getAttribute('data-note')) : null;
-    if (!s || !n) return;
-    ui.noteOpen = ui.noteOpen === n.id ? null : n.id;
-    ui.noteEdit = null;
-    notesChanged(s.id, null);
+    openModal({ kind: 'note-view', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic') || null, nid: btn.getAttribute('data-note') });
     return;
   }
   if (act === 'note-open') {
-    const s = reviewSubject(btn.getAttribute('data-subject'));
-    if (!s) return;
-    ui.noteComposer = ui.noteComposer === s.id ? null : s.id;
-    ui.noteEdit = null;
-    notesChanged(s.id, ui.noteComposer ? 'new' : null);
+    openModal({ kind: 'note-new', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic') || null });
     return;
   }
-  if (act === 'note-close') {
-    const s = reviewSubject(btn.getAttribute('data-subject'));
-    ui.noteComposer = null;
-    if (s) notesChanged(s.id, null); else render();
+  if (act === 'note-close') { closeModal(); return; }
+  if (act === 'share-local') {
+    const ss = reviewSubject(btn.getAttribute('data-subject'));
+    const t3 = ss ? topicById(ss, btn.getAttribute('data-topic')) : null;
+    if (!t3) return;
+    fileGet(localKey(t3)).then(function (b) {
+      if (!b) { snack('مفيش نسخة محفوظة على الجهاز', null); return; }
+      const m = localMeta(t3) || {};
+      const nm = m.name || baseName(t3.path) || t3.title;
+      let f = null;
+      try { f = new File([b], nm, { type: b.type || m.type || 'application/octet-stream' }); } catch (e) { f = null; }
+      if (f && navigator.canShare && navigator.canShare({ files: [f] })) {
+        navigator.share({ files: [f], title: nm }).catch(function () {});
+      } else if (navigator.share) {
+        navigator.share({ title: nm, text: nm }).catch(function () {});
+      } else {
+        snack('المشاركة مش مدعومة على المتصفح ده', null);
+      }
+    });
     return;
   }
   if (act === 'item-download') {
@@ -4056,6 +4103,7 @@ document.addEventListener('click', function (event) {
     ui.savedPage = true;
     renderReviewSheet();
     el.sheetWrap.hidden = false;
+    el.sheet.scrollTop = 0;
     return;
   }
   if (act === 'saved-close') {
@@ -4073,7 +4121,9 @@ document.addEventListener('click', function (event) {
     return;
   }
   if (act === 'note-photo') {
-    pickNotePhotos(btn.getAttribute('data-subject'), btn.getAttribute('data-topic'));
+    const sid2 = btn.getAttribute('data-subject'), tid2 = btn.getAttribute('data-topic') || null;
+    closeModal();
+    pickNotePhotos(sid2, tid2);
     return;
   }
   if (act === 'note-img') {
@@ -4087,11 +4137,10 @@ document.addEventListener('click', function (event) {
   if (act === 'note-add') {
     const s = reviewSubject(btn.getAttribute('data-subject'));
     if (!s) return;
-    const wrap = btn.closest('.nt-composer');
-    const tIn = wrap ? wrap.querySelector('[data-note-input]') : null;
-    const dIn = wrap ? wrap.querySelector('[data-note-detail]') : null;
+    const tIn = el.modalBody.querySelector('[data-note-input]');
+    const dIn = el.modalBody.querySelector('[data-note-detail]');
     const text = tIn ? tIn.value.trim() : '';
-    if (!text) { snack('اكتب الملاحظة الأول', null); return; }
+    if (!text) { snack('اكتب الملاحظة الأول', null); if (tIn) tIn.focus(); return; }
     const tid = btn.getAttribute('data-topic');
     let list;
     if (tid) {
@@ -4109,8 +4158,8 @@ document.addEventListener('click', function (event) {
       done: false,
       doneAt: ''
     });
-    ui.noteComposer = null;
-    notesChanged(s.id, null);
+    closeModal();
+    notesChanged(s.id);
     snack('اتضافت الملاحظة', null);
     return;
   }
@@ -4120,11 +4169,13 @@ document.addEventListener('click', function (event) {
     if (!s || !n) return;
     n.done = !n.done;
     n.doneAt = n.done ? new Date().toISOString() : '';
-    notesChanged(s.id, null);
+    notesChanged(s.id);
+    if (ui.modal && ui.modal.kind === 'note-view') renderModal();
     snack(n.done ? 'اتعلمت: ' + n.text : 'رجعت للملاحظات', function () {
       n.done = !n.done;
       n.doneAt = '';
-      notesChanged(s.id, null);
+      notesChanged(s.id);
+      if (ui.modal && ui.modal.kind === 'note-view') renderModal();
     });
     return;
   }
@@ -4135,39 +4186,31 @@ document.addEventListener('click', function (event) {
     const list = noteListFor(s, btn.getAttribute('data-topic')) || [];
     const idx = list.indexOf(n);
     list.splice(idx, 1);
-    notesChanged(s.id, null);
+    closeModal();
+    notesChanged(s.id);
     snack('اتمسحت الملاحظة', function () {
       const back = noteListFor(s, btn.getAttribute('data-topic'));
       if (back) back.splice(Math.min(idx, back.length), 0, n);
-      notesChanged(s.id, null);
+      notesChanged(s.id);
     });
     return;
   }
   if (act === 'note-edit') {
-    const s = reviewSubject(btn.getAttribute('data-subject'));
-    const n = s ? noteByIdIn(noteListFor(s, btn.getAttribute('data-topic')), btn.getAttribute('data-note')) : null;
-    if (!s || !n) return;
-    ui.noteEdit = n.id;
-    ui.noteOpen = n.id;
-    notesChanged(s.id, 'edit');
+    openModal({ kind: 'note-edit', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic') || null, nid: btn.getAttribute('data-note') });
     return;
   }
-  if (act === 'note-cancel') {
-    const s = reviewSubject(btn.getAttribute('data-subject'));
-    ui.noteEdit = null;
-    if (s) notesChanged(s.id, null); else render();
-    return;
-  }
+  if (act === 'note-cancel') { closeModal(); return; }
   if (act === 'note-save') {
     const s = reviewSubject(btn.getAttribute('data-subject'));
     const n = s ? noteByIdIn(noteListFor(s, btn.getAttribute('data-topic')), btn.getAttribute('data-note')) : null;
     if (!s || !n) return;
-    const row = btn.closest('.nt-card');
-    const inp = row ? row.querySelector('[data-note-edit]') : null;
+    const inp = el.modalBody.querySelector('[data-note-edit]');
+    const dIn = el.modalBody.querySelector('[data-note-edit-detail]');
     const v = inp ? inp.value.trim() : '';
     if (v) n.text = v;
-    ui.noteEdit = null;
-    notesChanged(s.id, null);
+    n.detail = dIn ? dIn.value.trim() : n.detail;
+    notesChanged(s.id);
+    openModal({ kind: 'note-view', sid: s.id, tid: btn.getAttribute('data-topic') || null, nid: n.id });
     return;
   }
   if (act === 'toggle') { const cur = find(id); setDone(id, !(cur && cur.done), true); return; }
@@ -4226,23 +4269,6 @@ el.sheet.addEventListener('change', function (event) {
     render();
     return;
   }
-  if (t.getAttribute && t.getAttribute('data-act') === 'rsheet-rename') {
-    const topic = topicById(s, t.getAttribute('data-topic'));
-    if (topic) { topic.title = t.value.trim() || topic.title; saveStore(); }
-    ui.editTopic = null;
-    renderReviewSheet();
-    render();
-  }
-});
-
-el.sheet.addEventListener('focusout', function (event) {
-  const t = event.target;
-  if (!(t.getAttribute && t.getAttribute('data-act') === 'rsheet-rename')) return;
-  const next = event.relatedTarget;
-  if (next && next.closest && next.closest('.t-edit')) return;
-  setTimeout(function () {
-    if (ui.editTopic) { ui.editTopic = null; renderReviewSheet(); }
-  }, 140);
 });
 
 el.sheet.addEventListener('input', function (event) {
@@ -4262,22 +4288,18 @@ document.addEventListener('keydown', function (event) {
   if (event.key !== 'Enter') return;
   const t = event.target;
   if (!t || !t.hasAttribute) return;
-  if (t.hasAttribute('data-note-input')) {
-    event.preventDefault();
-    const wrap = t.closest('.nt-composer');
-    const add = wrap ? wrap.querySelector('[data-act="note-add"]') : null;
-    if (add) add.click();
-  } else if (t.hasAttribute('data-note-edit')) {
-    event.preventDefault();
-    const row = t.closest('.nt-card');
-    const save = row ? row.querySelector('[data-act="note-save"]') : null;
-    if (save) save.click();
-  } else if (t.classList && t.classList.contains('t-est-input')) {
-    event.preventDefault();
-    const wrap = t.closest('.t-est-edit');
-    const save = wrap ? wrap.querySelector('[data-act="est-save"]') : null;
-    if (save) save.click();
-  }
+  const inModal = !!(t.closest && t.closest('#modalBody'));
+  if (!inModal) return;
+  let act = '';
+  if (t.hasAttribute('data-note-input')) act = 'note-add';
+  else if (t.hasAttribute('data-note-edit')) act = 'note-save';
+  else if (t.hasAttribute('data-est-input')) act = 'est-save';
+  else if (t.hasAttribute('data-rename-input')) act = 'rename-save';
+  else if (t.id === 'mNewTitle') act = 'new-topic-add';
+  if (!act) return;
+  event.preventDefault();
+  const go = el.modalBody.querySelector('[data-act="' + act + '"]');
+  if (go) go.click();
 });
 
 document.addEventListener('change', function (event) {

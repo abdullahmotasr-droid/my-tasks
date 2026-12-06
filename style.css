@@ -838,3 +838,32 @@ html, body { overscroll-behavior-y: contain; }
 .viewer-act { flex: 0 0 auto; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.28); background: transparent; color: #fff; font-size: .76rem; font-weight: 600; }
 .viewer-act:active { transform: scale(.96); }
 .nt-src { font-size: .62rem; color: var(--ink-3); margin: 10px 2px 2px; }
+
+/* ---------- modal windows: every action that used to open a panel under the tap ---------- */
+@keyframes mIn { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
+.modal-wrap { position: fixed; inset: 0; z-index: 85; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.modal-backdrop { position: absolute; inset: 0; background: rgba(20, 14, 10, .5); animation: fade .18s var(--ease) both; }
+.modal { position: relative; width: 100%; max-width: 430px; max-height: 84vh; display: flex; flex-direction: column; background: var(--card, #fff); color: var(--ink); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 26px 60px rgba(20, 14, 10, .3); animation: mIn .2s var(--ease) both; overflow: hidden; }
+.modal-head { display: flex; align-items: flex-start; gap: 10px; padding: 15px 16px 8px; }
+.modal-head h2 { flex: 1; min-width: 0; margin: 0; font-size: 1.02rem; line-height: 1.45; overflow-wrap: anywhere; }
+.modal-x { flex: 0 0 auto; width: 30px; height: 30px; border: 0; border-radius: 999px; background: var(--bg-soft); color: var(--ink-2); font-size: .9rem; line-height: 1; font-family: inherit; }
+.modal-x:active { transform: scale(.94); }
+.modal-body { padding: 2px 16px 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.m-sub { font-size: .74rem; color: var(--ink-3); margin: 0 0 10px; overflow-wrap: anywhere; }
+.m-input, .modal-body select { display: block; width: 100%; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; font-family: inherit; font-size: .9rem; color: var(--ink); outline: 0; margin-bottom: 8px; }
+.m-input:focus, .modal-body select:focus { border-color: var(--accent); }
+.m-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.m-actions .btn { flex: 1 1 120px; }
+.m-list { display: flex; flex-direction: column; gap: 6px; }
+.m-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 46px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-soft); color: var(--ink); font-family: inherit; font-size: .88rem; font-weight: 600; text-align: start; text-decoration: none; }
+.m-item:active { transform: scale(.99); }
+.m-item span { min-width: 0; overflow-wrap: anywhere; }
+.m-item small { flex: 0 0 auto; font-size: .7rem; font-weight: 500; color: var(--ink-3); }
+.m-item.warn { color: var(--warn); }
+.m-item[disabled] { opacity: .38; }
+.m-note-text { font-size: .95rem; line-height: 1.65; overflow-wrap: anywhere; }
+.m-note-detail { font-size: .82rem; color: var(--ink-3); margin-top: 6px; overflow-wrap: anywhere; }
+.m-note-meta { font-size: .72rem; color: var(--ink-3); margin-top: 10px; }
+.nt-add { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px; margin: 4px 0 10px; border: 1px dashed color-mix(in srgb, var(--accent) 46%, var(--line)); border-radius: 12px; background: color-mix(in srgb, var(--accent) 6%, transparent); color: var(--accent); font-family: inherit; font-size: .86rem; font-weight: 700; }
+.nt-add:active { transform: scale(.99); }
+.nt-src { display: inline-block; font-size: .64rem; color: var(--ink-3); margin: 12px 2px 4px; padding: 2px 9px; border-radius: 999px; background: var(--bg-soft); border: 1px solid var(--line); }
