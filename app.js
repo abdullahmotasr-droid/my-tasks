@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v146';
+const BUILD = 'v147';
 const APK_VERSION = '1.21';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -1861,7 +1861,7 @@ function renderModal() {
       + '</div>'
       + '<input class="m-input" id="ieText" type="text" placeholder="اكتب النص اللي عايز تضيفه" autocomplete="off">'
       + '<div class="m-actions"><button type="button" class="btn ghost" data-act="ie-add-text">حط النص في الصورة</button></div>'
-      + '<div class="m-actions"><button type="button" class="btn primary" data-act="ie-save-note">احفظ في الملاحظة</button></div>'
+      + '<div class="m-actions"><button type="button" class="btn primary" data-act="ie-save-note">' + (ieState && typeof ieState.draftIdx === 'number' ? 'احفظ التعديل في اللقطة' : 'احفظ في الملاحظة') + '</button></div>'
       + '<div class="m-actions">'
       + '<button type="button" class="btn ghost" data-act="ie-save-gallery">احفظ في المعرض</button>'
       + '<button type="button" class="btn ghost" data-act="ie-share">شارك</button>'
@@ -2039,6 +2039,7 @@ function renderModal() {
     const t = m.tid ? topicById(s, m.tid) : null;
     const n = noteByIdIn(noteListFor(s, m.tid), m.nid);
     if (!n) { closeModalNow(); return; }
+    lastNoteCtx = { sid: s.id, tid: m.tid || null, nid: n.id };
     const when = n.createdAt ? fmtDay(new Date(n.createdAt)) : '';
     const nA = ' data-note="' + esc(n.id) + '"';
     if (m.kind === 'note-edit') {
@@ -2067,7 +2068,7 @@ function renderModal() {
         + '<button type="button" class="btn ghost" data-act="note-imp"' + sidA + tidA + nA + '>' + (n.imp ? 'شيل المهم' : '★ مهمة') + '</button>'
         + '</div>'
         + ((n.pos && typeof n.pos.t === 'number' && t)
-          ? '<div class="m-actions"><button type="button" class="btn ghost" data-act="note-jump"' + sidA + tidA + nA + '>افتح الفيديو عند ' + esc(fmtClock(n.pos.t)) + '</button></div>'
+          ? '<div class="m-actions"><button type="button" class="btn ' + (m.fromVideo ? 'primary' : 'ghost') + '" data-act="note-jump"' + sidA + tidA + nA + '>روح للدقيقة ' + esc(fmtClock(n.pos.t)) + '</button></div>'
           : '')
         + '<div class="m-actions">'
         + '<button type="button" class="btn ghost" data-act="note-img-source"' + sidA + tidA + nA + '>أضف صورة</button>'
@@ -3647,7 +3648,8 @@ function renderVideoNotes(t) {
     + list.map(function (n) {
         const sec = Math.round(Number(n.pos.t) || 0);
         const imgs = (Array.isArray(n.images) && n.images.length) ? '<i class="vw-vn-i">📷</i>' : '';
-        return '<button type="button" class="vw-vn' + (n.imp ? ' is-imp' : '') + '" data-act="vnote-jump" data-t="' + sec + '" data-note="' + esc(n.id) + '">'
+        return '<button type="button" class="vw-vn' + (n.imp ? ' is-imp' : '') + '" data-act="vnote-jump" data-t="' + sec + '" data-note="' + esc(n.id) + '"'
+          + ' data-subject="' + esc(currentViewerSubject ? currentViewerSubject.id : '') + '" data-topic="' + esc(t.id) + '">'
           + '<b class="vw-vn-t">' + esc(fmtClock(sec)) + '</b>'
           + '<span class="vw-vn-x">' + esc(String(n.text || '📷 صورة').slice(0, 90)) + (n.imp ? ' ★' : '') + '</span>'
           + imgs
@@ -3662,7 +3664,8 @@ function renderVideoShots() {
   box.hidden = false;
   box.innerHTML = '<div class="vw-vs-head">لقطات هتتحفظ مع الملاحظة (' + list.length + ')</div>'
     + '<div class="vw-vs-row">' + list.map(function (d, i) {
-        return '<span class="vw-vs"><img src="' + d.url + '" alt=""><button type="button" data-act="video-shot-del" data-i="' + i + '" aria-label="شيل">✕</button></span>';
+        return '<span class="vw-vs"><button type="button" class="vw-vs-open" data-act="video-shot-open" data-i="' + i + '" aria-label="افتح اللقطة"><img src="' + d.url + '" alt=""></button>'
+          + '<button type="button" data-act="video-shot-del" data-i="' + i + '" aria-label="شيل">✕</button></span>';
       }).join('') + '</div>';
 }
 
@@ -8625,15 +8628,20 @@ document.addEventListener('click', function (event) {
     return;
   }
   if (act === 'vnote-jump') {
-    const sec = parseInt(btn.getAttribute('data-t') || '0', 10) || 0;
-    const vid = document.querySelector('#viewerBody video');
-    if (vid) {
-      try { vid.currentTime = sec; } catch (e) {}
-      try { vid.play().catch(function () {}); } catch (e) {}
-    }
-    const all = document.querySelectorAll('.vw-vn');
-    for (let i = 0; i < all.length; i++) all[i].classList.toggle('is-on', all[i] === btn);
-    snack('راح للدقيقة ' + fmtClock(sec), null);
+    const sidV = btn.getAttribute('data-subject') || (currentViewerSubject ? currentViewerSubject.id : '');
+    const tidV = btn.getAttribute('data-topic') || (currentViewerTopic ? currentViewerTopic.id : null);
+    const nidV = btn.getAttribute('data-note');
+    const sV = reviewSubject(sidV);
+    const nV = sV ? noteByIdIn(noteListFor(sV, tidV), nidV) : null;
+    if (!sV || !nV) { snack('الملاحظة مش موجودة', null); return; }
+    openModal({ kind: 'note-view', sid: sidV, tid: tidV || null, nid: nidV, fromVideo: true });
+    return;
+  }
+  if (act === 'video-shot-open') {
+    const iS = parseInt(btn.getAttribute('data-i') || '-1', 10);
+    const sh = (ui.videoShots || [])[iS];
+    if (!sh || !sh.blob) { snack('اللقطة مش موجودة', null); return; }
+    ieOpenBlob(sh.blob, { draftIdx: iS });
     return;
   }
   if (act === 'video-shot') {
@@ -8680,6 +8688,20 @@ document.addEventListener('click', function (event) {
     const nJ = sJ ? noteByIdIn(noteListFor(sJ, tidJ), btn.getAttribute('data-note')) : null;
     const tJ = (sJ && tidJ) ? topicById(sJ, tidJ) : null;
     if (!sJ || !tJ || !nJ || !nJ.pos || typeof nJ.pos.t !== 'number') return;
+    const vidJ = document.querySelector('#viewerBody video');
+    const sameVid = !!(vidJ && currentViewerTopic && String(currentViewerTopic.id) === String(tJ.id));
+    if (sameVid) {
+      closeModal();
+      const vv = document.querySelector('#viewerBody video');
+      if (vv) {
+        try { vv.currentTime = nJ.pos.t; } catch (e) {}
+        try { vv.play().catch(function () {}); } catch (e) {}
+      }
+      const allJ = document.querySelectorAll('.vw-vn');
+      for (let i = 0; i < allJ.length; i++) allJ[i].classList.toggle('is-on', allJ[i].getAttribute('data-note') === String(nJ.id));
+      snack('راح للدقيقة ' + fmtClock(nJ.pos.t), null);
+      return;
+    }
     pendingSeek[localKey(tJ)] = nJ.pos.t;
     closeModal();
     openFileFlow(sJ.id, tJ.id);
@@ -8845,14 +8867,31 @@ document.addEventListener('click', function (event) {
     return;
   }
   if (act === 'ie-save-note' || act === 'ie-save-gallery' || act === 'ie-share') {
-    const key0 = ieState && ieState.key;
-    if (!key0) return;
+    const stE = ieState;
+    const key0 = stE && stE.key;
+    const isDraft = !!(stE && typeof stE.draftIdx === 'number');
+    if (!stE || (!key0 && !isDraft)) return;
     ieOutput().then(function (b) {
       if (!b) { snack('مقدرتش أجهز الصورة', null); return; }
       if (act === 'ie-save-note') {
-        filePut(key0, b).then(function () {
+        if (isDraft) {
+          const iD = stE.draftIdx;
+          const arrD = ui.videoShots || [];
+          if (arrD[iD]) {
+            try { URL.revokeObjectURL(arrD[iD].url); } catch (e) {}
+            arrD[iD].blob = b;
+            arrD[iD].url = URL.createObjectURL(b);
+          }
           closeModalNow();
-          notesChanged(currentViewerSubject ? currentViewerSubject.id : (reviewState().subjects[0] || {}).id);
+          renderVideoShots();
+          snack('اللقطة اتعدلت', null);
+          return;
+        }
+        filePut(key0, b).then(function () {
+          const ctx0 = lastNoteCtx;
+          closeModalNow();
+          notesChanged(ctx0 ? ctx0.sid : (currentViewerSubject ? currentViewerSubject.id : (reviewState().subjects[0] || {}).id));
+          if (ctx0) openModal({ kind: 'note-view', sid: ctx0.sid, tid: ctx0.tid, nid: ctx0.nid });
           snack('الصورة اتعدلت واتحفظت في الملاحظة', null);
           mtNotify('الصورة اتعدلت', 'التعديل اتحفظ في الملاحظة');
         }, function () { snack('مقدرتش أحفظ التعديل', null); });
@@ -9660,28 +9699,33 @@ document.addEventListener('change', function (e) {
 
 /* ===== تعديل صورة داخل الملاحظة: تظليل ونص، وحفظ في الملاحظة أو المعرض ===== */
 let ieState = null;   /* { key, img, scale, strokes: [], texts: [] } */
+let lastNoteCtx = null;   /* آخر ملاحظة اتفتحت — عشان نرجع لها بعد تعديل صورتها */
 let ieTool = 'mark';
 
 function ieOpen(key) {
   if (!key) return;
   fileGet(key).then(function (b) {
     if (!b) { snack('الصورة مش موجودة على الجهاز', null); return; }
-    const u = URL.createObjectURL(b);
-    const img = new Image();
-    img.onload = function () {
-      const maxW = Math.min(360, (window.innerWidth || 360) - 60);
-      const scale = Math.min(1, maxW / (img.naturalWidth || 1));
-      ieState = { key: key, img: img, scale: scale, strokes: [], texts: [], hist: [] };
-      ieTool = 'draw';
-      const ov = document.getElementById('imgLight');
-      if (ov) ov.classList.remove('is-on');
-      openModal({ kind: 'img-edit', key: key });
-    };
-    img.onerror = function () { snack('مقدرتش أفتح الصورة', null); };
-    img.src = u;
+    ieOpenBlob(b, { key: key });
   });
 }
-
+function ieOpenBlob(blob, opts) {
+  if (!blob) { snack('الصورة مش موجودة', null); return; }
+  const o = opts || {};
+  const u = URL.createObjectURL(blob);
+  const img = new Image();
+  img.onload = function () {
+    const maxW = Math.min(360, (window.innerWidth || 360) - 60);
+    const scale = Math.min(1, maxW / (img.naturalWidth || 1));
+    ieState = { key: o.key || null, draftIdx: (typeof o.draftIdx === 'number' ? o.draftIdx : null), img: img, scale: scale, strokes: [], texts: [], hist: [] };
+    ieTool = 'draw';
+    const ov = document.getElementById('imgLight');
+    if (ov) ov.classList.remove('is-on');
+    openModal({ kind: 'img-edit', key: o.key || '' });
+  };
+  img.onerror = function () { snack('مقدرتش أفتح الصورة', null); };
+  img.src = u;
+}
 function iePaint() {
   const cv = document.getElementById('ieCanvas');
   if (!cv || !ieState) return;
