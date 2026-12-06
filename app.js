@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v53';
+const BUILD = 'v54';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -678,6 +678,16 @@ function doneDayMap() {
   return map;
 }
 
+function dayDoneHtml(key) {
+  const dm = (typeof doneMapCache !== 'undefined' && doneMapCache) ? doneMapCache : {};
+  const dRows = dm[key] || [];
+  if (!dRows.length) return '';
+  const dOn = !!ui.doneDay[key];
+  return '<div class="day-done-row"><button type="button" class="day-done-btn' + (dOn ? ' is-on' : '') + '" data-act="day-done" data-key="' + esc(key) + '">'
+    + (dOn ? 'اقفل اللي خلص' : 'اللي خلص في اليوم ده') + '<span class="count">' + dRows.length + '</span></button></div>'
+    + (dOn ? '<div class="day-done-list">' + dRows.map(function (it, i) { return cardHtml(it, i); }).join('') + '</div>' : '');
+}
+
 function groupsHtml(groups) {
   return groups.map(function (g) {
     const open = !g.collapsible || !!ui.openDays[g.key];
@@ -689,15 +699,7 @@ function groupsHtml(groups) {
          </button>`
       : `<div class="section-label">${esc(g.label)}<span class="count">${g.rows.length}</span></div>`;
     const body = open ? g.rows.map(function (it, i) { return cardHtml(it, i); }).join('') : '';
-    const dm = (typeof doneMapCache !== 'undefined' && doneMapCache) ? doneMapCache : {};
-    const dRows = dm[g.key] || [];
-    const dOn = !!ui.doneDay[g.key];
-    const dHead = dRows.length
-      ? '<div class="day-done-row"><button type="button" class="day-done-btn' + (dOn ? ' is-on' : '') + '" data-act="day-done" data-key="' + esc(g.key) + '">'
-        + (dOn ? 'اقفل اللي خلص' : 'اللي خلص في اليوم ده') + '<span class="count">' + dRows.length + '</span></button></div>'
-        + (dOn ? '<div class="day-done-list">' + dRows.map(function (it, i) { return cardHtml(it, i); }).join('') + '</div>' : '')
-      : '';
-    return head + dHead + body;
+    return head + dayDoneHtml(g.key) + body;
   }).join('');
 }
 
@@ -834,6 +836,7 @@ function viewToday() {
     html += emptyHtml('مفيش حاجة مستحقة النهاردة', 'مفيش حاجة ميعادها النهاردة. الاقتراحات تحت لو حبيت تبدأ بحاجة.');
   } else {
     html += '<div class="section-label">النهاردة<span class="count">' + today.length + '</span></div>';
+    html += dayDoneHtml(isoDate(startOfDay(new Date())));
     html += sortItems(today).map(function (it, i) { return cardHtml(it, i); }).join('');
   }
   html += suggestionsHtml();
