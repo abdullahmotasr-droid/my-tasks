@@ -3,8 +3,8 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v137';
-const APK_VERSION = '1.18';
+const BUILD = 'v138';
+const APK_VERSION = '1.19';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -3235,6 +3235,13 @@ function blobToB64(b) {
 }
 function hasNativeOut() { return !!(window.Mataloub && window.Mataloub.outStart); }
 
+/* إشعار أندرويد حقيقي (مش بانر) — بيتنفّذ جوه التطبيق بس، وبيتكرر لو التطبيق مش مفتوح قدامه */
+function mtNotify(title, body) {
+  try {
+    if (window.Mataloub && window.Mataloub.notifyDone) window.Mataloub.notifyDone(String(title || ''), String(body || ''));
+  } catch (e) {}
+}
+
 /* التطبيق بينده الدالة دي لما يبقى فيه ملف جوه الصفحة (blob) عايز ينزّله على التليفون */
 window.mtSaveBlobUrl = function (url, name, mime) {
   fetch(url).then(function (r) { return r.blob(); }).then(function (b) {
@@ -4267,6 +4274,7 @@ async function saveCropNote() {
     notesChanged(s.id, null);
     closeModal();
     snack('اتحفظ المقتطف في ملاحظات الملف', null);
+  mtNotify('المقتطف اتحفظ', 'اتضاف في ملاحظات الملف');
   } catch (e) { snack('مقدرتش أحفظ المقتطف', null); }
 }
 
@@ -8303,6 +8311,7 @@ document.addEventListener('click', function (event) {
           closeModalNow();
           notesChanged(currentViewerSubject ? currentViewerSubject.id : (reviewState().subjects[0] || {}).id);
           snack('الصورة اتعدلت واتحفظت في الملاحظة', null);
+          mtNotify('الصورة اتعدلت', 'التعديل اتحفظ في الملاحظة');
         }, function () { snack('مقدرتش أحفظ التعديل', null); });
         return;
       }
@@ -8547,6 +8556,7 @@ document.addEventListener('click', function (event) {
     if (v) n.text = v;
     n.detail = dIn ? dIn.value.trim() : n.detail;
     notesChanged(s.id);
+    mtNotify('الملاحظة اتحفظت', (n.text || '').slice(0, 80) || 'اتعدلت');
     openModal({ kind: 'note-view', sid: s.id, tid: btn.getAttribute('data-topic') || null, nid: n.id });
     return;
   }
