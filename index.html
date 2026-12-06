@@ -163,6 +163,13 @@
   </div>
   <div class="sp-body" id="driveScroll"></div>
 </div>
+<div id="aboutPage" class="settings-page" hidden>
+  <div class="sp-head">
+    <button type="button" class="sp-back" data-act="about-close" aria-label="رجوع">&#8594;</button>
+    <div class="sp-title">الإصدار</div>
+  </div>
+  <div class="sp-body" id="aboutScroll"></div>
+</div>
 <div id="settingsPage" class="settings-page" hidden>
   <div class="sp-head">
     <button type="button" class="sp-back" data-act="settings-close" aria-label="رجوع">&#8594;</button>
@@ -170,7 +177,7 @@
   </div>
   <div class="sp-body" id="settingsScroll"></div>
 </div>
-<script src="./app.js?v=116"></script>
+<script src="./app.js?v=117"></script>
 <script>
 if ('serviceWorker' in navigator) {
   var hadController = !!navigator.serviceWorker.controller;

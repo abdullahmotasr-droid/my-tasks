@@ -3,7 +3,8 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v116';
+const BUILD = 'v117';
+const APK_VERSION = '1.10';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -344,7 +345,8 @@ function checkUpdate(manual) {
       if (!u.avail) u.dismissed = '';
       paintUpdateBar();
       paintUpdSub();
-      if (u.avail && ui.tab === 'settings' && !document.getElementById('updGo')) render();
+      paintAboutPage();
+      if (u.avail && ui.tab === 'settings' && !ui.aboutPage) render();
       if (manual) snack(u.avail ? 'في نسخة جديدة ' + u.avail : 'إنت على آخر نسخة ' + BUILD, null);
       return u.avail;
     })
@@ -353,6 +355,7 @@ function checkUpdate(manual) {
       u.busy = false;
       u.failAt = u.checkedAt;
       paintUpdSub();
+      paintAboutPage();
       if (manual) snack('مش قادر أتأكد من التحديث دلوقتي', null);
       return '';
     });
@@ -556,6 +559,7 @@ const el = {
   topbar: document.querySelector('.topbar'),
   tbLastText: document.getElementById('tbLastText'),
   pullInd: document.getElementById('pullInd'),
+  viewerWrap: document.getElementById('viewerWrap'),
   importFile: document.getElementById('importFile')
 };
 
@@ -1701,8 +1705,11 @@ function renderModal() {
   } else if (m.kind === 'share-file') {
     title = 'مشاركة الملف';
     const hasPageInk = inkGet(Math.max(0, (currentViewerPage || 1) - 1)).length > 0;
-    body = '<div class="m-sub">المشاركة بتبعت الملف كامل. ولو انت واقف على صفحة عليها رسم، تقدر تشارك الصفحة دي لوحدها.</div>'
-      + '<div class="m-actions"><button type="button" class="btn primary" data-act="share-file-plain">الملف كامل (PDF)</button></div>'
+    const anyInk = viewerAnyInk();
+    body = '<div class="m-sub">' + (anyInk
+        ? 'الملف كامل بيطلع PDF واحد ورسمك مدموج على صفحاته. ولو انت واقف على صفحة عليها رسم، تقدر تشارك الصفحة دي لوحدها.'
+        : 'المشاركة بتبعت الملف كامل. ولو انت واقف على صفحة عليها رسم، تقدر تشارك الصفحة دي لوحدها.') + '</div>'
+      + '<div class="m-actions"><button type="button" class="btn primary" data-act="share-file-plain">' + (anyInk ? 'الملف كامل (PDF) بالرسم' : 'الملف كامل (PDF)') + '</button></div>'
       + (hasPageInk ? '<div class="m-actions"><button type="button" class="btn ghost" data-act="share-file-page">الصفحة اللي انا عليها بس</button></div>' : '')
       + '<div class="m-sub" style="margin-top:8px">الملف بينزل بنفس اسمه في تيمز + «المطلوب مني». الصفحة لوحدها بتطلع صورة PNG بالرسم اللي عليها.</div>';
   } else if (m.kind === 'mng-row-menu') {
@@ -3234,17 +3241,43 @@ let currentViewerPages = 0;
 let currentViewerTime = 0;
 /* زووم على الملف بس: الصفحات بتكبر والواجهة ثابتة */
 let viewerZoom = 1;
+/* المقاس الأصلي لكل صفحة قبل أي زووم — بنقيسه مرة واحدة وبعد كده بنضرب فيه */
+function viewerBaseSize(pg) {
+  if (!pg) return null;
+  if (!pg.dataset.baseW) {
+    const cv = pg.querySelector('.vw-page');
+    if (!cv) return null;
+    const r = cv.getBoundingClientRect();
+    const w = Math.round(r.width) || cv.width || 0;
+    const h = Math.round(r.height) || cv.height || 0;
+    if (!w || !h) return null;
+    pg.dataset.baseW = String(w);
+    pg.dataset.baseH = String(h);
+  }
+  return { w: Number(pg.dataset.baseW) || 0, h: Number(pg.dataset.baseH) || 0 };
+}
 function applyViewerZoom(k) {
   const body = document.getElementById('viewerBody');
   if (!body) return;
   viewerZoom = Math.max(1, Math.min(3, Number(k) || 1));
   const pgs = body.querySelectorAll('.vw-pg');
   for (let i = 0; i < pgs.length; i++) {
-    pgs[i].style.width = (viewerZoom === 1 ? '' : (viewerZoom * 100) + '%');
-    pgs[i].style.maxWidth = viewerZoom === 1 ? '' : 'none';
+    const pg = pgs[i];
+    const cv = pg.querySelector('.vw-page');
+    const bs = viewerBaseSize(pg);
+    if (!bs) continue;
+    const w = Math.round(bs.w * viewerZoom);
+    const h = Math.round(bs.h * viewerZoom);
+    /* الصفحة نفسها هي اللي بتكبر — مش بس الإطار حواليها،
+       وإلا كانت بتفضل بنفس الحجم والإطار بس اللي بيكبر فتبان الشاشة بتزحلق */
+    pg.style.width = w + 'px';
+    pg.style.maxWidth = 'none';
+    if (cv) { cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.style.maxWidth = 'none'; }
   }
   body.style.overflowX = viewerZoom === 1 ? '' : 'auto';
-  if (viewerZoom === 1) { try { body.scrollLeft = 0; } catch (e) {} }
+  /* من غير scroll anchoring عشان المتصفح ما يثبتش مكان السكرول لوحده وقت التغيير */
+  try { body.style.overflowAnchor = viewerZoom === 1 ? '' : 'none'; } catch (e) {}
+  if (viewerZoom === 1) { try { body.scrollLeft = 0; body.scrollTop = 0; } catch (e) {} }
   const pill = document.getElementById('viewerZoomPill');
   if (pill) {
     pill.hidden = viewerZoom === 1;
@@ -3275,8 +3308,10 @@ function wireViewerPinch() {
     applyViewerZoom(k);
     /* نخلي اللي تحت الصوابع هو اللي يفضل تحتها بعد الزووم */
     try {
-      body.scrollLeft = Math.max(0, fx * body.scrollWidth - cx);
-      body.scrollTop = Math.max(0, fy * body.scrollHeight - cy);
+      const maxX = Math.max(0, body.scrollWidth - body.clientWidth);
+      const maxY = Math.max(0, body.scrollHeight - body.clientHeight);
+      body.scrollLeft = Math.min(maxX, Math.max(0, fx * body.scrollWidth - cx));
+      body.scrollTop = Math.min(maxY, Math.max(0, fy * body.scrollHeight - cy));
     } catch (er) {}
     if (e.cancelable) e.preventDefault();
   }, { passive: false });
@@ -3999,6 +4034,124 @@ async function shareAnnotatedPages() {
     if (navigator.canShare && navigator.canShare({ files: files })) { await navigator.share({ files: files }); return; }
   } catch (e) {}
   for (let i = 0; i < files.length; i++) await doShareViewer(files[i], files[i].name);
+}
+
+/* ---------- PDF كامل وفيه الرسم مدموج على الصفحات ---------- */
+/* مش بنستخدم مكتبة: بنحوّل كل صفحة (الورقة + طبقة الرسم) لصورة JPEG
+   وبنلفّها في PDF صغير مبني هنا. الناتج ملف واحد بنفس عدد الصفحات. */
+function b64ToBytes(b64) {
+  const bin = atob(b64);
+  const u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return u8;
+}
+function pageJpegParts(pg) {
+  const cv = pg.querySelector('.vw-page');
+  const ink = pg.querySelector('.vw-ink');
+  if (!cv || !cv.width) return Promise.resolve(null);
+  const out = document.createElement('canvas');
+  out.width = cv.width; out.height = cv.height;
+  const ctx = out.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(cv, 0, 0);
+  if (ink) ctx.drawImage(ink, 0, 0);
+  return new Promise(function (res) {
+    out.toBlob(function (b) {
+      if (!b) { res(null); return; }
+      const fr = new FileReader();
+      fr.onload = function () {
+        const s = String(fr.result || '');
+        const comma = s.indexOf(',');
+        if (comma < 0) { res(null); return; }
+        res({ jpeg: b64ToBytes(s.slice(comma + 1)), w: out.width, h: out.height });
+      };
+      fr.onerror = function () { res(null); };
+      fr.readAsDataURL(b);
+    }, 'image/jpeg', 0.86);
+  });
+}
+function buildPdfFromJpegPages(pages) {
+  const enc = new TextEncoder();
+  const chunks = [];
+  let len = 0;
+  const offs = [];
+  const push = function (u8) { chunks.push(u8); len += u8.length; };
+  const put = function (s) { push(enc.encode(s)); };
+  const obj = function (n, body) { offs[n] = len; put(n + ' 0 obj\n' + body + '\nendobj\n'); };
+  const n = pages.length;
+  put('%PDF-1.4\n');
+  const kids = [];
+  for (let i = 0; i < n; i++) kids.push((3 + i * 3) + ' 0 R');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Count ' + n + ' /Kids [' + kids.join(' ') + '] >>');
+  for (let i = 0; i < n; i++) {
+    const p = pages[i];
+    const pObj = 3 + i * 3, cObj = pObj + 1, iObj = pObj + 2;
+    const W = Math.round(p.w * 0.75 * 100) / 100;
+    const H = Math.round(p.h * 0.75 * 100) / 100;
+    const content = 'q\n' + W + ' 0 0 ' + H + ' 0 0 cm\n/Im0 Do\nQ\n';
+    obj(cObj, '<< /Length ' + enc.encode(content).length + ' >>\nstream\n' + content + 'endstream');
+    offs[iObj] = len;
+    put(iObj + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + p.w + ' /Height ' + p.h
+      + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + p.jpeg.length + ' >>\nstream\n');
+    push(p.jpeg);
+    put('\nendstream\nendobj\n');
+    obj(pObj, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + ']'
+      + ' /Resources << /XObject << /Im0 ' + iObj + ' 0 R >> >> /Contents ' + cObj + ' 0 R >>');
+  }
+  const total = 3 + n * 3;
+  const xrefAt = len;
+  let x = 'xref\n0 ' + total + '\n0000000000 65535 f \n';
+  for (let k = 1; k < total; k++) {
+    x += ('0000000000' + String(offs[k] || 0)).slice(-10) + ' 00000 n \n';
+  }
+  put(x);
+  put('trailer\n<< /Size ' + total + ' /Root 1 0 R >>\nstartxref\n' + xrefAt + '\n%%EOF\n');
+  let size = 0;
+  for (let i = 0; i < chunks.length; i++) size += chunks[i].length;
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (let i = 0; i < chunks.length; i++) { all.set(chunks[i], at); at += chunks[i].length; }
+  return all;
+}
+async function buildAnnotatedPdfBlob() {
+  const body = document.getElementById('viewerBody');
+  if (!body) return null;
+  const pgs = Array.prototype.slice.call(body.querySelectorAll('.vw-pg'));
+  if (!pgs.length) return null;
+  const pages = [];
+  for (let i = 0; i < pgs.length; i++) {
+    const part = await pageJpegParts(pgs[i]);
+    if (part) pages.push(part);
+  }
+  if (!pages.length) return null;
+  return new Blob([buildPdfFromJpegPages(pages)], { type: 'application/pdf' });
+}
+function viewerAnyInk() {
+  const body = document.getElementById('viewerBody');
+  if (!body) return false;
+  const inks = body.querySelectorAll('.vw-ink');
+  for (let i = 0; i < inks.length; i++) if (inkGet(pageIndexOf(inks[i])).length) return true;
+  return false;
+}
+/* المشاركة: لو فيه رسم، بنبعت ملف واحد PDF فيه الرسم مدموج. لو مفيش، الملف الأصلي زي ما هو. */
+async function shareViewerFullPdf() {
+  const nm0 = outName(currentViewerTopic, currentViewerName || 'file');
+  if (!viewerAnyInk()) {
+    await doShareViewer(currentViewerBlob, nm0);
+    return;
+  }
+  snack('بجهّز الملف بالرسم…', null);
+  let blob = null;
+  try { blob = await buildAnnotatedPdfBlob(); } catch (e) { blob = null; }
+  if (!blob) {
+    snack('مقدرتش أجهّز الملف بالرسم — هبعت الملف الأصلي', null);
+    await doShareViewer(currentViewerBlob, nm0);
+    return;
+  }
+  const base = String(currentViewerName || 'file').replace(/\.[a-z0-9]+$/i, '');
+  await doShareViewer(blob, base + ' - المطلوب مني - عليه رسم.pdf');
 }
 
 async function shareCrop() {
@@ -4747,8 +4900,8 @@ function pushPageHistory() {
   try { history.pushState({ instPage: 1 }, ''); pagePushed = true; } catch (e) {}
 }
 function closePageNow(back) {
-  const had = ui.storagePage || ui.drivePage || !!ui.sub;
-  ui.storagePage = false; ui.drivePage = false; ui.sub = null;
+  const had = ui.storagePage || ui.drivePage || ui.aboutPage || !!ui.sub;
+  ui.storagePage = false; ui.drivePage = false; ui.aboutPage = false; ui.sub = null;
   render();
   if (back && pagePushed) {
     pagePushed = false;
@@ -4782,6 +4935,9 @@ function settingsListHtml() {
   return '<div class="section-label">الإعدادات</div>'
     + '<div class="set-card sp-list">' + items
     + '<button type="button" class="sp-item" data-act="drive-open-page"><span>درايف</span><span class="sp-arrow">&#8249;</span></button>'
+    + '<button type="button" class="sp-item" data-act="about-open"><span class="sp-two"><span>الإصدار والتحديث</span>'
+    + '<span class="sp-sub">' + esc(BUILD) + (isAndroidApp() && apkVersion() ? ' · التطبيق ' + esc(apkVersion()) : '') + (updState().avail ? ' · في تحديث ' + esc(updState().avail) : '') + '</span></span>'
+    + '<span class="sp-arrow">&#8249;</span></button>'
     + '</div>'
     + '<div class="set-row"><div class="sub">كل زر بيفتح صفحته لوحده.</div></div>';
 }
@@ -5131,6 +5287,44 @@ function msSectionHtml() {
     + '<div class="set-row"><div class="sub">تسجيل الدخول بيحصل عند مايكروسوفت في المتصفح، والتطبيق مابيشوفش باسوردك. ربط الجلسة جوه التطبيق محتاج تسجيل تطبيق في Azure من حساب الجامعة، وده الخطوة الجاية.</div></div>'
     + '</div>';
 }
+/* نسخة التطبيق اللي متثبتة على الموبايل — بتيجي من الجسر جوه الأندرويد */
+function apkVersion() {
+  try {
+    if (window.Mataloub && window.Mataloub.appVersion) return String(window.Mataloub.appVersion() || '');
+  } catch (e) {}
+  return '';
+}
+function apkVersionLine() {
+  const inst = apkVersion();
+  if (isAndroidApp()) {
+    if (!inst) return 'التطبيق اللي متثبت مش بيقول نسخته — نزّل النسخة الجديدة من تحت';
+    return inst === APK_VERSION ? inst + ' · أحدث نسخة' : inst + ' · في أحدث: ' + APK_VERSION;
+  }
+  if (isStandalone()) return 'مفتوح من الشاشة الرئيسية — أحدث نسخة للتطبيق: ' + APK_VERSION;
+  return 'إنت فاتح في المتصفح — أحدث نسخة للتطبيق: ' + APK_VERSION;
+}
+function aboutPageHtml() {
+  const meta = (store && store.meta) || {};
+  const u = updState();
+  return ''
+    + '<div class="set-card">'
+    + '<div class="set-row"><div><div class="label">نسخة الويب</div><div class="sub">' + esc(BUILD) + ' · القائمة ' + esc(listDateText(meta.updated)) + '</div></div></div>'
+    + '<div class="set-row"><div><div class="label">نسخة التطبيق (APK)</div><div class="sub">' + esc(apkVersionLine()) + '</div></div></div>'
+    + '<div class="set-row"><div><div class="label">آخر تحديث للقائمة</div><div class="sub">' + esc(lastUpdateText()) + '</div></div></div>'
+    + '<div class="set-row"><div><div class="label">آخر فحص للتحديث</div><div class="sub" id="updSub">' + esc(updateSubText()) + '</div></div></div>'
+    + '</div>'
+    + (u.avail ? '<div class="set-actions"><button type="button" class="btn primary" data-act="update-apply">حدّث لـ ' + esc(u.avail) + '</button></div>' : '')
+    + '<div class="set-actions"><button type="button" class="btn ' + (u.avail ? 'ghost' : 'primary') + '" data-act="update-check">' + (u.busy ? 'بيفحص…' : 'افحص التحديث') + '</button></div>'
+    + '<div class="set-actions"><button type="button" class="btn ghost" data-act="apk-download">نزّل التطبيق (APK)</button></div>'
+    + '<div class="set-card"><div class="set-row"><div class="sub">التطبيق بيتثبت من ملف APK على الأندرويد. لو نزّلته من المتصفح، افتح الملف ووافق على التثبيت — ملفاتك ونسختك بتفضل زي ما هي.</div></div></div>';
+}
+function paintAboutPage() {
+  const b = document.getElementById('aboutScroll');
+  if (!b || !ui.aboutPage) return;
+  const k = b.scrollTop;
+  b.innerHTML = aboutPageHtml();
+  if (k) b.scrollTop = k;
+}
 function viewSettings() {
   const seg = function (options, current, act) {
     return '<div class="seg">' + options.map(function (o) {
@@ -5170,22 +5364,7 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
     </div>
 
 `}
-<div class="section-label">التطبيق والإصدار</div>
-    <div class="set-card">
-      <div class="set-row">
-        <div><div class="label">الإصدار</div><div class="sub">${esc(BUILD)} · القائمة ${esc(listDateText(meta.updated))}</div></div>
-      </div>
-      <div class="set-row">
-        <div><div class="label">تحديث التطبيق</div><div class="sub" id="updSub">${esc(updateSubText())}</div></div>
-        ${updState().avail
-          ? '<button type="button" class="mini txt ok" id="updGo" data-act="update-apply">حدّث لـ ' + esc(updState().avail) + '</button>'
-          : '<button type="button" class="mini txt" data-act="update-check">افحص</button>'}
-      </div>
-      <div class="set-row">
-        <div><div class="label">آخر تحديث للقائمة</div><div class="sub">${esc(lastUpdateText())}</div></div>
-      </div>
-    </div>
-        <div class="section-label">التنبيهات</div>
+<div class="section-label">التنبيهات</div>
     <div class="set-card">
       <div class="set-row">
         <div><div class="label">تنبيهات من التطبيق</div><div class="sub">${permText}</div></div>
@@ -5461,6 +5640,14 @@ function render(animate) {
       dpEl.hidden = false;
     } else dpEl.hidden = true;
   }
+  const abEl = document.getElementById('aboutPage');
+  if (abEl) {
+    if (ui.aboutPage) {
+      const abody = document.getElementById('aboutScroll');
+      if (abody) abody.innerHTML = aboutPageHtml();
+      abEl.hidden = false;
+    } else abEl.hidden = true;
+  }
   const stpEl = document.getElementById('storagePage');
   if (stpEl) {
     if (ui.storagePage) {
@@ -5488,7 +5675,7 @@ function render(animate) {
   }
   const spEl = document.getElementById('settingsPage');
   if (spEl) {
-    if (ui.tab === 'settings' && !ui.drivePage && !ui.sub && !ui.storagePage) {
+    if (ui.tab === 'settings' && !ui.drivePage && !ui.sub && !ui.storagePage && !ui.aboutPage) {
       const body = document.getElementById('settingsScroll');
       if (body) {
         const keepS = body.scrollTop;
@@ -5549,7 +5736,7 @@ function isStandalone() {
 window.mtBack = function () {
   try {
     if (ui.modal) { closeModal(); return '1'; }
-    if (ui.storagePage || ui.drivePage || ui.sub) { closePageNow(false); return '1'; }
+    if (ui.storagePage || ui.drivePage || ui.aboutPage || ui.sub) { closePageNow(false); return '1'; }
     if (el.sheetWrap && !el.sheetWrap.hidden) { closeSheet(); return '1'; }
     if (ui.tab === 'settings') {
       ui.tab = (ui.lastTab && ui.lastTab !== 'settings') ? ui.lastTab : 'today';
@@ -5995,7 +6182,7 @@ document.addEventListener('click', function (event) {
   const sfPlain = event.target && event.target.closest && event.target.closest('[data-act="share-file-plain"]');
   if (sfPlain) {
     closeModal();
-    doShareViewer(currentViewerBlob, currentViewerName || 'file');
+    shareViewerFullPdf();
     return;
   }
   const sfPage = event.target && event.target.closest && event.target.closest('[data-act="share-file-page"]');
@@ -6382,6 +6569,16 @@ document.addEventListener('click', function (event) {
   if (act === 'install') { doInstall(); return; }
   if (act === 'install-hide') { ui.installBannerHidden = true; savePrefs({ hideInstall: true }); render(); return; }
   if (act === 'refresh-now') { refreshNow(true); return; }
+  if (act === 'about-open') { ui.aboutPage = true; render(); pushPageHistory(); return; }
+  if (act === 'about-close') { closePageNow(true); return; }
+  if (act === 'apk-download') {
+    const url = new URL('./app/Mataloub.apk', location.href).href;
+    try { if (window.Mataloub && window.Mataloub.openExternal) { window.Mataloub.openExternal(url); return; } } catch (e) {}
+    const a = document.createElement('a');
+    a.href = url; a.download = 'Mataloub.apk';
+    document.body.appendChild(a); a.click(); a.remove();
+    return;
+  }
   if (act === 'update-check') { checkUpdate(true); return; }
   if (act === 'update-apply') { applyUpdate(); return; }
   if (act === 'update-dismiss') { updState().dismissed = updState().avail; paintUpdateBar(); if (ui.tab === 'settings') render(); return; }
@@ -7755,10 +7952,22 @@ document.addEventListener('change', function (event) {
 
 let pull = null;
 
+/* السحب لتحت (pull to refresh) بيشتغل في القايمة الرئيسية بس.
+   أي صفحة ليها سكرول خاص بيها (الإعدادات وصفحاتها، الملف، الشيت، النوافذ) لازم تسيب السحب لفوق يشتغل عادي،
+   وإلا preventDefault هنا كان بيمنع التمرير لفوق جوه الإعدادات. */
+function pullAllowed(target) {
+  if (ui.modal) return false;
+  if (ui.tab === 'settings') return false;
+  if (ui.storagePage || ui.drivePage || ui.aboutPage || ui.sub) return false;
+  if (el.sheetWrap && !el.sheetWrap.hidden) return false;
+  if (el.viewerWrap && !el.viewerWrap.hidden) return false;
+  if (target && target.closest && target.closest('.sp-body, .settings-page, .viewer-body, #sheet, #modalWrap, .img-light')) return false;
+  return true;
+}
 document.addEventListener('touchstart', function (e) {
   if (window.scrollY > 0 || e.touches.length !== 1) return;
-  if (el.sheetWrap && !el.sheetWrap.hidden) return;
   if (!el.pullInd) return;
+  if (!pullAllowed(e.target)) return;
   pull = { y: e.touches[0].clientY, dy: 0 };
 }, { passive: true });
 

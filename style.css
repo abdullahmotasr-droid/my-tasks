@@ -1079,6 +1079,8 @@ html.is-booting body::after { content: ''; position: fixed; left: 50%; top: 50%;
 .sp-item:last-child { border-bottom: 0; }
 .sp-item:active { background: var(--bg-soft); }
 .sp-arrow { color: var(--ink-3); font-size: 1.15rem; line-height: 1; }
+.sp-two { display: flex; flex-direction: column; gap: 3px; text-align: right; }
+.sp-sub { font-weight: 500; font-size: .76rem; color: var(--ink-3); }
 
 .st-open-btn { background: transparent; border: 0; padding: 0; text-align: right; font: inherit; color: inherit; width: auto; flex: 1; min-width: 0; }
 .img-light { position: fixed; inset: 0; z-index: 150; background: rgba(0,0,0,.9); display: none; align-items: center; justify-content: center; padding: 16px; }
