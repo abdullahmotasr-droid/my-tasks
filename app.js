@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v74';
+const BUILD = 'v75';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -2799,6 +2799,7 @@ function renderItemPage(s, t) {
         ? `<button type="button" class="pg-cell" data-act="item-download" data-subject="${sid}" data-topic="${tid}"><b>تنزيل</b><small>على تليفونه</small></button>
            <button type="button" class="pg-cell" data-act="share-local" data-subject="${sid}" data-topic="${tid}"><b>مشاركة</b><small>واتساب أو أي تطبيق</small></button>`
         : ((openUrl && inApp && !isAndroidApp()) ? `<button type="button" class="pg-cell" data-act="item-open-file" data-subject="${sid}" data-topic="${tid}"><b>جوه التطبيق</b><small>من غير ما تسيب الصفحة</small></button>` : '')
+          + (isAndroidApp() && openUrl ? `<button type="button" class="pg-cell" data-act="dl-lib" data-subject="${sid}" data-topic="${tid}"><b>نزّل في المكتبة</b><small>ويفتح بعدها من غير نت</small></button>` : '')
           + `<button type="button" class="pg-cell" data-act="add-local" data-subject="${sid}" data-topic="${tid}"><b>حفظ على الجهاز</b><small>مرة واحدة ويفتح بعدها من غير نت</small></button>`}
     </div>
     <div class="pg-prog">
@@ -2963,7 +2964,9 @@ function viewSettings() {
   const kindChip = function (k, label) {
     return '<button type="button" class="chip' + (np.kinds[k] ? ' is-on' : '') + '" data-act="notif-kind" data-kind="' + k + '">' + label + '</button>';
   };
-  const permText = perm === 'granted' ? 'شغالة على الجهاز ده' : perm === 'denied' ? 'مقفولة من إعدادات المتصفح' : perm === 'unsupported' ? 'المتصفح ده مش بيدعمها' : 'لسه متفعّلتش';
+  const permText = isAndroidApp()
+    ? 'التنبيهات بتطلع من التطبيق نفسه'
+    : perm === 'granted' ? 'شغالة على الجهاز ده' : perm === 'denied' ? 'مقفولة من إعدادات المتصفح' : perm === 'unsupported' ? 'المتصفح ده مش بيدعمها' : 'لسه متفعّلتش';
 
   const appCard = isAndroidApp()
     ? '<div class="section-label">التطبيق</div><div class="set-card"><div class="set-row"><div><div class="label">تطبيق أندرويد</div><div class="sub">متثبت على الموبايل وبيتحدث لوحده</div></div></div></div>'
@@ -2980,7 +2983,7 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
     </div>
 
 `}
-    ${isAndroidApp() ? '' : `    <div class="section-label">تنبيهات التطبيق</div>
+        <div class="section-label">تنبيهات التطبيق</div>
     <div class="set-card">
       <div class="set-row">
         <div><div class="label">تنبيهات من التطبيق</div><div class="sub">${permText}</div></div>
@@ -3007,10 +3010,10 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
       <div class="set-actions">
         <button type="button" class="btn small ghost" data-act="notif-test">جرّب تنبيه</button>
       </div>
-      <div class="set-row"><div class="sub">أندرويد بيشغّلها في الخلفية كل فترة مش في وقت محدد، والآيفون مش بيدعمها من غير سيرفر. وبتتأكد كمان كل مرة تفتح التطبيق. واتساب تفضل الأساس.</div></div>
+      <div class="set-row"><div class="sub">${isAndroidApp() ? 'التنبيهات جوه التطبيق بتوصل حتى لو التطبيق مقفول، وبتتظبط على نفس المواعيد اللي فوق.' : 'أندرويد بيشغّلها في الخلفية كل فترة مش في وقت محدد، والآيفون مش بيدعمها من غير سيرفر. وبتتأكد كمان كل مرة تفتح التطبيق. واتساب تفضل الأساس.'}</div></div>
     </div>
 
-`}
+
         <div class="section-label">الشكل</div>
     <div class="set-card">
       <div class="set-row">
@@ -3222,6 +3225,7 @@ function renderView(animate) {
 }
 
 function render(animate) {
+  try { schedulePushReminders(); } catch (e) {}
   renderHeader();
   renderTabs();
   renderView(animate);
@@ -3361,6 +3365,48 @@ async function checkReminders(force) {
   }
   saveStore();
   return fresh.length;
+}
+
+/* التطبيق بيجدول التنبيهات بنفسه: بنبعتله المواعيد الجاية */
+function futureReminders(days) {
+  const np = notifPrefs();
+  const now = new Date();
+  const horizon = addDays(now, days || 7);
+  const out = [];
+  (state.items || []).forEach(function (it) {
+    if (it.done) return;
+    const d = parseDue(it.due);
+    if (!d) return;
+    if (!np.kinds[notifKindOf(it)]) return;
+    const day = startOfDay(d);
+    const tail = whenText(it) + (it.place ? ' · ' + it.place : '');
+    const eve = atHM(addDays(day, -1), np.eve);
+    const morn = atHM(day, np.day);
+    if (eve > now && eve < horizon) out.push({ at: eve.getTime(), title: 'بكرة: ' + it.title, body: tail, key: it.id + '|eve|' + isoDate(day) });
+    if (morn > now && morn < horizon) out.push({ at: morn.getTime(), title: 'النهاردة: ' + it.title, body: tail, key: it.id + '|morn|' + isoDate(day) });
+  });
+  if (np.daily && np.daily.on) {
+    for (let i = 0; i < (days || 7); i++) {
+      const at = atHM(addDays(startOfDay(now), i), np.daily.at);
+      if (at > now && at < horizon) out.push({ at: at.getTime(), title: 'مراجعة النهاردة', body: 'شوف اللي مستني النهاردة', key: 'daily|' + isoDate(at) });
+    }
+  }
+  out.sort(function (a, b) { return a.at - b.at; });
+  return out.slice(0, 60);
+}
+
+let pushRemindersTimer = 0;
+function pushRemindersToApp() {
+  if (!isAndroidApp() || !window.Mataloub || !window.Mataloub.setReminders) return;
+  try {
+    const list = futureReminders(7).map(function (r) { return { at: r.at, title: r.title, body: r.body, key: r.key }; });
+    window.Mataloub.setReminders(JSON.stringify(list));
+  } catch (e) {}
+}
+function schedulePushReminders() {
+  if (!isAndroidApp()) return;
+  clearTimeout(pushRemindersTimer);
+  pushRemindersTimer = setTimeout(pushRemindersToApp, 1200);
 }
 
 async function enableNotifications() {
@@ -3982,8 +4028,26 @@ document.addEventListener('click', function (event) {
     savePrefs({});
     return;
   }
-  if (act === 'notif-enable') { enableNotifications(); return; }
-  if (act === 'notif-test') { testNotification(); return; }
+  if (act === 'notif-enable') {
+    if (isAndroidApp() && window.Mataloub.askNotifications) { window.Mataloub.askNotifications(); snack('فعّلنا التنبيهات جوه التطبيق', null); pushRemindersToApp(); }
+    else enableNotifications();
+    return;
+  }
+  if (act === 'notif-test') {
+    if (isAndroidApp() && window.Mataloub.notify) { window.Mataloub.notify('تنبيه تجريبي', 'التنبيهات شغالة من التطبيق'); return; }
+    testNotification();
+    return;
+  }
+  if (act === 'dl-lib') {
+    const sid4 = btn.getAttribute('data-subject'), tid4 = btn.getAttribute('data-topic');
+    const s4 = reviewSubject(sid4);
+    const t4 = s4 ? topicById(s4, tid4) : null;
+    const u4 = s4 && t4 ? srcUrl(s4, t4) : '';
+    if (!u4 || !isAndroidApp() || !window.Mataloub.fetchIntoLibrary) { snack('مش متاح هنا', null); return; }
+    window.Mataloub.fetchIntoLibrary(u4, baseName(t4.path) || t4.title, '');
+    snack('بينزل ويستقر في المكتبة…', null);
+    return;
+  }
   if (act === 'backup-json') { backupJson(); return; }
   if (act === 'backup-csv') { backupCsv(); return; }
   if (act === 'import-open') { el.importFile.click(); return; }
