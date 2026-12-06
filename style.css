@@ -1096,6 +1096,13 @@ html.is-booting body::after { content: ''; position: fixed; left: 50%; top: 50%;
 .vw-marks { position: absolute; top: 12px; right: 12px; left: auto; z-index: 6; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
 .vw-mark { position: static; z-index: 6; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: .9rem; font-weight: 800; line-height: 1; box-shadow: 0 4px 10px rgba(0,0,0,.22); touch-action: none; }
 .vw-mark.is-imp { background: #b45309; }
+.vw-mark { position: relative; }
+.vw-mark-star { position: absolute; top: -7px; left: -7px; width: 15px; height: 15px; display: grid; place-items: center; border-radius: 50%; background: #fff; color: #b45309; font-size: .6rem; font-style: normal; line-height: 1; box-shadow: 0 1px 3px rgba(0,0,0,.28); }
+.m-note-row { display: flex; align-items: center; gap: 6px; }
+.m-note-row .m-item { flex: 1; min-width: 0; }
+.m-order { display: flex; flex-direction: column; gap: 3px; }
+.m-ord { width: 30px; height: 26px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-soft); color: var(--ink-2); font: inherit; font-size: .7rem; line-height: 1; display: grid; place-items: center; }
+.m-ord:active { background: var(--line); }
 .vw-mark.is-more { background: var(--ink-3); font-size: .72rem; }
 .vw-mark-ghost { position: fixed; z-index: 240; display: grid; place-items: center; width: 36px; height: 36px; border: 2px solid #fff; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 800; box-shadow: 0 8px 18px rgba(0,0,0,.35); pointer-events: none; transform: scale(1.1); }
 .vw-pg.is-drop { outline: 2px dashed var(--accent); outline-offset: 3px; }
