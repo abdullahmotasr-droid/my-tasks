@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v118';
+const BUILD = 'v119';
 const APK_VERSION = '1.10';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -3525,6 +3525,19 @@ function renderPageMarks(body, t) {
 /* سحب الملاحظة من صفحة لصفحة: دوسة طويلة على علامتها، وبعدين اسحبها
    والصفحة اللي تحت الصباع بتتعلّم، وسيبها تروح هناك. ولو حبيت، النمرة لسه موجودة كخطة تانية. */
 let markDrag = null;
+/* بعد أي سحب لعلامة، أي كليك جاي (التليفون بيولّد كليك بعد ما الصباع يتشال) بيتبلع،
+   وإلا كانت الملاحظة بتتفتح بعد ما تنقلها. */
+let markClickBlock = 0;
+function blockMarkClicks(ms) { markClickBlock = Date.now() + (ms || 600); }
+document.addEventListener('click', function (e) {
+  if (Date.now() < markClickBlock) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+}, true);
+document.addEventListener('touchend', function (e) {
+  if (Date.now() < markClickBlock && e.cancelable) e.preventDefault();
+}, { passive: false, capture: true });
 function wireMarkDrag(btn, pg, t) {
   let holdT = 0, startY = 0, startX = 0, moved = false;
   const clearHold = function () { if (holdT) { clearTimeout(holdT); holdT = 0; } };
@@ -3575,16 +3588,37 @@ function wireMarkDrag(btn, pg, t) {
     g.innerHTML = btn.innerHTML;
     document.body.appendChild(g);
     markDrag = { note: note, sid: s2.id, tid: t.id, active: true, page: Number(btn.getAttribute('data-page')) || 1, ghost: g, x: x, y: y };
+    blockMarkClicks(900);
+    document.addEventListener('pointermove', onDocMove, true);
+    document.addEventListener('pointerup', onDocUp, true);
+    document.addEventListener('pointercancel', onDocUp, true);
     ghostAt(x, y);
     const wr = document.getElementById('viewerWrap');
     if (wr) wr.classList.add('is-markdrag');
     try { if (navigator.vibrate) navigator.vibrate(14); } catch (e) {}
     requestAnimationFrame(tick);
   };
+  const onDocMove = function (e) {
+    if (!markDrag || !markDrag.active) return;
+    if (e.cancelable) e.preventDefault();
+    markDrag.x = e.clientX; markDrag.y = e.clientY;
+    ghostAt(e.clientX, e.clientY);
+  };
+  const onDocUp = function (e) {
+    if (!markDrag || !markDrag.active) return;
+    if (e.cancelable) e.preventDefault();
+    end(true);
+  };
   const end = function (dropped) {
     const st = markDrag;
     markDrag = null;
     clearHold();
+    blockMarkClicks(700);
+    try {
+      document.removeEventListener('pointermove', onDocMove, true);
+      document.removeEventListener('pointerup', onDocUp, true);
+      document.removeEventListener('pointercancel', onDocUp, true);
+    } catch (e) {}
     const wrapEl = document.getElementById('viewerWrap');
     if (wrapEl) wrapEl.classList.remove('is-markdrag');
     paintDrop(0);
@@ -3613,22 +3647,21 @@ function wireMarkDrag(btn, pg, t) {
     }, 420);
   });
   btn.addEventListener('pointermove', function (e) {
-    if (markDrag && markDrag.active) {
-      e.preventDefault();
-      e.stopPropagation();
-      markDrag.x = e.clientX; markDrag.y = e.clientY;
-      ghostAt(e.clientX, e.clientY);
-      return;
-    }
+    if (markDrag && markDrag.active) return;
     if (!holdT) return;
     if (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10) { moved = true; clearHold(); }
   });
-  btn.addEventListener('pointerup', function (e) {
-    e.stopPropagation();
-    if (markDrag && markDrag.active) { e.preventDefault(); end(true); return; }
+  btn.addEventListener('pointerup', function () {
+    if (markDrag && markDrag.active) return;
     clearHold();
   });
-  btn.addEventListener('pointercancel', function () { if (markDrag && markDrag.active) end(false); else clearHold(); });
+  btn.addEventListener('pointercancel', function () { if (markDrag && markDrag.active) return; clearHold(); });
+  /* اللمس على العلامة مايوصلش للصفحة، وإلا دوسة الصفحة الطويلة كانت بتفتح قايمة الصفحة
+     وانت لسه بتسحب الملاحظة. */
+  const stopTouch = function (e) { e.stopPropagation(); };
+  btn.addEventListener('touchstart', stopTouch, { passive: true });
+  btn.addEventListener('touchmove', stopTouch, { passive: true });
+  btn.addEventListener('touchend', stopTouch, { passive: true });
   btn.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); });
 }
 function attachPdfTracking(t, body) {
@@ -6945,6 +6978,7 @@ document.addEventListener('click', function (event) {
   if (act === 'storage-close') { closePageNow(true); return; }
   if (act === 'mark-open') {
     if (btn.dataset && btn.dataset.dragged === '1') { delete btn.dataset.dragged; return; }
+    if (Date.now() < markClickBlock) return;
     const nid0 = btn.getAttribute('data-note') || '';
     const tid0 = btn.getAttribute('data-topic') || '';
     const cnt0 = parseInt(btn.getAttribute('data-count') || '1', 10) || 1;
