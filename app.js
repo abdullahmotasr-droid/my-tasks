@@ -3,7 +3,8 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v79';
+const BUILD = 'v80';
+try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -2343,23 +2344,33 @@ function navSnapshot() {
     sheet: ui.sheet || null
   };
 }
-let navRestoring = true;
+let navRestoring = false;
 function saveNav() {
   if (navRestoring) return;
   try { localStorage.setItem(NAV_KEY, JSON.stringify(navSnapshot())); } catch (e) {}
 }
 function restoreNavWhenReady(raw, tries) {
   tries = tries || 0;
+  navRestoring = true;
   let n = null;
   try { n = JSON.parse(raw || localStorage.getItem(NAV_KEY) || 'null'); } catch (e) { n = null; }
-  if (!n || (!n.saved && !n.subject)) { navRestoring = false; saveNav(); return; }
+  if (!n || (!n.saved && !n.subject)) { navRestoring = false; render(); saveNav(); return; }
+  if (tries >= 4) { try { document.documentElement.classList.remove('is-booting'); } catch (e) {} }
   if (!n.saved && n.subject && !reviewSubject(n.subject) && tries < 24) {
     setTimeout(function () { restoreNavWhenReady(raw, tries + 1); }, 250);
     return;
   }
   navRestoring = false;
+  const before = ui.sheet;
   restoreNav(raw);
+  if (ui.sheet === before && !ui.savedPage) { /* الرجوع فشل: اعرض الرئيسية بدل شاشة فاضية */
+    ui.sheet = null;
+    ui.reviewSubject = null;
+    ui.reviewChapter = null;
+    ui.reviewItem = null;
+  }
   render();
+  try { document.documentElement.classList.remove('is-booting'); } catch (e) {}
   saveNav();
 }
 function restoreNav(raw) {
@@ -3602,6 +3613,9 @@ async function restoreSafety() {
   snack('رجعت نسخة الأمان', null);
 }
 
+let lastViewHtml = '';
+let lastViewTab = '';
+
 function renderView(animate) {
   let html = '';
   if (ui.tab === 'today') html = viewToday();
@@ -3609,7 +3623,17 @@ function renderView(animate) {
   else if (ui.tab === 'review') html = viewReview();
   else if (ui.tab === 'stats') html = viewStats();
   else html = viewSettings();
+  /* نفس الشكل بالحرف؟ مفيش داعي نمسح ونعيد بناء الصفحة — ده اللي كان بيعمل رفة. */
+  if (html === lastViewHtml && lastViewTab === ui.tab && el.view.innerHTML.length) return;
+  const keepY = window.scrollY || document.documentElement.scrollTop || 0;
+  const sheetEl = document.getElementById('sheet');
+  const sheetWrap = document.getElementById('sheetWrap');
+  const keepSheet = sheetEl && sheetWrap && !sheetWrap.hidden ? sheetEl.scrollTop : -1;
+  lastViewHtml = html;
+  lastViewTab = ui.tab;
   el.view.innerHTML = html;
+  if (keepY) { try { window.scrollTo(0, keepY); } catch (e) {} }
+  if (keepSheet >= 0 && sheetEl) sheetEl.scrollTop = keepSheet;
   if (animate) {
     el.view.classList.remove('enter');
     void el.view.offsetWidth;
@@ -5267,14 +5291,23 @@ async function boot() {
   } catch (e) {}
   if (!store) store = emptyStore();
   if (store && store.base.length) state.items = mergeItems(store.base);
-  render();
+  const navRaw = localStorage.getItem(NAV_KEY);
+  const hasNav = !!navRaw;
+  /* لو كان واقف على شاشة معينة، منرسمش الرئيسية الأول عشان ما تلمعش في وشه. */
+  if (!hasNav) render();
   loadTasks().then(function () {
     loadReview().then(function () {
-      const navRaw = localStorage.getItem(NAV_KEY);
-      reconcileSessions(); startTicker(); render(); restoreNavWhenReady(navRaw, 0);
+      reconcileSessions(); startTicker();
+      if (hasNav) restoreNavWhenReady(navRaw, 0);
+      else render();
+      try { document.documentElement.classList.remove('is-booting'); } catch (e) {}
       checkUpdate(false);
     });
   });
+  setTimeout(function () {
+    try { document.documentElement.classList.remove('is-booting'); } catch (e) {}
+    try { if (el.view && !el.view.innerHTML.length) render(); } catch (e) {}
+  }, 1600);
   try { sessionStorage.removeItem('swAuto'); } catch (e) {}
   setTimeout(function () { checkReminders(false); }, 2500);
 }

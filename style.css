@@ -939,3 +939,7 @@ html, body { overscroll-behavior-y: contain; }
 .pick-ap button.is-on { background: var(--accent); color: #fff; border-color: var(--accent); }
 .pick-actions { display: flex; gap: 8px; margin-top: 12px; }
 .pick-actions .btn { flex: 1; }
+
+/* ---------- v80: من غير ما الرئيسية تلمع قبل شاشة الرجوع ---------- */
+html.is-booting #view { opacity: 0; }
+html.is-booting body::after { content: ''; position: fixed; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 999px; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; }
