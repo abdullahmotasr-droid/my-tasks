@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v54';
+const BUILD = 'v55';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -678,14 +678,20 @@ function doneDayMap() {
   return map;
 }
 
-function dayDoneHtml(key) {
+function dayDoneChip(key) {
   const dm = (typeof doneMapCache !== 'undefined' && doneMapCache) ? doneMapCache : {};
-  const dRows = dm[key] || [];
-  if (!dRows.length) return '';
-  const dOn = !!ui.doneDay[key];
-  return '<div class="day-done-row"><button type="button" class="day-done-btn' + (dOn ? ' is-on' : '') + '" data-act="day-done" data-key="' + esc(key) + '">'
-    + (dOn ? 'اقفل اللي خلص' : 'اللي خلص في اليوم ده') + '<span class="count">' + dRows.length + '</span></button></div>'
-    + (dOn ? '<div class="day-done-list">' + dRows.map(function (it, i) { return cardHtml(it, i); }).join('') + '</div>' : '');
+  const n = (dm[key] || []).length;
+  if (!n) return '';
+  const on = !!ui.doneDay[key];
+  return '<button type="button" class="day-done-btn' + (on ? ' is-on' : '') + '" data-act="day-done" data-key="' + esc(key) + '">'
+    + (on ? 'اخفي اللي خلص' : 'اللي خلص') + '<span class="count">' + n + '</span></button>';
+}
+
+function dayDoneList(key) {
+  const dm = (typeof doneMapCache !== 'undefined' && doneMapCache) ? doneMapCache : {};
+  const rows = dm[key] || [];
+  if (!rows.length || !ui.doneDay[key]) return '';
+  return '<div class="day-done-list">' + rows.map(function (it, i) { return cardHtml(it, i); }).join('') + '</div>';
 }
 
 function groupsHtml(groups) {
@@ -699,7 +705,7 @@ function groupsHtml(groups) {
          </button>`
       : `<div class="section-label">${esc(g.label)}<span class="count">${g.rows.length}</span></div>`;
     const body = open ? g.rows.map(function (it, i) { return cardHtml(it, i); }).join('') : '';
-    return head + dayDoneHtml(g.key) + body;
+    return '<div class="day-head-row">' + head + dayDoneChip(g.key) + '</div>' + dayDoneList(g.key) + body;
   }).join('');
 }
 
@@ -835,8 +841,9 @@ function viewToday() {
   if (!today.length) {
     html += emptyHtml('مفيش حاجة مستحقة النهاردة', 'مفيش حاجة ميعادها النهاردة. الاقتراحات تحت لو حبيت تبدأ بحاجة.');
   } else {
-    html += '<div class="section-label">النهاردة<span class="count">' + today.length + '</span></div>';
-    html += dayDoneHtml(isoDate(startOfDay(new Date())));
+    const tKey = isoDate(startOfDay(new Date()));
+    html += '<div class="day-head-row"><div class="section-label">النهاردة<span class="count">' + today.length + '</span></div>' + dayDoneChip(tKey) + '</div>';
+    html += dayDoneList(tKey);
     html += sortItems(today).map(function (it, i) { return cardHtml(it, i); }).join('');
   }
   html += suggestionsHtml();
