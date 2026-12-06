@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v77';
+const BUILD = 'v78';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -1573,6 +1573,18 @@ function renderModal() {
       + '<button type="button" class="btn primary" data-act="note-add"' + sidA + tidA + '>أضف الملاحظة</button>'
       + '<button type="button" class="btn ghost" data-act="note-photo"' + sidA + tidA + '>صورة بدل الكتابة</button>'
       + '</div>';
+  } else if (m.kind === 'crop') {
+    title = 'المقتطف';
+    body = '<div class="m-sub">' + esc(m.where || '') + '</div>'
+      + '<div class="crop-wrap"><canvas id="cropCanvas"></canvas></div>'
+      + '<div class="m-actions">'
+      + '<button type="button" class="btn ghost" data-act="crop-undo">امسح آخر خط</button>'
+      + '<button type="button" class="btn ghost" data-act="crop-clear">امسح الكل</button>'
+      + '</div>'
+      + '<div class="m-actions">'
+      + '<button type="button" class="btn primary" data-act="crop-save">احفظ في الملاحظات</button>'
+      + '<button type="button" class="btn ghost" data-act="crop-share">شارك</button>'
+      + '</div>';
   } else if (m.kind === 'note-view' || m.kind === 'note-edit') {
     const t = m.tid ? topicById(s, m.tid) : null;
     const n = noteByIdIn(noteListFor(s, m.tid), m.nid);
@@ -2679,6 +2691,8 @@ function setPlayback(k, v) {
 }
 let viewerPushed = false;
 let pdfScrollHandler = null;
+let viewerDraw = false, viewerCut = false, viewerPen = '#e11d48';
+let pendingCrop = null;
 
 function showViewer(t, blob, s) {
   const meta = localMeta(t) || {};
@@ -2741,6 +2755,12 @@ function showViewer(t, blob, s) {
     body.innerHTML = '<div class="vw-none"><div>النوع ده مش بيتعرض جوه التطبيق</div>'
       + '<a class="btn ghost" download="' + esc(name) + '" href="' + viewerUrl + '">نزّله</a></div>';
   }
+  const toolsEl = document.getElementById('viewerTools');
+  if (toolsEl) toolsEl.hidden = false;
+  const isPdf0 = /pdf/i.test(type) || /\.pdf$/i.test(name);
+  const inkB = document.getElementById('viewerInk'); if (inkB) inkB.hidden = !isPdf0;
+  const cutB = document.getElementById('viewerCut'); if (cutB) cutB.hidden = !isPdf0;
+  setViewerMode('read');
   wrap.hidden = false;
   if (!viewerPushed) {
     try { history.pushState({ instViewer: 1 }, ''); viewerPushed = true; } catch (e) {}
@@ -2769,6 +2789,8 @@ function closeViewer() {
   if (wrap) wrap.hidden = true;
   const sb = document.getElementById('viewerShare'); if (sb) sb.hidden = true;
   const db2 = document.getElementById('viewerSave'); if (db2) db2.hidden = true;
+  const tools2 = document.getElementById('viewerTools'); if (tools2) tools2.hidden = true;
+  setViewerMode('read');
   currentViewerBlob = null;
   const body = document.getElementById('viewerBody');
   if (body) body.innerHTML = '';
@@ -2815,6 +2837,258 @@ function attachPdfTracking(t, body) {
   body.addEventListener('scroll', pdfScrollHandler);
 }
 
+/* ---------- الرسم على الصفحات والمقتطف (v78) ---------- */
+function inkKeyFor(page) {
+  const t = currentViewerTopic;
+  return t ? 'ink:' + localKey(t) + ':' + page : '';
+}
+function inkGet(page) {
+  const k = inkKeyFor(page);
+  if (!k) return [];
+  try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+}
+function inkSet(page, strokes) {
+  const k = inkKeyFor(page);
+  if (!k) return;
+  try {
+    if (strokes && strokes.length) localStorage.setItem(k, JSON.stringify(strokes));
+    else localStorage.removeItem(k);
+  } catch (e) {}
+}
+function drawStrokeOn(ctx, st, W, H) {
+  if (!st || !st.p || !st.p.length) return;
+  ctx.strokeStyle = st.c || '#e11d48';
+  ctx.lineWidth = Math.max(1, (st.w || 0.008) * W);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for (let i = 0; i < st.p.length; i++) {
+    const x = st.p[i][0] * W, y = st.p[i][1] * H;
+    if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+  }
+  if (st.p.length === 1) ctx.lineTo(st.p[0][0] * W + 0.6, st.p[0][1] * H + 0.6);
+  ctx.stroke();
+}
+function paintInk(ink, page, live) {
+  if (!ink) return;
+  const ctx = ink.getContext('2d');
+  ctx.clearRect(0, 0, ink.width, ink.height);
+  const all = inkGet(page);
+  for (let i = 0; i < all.length; i++) drawStrokeOn(ctx, all[i], ink.width, ink.height);
+  if (live) drawStrokeOn(ctx, live, ink.width, ink.height);
+}
+function pageIndexOf(el) { return parseInt(el.getAttribute('data-page'), 10) || 0; }
+
+function repaintPage(page) {
+  const body = document.getElementById('viewerBody');
+  const inks = body ? body.querySelectorAll('.vw-ink') : [];
+  for (let i = 0; i < inks.length; i++) if (pageIndexOf(inks[i]) === page) paintInk(inks[i], page, null);
+}
+
+function wireInkPage(pg) {
+  const ink = pg.querySelector('.vw-ink');
+  if (!ink || ink.dataset.wired) return;
+  ink.dataset.wired = '1';
+  const page = pageIndexOf(ink);
+  let cur = null, cutStart = null, cutRect = null;
+  const rel = function (e) {
+    const r = ink.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / (r.width || 1), y: (e.clientY - r.top) / (r.height || 1), w: r.width, px: e.clientX - r.left, py: e.clientY - r.top };
+  };
+  ink.addEventListener('pointerdown', function (e) {
+    if (!viewerDraw && !viewerCut) return;
+    e.preventDefault();
+    try { ink.setPointerCapture(e.pointerId); } catch (er) {}
+    const p = rel(e);
+    if (viewerCut) { cutStart = { x: p.px, y: p.py }; cutRect = null; return; }
+    cur = { c: viewerPen, w: 3 / (p.w || 360), p: [[p.x, p.y]] };
+    paintInk(ink, page, cur);
+  });
+  ink.addEventListener('pointermove', function (e) {
+    if (!viewerDraw && !viewerCut) return;
+    const p = rel(e);
+    if (viewerCut) {
+      if (!cutStart) return;
+      e.preventDefault();
+      cutRect = { x: Math.min(cutStart.x, p.px), y: Math.min(cutStart.y, p.py), w: Math.abs(p.px - cutStart.x), h: Math.abs(p.py - cutStart.y) };
+      paintInk(ink, page, null);
+      const ctx = ink.getContext('2d');
+      const f = ink.width / (p.w || 1);
+      ctx.save();
+      ctx.setLineDash([6, 5]);
+      ctx.strokeStyle = '#e11d48';
+      ctx.lineWidth = Math.max(1, 2 * f);
+      ctx.strokeRect(cutRect.x * f, cutRect.y * f, cutRect.w * f, cutRect.h * f);
+      ctx.restore();
+      return;
+    }
+    if (!cur) return;
+    e.preventDefault();
+    cur.p.push([p.x, p.y]);
+    paintInk(ink, page, cur);
+  });
+  const fin = function () {
+    if (viewerCut && cutStart) {
+      const r = cutRect;
+      cutStart = null; cutRect = null;
+      paintInk(ink, page, null);
+      if (r && r.w > 24 && r.h > 24) makeCrop(pg, page, r);
+      return;
+    }
+    if (!cur) return;
+    const all = inkGet(page);
+    all.push(cur);
+    inkSet(page, all);
+    cur = null;
+    paintInk(ink, page, null);
+  };
+  ink.addEventListener('pointerup', fin);
+  ink.addEventListener('pointercancel', fin);
+}
+
+function initInkPages(body) {
+  const pgs = body.querySelectorAll('.vw-pg');
+  for (let i = 0; i < pgs.length; i++) {
+    wireInkPage(pgs[i]);
+    paintInk(pgs[i].querySelector('.vw-ink'), i, null);
+  }
+}
+
+function setViewerMode(mode) {
+  viewerDraw = mode === 'draw';
+  viewerCut = mode === 'cut';
+  const body = document.getElementById('viewerBody');
+  if (body) {
+    body.classList.toggle('is-draw', viewerDraw);
+    body.classList.toggle('is-cut', viewerCut);
+  }
+  const tools = document.getElementById('viewerTools');
+  const inkTools = document.getElementById('inkTools');
+  if (tools) tools.hidden = viewerDraw || viewerCut;
+  if (inkTools) inkTools.hidden = !viewerDraw;
+}
+
+function makeCrop(pg, page, rect) {
+  const cv = pg.querySelector('.vw-page'), ink = pg.querySelector('.vw-ink');
+  if (!cv || !ink) return;
+  const f = cv.width / (cv.getBoundingClientRect().width || 1);
+  const out = document.createElement('canvas');
+  out.width = Math.max(1, Math.round(rect.w * f));
+  out.height = Math.max(1, Math.round(rect.h * f));
+  const ctx = out.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(cv, rect.x * f, rect.y * f, out.width, out.height, 0, 0, out.width, out.height);
+  ctx.drawImage(ink, rect.x * f, rect.y * f, out.width, out.height, 0, 0, out.width, out.height);
+  pendingCrop = {
+    url: out.toDataURL('image/png'),
+    sid: currentViewerSubject ? currentViewerSubject.id : '',
+    tid: currentViewerTopic ? currentViewerTopic.id : '',
+    page: page + 1
+  };
+  setViewerMode('read');
+  openModal({ kind: 'crop', sid: pendingCrop.sid, tid: pendingCrop.tid, where: 'مقتطف من صفحة ' + (page + 1) });
+  initCropEditor();
+}
+
+function initCropEditor() {
+  const cv = document.getElementById('cropCanvas');
+  if (!cv || !pendingCrop) return;
+  const img = new Image();
+  img.onload = function () {
+    const maxW = Math.max(180, Math.min(((el.modalBody ? el.modalBody.clientWidth : 360) || 360) - 34, 380));
+    const sc = Math.min(1, maxW / img.width);
+    cv.width = Math.max(1, Math.round(img.width * sc));
+    cv.height = Math.max(1, Math.round(img.height * sc));
+    cv.style.width = cv.width + 'px';
+    cv.style.height = cv.height + 'px';
+    const ctx = cv.getContext('2d');
+    pendingCrop.strokes = [];
+    pendingCrop.repaint = function () {
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      for (let i = 0; i < pendingCrop.strokes.length; i++) drawStrokeOn(ctx, pendingCrop.strokes[i], cv.width, cv.height);
+    };
+    pendingCrop.repaint();
+  };
+  img.src = pendingCrop.url;
+  let cur = null;
+  const rel = function (e) {
+    const r = cv.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / (r.width || 1), y: (e.clientY - r.top) / (r.height || 1), w: r.width };
+  };
+  cv.addEventListener('pointerdown', function (e) {
+    if (!pendingCrop || !pendingCrop.repaint) return;
+    e.preventDefault();
+    try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+    const p = rel(e);
+    cur = { c: viewerPen, w: 3 / (p.w || 360), p: [[p.x, p.y]] };
+    pendingCrop.strokes.push(cur);
+    pendingCrop.repaint();
+  });
+  cv.addEventListener('pointermove', function (e) {
+    if (!cur || !pendingCrop || !pendingCrop.repaint) return;
+    e.preventDefault();
+    const p = rel(e);
+    cur.p.push([p.x, p.y]);
+    pendingCrop.repaint();
+  });
+  const fin = function () { cur = null; };
+  cv.addEventListener('pointerup', fin);
+  cv.addEventListener('pointercancel', fin);
+}
+
+async function saveCropNote() {
+  const cv = document.getElementById('cropCanvas');
+  if (!cv || !pendingCrop) return;
+  const s = reviewSubject(pendingCrop.sid);
+  if (!s) return;
+  const t = pendingCrop.tid ? topicById(s, pendingCrop.tid) : null;
+  const list = t ? topicNotesAdd(s, t) : notesOf(s);
+  const note = {
+    id: 'nt' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+    text: 'مقتطف · صفحة ' + pendingCrop.page,
+    detail: '',
+    images: [],
+    pos: { page: pendingCrop.page },
+    createdAt: new Date().toISOString(),
+    done: false,
+    doneAt: ''
+  };
+  try {
+    const blob = await new Promise(function (res) { cv.toBlob(function (b) { res(b); }, 'image/png'); });
+    if (!blob) throw new Error('noblob');
+    const key = 'note:' + note.id + ':0';
+    await filePut(key, blob);
+    note.images.push(key);
+    list.push(note);
+    notesChanged(s.id, null);
+    closeModal();
+    snack('اتحفظ المقتطف في ملاحظات الملف', null);
+  } catch (e) { snack('مقدرتش أحفظ المقتطف', null); }
+}
+
+async function shareCrop() {
+  const cv = document.getElementById('cropCanvas');
+  if (!cv) return;
+  const blob = await new Promise(function (res) { cv.toBlob(function (b) { res(b); }, 'image/png'); });
+  if (!blob) return;
+  const name = 'مقتطف-' + (pendingCrop ? pendingCrop.page : 1) + '.png';
+  try {
+    const f = new File([blob], name, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; }
+  } catch (e) {}
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+}
+
 async function renderPdfInto(body, url, name, t) {
   body.innerHTML = '<div class="vw-load">بيفتح الـ PDF…</div>';
   try {
@@ -2835,11 +3109,21 @@ async function renderPdfInto(body, url, name, t) {
       canvas.style.width = Math.floor(vp.width / dpr) + 'px';
       canvas.className = 'vw-page';
       canvas.setAttribute('dir', 'ltr');
-      body.appendChild(canvas);
+      const pg = document.createElement('div');
+      pg.className = 'vw-pg';
+      pg.appendChild(canvas);
+      const ink = document.createElement('canvas');
+      ink.className = 'vw-ink';
+      ink.width = canvas.width;
+      ink.height = canvas.height;
+      ink.setAttribute('data-page', String(i - 1));
+      pg.appendChild(ink);
+      body.appendChild(pg);
       const ctx = canvas.getContext('2d');
       ctx.direction = 'ltr';
       await page.render({ canvasContext: ctx, viewport: vp }).promise;
     }
+    initInkPages(body);
     attachPdfTracking(t, body);
   } catch (e) {
     body.innerHTML = '<div class="vw-none"><div>مقدرتش أعرض الـ PDF جوه التطبيق</div>'
@@ -3719,6 +4003,40 @@ document.addEventListener('click', function (event) {
     openModal({ kind: 'note-new', sid: currentViewerSubject.id, tid: currentViewerTopic.id, pos: pos });
     return;
   }
+  const inkBtn = event.target && event.target.closest && event.target.closest('#viewerInk');
+  if (inkBtn) { setViewerMode(viewerDraw ? 'read' : 'draw'); return; }
+  const cutBtn = event.target && event.target.closest && event.target.closest('#viewerCut');
+  if (cutBtn) {
+    const wasCut = viewerCut;
+    setViewerMode(wasCut ? 'read' : 'cut');
+    snack(wasCut ? 'وضع القص اتقفل' : 'اسحب على الجزء اللي عايزه', null);
+    return;
+  }
+  const dotBtn = event.target && event.target.closest && event.target.closest('.ink-dot');
+  if (dotBtn) {
+    viewerPen = dotBtn.getAttribute('data-ink') || '#e11d48';
+    const dots = document.querySelectorAll('.ink-dot');
+    for (let i = 0; i < dots.length; i++) dots[i].classList.toggle('is-on', dots[i] === dotBtn);
+    return;
+  }
+  const undoBtn = event.target && event.target.closest && event.target.closest('#inkUndo');
+  if (undoBtn) {
+    const pg = Math.max(0, currentViewerPage - 1);
+    const all = inkGet(pg);
+    all.pop();
+    inkSet(pg, all);
+    repaintPage(pg);
+    return;
+  }
+  const clearBtn = event.target && event.target.closest && event.target.closest('#inkClear');
+  if (clearBtn) {
+    const pg = Math.max(0, currentViewerPage - 1);
+    inkSet(pg, []);
+    repaintPage(pg);
+    return;
+  }
+  const inkDoneBtn = event.target && event.target.closest && event.target.closest('#inkDone');
+  if (inkDoneBtn) { setViewerMode('read'); return; }
   const sh = event.target && event.target.closest && event.target.closest('#viewerShare');
   if (sh) {
     if (!currentViewerBlob) return;
@@ -4141,6 +4459,10 @@ document.addEventListener('click', function (event) {
     testNotification();
     return;
   }
+  if (act === 'crop-undo') { if (pendingCrop && pendingCrop.strokes && pendingCrop.strokes.length) { pendingCrop.strokes.pop(); pendingCrop.repaint(); } return; }
+  if (act === 'crop-clear') { if (pendingCrop && pendingCrop.repaint) { pendingCrop.strokes = []; pendingCrop.repaint(); } return; }
+  if (act === 'crop-save') { saveCropNote(); return; }
+  if (act === 'crop-share') { shareCrop(); return; }
   if (act === 'file-open') { openFileFlow(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
   if (act === 'dl-lib') {
     const sid4 = btn.getAttribute('data-subject'), tid4 = btn.getAttribute('data-topic');
