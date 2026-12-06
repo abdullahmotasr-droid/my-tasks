@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v59';
+const BUILD = 'v60';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -1396,7 +1396,7 @@ function noteRowHtml(s, n, tid) {
   const sid = esc(s.id), nid = esc(n.id);
   const tt = tid ? ' data-topic="' + esc(tid) + '"' : '';
   const summary = '<button type="button" class="nt-sum" data-act="note-expand" data-subject="' + sid + '" data-note="' + nid + '"' + tt + '>'
-    + '<span class="nt-sum-text">' + esc(n.text) + '</span>'
+    + '<span class="nt-sum-text">' + (n.text ? esc(n.text) : '📷 صورة' + (n.images && n.images.length > 1 ? ' ×' + n.images.length : '')) + '</span>'
     + '<span class="nt-sum-meta">' + esc(when) + (n.done ? ' · اتعملت' : '') + '</span>'
     + '</button>';
   let body = '';
@@ -1413,12 +1413,18 @@ function noteRowHtml(s, n, tid) {
           + '<button type="button" class="mini" data-act="note-expand" data-subject="' + sid + '" data-note="' + nid + '"' + tt + '>اقفل</button>')
       + '</div></div>';
   }
+  const imgs = (Array.isArray(n.images) && n.images.length)
+    ? '<div class="nt-imgs">' + n.images.map(function (k) {
+        return '<button type="button" class="nt-img-btn" data-act="note-img" data-imgkey="' + esc(k) + '">'
+          + '<img class="nt-img" data-imgkey="' + esc(k) + '" alt=""></button>';
+      }).join('') + '</div>'
+    : '';
   return '<div class="nt-card' + (n.done ? ' is-done' : '') + (open ? ' is-open' : '') + '">'
     + '<div class="nt-top">'
     + '<button type="button" class="mini' + (n.done ? ' ok' : '') + '" data-act="note-done" data-subject="' + sid + '" data-note="' + nid + '"' + tt + ' aria-label="اتعملت">✓</button>'
     + summary
     + '<button type="button" class="mini" data-act="note-del" data-subject="' + sid + '" data-note="' + nid + '"' + tt + ' aria-label="امسح">×</button>'
-    + '</div>' + body + '</div>';
+    + '</div>' + imgs + body + '</div>';
 }
 
 function notesBlockHtml(s, inSheet) {
@@ -1825,6 +1831,84 @@ function pathLineHtml(t) {
   return '<span class="t-path" dir="auto">' + esc(p) + '</span>';
 }
 
+function shrinkImage(file, max) {
+  return new Promise(function (resolve) {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = function () {
+      try {
+        const r = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * r);
+        c.height = Math.round(img.height * r);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (b) { resolve(b || file); }, 'image/jpeg', 0.82);
+      } catch (e) { URL.revokeObjectURL(url); resolve(file); }
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+    img.src = url;
+  });
+}
+
+async function addNotePhotos(sid, tid, files) {
+  const s = reviewSubject(sid);
+  if (!s || !files || !files.length) return;
+  const t = tid ? topicById(s, tid) : null;
+  const list = t ? topicNotesAdd(s, t) : notesOf(s);
+  const note = {
+    id: 'nt' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+    text: '',
+    detail: '',
+    images: [],
+    createdAt: new Date().toISOString(),
+    done: false,
+    doneAt: ''
+  };
+  try {
+    for (let i = 0; i < files.length; i++) {
+      const blob = await shrinkImage(files[i], 1600);
+      const key = 'note:' + note.id + ':' + i;
+      await filePut(key, blob);
+      note.images.push(key);
+    }
+    list.push(note);
+    notesChanged(s.id, null);
+    snack(note.images.length > 1 ? 'اتضافت ' + note.images.length + ' صور' : 'اتضافت الصورة', null);
+  } catch (e) {
+    snack('مقدرتش أحفظ الصورة', null);
+  }
+}
+
+function pickNotePhotos(sid, tid) {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = 'image/*';
+  inp.multiple = true;
+  inp.style.position = 'fixed';
+  inp.style.left = '-9999px';
+  document.body.appendChild(inp);
+  inp.addEventListener('change', function () {
+    const files = inp.files ? Array.prototype.slice.call(inp.files) : [];
+    if (inp.parentNode) inp.parentNode.removeChild(inp);
+    if (files.length) addNotePhotos(sid, tid, files);
+  });
+  inp.click();
+}
+
+function hydrateNoteImages() {
+  const nodes = document.querySelectorAll('img.nt-img[data-imgkey]');
+  for (let i = 0; i < nodes.length; i++) {
+    (function (node) {
+      if (node.dataset.loaded) return;
+      node.dataset.loaded = '1';
+      fileGet(node.getAttribute('data-imgkey')).then(function (b) {
+        if (b) { try { node.src = URL.createObjectURL(b); } catch (e) {} }
+      });
+    })(nodes[i]);
+  }
+}
+
 function topicNotesCardHtml(s, t) {
   const sid = esc(s.id), tid = esc(t.id);
   const list = notesListSorted(s, t.id);
@@ -1832,6 +1916,7 @@ function topicNotesCardHtml(s, t) {
     + '<input type="text" data-note-input placeholder="اكتب الملاحظة في سطر" autocomplete="off">'
     + '<div class="nt-actions">'
     + '<button type="button" class="btn small primary" data-act="note-add" data-subject="' + sid + '" data-topic="' + tid + '">أضف</button>'
+    + '<button type="button" class="btn small ghost" data-act="note-photo" data-subject="' + sid + '" data-topic="' + tid + '">صورة</button>'
     + '</div></div>';
   const rows = list.length
     ? list.map(function (n) { return noteRowHtml(s, n, t.id); }).join('')
@@ -2343,6 +2428,7 @@ function renderItemPage(s, t) {
     ${ui.topicNote === t.id ? topicNotesCardHtml(s, t) : ''}
     ${kids.length ? '<div class="pg-sec">جواه<span>' + kids.length + '</span></div>' + kids.map(function (k) { return topicRowHtml(s, k, kids); }).join('') : ''}
     <div class="pg-hint">الملفات اللي بتحفظها على الجهاز بتفتح بعد كده من غير نت ومن غير تسجيل دخول. والباقي بيفتح في تاب بحساب الجامعة عشان مايسألكش كل مرة.</div>`;
+  hydrateNoteImages();
 }
 
 function renderChapterPage(s, c) {
@@ -2376,6 +2462,7 @@ function renderChapterPage(s, c) {
     <div class="pg-sec">اللي جوه الفصل<span>${st.doneKids}/${st.kids.length}</span></div>
     ${st.kids.length ? st.kids.map(function (k) { return topicRowHtml(s, k, st.kids); }).join('') : '<div class="nt-empty">مفيش عناصر في الفصل ده</div>'}
     <div class="pg-hint">اضغط على أي عنصر يفتح صفحته، ومن هناك تحفظ الملف على الجهاز مرة واحدة ويفتح بعدها من غير نت.</div>`;
+  hydrateNoteImages();
 }
 
 function viewSettings() {
@@ -3674,6 +3761,18 @@ document.addEventListener('click', function (event) {
     const s = reviewSubject(btn.getAttribute('data-subject'));
     ui.noteComposer = null;
     if (s) notesChanged(s.id, null); else render();
+    return;
+  }
+  if (act === 'note-photo') {
+    pickNotePhotos(btn.getAttribute('data-subject'), btn.getAttribute('data-topic'));
+    return;
+  }
+  if (act === 'note-img') {
+    const k = btn.getAttribute('data-imgkey');
+    fileGet(k).then(function (b) {
+      if (b) showViewer({ title: 'صورة' }, b);
+      else snack('الصورة مش موجودة على الجهاز', null);
+    });
     return;
   }
   if (act === 'note-add') {
