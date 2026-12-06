@@ -1083,3 +1083,8 @@ html.is-booting body::after { content: ''; position: fixed; left: 50%; top: 50%;
 .img-light { position: fixed; inset: 0; z-index: 95; background: rgba(0,0,0,.9); display: none; align-items: center; justify-content: center; padding: 16px; }
 .img-light.is-on { display: flex; }
 .img-light img { max-width: 100%; max-height: 100%; border-radius: 10px; }
+
+.vw-prog { position: sticky; top: 0; z-index: 3; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+.vw-prog-t { font-size: .78rem; font-weight: 700; color: var(--ink-2); display: flex; justify-content: space-between; gap: 8px; }
+.vw-prog-bar { height: 8px; margin-top: 8px; border-radius: 999px; background: var(--bg-soft); overflow: hidden; }
+.vw-prog-bar > i { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--accent); transition: width .25s ease; }

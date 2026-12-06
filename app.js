@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v95';
+const BUILD = 'v96';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -1644,6 +1644,13 @@ function mItem(act, label, sub, attrs, cls) {
 function renderModal() {
   const m = ui.modal;
   if (!m) { el.modalWrap.hidden = true; return; }
+  if (m.kind === 'confirm') {
+    el.modalTitle.textContent = m.title || 'تأكيد';
+    el.modalBody.innerHTML = '<div class="m-sub">' + esc(m.text || '') + '</div>'
+      + '<div class="m-actions"><button type="button" class="btn primary danger" data-act="confirm-yes">' + esc(m.yes || 'أيوه') + '</button></div>'
+      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="modal-close">إلغاء</button></div>';
+    return;
+  }
   const s = reviewSubject(m.sid);
   if (!s) { closeModalNow(); return; }
   const sidA = ' data-subject="' + esc(s.id) + '"';
@@ -1671,12 +1678,18 @@ function renderModal() {
       + '<div class="m-actions">'
       + '<button type="button" class="btn ghost" data-act="note-photo"' + sidA + tidA + '>صورة لوحدها</button>'
       + '</div>';
+  } else if (m.kind === 'confirm') {
+    title = m.title || 'تأكيد';
+    body = '<div class="m-sub">' + esc(m.text || '') + '</div>'
+      + '<div class="m-actions"><button type="button" class="btn primary danger" data-act="confirm-yes">' + esc(m.yes || 'أيوه') + '</button></div>'
+      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="modal-close">إلغاء</button></div>';
   } else if (m.kind === 'share-file') {
     title = 'مشاركة الملف';
-    body = '<div class="m-sub">الملف فيه رسم منك. تحب تشارك إيه؟</div>'
-      + '<div class="m-actions"><button type="button" class="btn primary" data-act="share-file-plain">الملف الأصلي</button></div>'
-      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="share-file-ink">صور الصفحات اللي عليها رسم</button></div>'
-      + '<div class="m-sub" style="margin-top:8px">«الملف الأصلي» بينزل بنفس اسم تيمز. الصور بتبقى بالرسم اللي انت رسمته.</div>';
+    const hasPageInk = inkGet(Math.max(0, (currentViewerPage || 1) - 1)).length > 0;
+    body = '<div class="m-sub">المشاركة بتبعت الملف كامل. ولو انت واقف على صفحة عليها رسم، تقدر تشارك الصفحة دي لوحدها.</div>'
+      + '<div class="m-actions"><button type="button" class="btn primary" data-act="share-file-plain">الملف كامل (PDF)</button></div>'
+      + (hasPageInk ? '<div class="m-actions"><button type="button" class="btn ghost" data-act="share-file-page">الصفحة اللي انا عليها بس</button></div>' : '')
+      + '<div class="m-sub" style="margin-top:8px">الملف بينزل بنفس اسمه في تيمز + «المطلوب مني». الصفحة لوحدها بتطلع صورة PNG بالرسم اللي عليها.</div>';
   } else if (m.kind === 'crop') {
     title = 'المقتطف';
     body = '<div class="m-sub">' + esc(m.where || '') + '</div>'
@@ -3364,7 +3377,7 @@ function wireInkPage(pg) {
   if (!ink || ink.dataset.wired) return;
   ink.dataset.wired = '1';
   const page = pageIndexOf(ink);
-  let cur = null, cutStart = null, cutRect = null;
+  let cur = null, cutStart = null, cutRect = null, erased = false;
   const rel = function (e) {
     const r = ink.getBoundingClientRect();
     return { x: (e.clientX - r.left) / (r.width || 1), y: (e.clientY - r.top) / (r.height || 1), w: r.width, px: e.clientX - r.left, py: e.clientY - r.top };
@@ -3377,7 +3390,7 @@ function wireInkPage(pg) {
     if (viewerCut) { cutStart = { x: p.px, y: p.py }; cutRect = null; return; }
     lastInkPage = page;
     currentViewerPage = page + 1;
-    if (viewerErase) { eraseAt(ink, page, p.x, p.y); return; }
+    if (viewerErase) { erased = true; eraseAt(ink, page, p.x, p.y); return; }
     cur = { c: viewerPen, w: 3 / (p.w || 360), p: [[p.x, p.y]] };
     paintInk(ink, page, cur);
   });
@@ -3386,6 +3399,7 @@ function wireInkPage(pg) {
     const p = rel(e);
     if (viewerErase && viewerDraw) {
       e.preventDefault();
+      erased = true;
       eraseAt(ink, page, p.x, p.y);
       return;
     }
@@ -3410,6 +3424,14 @@ function wireInkPage(pg) {
     paintInk(ink, page, cur);
   });
   const fin = function () {
+    if (erased) {
+      /* الممحاة بتقفل لوحدها بعد المسحة: القلم بيرجع على طول عشان يقدر يكتب تاني */
+      erased = false;
+      viewerErase = false;
+      const eb0 = document.getElementById('inkErase');
+      if (eb0) eb0.classList.remove('is-on');
+      snack('الممحاة اتقفلت — القلم رجع', null);
+    }
     if (viewerCut && cutStart) {
       const r = cutRect;
       cutStart = null; cutRect = null;
@@ -3597,6 +3619,32 @@ async function doShareViewer(blob, name) {
   setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
 }
 
+
+async function shareCurrentPage() {
+  const body = document.getElementById('viewerBody');
+  if (!body) return;
+  const idx = Math.max(0, (currentViewerPage || 1) - 1);
+  const pg = body.querySelector('.vw-pg[data-page="' + idx + '"]') || body.querySelectorAll('.vw-pg')[idx];
+  if (!pg) { snack('مش لاقي الصفحة', null); return; }
+  const cv = pg.querySelector('.vw-page');
+  const ink = pg.querySelector('.vw-ink');
+  if (!cv) { snack('الصفحة مش متعرضة', null); return; }
+  const out = document.createElement('canvas');
+  out.width = cv.width; out.height = cv.height;
+  const ctx = out.getContext('2d');
+  ctx.drawImage(cv, 0, 0);
+  if (ink) ctx.drawImage(ink, 0, 0);
+  const blob = await new Promise(function (res) { out.toBlob(function (b) { res(b); }, 'image/png'); });
+  if (!blob) { snack('مقدرتش أجهز الصفحة', null); return; }
+  const base = String(currentViewerName || 'file').replace(/\.[a-z0-9]+$/i, '');
+  const nm = base + ' - المطلوب مني - صفحة ' + (idx + 1) + '.png';
+  if (hasNativeOut()) { nativeOut('share', nm, 'image/png', blob); return; }
+  try {
+    const f = new File([blob], nm, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; }
+  } catch (e) {}
+  await doShareViewer(blob, nm);
+}
 async function shareAnnotatedPages() {
   const body = document.getElementById('viewerBody');
   if (!body) return;
@@ -3794,7 +3842,7 @@ async function renderPdfInto(body, url, name, t) {
     if (!isPdf) { renderPdfFallback(body, name, url, 'الملف اللي محفوظ مش PDF — غالبًا صفحة تسجيل دخول اتحفظت مكان الملف'); return; }
     const doc = await pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, standardFontDataUrl: './standard_fonts/' }).promise;
     if (t) { try { localStorage.setItem('pages:' + localKey(t), String(doc.numPages)); } catch (e) {} }
-    body.innerHTML = '';
+    body.innerHTML = '<div class="vw-prog" id="vwProg"><div class="vw-prog-t">بيفتح الملف… <span id="vwProgN">0 من ' + doc.numPages + '</span></div><div class="vw-prog-bar"><i id="vwProgFill"></i></div></div>';
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const width = Math.min((body.clientWidth || 360) - 20, 820);
     for (let i = 1; i <= doc.numPages; i++) {
@@ -3811,6 +3859,10 @@ async function renderPdfInto(body, url, name, t) {
       const pg = document.createElement('div');
       pg.className = 'vw-pg';
       pg.appendChild(canvas);
+      const __prN = document.getElementById('vwProgN');
+      const __prF = document.getElementById('vwProgFill');
+      if (__prN) __prN.textContent = i + ' من ' + doc.numPages;
+      if (__prF) __prF.style.width = Math.round((i / doc.numPages) * 100) + '%';
       const ink = document.createElement('canvas');
       ink.className = 'vw-ink';
       ink.width = canvas.width;
@@ -3822,6 +3874,8 @@ async function renderPdfInto(body, url, name, t) {
       ctx.direction = 'ltr';
       await page.render({ canvasContext: ctx, viewport: vp }).promise;
     }
+    const __prDone = document.getElementById('vwProg');
+    if (__prDone && __prDone.parentNode) __prDone.parentNode.removeChild(__prDone);
     initInkPages(body);
     attachPdfTracking(t, body);
   } catch (e) {
@@ -4052,6 +4106,10 @@ function stSelSize() {
   return n;
 }
 
+
+function askConfirm(o) {
+  openModal({ kind: 'confirm', title: o.title || 'تأكيد', text: o.text || '', yes: o.yes || 'أيوه', op: o.op || '', key: o.key || '' });
+}
 function stOpen(key, isImg) {
   if (!key) return;
   if (isImg) {
@@ -4089,7 +4147,7 @@ function stRow(item, isImg) {
   return '<div class="st-row' + (on ? ' is-sel' : '') + '">'
     + '<button type="button" class="st-check' + (on ? ' is-on' : '') + '" data-act="storage-sel" data-key="' + esc(item.key) + '" aria-label="اختار">' + (on ? '✓' : '') + '</button>'
     + '<button type="button" class="st-row-main st-open-btn" data-act="st-open" data-key="' + esc(item.key) + '" data-img="' + (isImg ? '1' : '0') + '"><b dir="auto">' + esc(label) + '</b><small>' + esc(fmtBytes(item.size)) + (item.bad ? ' · <span class="st-bad">مش سليم</span>' : '') + '</small></button>'
-    + '<button type="button" class="mini txt' + (confirm ? ' danger-btn' : '') + '" data-act="storage-del" data-key="' + esc(item.key) + '">' + (confirm ? 'متأكد؟' : 'حذف') + '</button>'
+    + '<button type="button" class="mini txt' + (confirm ? ' danger-btn' : '') + '" data-act="storage-del" data-key="' + esc(item.key) + '" data-name="' + esc(label) + '">' + (confirm ? 'متأكد؟' : 'حذف') + '</button>'
     + '</div>';
 }
 function stChips(c) {
@@ -5295,6 +5353,8 @@ document.addEventListener('click', function (event) {
     doShareViewer(currentViewerBlob, currentViewerName || 'file');
     return;
   }
+  const sfPage = event.target && event.target.closest && event.target.closest('[data-act="share-file-page"]');
+  if (sfPage) { closeModal(); shareCurrentPage(); return; }
   const sfInk = event.target && event.target.closest && event.target.closest('[data-act="share-file-ink"]');
   if (sfInk) {
     closeModal();
@@ -5808,9 +5868,12 @@ document.addEventListener('click', function (event) {
     const s7 = reviewSubject(btn.getAttribute('data-subject'));
     const t7 = s7 ? topicById(s7, btn.getAttribute('data-topic')) : null;
     if (!t7) return;
-    const k7 = localKey(t7);
-    if (ui.confirmLocalDel !== k7) { ui.confirmLocalDel = k7; if (ui.sheet === 'subject') renderReviewSheet(); snack('دوس تاني عشان تمسح النسخة من الجهاز', null); return; }
-    ui.confirmLocalDel = null;
+    askConfirm({ title: 'مسح النسخة', text: 'هتمسح النسخة اللي على الجهاز من «' + (t7.title || '') + '». الأصل في شيربوينت زي ما هو، وتقدر تنزله تاني.', yes: 'امسح النسخة', op: 'do-local-del', key: localKey(t7) });
+    return;
+  }
+  if (act === 'do-local-del') {
+    const k7 = btn.getAttribute('data-key') || '';
+    closeModal();
     deleteLocalCopy(k7).then(function () {
       if (ui.sheet === 'subject') renderReviewSheet();
       snack('اتمسحت من المكتبة · الأصل في شيربوينت زي ما هو', null);
@@ -5909,9 +5972,14 @@ document.addEventListener('click', function (event) {
   }
   if (act === 'storage-selnone') { ui.stSel = {}; ui.confirmSelDel = false; paintStorage(); return; }
   if (act === 'storage-delsel') {
-    if (!ui.confirmSelDel) { ui.confirmSelDel = true; paintStorage(); return; }
+    const keys0 = stSelKeys();
+    if (!keys0.length) return;
+    askConfirm({ title: 'مسح المحدد', text: 'هتمسح ' + keys0.length + ' حاجة (' + fmtBytes(stSelSize()) + ') من الجهاز. الأصل في شيربوينت زي ما هو.', yes: 'امسح ' + keys0.length, op: 'do-storage-delsel' });
+    return;
+  }
+  if (act === 'do-storage-delsel') {
     const keys = stSelKeys();
-    ui.confirmSelDel = false;
+    closeModal();
     ui.stSel = {};
     (async function () {
       for (let i = 0; i < keys.length; i++) {
@@ -5927,8 +5995,13 @@ document.addEventListener('click', function (event) {
   }
   if (act === 'storage-del') {
     const k9 = btn.getAttribute('data-key') || '';
-    if (ui.confirmStorageKey !== k9) { ui.confirmStorageKey = k9; paintStorage(); return; }
-    ui.confirmStorageKey = null;
+    const nm9 = String(btn.getAttribute('data-name') || '').trim();
+    askConfirm({ title: 'مسح من الجهاز', text: 'هتمسح «' + (nm9 || 'الحاجة دي') + '» من النسخة اللي على الجهاز. الأصل في شيربوينت زي ما هو.', yes: 'امسح', op: 'do-storage-del', key: k9 });
+    return;
+  }
+  if (act === 'do-storage-del') {
+    const k9 = btn.getAttribute('data-key') || '';
+    closeModal();
     deleteLocalCopy(k9).then(function () { return storageScan(); }).then(function () { paintStorage(); snack('اتمسح · المساحة اتفضّت', null); });
     return;
   }
@@ -5939,8 +6012,11 @@ document.addEventListener('click', function (event) {
     return;
   }
   if (act === 'storage-clear-cache') {
-    if (!ui.confirmClearCache) { ui.confirmClearCache = true; paintStorage(); return; }
-    ui.confirmClearCache = false;
+    askConfirm({ title: 'مسح الكاش', text: 'هتمسح ملفات النسخ القديمة بس، وبياناتك وملاحظاتك مش هتتأثر.', yes: 'امسح الكاش', op: 'do-storage-clear-cache' });
+    return;
+  }
+  if (act === 'do-storage-clear-cache') {
+    closeModal();
     clearAppCache().then(function () { return storageScan(); }).then(function () { paintStorage(); snack('الكاش اتمسح', null); });
     return;
   }
@@ -5970,19 +6046,59 @@ document.addEventListener('click', function (event) {
   if (act === 'import-open') { el.importFile.click(); return; }
   if (act === 'import-now') { applyImport(); return; }
   if (act === 'safety-restore') { restoreSafety(); return; }
-  if (act === 'reset-ask') { ui.confirmReset = true; render(); return; }
-  if (act === 'reset-now') {
-    store = null;
-    state.items = [];
-    ui.confirmReset = false;
-    if (db) idbSet(DB_KEY, null).catch(function () {});
-    try {
-      localStorage.removeItem(KEY);
-      localStorage.removeItem(KEY_V1);
-    } catch (e) {}
-    loadTasks();
-    render();
-    snack('اتمسحت بيانات الجهاز', null);
+  if (act === 'reset-ask') {
+    askConfirm({ title: 'مسح بيانات الجهاز', text: 'هيمسح التعليم والتعديلات اللي عملتها في التطبيق على الجهاز ده. مش هيلمس الملفات الأصلية ولا ملاحظاتك اللي في شيربوينت.', yes: 'امسح البيانات', op: 'do-reset' });
+    return;
+  }
+  if (act === 'confirm-yes') {
+    const m0 = ui.modal || {};
+    const op0 = m0.op || '';
+    const key0 = m0.key || '';
+    closeModal();
+    if (op0 === 'do-storage-del' && key0) {
+      deleteLocalCopy(key0).then(function () { return storageScan(); }).then(function () { paintStorage(); snack('اتمسح · المساحة اتفضّت', null); });
+      return;
+    }
+    if (op0 === 'do-storage-delsel') {
+      const keys = stSelKeys();
+      ui.stSel = {};
+      (async function () {
+        for (let i = 0; i < keys.length; i++) {
+          if (keys[i].indexOf('note:') === 0) await fileDel(keys[i]);
+          else await deleteLocalCopy(keys[i]);
+        }
+        await dropNoteImages(keys);
+        await storageScan();
+        paintStorage();
+        snack('اتمسح ' + keys.length + ' عنصر', null);
+      })();
+      return;
+    }
+    if (op0 === 'do-storage-clear-cache') {
+      clearAppCache().then(function () { return storageScan(); }).then(function () { paintStorage(); snack('الكاش اتمسح', null); });
+      return;
+    }
+    if (op0 === 'do-local-del' && key0) {
+      deleteLocalCopy(key0).then(function () {
+        if (ui.sheet === 'subject') renderReviewSheet();
+        snack('اتمسحت من المكتبة · الأصل في شيربوينت زي ما هو', null);
+      });
+      return;
+    }
+    if (op0 === 'do-reset') {
+      store = null;
+      state.items = [];
+      ui.confirmReset = false;
+      if (db) idbSet(DB_KEY, null).catch(function () {});
+      try {
+        localStorage.removeItem(KEY);
+        localStorage.removeItem(KEY_V1);
+      } catch (e) {}
+      loadTasks();
+      render();
+      snack('اتمسحت بيانات الجهاز', null);
+      return;
+    }
     return;
   }
   if (act === 'day-toggle') {
