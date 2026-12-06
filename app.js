@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v99';
+const BUILD = 'v100';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -4279,6 +4279,23 @@ function paintStorage() {
 /* ================= v90: درايف + حساب الجامعة ================= */
 
 /* ================= v93: الإعدادات قايمة أزرار، وكل واحد صفحته ================= */
+
+let pagePushed = false, pageBackPending = false;
+function pushPageHistory() {
+  if (pagePushed) return;
+  try { history.pushState({ instPage: 1 }, ''); pagePushed = true; } catch (e) {}
+}
+function closePageNow(back) {
+  const had = ui.storagePage || ui.drivePage || !!ui.sub;
+  ui.storagePage = false; ui.drivePage = false; ui.sub = null;
+  render();
+  if (back && pagePushed) {
+    pagePushed = false;
+    pageBackPending = true;
+    try { history.back(); } catch (e) { pageBackPending = false; }
+  }
+  return had;
+}
 function settingsParts() {
   const raw = viewSettings();
   const chunks = String(raw).split('<div class="section-label">');
@@ -4954,6 +4971,37 @@ function render(animate) {
   saveNav();
 }
 
+
+(function sheetDragSetup() {
+  const sh = document.getElementById('sheet');
+  if (!sh || sh.dataset.dragSetup) return;
+  sh.dataset.dragSetup = '1';
+  let startY = 0, dy = 0, dragging = false, t0 = 0;
+  sh.addEventListener('pointerdown', function (e) {
+    if (sh.scrollTop > 4) return;
+    if (e.target && e.target.closest && e.target.closest('button, input, textarea, a, select')) return;
+    startY = e.clientY; dy = 0; dragging = true; t0 = Date.now();
+    sh.style.transition = 'none';
+    try { sh.setPointerCapture(e.pointerId); } catch (er) {}
+  });
+  sh.addEventListener('pointermove', function (e) {
+    if (!dragging) return;
+    dy = Math.max(0, e.clientY - startY);
+    if (dy > 0) e.preventDefault();
+    sh.style.transform = 'translateY(' + dy + 'px)';
+  });
+  const end = function () {
+    if (!dragging) return;
+    dragging = false;
+    sh.style.transition = 'transform .22s ease';
+    const fast = (Date.now() - t0) < 420 && dy > 70;
+    sh.style.transform = '';
+    if (dy > 130 || fast) { try { closeSheet(); } catch (er) {} }
+  };
+  sh.addEventListener('pointerup', end);
+  sh.addEventListener('pointercancel', end);
+  sh.addEventListener('pointerleave', end);
+})();
 /* ================= install ================= */
 
 function isStandalone() {
@@ -5448,6 +5496,13 @@ document.addEventListener('click', function (event) {
 });
 
 window.addEventListener('popstate', function () {
+  if (pageBackPending) { pageBackPending = false; return; }
+  if (pagePushed) {
+    pagePushed = false;
+    ui.storagePage = false; ui.drivePage = false; ui.sub = null;
+    render();
+    return;
+  }
   if (modalBackPending) { modalBackPending = false; return; }
   if (ui.modal) {
     modalPushed = false;
@@ -5935,10 +5990,10 @@ document.addEventListener('click', function (event) {
     });
     return;
   }
-  if (act === 'sub-open') { ui.sub = btn.getAttribute('data-id'); render(); if (ui.sub === 'sec' + 2) { /* noop */ } return; }
-  if (act === 'sub-close') { ui.sub = null; render(); return; }
-  if (act === 'drive-open-page') { ui.drivePage = true; render(); if (driveTokenLive() && !ui.driveFiles) driveRefresh(); return; }
-  if (act === 'drive-close') { ui.drivePage = false; ui.driveRenameId = null; render(); return; }
+  if (act === 'sub-open') { ui.sub = btn.getAttribute('data-id'); render(); pushPageHistory(); return; }
+  if (act === 'sub-close') { closePageNow(true); return; }
+  if (act === 'drive-open-page') { ui.drivePage = true; render(); pushPageHistory(); if (driveTokenLive() && !ui.driveFiles) driveRefresh(); return; }
+  if (act === 'drive-close') { ui.driveRenameId = null; closePageNow(true); return; }
   if (act === 'drive-refresh') { driveRefresh(); return; }
   if (act === 'drive-open-file') { const u = btn.getAttribute('data-url'); if (u) window.open(u, '_blank'); return; }
   if (act === 'drive-rename') { ui.driveRenameId = btn.getAttribute('data-id'); render(); return; }
@@ -5989,8 +6044,8 @@ document.addEventListener('click', function (event) {
   }
   if (act === 'ms-login') { window.open('https://login.microsoftonline.com/', '_blank'); return; }
   if (act === 'ms-switch') { store.meta = store.meta || {}; store.meta.msAccount = ''; saveStore(); render(); return; }
-  if (act === 'storage-open-page') { ui.storagePage = true; render(); if (!storageCache) storageScan().then(function () { if (ui.storagePage) render(); }); return; }
-  if (act === 'storage-close') { ui.storagePage = false; render(); return; }
+  if (act === 'storage-open-page') { ui.storagePage = true; render(); pushPageHistory(); if (!storageCache) storageScan().then(function () { if (ui.storagePage) render(); }); return; }
+  if (act === 'storage-close') { closePageNow(true); return; }
   if (act === 'mark-open') {
     const nid0 = btn.getAttribute('data-note') || '';
     const tid0 = btn.getAttribute('data-topic') || '';

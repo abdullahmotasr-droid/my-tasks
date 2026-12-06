@@ -1092,3 +1092,5 @@ html.is-booting body::after { content: ''; position: fixed; left: 50%; top: 50%;
 .vw-pg { position: relative; overflow: visible; }
 .vw-mark { position: absolute; top: 12px; right: 12px; left: auto; z-index: 6; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: .9rem; font-weight: 800; line-height: 1; box-shadow: 0 4px 10px rgba(0,0,0,.22); }
 .vw-mark b { font-size: .85rem; font-weight: 800; }
+
+.sheet { touch-action: pan-y; will-change: transform; }
