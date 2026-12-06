@@ -1107,3 +1107,7 @@ html.is-booting body::after { content: ''; position: fixed; left: 50%; top: 50%;
 .m-check:last-child { border-bottom: 0; }
 .m-check input { width: 20px; height: 20px; accent-color: var(--accent); flex: 0 0 auto; }
 .m-check span { flex: 1; min-width: 0; }
+
+/* v106: ملاحظات الفيديو بالدقيقة */
+.vw-video-acts { display: flex; gap: 8px; padding: 10px 12px; flex-wrap: wrap; }
+.vw-video-acts .btn { flex: 1 1 auto; }

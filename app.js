@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v105';
+const BUILD = 'v106';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -1764,6 +1764,9 @@ function renderModal() {
         + '<button type="button" class="btn primary" data-act="note-edit"' + sidA + tidA + nA + '>تعديل</button>'
         + '<button type="button" class="btn ghost" data-act="note-imp"' + sidA + tidA + nA + '>' + (n.imp ? 'شيل المهم' : '★ مهمة') + '</button>'
         + '<button type="button" class="btn ghost" data-act="note-done"' + sidA + tidA + nA + '>' + (n.done ? 'رجّعها' : 'اتعملت') + '</button>'
+        + ((n.pos && typeof n.pos.t === 'number' && t)
+          ? '<div class="m-actions"><button type="button" class="btn ghost" data-act="note-jump"' + sidA + tidA + nA + '>افتح الفيديو عند ' + esc(fmtClock(n.pos.t)) + '</button></div>'
+          : '')
         + '<button type="button" class="btn ghost" data-act="note-add-img"' + sidA + tidA + nA + '>أضف صورة</button>'
         + '<button type="button" class="btn ghost" data-act="note-del"' + sidA + tidA + nA + '>امسح</button>'
         + '</div>';
@@ -3186,6 +3189,8 @@ let currentViewerSubject = null;
 let currentViewerPage = 1;
 let currentViewerPages = 0;
 let currentViewerTime = 0;
+/* لما ملاحظة بتشاور على دقيقة في فيديو: بنفتح الفيديو وننط على الدقيقة دي */
+const pendingSeek = Object.create(null);
 
 function playbackMap() {
   try { return JSON.parse(localStorage.getItem('matloub.pos') || '{}'); } catch (e) { return {}; }
@@ -3235,9 +3240,22 @@ function showViewer(t, blob, s) {
   if (/^image\//.test(type)) {
     body.innerHTML = '<img class="vw-img" src="' + viewerUrl + '" alt="">';
   } else if (/^video\//.test(type)) {
-    body.innerHTML = '<video class="vw-video" src="' + viewerUrl + '" controls playsinline></video>';
+    const sidV = currentViewerSubject ? ' data-subject="' + esc(currentViewerSubject.id) + '"' : '';
+    const tidV = t ? ' data-topic="' + esc(t.id) + '"' : '';
+    body.innerHTML = '<video class="vw-video" src="' + viewerUrl + '" controls playsinline></video>'
+      + '<div class="vw-video-acts">'
+      + '<button type="button" class="btn primary" data-act="note-at-minute"' + sidV + tidV + '>ملاحظة على الدقيقة دي</button>'
+      + '<button type="button" class="btn ghost" data-act="video-save-phone">حفظ في تنزيلات التليفون</button>'
+      + '</div>';
     const vid = body.querySelector('video');
     if (vid && t) {
+      const wantT = pendingSeek[localKey(t)];
+      if (typeof wantT === 'number') {
+        delete pendingSeek[localKey(t)];
+        vid.addEventListener('loadedmetadata', function () {
+          try { vid.currentTime = wantT; vid.play().catch(function () {}); } catch (e) {}
+        });
+      }
       const pk = 'v:' + localKey(t);
       const pos = playbackMap()[pk];
       if (pos && pos > 5) {
@@ -6982,6 +7000,41 @@ document.addEventListener('click', function (event) {
       op: 'mng-del-topic',
       key: s2.id + '|' + t2.id
     });
+    return;
+  }
+  if (act === 'note-at-minute') {
+    const vid = document.querySelector('#viewerBody video');
+    const sec = vid ? Math.round(vid.currentTime || 0) : Math.round(currentViewerTime || 0);
+    ui.noteDraftImgs = [];
+    openModal({ kind: 'note-new', sid: btn.getAttribute('data-subject') || '', tid: btn.getAttribute('data-topic') || null, pos: { t: sec } });
+    return;
+  }
+  if (act === 'video-save-phone') {
+    if (!currentViewerBlob) { snack('الملف مش مفتوح', null); return; }
+    const nmV = outName(currentViewerTopic, currentViewerName || 'video.mp4');
+    const mV = currentViewerBlob.type || 'video/mp4';
+    if (hasNativeOut()) {
+      nativeOut('save', nmV, mV, currentViewerBlob);
+      notifyFileSaved(nmV, 'بيتحفظ في تنزيلات التليفون — هتلاقيه في تطبيق الفيديوهات');
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = viewerUrl || URL.createObjectURL(currentViewerBlob);
+    a.download = nmV;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); }, 4000);
+    notifyFileSaved(nmV, 'بينزل في تنزيلات المتصفح');
+    return;
+  }
+  if (act === 'note-jump') {
+    const sJ = reviewSubject(btn.getAttribute('data-subject'));
+    const tidJ = btn.getAttribute('data-topic') || null;
+    const nJ = sJ ? noteByIdIn(noteListFor(sJ, tidJ), btn.getAttribute('data-note')) : null;
+    const tJ = (sJ && tidJ) ? topicById(sJ, tidJ) : null;
+    if (!sJ || !tJ || !nJ || !nJ.pos || typeof nJ.pos.t !== 'number') return;
+    pendingSeek[localKey(tJ)] = nJ.pos.t;
+    closeModal();
+    openFileFlow(sJ.id, tJ.id);
     return;
   }
   if (act === 'note-add-img') {
