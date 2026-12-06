@@ -1006,7 +1006,7 @@ html.is-booting body::after { content: ''; position: fixed; left: 50%; top: 50%;
 .save-block .sb-s { font-size: .72rem; line-height: 1.6; color: var(--ink-2, #555); margin-top: 4px; }
 .save-block .sb-acts { display: flex; gap: 8px; margin-top: 10px; }
 .save-block .sb-acts .btn { flex: 1; }
-.st-bar { height: 6px; border-radius: 4px; background: rgba(0,0,0,.08); margin: 2px 0 10px; overflow: hidden; }
+.st-bar { height: 8px; border-radius: 999px; background: var(--bg-soft); margin: 4px 0 10px; overflow: hidden; }
 .st-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width .4s var(--ease); }
 .st-list { border-top: 1px solid var(--line); }
 .st-file { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -1040,3 +1040,15 @@ html.is-booting body::after { content: ''; position: fixed; left: 50%; top: 50%;
 .m-draft-img { position: relative; width: 64px; height: 64px; border-radius: 10px; overflow: hidden; background: #eee; }
 .m-draft-img img { width: 100%; height: 100%; object-fit: cover; }
 .m-draft-img button { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; line-height: 20px; padding: 0; }
+.st-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.st-row.is-sel { background: rgba(0,0,0,.03); }
+.st-check { flex: 0 0 22px; width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid var(--line); background: transparent; color: #fff; font-size: 12px; line-height: 1; padding: 0; }
+.st-check.is-on { background: var(--accent); border-color: var(--accent); }
+.st-row-main { flex: 1; min-width: 0; }
+.st-row-main b { display: block; font-size: .78rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-row-main small { display: block; font-size: .68rem; color: var(--ink-3); margin-top: 2px; }
+.st-sub { font-size: .68rem; font-weight: 800; color: var(--ink-3); padding: 8px 0 2px; }
+.st-tools { display: flex; gap: 8px; margin: 2px 0 8px; }
+.mini.txt { width: auto; height: auto; min-height: 30px; padding: 5px 11px; border-radius: 10px; font-size: .73rem; font-weight: 700; white-space: nowrap; }
+.st-tools .mini.txt { min-width: 88px; }
+.st-selbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--card-2, #fff); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; font-size: .74rem; margin-bottom: 8px; }

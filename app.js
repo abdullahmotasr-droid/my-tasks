@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v87';
+const BUILD = 'v88';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -2793,11 +2793,12 @@ async function storageScan() {
   const ents = await idbEntries();
   const smap = storageSubjectMap();
   const files = [];
+  const imgs = [];
   const groups = {};
   let noteBytes = 0, noteCount = 0;
   const bucket = function (name) {
     const k = name || 'من غير مادة';
-    if (!groups[k]) groups[k] = { name: k, files: [], noteBytes: 0, noteCount: 0, bytes: 0 };
+    if (!groups[k]) groups[k] = { name: k, files: [], imgs: [], noteBytes: 0, noteCount: 0, bytes: 0 };
     return groups[k];
   };
   for (let i = 0; i < ents.length; i++) {
@@ -2807,8 +2808,10 @@ async function storageScan() {
     const subjName = info0 ? info0.subject : 'من غير مادة';
     if (k.indexOf('note:') === 0) {
       noteBytes += size; noteCount++;
+      const im = { key: k, size: size, subject: subjName, title: info0 ? info0.title : '', img: true };
+      imgs.push(im);
       const g0 = bucket(subjName);
-      g0.noteBytes += size; g0.noteCount++; g0.bytes += size;
+      g0.imgs.push(im); g0.noteBytes += size; g0.noteCount++; g0.bytes += size;
       continue;
     }
     const meta = localFilesMap()[k] || {};
@@ -2823,12 +2826,13 @@ async function storageScan() {
     g.bytes += size;
   }
   files.sort(function (a, b) { return b.size - a.size; });
+  imgs.sort(function (a, b) { return b.size - a.size; });
   let used = 0, quota = 0;
   try { const est = await navigator.storage.estimate(); used = est.usage || 0; quota = est.quota || 0; } catch (e) {}
   const glist = Object.keys(groups).map(function (k) { return groups[k]; })
     .filter(function (g) { return g.files.length || g.noteCount; })
     .sort(function (a, b) { return b.bytes - a.bytes; });
-  storageCache = { files: files, groups: glist, noteBytes: noteBytes, noteCount: noteCount, used: used, quota: quota, at: Date.now() };
+  storageCache = { files: files, imgs: imgs, groups: glist, noteBytes: noteBytes, noteCount: noteCount, used: used, quota: quota, at: Date.now() };
   return storageCache;
 }
 
@@ -2839,6 +2843,20 @@ async function deleteLocalCopy(key) {
   saveStore();
   storageCache = null;
 }
+async function dropNoteImages(keys) {
+  const set = {};
+  keys.forEach(function (k) { if (k.indexOf('note:') === 0) set[k] = 1; });
+  if (!Object.keys(set).length) return;
+  const strip = function (n) {
+    if (n && Array.isArray(n.images)) n.images = n.images.filter(function (k) { return !set[k]; });
+  };
+  ((store && store.review && store.review.subjects) || []).forEach(function (s) {
+    (s.topics || []).forEach(function (t) { (t.notes || []).forEach(strip); });
+    (s.notes || []).forEach(strip);
+  });
+  saveStore();
+}
+
 async function clearNoteImages() {
   const keys = await idbKeys('note:');
   for (let i = 0; i < keys.length; i++) await fileDel(keys[i]);
@@ -4017,6 +4035,31 @@ function renderChapterPage(s, c) {
   saveNav();
 }
 
+function stSelected() {
+  if (!ui.stSel) ui.stSel = {};
+  return ui.stSel;
+}
+function stSelKeys() { return Object.keys(stSelected()).filter(function (k) { return stSelected()[k]; }); }
+function stSelSize() {
+  const c = storageCache;
+  if (!c) return 0;
+  const sel = stSelected();
+  let n = 0;
+  c.files.forEach(function (f) { if (sel[f.key]) n += f.size; });
+  c.imgs.forEach(function (f) { if (sel[f.key]) n += f.size; });
+  return n;
+}
+function stRow(item, isImg) {
+  const sel = stSelected();
+  const on = !!sel[item.key];
+  const confirm = ui.confirmStorageKey === item.key;
+  const label = isImg ? ('صورة' + (item.title ? ' · ' + item.title : '')) : item.name;
+  return '<div class="st-row' + (on ? ' is-sel' : '') + '">'
+    + '<button type="button" class="st-check' + (on ? ' is-on' : '') + '" data-act="storage-sel" data-key="' + esc(item.key) + '" aria-label="اختار">' + (on ? '✓' : '') + '</button>'
+    + '<div class="st-row-main"><b dir="auto">' + esc(label) + '</b><small>' + esc(fmtBytes(item.size)) + (item.bad ? ' · <span class="st-bad">مش سليم</span>' : '') + '</small></div>'
+    + '<button type="button" class="mini txt' + (confirm ? ' danger-btn' : '') + '" data-act="storage-del" data-key="' + esc(item.key) + '">' + (confirm ? 'متأكد؟' : 'حذف') + '</button>'
+    + '</div>';
+}
 function storageInner() {
   const c = storageCache;
   if (!c) return '<div class="set-row"><div class="sub">بيتحسب…</div></div>';
@@ -4025,36 +4068,39 @@ function storageInner() {
   const pct = c.quota ? Math.min(100, Math.round((c.used / c.quota) * 100)) : 0;
   const bad = c.files.filter(function (f) { return f.bad; });
   const q = String(ui.storageFilter || '').trim();
+  const match = function (name) { return !q || String(name).indexOf(q) !== -1; };
   const groups = (c.groups || []).filter(function (g) {
     if (!q) return true;
-    return g.name.indexOf(q) !== -1 || g.files.some(function (f) { return f.name.indexOf(q) !== -1; });
+    return g.name.indexOf(q) !== -1 || g.files.some(function (f) { return match(f.name); }) || g.imgs.some(function (f) { return match(f.title); });
   });
+  const selKeys = stSelKeys();
   const tree = groups.map(function (g) {
-    const rows = g.files.map(function (f) {
-      const confirm = ui.confirmStorageKey === f.key;
-      return '<div class="st-file">'
-        + '<div class="st-file-main"><b dir="auto">' + esc(f.name) + '</b><small>' + esc(fmtBytes(f.size)) + (f.bad ? ' · <span class="st-bad">مش سليم</span>' : '') + '</small></div>'
-        + '<button type="button" class="mini' + (confirm ? ' danger-btn' : '') + '" data-act="storage-del" data-key="' + esc(f.key) + '">' + (confirm ? 'متأكد؟' : 'حذف') + '</button>'
-        + '</div>';
-    }).join('');
-    const noteLine = g.noteCount
-      ? '<div class="st-file"><div class="st-file-main"><b>صور الملاحظات والمقتطفات</b><small>' + g.noteCount + ' صورة · ' + esc(fmtBytes(g.noteBytes)) + '</small></div></div>'
-      : '';
-    return '<div class="st-group"><div class="st-group-head"><span>' + esc(g.name) + '</span><small>' + esc(fmtBytes(g.bytes)) + '</small></div>' + rows + noteLine + '</div>';
+    const rows = g.files.filter(function (f) { return match(f.name) || g.name.indexOf(q) !== -1; }).map(function (f) { return stRow(f, false); }).join('');
+    const imgRows = g.imgs.filter(function (f) { return match(f.title) || g.name.indexOf(q) !== -1; }).map(function (f) { return stRow(f, true); }).join('');
+    return '<div class="st-group">'
+      + '<div class="st-group-head"><span>' + esc(g.name) + '</span><small>' + esc(fmtBytes(g.bytes)) + '</small></div>'
+      + (rows || '')
+      + (imgRows ? '<div class="st-sub">صور الملاحظات والمقتطفات (' + g.imgs.length + ')</div>' + imgRows : '')
+      + '</div>';
   }).join('');
+  const selBar = selKeys.length
+    ? '<div class="st-selbar"><span>' + selKeys.length + ' محدد · ' + esc(fmtBytes(stSelSize())) + '</span>'
+      + '<button type="button" class="mini txt' + (ui.confirmSelDel ? ' danger-btn' : '') + '" data-act="storage-delsel">' + (ui.confirmSelDel ? 'متأكد؟ امسح' : 'امسح المحدد') + '</button></div>'
+    : '';
   return '<div class="set-row"><div style="flex:1"><div class="label">المكتبة</div><div class="sub">' + esc(fmtBytes(total)) + ' على الجهاز' + (c.quota ? ' · من أصل ' + esc(fmtBytes(c.quota)) + ' متاحة' : '') + '</div></div></div>'
-    + '<div class="st-bar"><i style="width:' + Math.max(pct, total ? 2 : 0) + '%"></i></div>'
+    + (pct >= 1 ? '<div class="st-bar"><i style="width:' + pct + '%"></i></div>' : '')
     + (bad.length ? '<div class="st-warn">' + bad.length + ' ملف محفوظ مش سليم (غالبًا صفحة تسجيل دخول). امسحه ونزّله تاني بعد ما تسجّل دخول.</div>' : '')
-    + '<div class="set-row"><div><div class="label">ملفات وصور</div><div class="sub">' + c.files.length + ' ملف · ' + c.noteCount + ' صورة · ' + esc(fmtBytes(total)) + '</div></div>'
-    + '<button type="button" class="mini" data-act="storage-toggle">' + (ui.storageOpen ? 'اقفل' : 'اعرض') + '</button></div>'
+    + '<div class="set-row"><div><div class="label">التفاصيل</div><div class="sub">' + c.files.length + ' ملف · ' + c.noteCount + ' صورة</div></div>'
+    + '<button type="button" class="mini txt" data-act="storage-toggle">' + (ui.storageOpen ? 'اقفل' : 'اعرض') + '</button></div>'
     + (ui.storageOpen
       ? '<div class="st-filter"><input type="search" id="stFilter" placeholder="دوّر على مادة أو ملف…" value="' + esc(q) + '" autocomplete="off"></div>'
+        + '<div class="st-tools"><button type="button" class="mini txt" data-act="storage-selall">حدد الكل</button>'
+        + (selKeys.length ? '<button type="button" class="mini txt" data-act="storage-selnone">إلغاء التحديد</button>' : '') + '</div>'
+        + selBar
         + (tree || '<div class="st-empty">مفيش حاجة محفوظة على الجهاز</div>')
       : '')
-    + '<div class="set-row"><div><div class="label">صور الملاحظات والمقتطفات</div><div class="sub">' + c.noteCount + ' صورة · ' + esc(fmtBytes(c.noteBytes)) + '</div></div>'
-    + (c.noteCount ? '<button type="button" class="mini' + (ui.confirmClearNotes ? ' danger-btn' : '') + '" data-act="storage-clear-notes">' + (ui.confirmClearNotes ? 'متأكد؟' : 'امسح الكل') + '</button>' : '') + '</div>'
     + '<div class="set-row"><div><div class="label">كاش التطبيق</div><div class="sub">ملفات النسخ القديمة — بتمسح من غير ما تلمس بياناتك</div></div>'
-    + '<button type="button" class="mini' + (ui.confirmClearCache ? ' danger-btn' : '') + '" data-act="storage-clear-cache">' + (ui.confirmClearCache ? 'متأكد؟' : 'امسح') + '</button></div>'
+    + '<button type="button" class="mini txt' + (ui.confirmClearCache ? ' danger-btn' : '') + '" data-act="storage-clear-cache">' + (ui.confirmClearCache ? 'متأكد؟' : 'امسح') + '</button></div>'
     + '<div class="set-row"><div class="sub">الحذف بيمسح النسخة اللي على الجهاز بس. الملف الأصلي في شيربوينت زي ما هو، وتقدر تنزله تاني في أي وقت.</div></div>';
 }
 function paintStorage() {
@@ -5358,6 +5404,42 @@ document.addEventListener('click', function (event) {
     return;
   }
   if (act === 'storage-toggle') { ui.storageOpen = !ui.storageOpen; ui.confirmStorageKey = null; paintStorage(); return; }
+  if (act === 'storage-sel') {
+    const kk = btn.getAttribute('data-key') || '';
+    const sel = stSelected();
+    if (sel[kk]) delete sel[kk]; else sel[kk] = true;
+    ui.confirmSelDel = false;
+    paintStorage();
+    return;
+  }
+  if (act === 'storage-selall') {
+    const c0 = storageCache;
+    if (c0) {
+      const sel = stSelected();
+      c0.files.forEach(function (f) { sel[f.key] = true; });
+      c0.imgs.forEach(function (f) { sel[f.key] = true; });
+    }
+    paintStorage();
+    return;
+  }
+  if (act === 'storage-selnone') { ui.stSel = {}; ui.confirmSelDel = false; paintStorage(); return; }
+  if (act === 'storage-delsel') {
+    if (!ui.confirmSelDel) { ui.confirmSelDel = true; paintStorage(); return; }
+    const keys = stSelKeys();
+    ui.confirmSelDel = false;
+    ui.stSel = {};
+    (async function () {
+      for (let i = 0; i < keys.length; i++) {
+        if (keys[i].indexOf('note:') === 0) await fileDel(keys[i]);
+        else await deleteLocalCopy(keys[i]);
+      }
+      await dropNoteImages(keys);
+      await storageScan();
+      paintStorage();
+      snack('اتمسح ' + keys.length + ' عنصر', null);
+    })();
+    return;
+  }
   if (act === 'storage-del') {
     const k9 = btn.getAttribute('data-key') || '';
     if (ui.confirmStorageKey !== k9) { ui.confirmStorageKey = k9; paintStorage(); return; }
