@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v93';
+const BUILD = 'v94';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -4051,6 +4051,36 @@ function stSelSize() {
   c.imgs.forEach(function (f) { if (sel[f.key]) n += f.size; });
   return n;
 }
+
+function stOpen(key, isImg) {
+  if (!key) return;
+  if (isImg) {
+    fileGet(key).then(function (b) {
+      if (!b) { snack('الصورة مش موجودة على الجهاز', null); return; }
+      const u = URL.createObjectURL(b);
+      let ov = document.getElementById('imgLight');
+      if (!ov) {
+        ov = document.createElement('div');
+        ov.id = 'imgLight';
+        ov.className = 'img-light';
+        ov.addEventListener('click', function () { ov.classList.remove('is-on'); });
+        document.body.appendChild(ov);
+      }
+      ov.innerHTML = '<img alt="" src="' + u + '">';
+      ov.classList.add('is-on');
+    });
+    return;
+  }
+  const rev = reviewState();
+  for (let i = 0; i < rev.subjects.length; i++) {
+    const sub = rev.subjects[i];
+    const tops = sub.topics || [];
+    for (let j = 0; j < tops.length; j++) {
+      if (localKey(tops[j]) === key) { openLocalTopic(sub.id, tops[j].id); return; }
+    }
+  }
+  snack('الملف مش في الشجرة — يمكن المادة اتشالت', null);
+}
 function stRow(item, isImg) {
   const sel = stSelected();
   const on = !!sel[item.key];
@@ -4058,7 +4088,7 @@ function stRow(item, isImg) {
   const label = isImg ? ('صورة' + (item.title ? ' · ' + item.title : '')) : item.name;
   return '<div class="st-row' + (on ? ' is-sel' : '') + '">'
     + '<button type="button" class="st-check' + (on ? ' is-on' : '') + '" data-act="storage-sel" data-key="' + esc(item.key) + '" aria-label="اختار">' + (on ? '✓' : '') + '</button>'
-    + '<div class="st-row-main"><b dir="auto">' + esc(label) + '</b><small>' + esc(fmtBytes(item.size)) + (item.bad ? ' · <span class="st-bad">مش سليم</span>' : '') + '</small></div>'
+    + '<button type="button" class="st-row-main st-open-btn" data-act="st-open" data-key="' + esc(item.key) + '" data-img="' + (isImg ? '1' : '0') + '"><b dir="auto">' + esc(label) + '</b><small>' + esc(fmtBytes(item.size)) + (item.bad ? ' · <span class="st-bad">مش سليم</span>' : '') + '</small></button>'
     + '<button type="button" class="mini txt' + (confirm ? ' danger-btn' : '') + '" data-act="storage-del" data-key="' + esc(item.key) + '">' + (confirm ? 'متأكد؟' : 'حذف') + '</button>'
     + '</div>';
 }
@@ -5840,6 +5870,7 @@ document.addEventListener('click', function (event) {
   }
   if (act === 'ms-login') { window.open('https://login.microsoftonline.com/', '_blank'); return; }
   if (act === 'ms-switch') { store.meta = store.meta || {}; store.meta.msAccount = ''; saveStore(); render(); return; }
+  if (act === 'st-open') { stOpen(btn.getAttribute('data-key'), btn.getAttribute('data-img') === '1'); return; }
   if (act === 'st-type') { ui.storageType = btn.getAttribute('data-val') || 'all'; paintStorage(); return; }
   if (act === 'st-size') { ui.storageSize = btn.getAttribute('data-val') || 'all'; paintStorage(); return; }
   if (act === 'st-subj') { ui.storageSubject = btn.getAttribute('data-val') || ''; paintStorage(); return; }
