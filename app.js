@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v70';
+const BUILD = 'v71';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -1482,12 +1482,12 @@ function notesBlockHtml(s, inSheet) {
 function notesSectionHtml(s, tid, label, emptyText) {
   const all = notesListSorted(s, tid);
   const imp = all.filter(function (n) { return n.imp; });
-  const rest = all.filter(function (n) { return !n.imp; });
+  /* المهم بيظهر فوق في قسم «مهم»، وبيفضل مكانه في الليستة زي ما هو */
   return '<div class="pg-sec">' + esc(label) + '<span>' + all.length + '</span></div>'
     + '<button type="button" class="nt-add" data-act="note-open" data-subject="' + esc(s.id) + '" data-topic="' + esc(tid) + '">+ أضف ملاحظة</button>'
     + (all.length
       ? ((imp.length ? '<div class="nt-imp-head"><span>مهم</span><span class="count">' + imp.length + '</span></div>' + imp.map(function (n) { return noteRowHtml(s, n, tid); }).join('') : '')
-        + rest.map(function (n) { return noteRowHtml(s, n, tid); }).join(''))
+        + all.map(function (n) { return noteRowHtml(s, n, tid); }).join(''))
       : '<div class="nt-empty">' + esc(emptyText) + '</div>');
 }
 
@@ -2737,12 +2737,17 @@ function chapterNotesFeedHtml(s, c) {
     html += '<div class="nt-imp-head"><span>مهم في الفصل</span><span class="count">' + impRows.length + '</span></div>'
       + impRows.map(function (r) { return '<div class="nt-src">' + esc(r.src) + '</div>' + noteRowHtml(s, r.n, r.tid); }).join('');
   }
-  // المهم اتقدم فوق، فمش بنكرره تاني في مجموعات الملفات
+  /* المهم بيظهر فوق في «مهم في الفصل» وبيفضل مكانه جوه ملفه زي ما هو */
+  const seenG = Object.create(null);
   html += groups.map(function (g) {
-    const rest = g.list.filter(function (n) { return !n.imp && !seen[n.id]; });
-    if (!rest.length) return '';
+    const rows = g.list.filter(function (n) {
+      if (seenG[n.id]) return false;
+      seenG[n.id] = 1;
+      return true;
+    });
+    if (!rows.length) return '';
     return '<div class="nt-src">' + esc(g.src) + '</div>'
-      + rest.map(function (n) { return noteRowHtml(s, n, g.tid); }).join('');
+      + rows.map(function (n) { return noteRowHtml(s, n, g.tid); }).join('');
   }).join('');
   return html;
 }
