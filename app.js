@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v117';
+const BUILD = 'v118';
 const APK_VERSION = '1.10';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -1738,7 +1738,8 @@ function renderModal() {
           return '<button type="button" class="m-item" data-act="note-open-one" data-subject="' + esc(s.id) + '"' + (m.tid ? ' data-topic="' + esc(m.tid) + '"' : '') + ' data-note="' + esc(n.id) + '">'
             + '<span dir="auto">' + esc(n.text || '📷 صورة') + '</span>'
             + (n.imp ? '<span>★</span>' : '') + '</button>';
-        }).join('') + '</div>';
+        }).join('') + '</div>'
+      + '<div class="set-row"><div class="sub">علشان تنقل ملاحظة لصفحة تانية: دوسة طويلة على علامتها على الصفحة واسحبها.</div></div>';
   } else if (m.kind === 'note-move') {
     const n = noteByIdIn(noteListFor(s, m.tid || null), m.nid);
     const cur = (n && n.pos && n.pos.page) ? Number(n.pos.page) : 1;
@@ -3483,22 +3484,152 @@ function renderPageMarks(body, t) {
   const pgs = body.querySelectorAll('.vw-pg');
   for (let i = 0; i < pgs.length; i++) {
     const pg = pgs[i];
-    const old = pg.querySelector('.vw-mark');
+    const old = pg.querySelector('.vw-marks');
     if (old && old.parentNode) old.parentNode.removeChild(old);
     const notes = byPage[i + 1];
     if (!notes || !notes.length) continue;
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'vw-mark';
-    b.setAttribute('data-act', 'mark-open');
-    b.setAttribute('data-page', String(i + 1));
-    b.setAttribute('data-note', notes[0].id);
-    b.setAttribute('data-count', String(notes.length));
-    b.setAttribute('data-topic', t.id);
-    b.setAttribute('aria-label', 'ملاحظة على الصفحة دي');
-    b.innerHTML = '<b>' + (notes.length > 1 ? notes.length : '✎') + '</b>';
-    pg.appendChild(b);
+    const wrap = document.createElement('div');
+    wrap.className = 'vw-marks';
+    const shown = notes.slice(0, 6);
+    shown.forEach(function (n, idx) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'vw-mark' + (n.imp ? ' is-imp' : '');
+      b.setAttribute('data-act', 'mark-open');
+      b.setAttribute('data-page', String(i + 1));
+      b.setAttribute('data-note', n.id);
+      b.setAttribute('data-count', '1');
+      b.setAttribute('data-topic', t.id);
+      b.setAttribute('aria-label', 'ملاحظة ' + (idx + 1) + ' على صفحة ' + (i + 1));
+      b.innerHTML = '<b>' + (n.imp ? '★' : String(idx + 1)) + '</b>';
+      wireMarkDrag(b, pg, t);
+      wrap.appendChild(b);
+    });
+    if (notes.length > shown.length) {
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'vw-mark is-more';
+      more.setAttribute('data-act', 'mark-open');
+      more.setAttribute('data-page', String(i + 1));
+      more.setAttribute('data-note', notes[0].id);
+      more.setAttribute('data-count', String(notes.length));
+      more.setAttribute('data-topic', t.id);
+      more.setAttribute('aria-label', 'كل ملاحظات الصفحة');
+      more.innerHTML = '<b>+' + (notes.length - shown.length) + '</b>';
+      wrap.appendChild(more);
+    }
+    pg.appendChild(wrap);
   }
+}
+
+/* سحب الملاحظة من صفحة لصفحة: دوسة طويلة على علامتها، وبعدين اسحبها
+   والصفحة اللي تحت الصباع بتتعلّم، وسيبها تروح هناك. ولو حبيت، النمرة لسه موجودة كخطة تانية. */
+let markDrag = null;
+function wireMarkDrag(btn, pg, t) {
+  let holdT = 0, startY = 0, startX = 0, moved = false;
+  const clearHold = function () { if (holdT) { clearTimeout(holdT); holdT = 0; } };
+  const body = function () { return document.getElementById('viewerBody'); };
+  const pagesOf = function () { const b = body(); return b ? b.querySelectorAll('.vw-pg') : []; };
+  const pageUnder = function (y) {
+    const b = body();
+    if (!b) return 0;
+    const pgs = pagesOf();
+    let near = 0, nearD = 1e9;
+    for (let i = 0; i < pgs.length; i++) {
+      const r = pgs[i].getBoundingClientRect();
+      if (y >= r.top && y <= r.bottom) return i + 1;
+      const d = Math.min(Math.abs(y - r.top), Math.abs(y - r.bottom));
+      if (d < nearD) { nearD = d; near = i + 1; }
+    }
+    return near;
+  };
+  const paintDrop = function (n) {
+    const pgs = pagesOf();
+    for (let i = 0; i < pgs.length; i++) pgs[i].classList.toggle('is-drop', i + 1 === n);
+  };
+  const ghostAt = function (x, y) {
+    if (!markDrag || !markDrag.ghost) return;
+    markDrag.ghost.style.left = (x - 18) + 'px';
+    markDrag.ghost.style.top = (y - 18) + 'px';
+  };
+  const tick = function () {
+    if (!markDrag || !markDrag.active) return;
+    const b = body();
+    if (!b) return;
+    const r = b.getBoundingClientRect();
+    const edge = 96;
+    const y = markDrag.y;
+    if (y < r.top + edge) b.scrollTop -= Math.max(4, (r.top + edge - y) / 3);
+    else if (y > r.bottom - edge) b.scrollTop += Math.max(4, (y - (r.bottom - edge)) / 3);
+    markDrag.page = pageUnder(y);
+    paintDrop(markDrag.page);
+    requestAnimationFrame(tick);
+  };
+  const begin = function (x, y) {
+    const s2 = currentViewerSubject ? (reviewSubject(currentViewerSubject.id) || currentViewerSubject) : null;
+    if (!s2) return;
+    const note = noteByIdIn(noteListFor(s2, t.id), btn.getAttribute('data-note'));
+    if (!note) return;
+    const g = document.createElement('div');
+    g.className = 'vw-mark-ghost';
+    g.innerHTML = btn.innerHTML;
+    document.body.appendChild(g);
+    markDrag = { note: note, sid: s2.id, tid: t.id, active: true, page: Number(btn.getAttribute('data-page')) || 1, ghost: g, x: x, y: y };
+    ghostAt(x, y);
+    const wr = document.getElementById('viewerWrap');
+    if (wr) wr.classList.add('is-markdrag');
+    try { if (navigator.vibrate) navigator.vibrate(14); } catch (e) {}
+    requestAnimationFrame(tick);
+  };
+  const end = function (dropped) {
+    const st = markDrag;
+    markDrag = null;
+    clearHold();
+    const wrapEl = document.getElementById('viewerWrap');
+    if (wrapEl) wrapEl.classList.remove('is-markdrag');
+    paintDrop(0);
+    if (!st) return;
+    if (st.ghost && st.ghost.parentNode) st.ghost.parentNode.removeChild(st.ghost);
+    if (!dropped) return;
+    const target = st.page;
+    const cur = st.note && st.note.pos ? Number(st.note.pos.page) : 0;
+    if (!target || target === cur) { snack('الملاحظة على نفس الصفحة', null); return; }
+    st.note.pos = Object.assign({}, st.note.pos || {}, { page: target });
+    delete st.note.pos.t;
+    notesChanged(st.sid);
+    snack('الملاحظة اتنقلت لصفحة ' + target, null);
+  };
+  btn.addEventListener('pointerdown', function (e) {
+    if (e.button && e.button !== 0) return;
+    e.stopPropagation();
+    startX = e.clientX; startY = e.clientY; moved = false;
+    try { btn.setPointerCapture(e.pointerId); } catch (er) {}
+    clearHold();
+    holdT = setTimeout(function () {
+      holdT = 0;
+      if (moved) return;
+      btn.dataset.dragged = '1';
+      begin(startX, startY);
+    }, 420);
+  });
+  btn.addEventListener('pointermove', function (e) {
+    if (markDrag && markDrag.active) {
+      e.preventDefault();
+      e.stopPropagation();
+      markDrag.x = e.clientX; markDrag.y = e.clientY;
+      ghostAt(e.clientX, e.clientY);
+      return;
+    }
+    if (!holdT) return;
+    if (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10) { moved = true; clearHold(); }
+  });
+  btn.addEventListener('pointerup', function (e) {
+    e.stopPropagation();
+    if (markDrag && markDrag.active) { e.preventDefault(); end(true); return; }
+    clearHold();
+  });
+  btn.addEventListener('pointercancel', function () { if (markDrag && markDrag.active) end(false); else clearHold(); });
+  btn.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); });
 }
 function attachPdfTracking(t, body) {
   wireViewerPinch();
@@ -6813,6 +6944,7 @@ document.addEventListener('click', function (event) {
   if (act === 'storage-open-page') { ui.storagePage = true; render(); pushPageHistory(); if (!storageCache) storageScan().then(function () { if (ui.storagePage) render(); }); return; }
   if (act === 'storage-close') { closePageNow(true); return; }
   if (act === 'mark-open') {
+    if (btn.dataset && btn.dataset.dragged === '1') { delete btn.dataset.dragged; return; }
     const nid0 = btn.getAttribute('data-note') || '';
     const tid0 = btn.getAttribute('data-topic') || '';
     const cnt0 = parseInt(btn.getAttribute('data-count') || '1', 10) || 1;

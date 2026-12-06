@@ -1,8 +1,8 @@
-const CACHE = 'matloub-v117';
+const CACHE = 'matloub-v118';
 const ASSETS = [
   './',
   './index.html',
-  './app.js?v=117',
+  './app.js?v=118',
   './style.css?v=105',
   './fonts.css?v=88',
   './manifest.json',
