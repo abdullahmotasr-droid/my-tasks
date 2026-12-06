@@ -319,7 +319,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   position: fixed; z-index: 40;
   bottom: 0; left: 50%; transform: translateX(-50%);
   width: 100%; max-width: var(--max);
-  display: grid; grid-template-columns: repeat(5, 1fr);
+  display: grid; grid-template-columns: repeat(6, 1fr);
   padding: 8px 8px calc(env(safe-area-inset-bottom) + 8px);
   background: color-mix(in srgb, var(--bg) 90%, transparent);
   backdrop-filter: saturate(1.4) blur(16px);
@@ -329,10 +329,11 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .tab {
   display: grid; place-items: center; gap: 3px;
   padding: 6px 0; border-radius: 12px;
-  color: var(--ink-3); font-size: .68rem;
+  color: var(--ink-3); font-size: .62rem;
   transition: color .18s var(--ease), transform .12s var(--ease);
 }
-.tab svg { width: 23px; height: 23px; }
+.tab svg { width: 22px; height: 22px; }
+.fab[hidden] { display: none !important; }
 .tab:active { transform: scale(.94); }
 .tab.is-on { color: var(--accent); }
 .tab.is-on span { font-weight: 600; }
@@ -1238,3 +1239,34 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .sync-rows { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
 .sync-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: .84rem; }
 .sync-row b { font-weight: 700; }
+
+/* v145: تاب جدول الجامعة */
+.tt-wrap { padding: 14px 12px 90px; }
+.tt-head { margin-bottom: 10px; }
+.tt-title { font-size: 1.15rem; font-weight: 800; }
+.tt-sub { font-size: .8rem; color: var(--ink-3); margin-top: 2px; }
+.tt-chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; }
+.tt-chip { flex: 0 0 auto; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink-2); font: inherit; font-size: .82rem; }
+.tt-chip.is-today { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.tt-chip.is-on { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 700; }
+.tt-gap { font-size: .76rem; line-height: 1.7; color: #92400e; background: #fef3c7; border: 1px solid #fcd34d; border-radius: 12px; padding: 9px 11px; margin-bottom: 12px; }
+.tt-list { display: flex; flex-direction: column; gap: 8px; }
+.tt-slot { display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.tt-slot.is-now { background: #fef2f2; border-color: var(--accent); box-shadow: 0 0 0 2px rgba(225,29,72,.12); }
+.tt-time { flex: 0 0 58px; text-align: center; }
+.tt-time b { display: block; font-size: .92rem; font-weight: 800; }
+.tt-time i { display: block; font-size: .72rem; color: var(--ink-3); font-style: normal; }
+.tt-main { flex: 1; min-width: 0; }
+.tt-subj { font-size: .92rem; font-weight: 700; line-height: 1.4; }
+.tt-now-tag { display: inline-block; margin-inline-start: 4px; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: .68rem; font-weight: 700; }
+.tt-meta { font-size: .78rem; color: var(--ink-3); margin-top: 3px; }
+.tt-ev-inline { margin-top: 5px; font-size: .76rem; color: #b91c1c; font-weight: 700; }
+.tt-empty { font-size: .84rem; color: var(--ink-3); padding: 14px 4px; line-height: 1.7; }
+.tt-ev-box { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.tt-ev-head { font-size: .8rem; font-weight: 700; color: var(--ink-3); }
+.tt-ev { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid #fecaca; background: #fef2f2; border-radius: 12px; }
+.tt-ev b { font-size: .74rem; color: #b91c1c; }
+.tt-ev span { font-size: .88rem; font-weight: 700; }
+.tt-ev small { font-size: .74rem; color: var(--ink-3); }
+.tt-next { margin-top: 14px; font-size: .8rem; color: var(--ink-2); padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; line-height: 1.7; }
+.tt-next b { color: #b91c1c; }

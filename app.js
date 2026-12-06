@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v144';
+const BUILD = 'v145';
 const APK_VERSION = '1.20';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -587,7 +587,7 @@ function renderTabs() {
   Array.prototype.forEach.call(el.tabbar.querySelectorAll('.tab'), function (b) {
     b.classList.toggle('is-on', b.getAttribute('data-tab') === ui.tab);
   });
-  el.fab.hidden = (ui.tab === 'stats' || ui.tab === 'settings' || ui.tab === 'review');
+  el.fab.hidden = (ui.tab === 'stats' || ui.tab === 'settings' || ui.tab === 'review' || ui.tab === 'timetable');
 }
 
 function cardHtml(it, index) {
@@ -993,6 +993,154 @@ function doneListHtml() {
       }).join('')
       + '</div>';
   }).join('');
+}
+
+/* ===== v145: تاب جدول الجامعة ===== */
+const TT_DAYS = [
+  { k: 'sat', n: 'السبت' }, { k: 'sun', n: 'الأحد' }, { k: 'mon', n: 'الاثنين' },
+  { k: 'tue', n: 'الثلاثاء' }, { k: 'wed', n: 'الأربعاء' }, { k: 'thu', n: 'الخميس' }, { k: 'fri', n: 'الجمعة' }
+];
+/* الجدول اللي عندي دلوقتي (مجموعة B3). اللي مش معروف سايبه فاضي عن قصد بدل ما أخمّنه. */
+const TT_GRID = {
+  sat: [
+    { s: 'Introduction to Mechatronics', kind: 'سكشن', from: '11:00' },
+    { s: 'Introduction to Mechatronics', kind: 'لاب', from: '11:45' },
+    { s: 'Introduction to Mechatronics', kind: 'محاضرة', from: '12:45' }
+  ],
+  sun: [
+    { s: 'Mathematics 3', kind: 'محاضرة', from: '11:00' },
+    { s: 'Electrical Circuits 1', kind: 'محاضرة', from: '12:30' }
+  ],
+  mon: [
+    { s: 'Electrical Circuits 1', kind: 'سكشن', from: '09:30' },
+    { s: 'Electrical Circuits 1', kind: 'لاب', from: '10:15' }
+  ],
+  tue: [
+    { s: 'Mathematics 3', kind: 'سكشن', from: '12:45' }
+  ],
+  wed: [
+    { s: 'Mechanical Drawing', kind: 'لاب', from: '09:30', to: '11:00', p: 'E425' },
+    { s: 'Mechanical Drawing', kind: 'سكشن', from: '11:00', to: '12:30', p: 'E204' },
+    { s: 'Mechanical Drawing', kind: 'محاضرة', from: '12:45', to: '13:45', p: 'E428' },
+    { s: 'German', kind: 'محاضرة', from: '15:00' }
+  ],
+  thu: [],
+  fri: []
+};
+const TT_GAPS = 'الجدول اللي عندي ناقص: الخميس مش موجود خالص، والاثنين والثلاثاء فيهم مواعيد ناقصة، ومعظم الأماكن مش معروفة. ابعت الجدول كامل وأنا أكمّله.';
+const TT_EVENTS = [
+  { d: '2026-12-07', from: '09:30', to: '10:30', s: 'امتحان معمل Electrical Circuits 1', kind: 'امتحان' },
+  { d: '2026-12-08', from: '12:45', to: '14:15', s: 'كويز ماث 2 (B3)', kind: 'كويز' },
+  { d: '2026-12-09', from: '11:00', to: '12:30', s: 'كويز رسم (التفاوتات) + تسليم مشروع SolidWorks', kind: 'كويز', p: 'E204' },
+  { d: '2026-12-10', all: true, s: 'إعادة ميد الرسم (الوقت والمكان لسه)', kind: 'امتحان' },
+  { d: '2026-12-12', from: '11:00', to: '11:45', s: 'كويز 2 مؤجل — Introduction to Mechatronics', kind: 'كويز', p: 'E422' },
+  { d: '2026-12-13', all: true, s: 'تسليم ومناقشة مشروع الدوائر (Brochure)', kind: 'تسليم' },
+  { d: '2026-12-26', from: '13:00', to: '15:00', s: 'فاينل Electrical Circuits', kind: 'فاينل' },
+  { d: '2026-12-28', from: '13:00', to: '15:00', s: 'فاينل Manufacturing', kind: 'فاينل' },
+  { d: '2027-01-02', from: '13:00', to: '15:00', s: 'فاينل Mechanical Drawing', kind: 'فاينل' },
+  { d: '2027-01-05', from: '10:00', s: 'فاينل Ethics', kind: 'فاينل' },
+  { d: '2027-01-12', from: '13:00', s: 'فاينل German', kind: 'فاينل' },
+  { d: '2027-01-14', from: '13:00', s: 'فاينل Mathematics 3', kind: 'فاينل' },
+  { d: '2027-01-17', from: '10:00', s: 'فاينل Mechatronics', kind: 'فاينل' }
+];
+function ttDayKey(d) { return ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][(d || new Date()).getDay()]; }
+function ttMinutes(hm) { const p = String(hm || '').split(':'); return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0); }
+function ttNowMin() { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); }
+function ttEventsOn(ds) { return TT_EVENTS.filter(function (e) { return e.d === ds; }); }
+function ttDateForDayKey(key) {
+  const idx = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].indexOf(key);
+  const now = new Date();
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  d.setDate(d.getDate() + ((idx - now.getDay() + 7) % 7));
+  return d;
+}
+function ttCurrentIdx(slots) {
+  const now = ttNowMin();
+  let cur = -1;
+  for (let i = 0; i < slots.length; i++) {
+    const sl = slots[i];
+    const f = ttMinutes(sl.from);
+    const to = sl.to ? ttMinutes(sl.to) : (slots[i + 1] ? ttMinutes(slots[i + 1].from) : f + 90);
+    if (now >= f && now < to) cur = i;
+  }
+  return cur;
+}
+function ttNextEvent() {
+  const now = new Date();
+  const today = isoDate(now);
+  const list = TT_EVENTS.slice().sort(function (a, b) { return a.d < b.d ? -1 : 1; });
+  for (let i = 0; i < list.length; i++) {
+    const e = list[i];
+    if (e.d < today) continue;
+    if (e.d === today && e.from && ttMinutes(e.from) + 60 < ttNowMin()) continue;
+    return e;
+  }
+  return null;
+}
+function viewTimetable() {
+  const todayK = ttDayKey(new Date());
+  const sel = ui.ttDay || todayK;
+  const slots = TT_GRID[sel] || [];
+  const curIdx = sel === todayK ? ttCurrentIdx(slots) : -1;
+  const dayDate = ttDateForDayKey(sel);
+  const ds = isoDate(dayDate);
+  const evs = ttEventsOn(ds);
+  const chips = TT_DAYS.map(function (d) {
+    return '<button type="button" class="tt-chip' + (d.k === sel ? ' is-on' : '') + (d.k === todayK ? ' is-today' : '') + '" data-act="tt-day" data-day="' + d.k + '">' + d.n + '</button>';
+  }).join('');
+  const cards = slots.length ? slots.map(function (sl, i) {
+    const isNow = i === curIdx;
+    const ev = evs.filter(function (e) { return e.from && ttMinutes(e.from) === ttMinutes(sl.from); })[0];
+    return '<div class="tt-slot' + (isNow ? ' is-now' : '') + '"' + (isNow ? ' id="ttNowCard"' : '') + '>'
+      + '<div class="tt-time"><b>' + esc(sl.from) + '</b>' + (sl.to ? '<i>' + esc(sl.to) + '</i>' : '') + '</div>'
+      + '<div class="tt-main"><div class="tt-subj">' + esc(sl.s) + (isNow ? ' <span class="tt-now-tag">دلوقتي</span>' : '') + '</div>'
+      + '<div class="tt-meta">' + esc(sl.kind) + ' · ' + esc(sl.p || 'المكان مش معروف') + '</div>'
+      + (ev ? '<div class="tt-ev-inline">' + esc(ev.kind) + ': ' + esc(ev.s) + '</div>' : '')
+      + '</div></div>';
+  }).join('') : '<div class="tt-empty">' + (sel === 'thu' ? 'الخميس مش موجود عندي — ناقص.' : 'مفيش مواعيد مسجلة لليوم ده عندي.') + '</div>';
+  const evHtml = evs.length ? evs.map(function (e) {
+    return '<div class="tt-ev"><b>' + esc(e.kind) + '</b><span>' + esc(e.s) + '</span><small>' + esc(e.all ? 'طول اليوم' : (e.from + (e.to ? ' – ' + e.to : '')) + (e.p ? ' · ' + e.p : '')) + '</small></div>';
+  }).join('') : '';
+  const nxt = ttNextEvent();
+  return '<div class="tt-wrap">'
+    + '<div class="tt-head"><div class="tt-title">جدول الجامعة</div><div class="tt-sub">' + esc(TT_DAYS.filter(function (d) { return d.k === sel; })[0].n) + ' · ' + esc(fmtDay(dayDate)) + '</div></div>'
+    + '<div class="tt-chips">' + chips + '</div>'
+    + '<div class="tt-gap">' + esc(TT_GAPS) + '</div>'
+    + '<div class="tt-list">' + cards + '</div>'
+    + (evHtml ? '<div class="tt-ev-box"><div class="tt-ev-head">مطلوب في اليوم ده</div>' + evHtml + '</div>' : '')
+    + (nxt ? '<div class="tt-next"><span>الجاي:</span><b>' + esc(nxt.kind) + '</b> ' + esc(nxt.s) + ' <small>' + esc(fmtDay(new Date(nxt.d + 'T00:00:00'))) + (nxt.from ? ' · ' + esc(nxt.from) : '') + '</small></div>' : '')
+    + '</div>';
+}
+function ttScrollToNow() {
+  const c = document.getElementById('ttNowCard');
+  if (!c) return;
+  try { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
+}
+/* منبهات الحصص: فاضل ساعة/نص ساعة/10 دقايق، وبعدين بدء الحصة (منبّه) */
+function classReminders(days) {
+  const out = [];
+  const now = new Date();
+  const horizon = addDays(now, days || 7);
+  for (let i = 0; i < (days || 7); i++) {
+    const d = addDays(startOfDay(now), i);
+    const key = ttDayKey(d);
+    const slots = TT_GRID[key] || [];
+    if (!slots.length) continue;
+    const ds = isoDate(d);
+    const evs = ttEventsOn(ds);
+    slots.forEach(function (sl, idx) {
+      const at0 = atHM(d, sl.from);
+      const place = sl.p ? ' · ' + sl.p : '';
+      const ev = evs.filter(function (e) { return e.from && ttMinutes(e.from) === ttMinutes(sl.from); })[0];
+      const warn = ev ? ' — خلي بالك، هنا ' + ev.kind : (evs.length ? ' — خلي بالك، النهاردة فيه ' + evs[0].kind : '');
+      [[60, 'فاضل ساعة على'], [30, 'فاضل نص ساعة على'], [10, 'اطلع دلوقتي —']].forEach(function (pp) {
+        const at = new Date(at0.getTime() - pp[0] * 60000);
+        if (at > now && at < horizon) out.push({ at: at.getTime(), title: pp[1] + ' ' + sl.s, body: sl.kind + place + warn, key: 'tt|' + ds + '|' + idx + '|' + pp[0] });
+      });
+      if (at0 > now && at0 < horizon) out.push({ at: at0.getTime(), title: 'بدأت ' + sl.s, body: sl.kind + place + warn, key: 'tt|' + ds + '|' + idx + '|0', alarm: true });
+    });
+  }
+  return out;
 }
 
 function viewStats() {
@@ -6426,6 +6574,7 @@ function renderView(animate) {
   if (ui.tab === 'today') html = viewToday();
   else if (ui.tab === 'all') html = viewAll();
   else if (ui.tab === 'review') html = viewReview();
+  else if (ui.tab === 'timetable') html = viewTimetable();
   else if (ui.tab === 'stats') html = viewStats();
   else html = '';
   /* نفس الشكل بالحرف؟ مفيش داعي نمسح ونعيد بناء الصفحة — ده اللي كان بيعمل رفة. */
@@ -6437,6 +6586,7 @@ function renderView(animate) {
   lastViewHtml = html;
   lastViewTab = ui.tab;
   el.view.innerHTML = html;
+  if (ui.tab === 'timetable') setTimeout(ttScrollToNow, 60);
   if (keepY) { try { window.scrollTo(0, keepY); } catch (e) {} }
   if (keepSheet >= 0 && sheetEl) sheetEl.scrollTop = keepSheet;
   if (animate) {
@@ -6742,7 +6892,10 @@ let pushRemindersTimer = 0;
 function pushRemindersToApp() {
   if (!isAndroidApp() || !window.Mataloub || !window.Mataloub.setReminders) return;
   try {
-    const list = futureReminders(7).map(function (r) { return { at: r.at, title: r.title, body: r.body, key: r.key }; });
+    const list = futureReminders(7).concat(classReminders(7))
+      .sort(function (a, b) { return a.at - b.at; })
+      .slice(0, 160)
+      .map(function (r) { return { at: r.at, title: r.title, body: r.body, key: r.key, alarm: !!r.alarm }; });
     window.Mataloub.setReminders(JSON.stringify(list));
   } catch (e) {}
 }
@@ -7588,6 +7741,7 @@ document.addEventListener('click', function (event) {
   }
   if (act === 'sub-open') { ui.sub = btn.getAttribute('data-id'); render(); pushPageHistory(); return; }
   if (act === 'sub-close') { closePageNow(true); return; }
+  if (act === 'tt-day') { ui.ttDay = btn.getAttribute('data-day') || ''; render(); return; }
   if (act === 'sync-open') { openModal({ kind: 'sync-info', payload: syncPayload() }); return; }
   if (act === 'drive-open-page') { ui.drivePage = true; render(); pushPageHistory(); if (driveTokenLive() && !ui.driveFiles) driveRefresh(); return; }
   if (act === 'drive-close') { ui.driveRenameId = null; closePageNow(true); return; }
@@ -9196,7 +9350,7 @@ function applyUrlParams() {
     const f = p.get('fs');
     if (f === 'sm' || f === 'md' || f === 'lg') prefs.fs = f;
     const tab = p.get('tab');
-    if (['today', 'all', 'review', 'stats', 'settings'].indexOf(tab) >= 0) ui.tab = tab;
+    if (['today', 'all', 'review', 'timetable', 'stats', 'settings'].indexOf(tab) >= 0) ui.tab = tab;
     if (p.get('noanim') === '1') document.documentElement.classList.add('noanim');
   } catch (e) {}
 }
