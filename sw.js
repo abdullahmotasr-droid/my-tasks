@@ -1,4 +1,4 @@
-const CACHE = 'matloub-v107';
+const CACHE = 'matloub-v108';
 const ASSETS = [
   './',
   './index.html',
@@ -16,12 +16,6 @@ const ASSETS = [
   './fonts/plex-600-latin.woff2',
   './fonts/plex-700-arabic.woff2',
   './fonts/plex-700-latin.woff2',
-  './pdf.min.mjs',
-  './pdf.worker.min.mjs',
-  './pdf.legacy.min.js',
-  './pdf.worker.legacy.min.js',
-  './standard_fonts/LiberationSans-Regular.ttf',
-  './standard_fonts/FoxitSerif.pfb',
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-512.png',
@@ -29,6 +23,32 @@ const ASSETS = [
 ];
 
 const SHELL_TIMEOUT = 3000;
+
+// محرّك عرض الـPDF مش بيتغير مع كل نسخة، فبيتخزن في كاش لوحده ومش بيتمسح مع التحديث:
+// كده مش بينزل تاني ٣ ميجا كل مرة على نت ضعيف.
+const ENGINE_CACHE = 'matloub-engine-v1';
+const ENGINE = [
+  './pdf.min.mjs',
+  './pdf.worker.min.mjs',
+  './pdf.legacy.min.js',
+  './pdf.worker.legacy.min.js',
+  './standard_fonts/LiberationSans-Regular.ttf',
+  './standard_fonts/FoxitSerif.pfb'
+];
+function cacheEngine() {
+  return caches.open(ENGINE_CACHE).then(function (cache) {
+    return cache.keys().then(function (keys) {
+      const have = {};
+      keys.forEach(function (r) { have[new URL(r.url).pathname] = 1; });
+      return Promise.all(ENGINE.map(function (u) {
+        if (have[new URL(u, self.location.href).pathname]) return null;
+        return fetch(new Request(u, { cache: 'reload' })).then(function (res) {
+          if (res && (res.ok || res.type === 'opaque')) return cache.put(u, res);
+        }).catch(function () {});
+      }));
+    });
+  }).catch(function () {});
+}
 
 function withTimeout(promise, ms) {
   return new Promise(function (resolve, reject) {
@@ -73,7 +93,7 @@ self.addEventListener('install', function (event) {
           if (res && (res.ok || res.type === 'opaque')) return cache.put(url, res);
         }).catch(function () {});
       }));
-    }).then(function () {
+    }).then(cacheEngine).then(function () {
       return self.skipWaiting();
     })
   );
@@ -82,7 +102,7 @@ self.addEventListener('install', function (event) {
 self.addEventListener('activate', function (event) {
   event.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) {
+      return Promise.all(keys.filter(function (k) { return k !== CACHE && k.indexOf('matloub-engine') !== 0; }).map(function (k) {
         return caches.delete(k);
       }));
     }).then(function () {
