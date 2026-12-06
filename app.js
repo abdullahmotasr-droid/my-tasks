@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v72';
+const BUILD = 'v73';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -2546,6 +2546,33 @@ window.mtIngestBase64 = function (name, mime, b64) {
   return 'started';
 };
 
+/* تنزيل ومشاركة من جوه تطبيق الأندرويد: التطبيق هو اللي بينفذهم */
+function blobToB64(b) {
+  return new Promise(function (resolve, reject) {
+    try {
+      const fr = new FileReader();
+      fr.onload = function () {
+        const str = String(fr.result || '');
+        const i = str.indexOf(',');
+        resolve(i >= 0 ? str.slice(i + 1) : '');
+      };
+      fr.onerror = function () { reject(new Error('read')); };
+      fr.readAsDataURL(b);
+    } catch (e) { reject(e); }
+  });
+}
+function hasNativeOut() { return !!(window.Mataloub && window.Mataloub.outStart); }
+async function nativeOut(kind, name, mime, blob) {
+  const id = 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  try {
+    const b64 = await blobToB64(blob);
+    window.Mataloub.outStart(id, kind, name, mime || 'application/octet-stream');
+    const step = 96 * 1024;
+    for (let i = 0; i < b64.length; i += step) window.Mataloub.outChunk(id, b64.slice(i, i + step));
+    window.Mataloub.outEnd(id);
+  } catch (e) { snack('مقدرتش أكمّل العملية', null); }
+}
+
 async function deleteLocal(sid, tid) {
   const s = reviewSubject(sid);
   const t = s ? topicById(s, tid) : null;
@@ -4272,6 +4299,10 @@ document.addEventListener('click', function (event) {
       if (!b) { snack('مفيش نسخة محفوظة على الجهاز', null); return; }
       const m = localMeta(t3) || {};
       const nm = m.name || baseName(t3.path) || t3.title;
+      if (hasNativeOut()) {
+        nativeOut('share', nm, b.type || m.type || 'application/octet-stream', b);
+        return;
+      }
       let f = null;
       try { f = new File([b], nm, { type: b.type || m.type || 'application/octet-stream' }); } catch (e) { f = null; }
       if (f && navigator.canShare && navigator.canShare({ files: [f] })) {
@@ -4292,9 +4323,15 @@ document.addEventListener('click', function (event) {
     fileGet(localKey(t3)).then(function (b) {
       if (!b) { snack('مفيش نسخة على الجهاز', null); return; }
       const m = localMeta(t3) || {};
+      const nm = m.name || baseName(t3.path) || t3.title;
+      if (hasNativeOut()) {
+        nativeOut('save', nm, b.type || m.type || 'application/octet-stream', b);
+        snack('بيتحفظ في التنزيلات', null);
+        return;
+      }
       const a = document.createElement('a');
       a.href = URL.createObjectURL(b);
-      a.download = m.name || baseName(t3.path) || t3.title;
+      a.download = nm;
       document.body.appendChild(a);
       a.click();
       setTimeout(function () { URL.revokeObjectURL(a.href); if (a.parentNode) a.parentNode.removeChild(a); }, 4000);

@@ -1,0 +1,285 @@
+const CACHE = 'matloub-v73';
+const ASSETS = [
+  './',
+  './index.html',
+  './app.js?v=73',
+  './style.css?v=73',
+  './fonts.css?v=73',
+  './manifest.json',
+  './tasks.json',
+  './review.json',
+  './fonts/plex-400-arabic.woff2',
+  './fonts/plex-400-latin.woff2',
+  './fonts/plex-500-arabic.woff2',
+  './fonts/plex-500-latin.woff2',
+  './fonts/plex-600-arabic.woff2',
+  './fonts/plex-600-latin.woff2',
+  './fonts/plex-700-arabic.woff2',
+  './fonts/plex-700-latin.woff2',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-maskable-512.png',
+  './apple-touch-icon.png'
+];
+
+const SHELL_TIMEOUT = 3000;
+
+function withTimeout(promise, ms) {
+  return new Promise(function (resolve, reject) {
+    const t = setTimeout(function () { reject(new Error('timeout')); }, ms);
+    promise.then(function (v) { clearTimeout(t); resolve(v); }, function (e) { clearTimeout(t); reject(e); });
+  });
+}
+
+function isShellRequest(request, url) {
+  if (request.mode === 'navigate') return true;
+  const p = url.pathname;
+  return /\/index\.html$/.test(p) || /\/app\.js$/.test(p) || /\/style\.css$/.test(p) || /\/fonts\.css$/.test(p) || /\/$/.test(p);
+}
+
+// network-first: a reload always gets the current build when there is a network,
+// and the cache is only the offline fallback.
+function shellFetch(request, url) {
+  const key = new Request(url.origin + url.pathname);
+  return caches.open(CACHE).then(function (cache) {
+    return withTimeout(fetch(request, { cache: 'no-store' }), SHELL_TIMEOUT).then(function (res) {
+      if (res && res.ok) cache.put(key, res.clone());
+      return res;
+    }).catch(function () {
+      return cache.match(key, { ignoreSearch: true }).then(function (cached) {
+        if (cached) return cached;
+        if (request.mode === 'navigate') {
+          return cache.match('./index.html', { ignoreSearch: true }).then(function (idx) {
+            return idx || new Response('', { status: 504, statusText: 'offline' });
+          });
+        }
+        return new Response('', { status: 504, statusText: 'offline' });
+      });
+    });
+  });
+}
+
+self.addEventListener('install', function (event) {
+  event.waitUntil(
+    caches.open(CACHE).then(function (cache) {
+      return Promise.all(ASSETS.map(function (url) {
+        return fetch(new Request(url, { cache: 'reload' })).then(function (res) {
+          if (res && (res.ok || res.type === 'opaque')) return cache.put(url, res);
+        }).catch(function () {});
+      }));
+    }).then(function () {
+      return self.skipWaiting();
+    })
+  );
+});
+
+self.addEventListener('activate', function (event) {
+  event.waitUntil(
+    caches.keys().then(function (keys) {
+      return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) {
+        return caches.delete(k);
+      }));
+    }).then(function () {
+      return self.clients.claim();
+    }).then(function () {
+      return self.clients.matchAll({ type: 'window' }).then(function (list) {
+        list.forEach(function (client) {
+          try { client.postMessage({ type: 'app-updated', cache: CACHE }); } catch (e) {}
+        });
+      });
+    })
+  );
+});
+
+self.addEventListener('fetch', function (event) {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  if (url.pathname.slice(-13) === '/version.json') {
+    event.respondWith(
+      fetch(new Request(url.href, { cache: 'no-store' })).catch(function () {
+        return new Response('{"build":""}', { headers: { 'Content-Type': 'application/json' } });
+      })
+    );
+    return;
+  }
+
+  if (url.pathname.slice(-11) === '/tasks.json' || url.pathname.slice(-12) === '/review.json') {
+    const key = new Request(url.origin + url.pathname);
+    event.respondWith(
+      fetch(request, { cache: 'no-store' }).then(function (response) {
+        const copy = response.clone();
+        caches.open(CACHE).then(function (cache) { cache.put(key, copy); });
+        return response;
+      }).catch(function () {
+        return caches.match(key, { ignoreSearch: true }).then(function (cached) {
+          if (cached) return cached;
+          return new Response('{"items":[]}', { headers: { 'Content-Type': 'application/json' } });
+        });
+      })
+    );
+    return;
+  }
+
+  if (isShellRequest(request, url)) {
+    event.respondWith(shellFetch(request, url));
+    return;
+  }
+
+  event.respondWith(
+    caches.match(request).then(function (cached) {
+      if (cached) return cached;
+      return fetch(request).then(function (response) {
+        const copy = response.clone();
+        caches.open(CACHE).then(function (cache) { cache.put(request, copy); });
+        return response;
+      }).catch(function () {
+        if (request.mode === 'navigate') return caches.match('./index.html');
+        return new Response('', { status: 504, statusText: 'offline' });
+      });
+    })
+  );
+});
+
+/* ---------- reminders ---------- */
+
+const DB_NAME = 'matloub';
+const DB_STORE = 'kv';
+const DB_KEY = 'state';
+
+function openDb() {
+  return new Promise(function (resolve) {
+    if (!self.indexedDB) { resolve(null); return; }
+    const req = indexedDB.open(DB_NAME, 2);
+    req.onupgradeneeded = function () {
+      const d = req.result;
+      if (!d.objectStoreNames.contains(DB_STORE)) d.createObjectStore(DB_STORE);
+      if (!d.objectStoreNames.contains('files')) d.createObjectStore('files');
+    };
+    req.onsuccess = function () { resolve(req.result); };
+    req.onerror = function () { resolve(null); };
+  });
+}
+
+function readState(db) {
+  return new Promise(function (resolve) {
+    if (!db) { resolve(null); return; }
+    try {
+      const tx = db.transaction(DB_STORE, 'readonly').objectStore(DB_STORE).get(DB_KEY);
+      tx.onsuccess = function () { resolve(tx.result || null); };
+      tx.onerror = function () { resolve(null); };
+    } catch (e) { resolve(null); }
+  });
+}
+
+function writeState(db, value) {
+  return new Promise(function (resolve) {
+    if (!db) { resolve(false); return; }
+    try {
+      const tx = db.transaction(DB_STORE, 'readwrite').objectStore(DB_STORE).put(value, DB_KEY);
+      tx.onsuccess = function () { resolve(true); };
+      tx.onerror = function () { resolve(false); };
+    } catch (e) { resolve(false); }
+  });
+}
+
+function parseDue(v) {
+  if (!v) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(v);
+  if (!m) return null;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), m[4] ? Number(m[4]) : 0, m[5] ? Number(m[5]) : 0);
+}
+
+function pad(n) { return String(n).padStart(2, '0'); }
+function isoDate(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+function hasTime(v) { return !!v && /T\d{2}:\d{2}/.test(v); }
+
+function whenText(it) {
+  const d = parseDue(it.due);
+  if (!d) return '';
+  const today = startOfDay(new Date());
+  const diff = Math.round((startOfDay(d) - today) / 86400000);
+  let label;
+  if (diff === 0) label = 'النهاردة';
+  else if (diff === 1) label = 'بكرة';
+  else if (diff === -1) label = 'امبارح';
+  else label = d.getDate() + '/' + (d.getMonth() + 1);
+  return label + (hasTime(it.due) ? ' · ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) : '');
+}
+
+async function runReminders() {
+  try {
+    if (!self.Notification || Notification.permission !== 'granted') return;
+    const res = await fetch('./tasks.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) return;
+    const doc = await res.json();
+    const items = doc && Array.isArray(doc.items) ? doc.items : [];
+    const db = await openDb();
+    const state = await readState(db);
+    const edits = (state && state.edits) || {};
+    const notified = (state && state.notified) || {};
+    const now = new Date();
+    const due = [];
+    items.forEach(function (it) {
+      const e = edits[it.id] || {};
+      const done = e.done != null ? e.done : it.done;
+      if (done) return;
+      const d = parseDue(it.due);
+      if (!d) return;
+      const day = startOfDay(d);
+      const stamp = isoDate(day);
+      const eve = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 1, 20, 0);
+      const morn = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 8, 0);
+      const tail = whenText(it) + (it.place ? ' · ' + it.place : '');
+      if (now >= eve && now < day) due.push({ key: it.id + '|eve|' + stamp, title: 'بكرة: ' + it.title, body: tail });
+      if (now >= morn && now < addDays(day, 1)) due.push({ key: it.id + '|morn|' + stamp, title: 'النهاردة: ' + it.title, body: tail });
+    });
+    let sent = 0;
+    for (let i = 0; i < due.length; i++) {
+      const r = due[i];
+      if (notified[r.key]) continue;
+      try {
+        await self.registration.showNotification(r.title, {
+          body: r.body,
+          icon: './icon-192.png',
+          badge: './icon-192.png',
+          tag: r.key,
+          dir: 'rtl',
+          lang: 'ar',
+          data: { url: './' }
+        });
+        notified[r.key] = Date.now();
+        sent++;
+      } catch (e) {}
+      if (sent >= 4) break;
+    }
+    if (sent && state) {
+      state.notified = notified;
+      await writeState(db, state);
+    }
+  } catch (e) {}
+}
+
+self.addEventListener('periodicsync', function (event) {
+  if (event.tag === 'reminders') event.waitUntil(runReminders());
+});
+
+self.addEventListener('sync', function (event) {
+  if (event.tag === 'reminders') event.waitUntil(runReminders());
+});
+
+self.addEventListener('notificationclick', function (event) {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+      for (let i = 0; i < list.length; i++) {
+        if ('focus' in list[i]) return list[i].focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow('./');
+    })
+  );
+});
