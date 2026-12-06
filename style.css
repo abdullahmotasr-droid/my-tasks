@@ -824,3 +824,14 @@ html, body { overscroll-behavior-y: contain; }
 .nt-img-btn { flex: 0 0 auto; width: 72px; height: 72px; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--bg-soft); }
 .nt-img-btn:active { transform: scale(.97); }
 .nt-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.saved-entry { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: right; padding: 12px 14px; margin: 4px 0 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--card, #fff); }
+.saved-entry b { font-size: .86rem; font-weight: 700; }
+.saved-entry span { font-size: .68rem; color: var(--ink-3); }
+.sv-sub { margin-bottom: 18px; }
+.sv-sub-h { display: flex; align-items: center; justify-content: space-between; font-size: .8rem; font-weight: 700; margin: 0 2px 6px; }
+.sv-sub-h span { font-size: .68rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.sv-folder { font-size: .68rem; color: var(--ink-3); margin: 10px 2px 4px; }
+.sv-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.sv-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: right; background: transparent; border: 0; color: var(--ink); }
+.sv-main b { font-size: .82rem; font-weight: 600; overflow-wrap: anywhere; }
+.sv-main small { font-size: .64rem; color: var(--ink-3); }

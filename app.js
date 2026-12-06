@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v60';
+const BUILD = 'v61';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -1590,11 +1590,75 @@ function reviewSyncHtml() {
     + '<button type="button" class="mini add" data-act="review-refresh">تحديث المواضيع</button></div>';
 }
 
+function savedRowsForSubject(s) {
+  const out = [];
+  const tops = topTopics(s);
+  tops.forEach(function (top) {
+    const kids = childrenOf(s, top.id);
+    const items = [top].concat(kids);
+    items.forEach(function (t) {
+      if (hasLocal(t)) out.push({ t: t, chapter: kids.length ? top : null });
+    });
+  });
+  return out;
+}
+
+function savedTotal() {
+  let n = 0;
+  reviewState().subjects.forEach(function (s) { n += savedRowsForSubject(s).length; });
+  return n;
+}
+
+function renderSavedPage() {
+  const subs = reviewState().subjects;
+  const blocks = subs.map(function (s) {
+    const rows = savedRowsForSubject(s);
+    if (!rows.length) return '';
+    const groups = [];
+    const seen = {};
+    rows.forEach(function (r) {
+      const key = r.chapter ? r.chapter.id : '_';
+      if (!seen[key]) { seen[key] = { label: r.chapter ? r.chapter.title : 'ملفات المادة', rows: [] }; groups.push(seen[key]); }
+      seen[key].rows.push(r.t);
+    });
+    return '<div class="sv-sub"><div class="sv-sub-h">' + esc(s.title) + '<span>' + rows.length + '</span></div>'
+      + groups.map(function (g) {
+          return '<div class="sv-folder">' + esc(g.label) + '</div>'
+            + g.rows.map(function (t) {
+                const m = localMeta(t) || {};
+                return '<div class="sv-row">'
+                  + '<button type="button" class="sv-main" data-act="open-local" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">'
+                  + '<b dir="auto">' + esc(m.name || baseName(t.path) || t.title) + '</b>'
+                  + '<small>' + (m.size ? fmtBytes(m.size) + ' · ' : '') + 'على الجهاز</small></button>'
+                  + '<button type="button" class="mini" data-act="saved-del" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">×</button>'
+                  + '</div>';
+              }).join('');
+        }).join('')
+      + '</div>';
+  }).join('');
+  el.sheet.style.setProperty('--sc', subjectColor(''));
+  el.sheet.classList.add('is-page');
+  el.sheet.innerHTML = `
+    <div class="pg-top">
+      <button type="button" class="pg-back" data-act="saved-close" aria-label="رجوع">→</button>
+      <div class="pg-head">
+        <div class="pg-kicker">بتفتح من غير نت ومن غير تسجيل دخول</div>
+        <h1 class="pg-title">الملفات على الجهاز</h1>
+      </div>
+    </div>
+    ${blocks || '<div class="nt-empty">لسه مفيش ملفات محفوظة. افتح أي عنصر واضغط «حفظ على الجهاز».</div>'}
+    <div class="pg-hint">الملفات دي متخزنة على تليفونه هو بس، وبتتفتح من غير ما يحتاج نت ولا حساب.</div>`;
+}
+
 function viewReview() {
   const rev = reviewState();
   const today = dailyReview();
   let html = '';
   html += reviewSyncHtml();
+  const savedN = savedTotal();
+  if (savedN) {
+    html += '<button type="button" class="saved-entry" data-act="saved-open"><b>الملفات على الجهاز</b><span>' + savedN + ' ملف بيفتح من غير نت</span></button>';
+  }
   const startedNow = rev.subjects.filter(subjectStarted);
   if (startedNow.length) {
     html += '<div class="section-label">مراجعة النهاردة<span class="count">' + today.length + '</span></div>';
@@ -2093,6 +2157,7 @@ function topicRowHtml(s, t, siblings, inner) {
 }
 
 function renderReviewSheet() {
+  if (ui.savedPage) { renderSavedPage(); return; }
   const s = reviewSubject(ui.reviewSubject);
   if (!s) return;
   if (ui.reviewItem) {
@@ -3761,6 +3826,26 @@ document.addEventListener('click', function (event) {
     const s = reviewSubject(btn.getAttribute('data-subject'));
     ui.noteComposer = null;
     if (s) notesChanged(s.id, null); else render();
+    return;
+  }
+  if (act === 'saved-open') {
+    ui.savedPage = true;
+    renderReviewSheet();
+    el.sheetWrap.hidden = false;
+    return;
+  }
+  if (act === 'saved-close') {
+    ui.savedPage = false;
+    renderReviewSheet();
+    el.sheetWrap.hidden = true;
+    render();
+    return;
+  }
+  if (act === 'saved-del') {
+    const sid2 = btn.getAttribute('data-subject'), tid2 = btn.getAttribute('data-topic');
+    const t2 = (function () { const ss = reviewSubject(sid2); return ss ? topicById(ss, tid2) : null; })();
+    const nm = (localMeta(t2) || {}).name || (t2 ? t2.title : 'الملف');
+    if (window.confirm('تمسح «' + nm + '» من الجهاز؟')) deleteLocal(sid2, tid2);
     return;
   }
   if (act === 'note-photo') {
