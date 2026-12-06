@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v139';
+const BUILD = 'v140';
 const APK_VERSION = '1.20';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -1705,8 +1705,10 @@ function renderModal() {
     el.modalTitle.textContent = 'تعديل الصورة';
     el.modalBody.innerHTML = '<div class="ie-wrap"><canvas id="ieCanvas"></canvas></div>'
       + '<div class="m-actions">'
+      + '<button type="button" class="btn small ' + (ieTool === 'draw' ? 'primary' : 'ghost') + '" data-act="ie-tool-draw">رسم</button>'
       + '<button type="button" class="btn small ' + (ieTool === 'mark' ? 'primary' : 'ghost') + '" data-act="ie-tool-mark">تظليل</button>'
       + '<button type="button" class="btn small ' + (ieTool === 'text' ? 'primary' : 'ghost') + '" data-act="ie-tool-text">نص</button>'
+      + '<button type="button" class="btn small ' + (ieTool === 'erase' ? 'primary' : 'ghost') + '" data-act="ie-tool-erase">ممحاة</button>'
       + '<button type="button" class="btn small ghost" data-act="ie-undo">تراجع</button>'
       + '</div>'
       + '<input class="m-input" id="ieText" type="text" placeholder="اكتب النص اللي عايز تضيفه" autocomplete="off">'
@@ -3441,6 +3443,7 @@ function setPlayback(k, v) {
 let viewerPushed = false;
 let pdfScrollHandler = null;
 let viewerDraw = false, viewerCut = false, viewerPen = '#e11d48';
+let viewerInkTool = 'pen';   /* pen | mark | text */
 let pendingCrop = null;
 
 function showViewer(t, blob, s) {
@@ -3941,9 +3944,30 @@ function inkSet(page, strokes) {
     else localStorage.removeItem(k);
   } catch (e) {}
 }
+function drawTextOn(ctx, st, W, H) {
+  const fs = Math.max(11, Math.round((st.size || 0.045) * W));
+  ctx.save();
+  ctx.font = 'bold ' + fs + 'px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = st.c || '#e11d48';
+  ctx.fillText(String(st.s || ''), st.x * W, st.y * H);
+  ctx.restore();
+}
+function inkTextHit(st, x, y) {
+  if (!st || st.t !== 'text') return false;
+  const fs = st.size || 0.045;
+  const halfW = Math.max(0.03, (String(st.s || '').length * fs * 0.3));
+  return Math.abs(st.x - x) < halfW && Math.abs(st.y - y) < fs * 1.1;
+}
 function drawStrokeOn(ctx, st, W, H) {
-  if (!st || !st.p || !st.p.length) return;
-  ctx.strokeStyle = st.c || '#e11d48';
+  if (!st) return;
+  if (st.t === 'text') { drawTextOn(ctx, st, W, H); return; }
+  if (!st.p || !st.p.length) return;
+  const hl = st.k === 'hl';
+  ctx.save();
+  ctx.globalAlpha = hl ? 0.35 : 1;
+  ctx.strokeStyle = st.c || (hl ? '#f5c542' : '#e11d48');
   ctx.lineWidth = Math.max(1, (st.w || 0.008) * W);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -3954,6 +3978,7 @@ function drawStrokeOn(ctx, st, W, H) {
   }
   if (st.p.length === 1) ctx.lineTo(st.p[0][0] * W + 0.6, st.p[0][1] * H + 0.6);
   ctx.stroke();
+  ctx.restore();
 }
 function paintInk(ink, page, live) {
   if (!ink) return;
@@ -4043,7 +4068,21 @@ function wireInkPage(pg) {
     lastInkPage = page;
     currentViewerPage = page + 1;
     if (viewerErase) { erased = true; eraseAt(ink, page, p.x, p.y); return; }
-    cur = { c: viewerPen, w: 3 / (p.w || 360), p: [[p.x, p.y]] };
+    if (viewerInkTool === 'text') {
+      const ti = document.getElementById('inkTextInput');
+      const v = ti ? String(ti.value || '').trim() : '';
+      if (!v) { snack('اكتب النص الأول في الخانة اللي تحت', null); return; }
+      const all0 = inkGet(page);
+      all0.push({ t: 'text', s: v, x: p.x, y: p.y, c: viewerPen, size: 0.045 });
+      inkSet(page, all0);
+      if (ti) ti.value = '';
+      paintInk(ink, page, null);
+      snack('النص اتحط — دوس تاني عشان تضيف نص جديد', null);
+      return;
+    }
+    cur = viewerInkTool === 'mark'
+      ? { k: 'hl', c: '#f5c542', w: 18 / (p.w || 360), p: [[p.x, p.y]] }
+      : { c: viewerPen, w: 3 / (p.w || 360), p: [[p.x, p.y]] };
     paintInk(ink, page, cur);
   });
   ink.addEventListener('pointermove', function (e) {
@@ -4119,6 +4158,7 @@ function eraseAt(ink, page, x, y) {
   if (!all.length) return;
   const R = 0.035;
   const hit = function (st) {
+    if (inkTextHit(st, x, y)) return true;
     if (!st || !st.p || !st.p.length) return false;
     if (st.p.length === 1) return Math.hypot(st.p[0][0] - x, st.p[0][1] - y) < R;
     for (let i = 1; i < st.p.length; i++) {
@@ -4157,6 +4197,24 @@ function setViewerMode(mode) {
   const inkTools = document.getElementById('inkTools');
   if (tools) tools.hidden = viewerDraw || viewerCut;
   if (inkTools) inkTools.hidden = !viewerDraw;
+  const txtRow = document.getElementById('inkTextRow');
+  if (txtRow) txtRow.hidden = !viewerDraw || viewerInkTool !== 'text';
+}
+
+function setInkTool(tool) {
+  viewerInkTool = tool || 'pen';
+  viewerErase = false;
+  const eb = document.getElementById('inkErase');
+  if (eb) eb.classList.remove('is-on');
+  const map = { pen: 'inkPen', mark: 'inkMark', text: 'inkTextTool' };
+  Object.keys(map).forEach(function (k) {
+    const b = document.getElementById(map[k]);
+    if (b) b.classList.toggle('is-on', k === viewerInkTool);
+  });
+  const txtRow = document.getElementById('inkTextRow');
+  if (txtRow) txtRow.hidden = viewerInkTool !== 'text';
+  const txtIn = document.getElementById('inkTextInput');
+  if (viewerInkTool === 'text' && txtIn) { try { txtIn.focus(); } catch (e) {} }
 }
 
 function makeCrop(pg, page, rect) {
@@ -6655,6 +6713,12 @@ document.addEventListener('click', function (event) {
     for (let i = 0; i < dots.length; i++) dots[i].classList.toggle('is-on', dots[i] === dotBtn);
     return;
   }
+  const penBtn = event.target && event.target.closest && event.target.closest('#inkPen');
+  if (penBtn) { setInkTool('pen'); snack('القلم شغال — ارسم براحتك', null); return; }
+  const markBtn = event.target && event.target.closest && event.target.closest('#inkMark');
+  if (markBtn) { setInkTool('mark'); snack('التظليل شغال — اسحب على السطر', null); return; }
+  const txtToolBtn = event.target && event.target.closest && event.target.closest('#inkTextTool');
+  if (txtToolBtn) { setInkTool('text'); snack('اكتب النص وبعدين المس مكانه في الصفحة', null); return; }
   const undoBtn = event.target && event.target.closest && event.target.closest('#inkUndo');
   if (undoBtn) {
     const pg = inkTargetPage();
@@ -8278,14 +8342,19 @@ document.addEventListener('click', function (event) {
     ieOpen(k0);
     return;
   }
-  if (act === 'ie-tool-mark' || act === 'ie-tool-text') {
-    ieTool = act === 'ie-tool-mark' ? 'mark' : 'text';
+  if (act === 'ie-tool-draw' || act === 'ie-tool-mark' || act === 'ie-tool-text' || act === 'ie-tool-erase') {
+    ieTool = act === 'ie-tool-draw' ? 'draw' : act === 'ie-tool-mark' ? 'mark' : act === 'ie-tool-erase' ? 'erase' : 'text';
     renderModal();
     return;
   }
   if (act === 'ie-undo') {
-    if (ieState && ieState.strokes.length) ieState.strokes.pop();
-    else if (ieState && ieState.texts.length) ieState.texts.pop();
+    if (ieState) {
+      const h0 = (ieState.hist || []).pop();
+      if (h0 && h0.k === 's') ieState.strokes = ieState.strokes.filter(function (x) { return x !== h0.ref; });
+      else if (h0 && h0.k === 't') ieState.texts = ieState.texts.filter(function (x) { return x !== h0.ref; });
+      else if (ieState.strokes.length) ieState.strokes.pop();
+      else if (ieState.texts.length) ieState.texts.pop();
+    }
     iePaint();
     return;
   }
@@ -8295,7 +8364,9 @@ document.addEventListener('click', function (event) {
     if (!v) { snack('اكتب النص الأول', null); return; }
     if (ieState) {
       const cv0 = document.getElementById('ieCanvas');
-      ieState.texts.push({ s: v, x: Math.round((cv0 ? cv0.width : 100) / 2), y: Math.round((cv0 ? cv0.height : 100) / 2) });
+      const nt2 = { s: v, x: Math.round((cv0 ? cv0.width : 100) / 2), y: Math.round((cv0 ? cv0.height : 100) / 2) };
+      ieState.texts.push(nt2);
+      (ieState.hist = ieState.hist || []).push({ k: 't', ref: nt2 });
       iePaint();
     }
     if (ti) ti.value = '';
@@ -9103,8 +9174,8 @@ function ieOpen(key) {
     img.onload = function () {
       const maxW = Math.min(360, (window.innerWidth || 360) - 60);
       const scale = Math.min(1, maxW / (img.naturalWidth || 1));
-      ieState = { key: key, img: img, scale: scale, strokes: [], texts: [] };
-      ieTool = 'mark';
+      ieState = { key: key, img: img, scale: scale, strokes: [], texts: [], hist: [] };
+      ieTool = 'draw';
       const ov = document.getElementById('imgLight');
       if (ov) ov.classList.remove('is-on');
       openModal({ kind: 'img-edit', key: key });
@@ -9126,8 +9197,9 @@ function iePaint() {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ieState.strokes.forEach(function (st) {
-    ctx.globalAlpha = 0.35;
-    ctx.strokeStyle = st.color || '#f5c542';
+    const hl0 = st.k === 'hl';
+    ctx.globalAlpha = hl0 ? 0.35 : 1;
+    ctx.strokeStyle = st.color || (hl0 ? '#f5c542' : '#e11d48');
     ctx.lineWidth = st.w || 14;
     ctx.beginPath();
     st.pts.forEach(function (p, i) { if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]); });
@@ -9142,10 +9214,27 @@ function iePaint() {
   });
   if (!cv.dataset.wired) {
     cv.dataset.wired = '1';
-    let drawing = null;
+    let drawing = null, erasing = false;
     const pos = function (e) {
       const r = cv.getBoundingClientRect();
       return [Math.round((e.clientX - r.left) * (cv.width / r.width)), Math.round((e.clientY - r.top) * (cv.height / r.height))];
+    };
+    const ieEraseAt = function (p) {
+      const R = Math.max(18, 22 * (ieState.scale || 1));
+      const keepS = ieState.strokes.filter(function (st) {
+        if (!st.pts || !st.pts.length) return true;
+        if (st.pts.length === 1) return Math.hypot(st.pts[0][0] - p[0], st.pts[0][1] - p[1]) >= R;
+        for (let i = 1; i < st.pts.length; i++) {
+          if (segDist(p[0], p[1], st.pts[i - 1][0], st.pts[i - 1][1], st.pts[i][0], st.pts[i][1]) < R) return false;
+        }
+        return true;
+      });
+      const keepT = ieState.texts.filter(function (t) { return Math.hypot(t.x - p[0], t.y - p[1]) >= R * 2.2; });
+      if (keepS.length !== ieState.strokes.length || keepT.length !== ieState.texts.length) {
+        ieState.strokes = keepS;
+        ieState.texts = keepT;
+        iePaint();
+      }
     };
     cv.addEventListener('pointerdown', function (e) {
       if (!ieState) return;
@@ -9155,24 +9244,35 @@ function iePaint() {
         const v = ti ? String(ti.value || '').trim() : '';
         if (!v) { snack('اكتب النص الأول في الخانة', null); return; }
         const p0 = pos(e);
-        ieState.texts.push({ s: v, x: p0[0], y: p0[1] });
+        const nt = { s: v, x: p0[0], y: p0[1] };
+        ieState.texts.push(nt);
+        (ieState.hist = ieState.hist || []).push({ k: 't', ref: nt });
         if (ti) ti.value = '';
         iePaint();
         return;
       }
-      if (ieTool !== 'mark') return;
+      if (ieTool === 'erase') { erasing = true; ieEraseAt(pos(e)); return; }
+      if (ieTool !== 'mark' && ieTool !== 'draw') return;
       e.preventDefault();
-      drawing = { color: '#f5c542', w: Math.max(10, Math.round(14 * ieState.scale * 2)), pts: [pos(e)] };
+      const hl = ieTool === 'mark';
+      drawing = {
+        k: hl ? 'hl' : 'pen',
+        color: hl ? '#f5c542' : '#e11d48',
+        w: Math.max(hl ? 10 : 3, Math.round((hl ? 14 : 4) * ieState.scale * 2)),
+        pts: [pos(e)]
+      };
       ieState.strokes.push(drawing);
+      (ieState.hist = ieState.hist || []).push({ k: 's', ref: drawing });
       iePaint();
     });
     cv.addEventListener('pointermove', function (e) {
+      if (erasing) { e.preventDefault(); ieEraseAt(pos(e)); return; }
       if (!drawing) return;
       e.preventDefault();
       drawing.pts.push(pos(e));
       iePaint();
     });
-    const stop = function () { drawing = null; };
+    const stop = function () { drawing = null; erasing = false; };
     cv.addEventListener('pointerup', stop);
     cv.addEventListener('pointercancel', stop);
   }
@@ -9190,8 +9290,9 @@ function ieOutput() {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   st.strokes.forEach(function (s2) {
-    ctx.globalAlpha = 0.35;
-    ctx.strokeStyle = s2.color || '#f5c542';
+    const hl2 = s2.k === 'hl';
+    ctx.globalAlpha = hl2 ? 0.35 : 1;
+    ctx.strokeStyle = s2.color || (hl2 ? '#f5c542' : '#e11d48');
     ctx.lineWidth = (s2.w || 14) * k;
     ctx.beginPath();
     s2.pts.forEach(function (p, i) { if (i === 0) ctx.moveTo(p[0] * k, p[1] * k); else ctx.lineTo(p[0] * k, p[1] * k); });

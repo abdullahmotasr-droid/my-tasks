@@ -133,13 +133,19 @@
     <button type="button" class="vt-btn" id="viewerSave" hidden>نزّل</button>
   </div>
   <div class="ink-tools" id="inkTools" hidden>
+    <button type="button" class="vt-btn is-on" id="inkPen">قلم</button>
+    <button type="button" class="vt-btn" id="inkMark">تظليل</button>
+    <button type="button" class="vt-btn" id="inkTextTool">نص</button>
+    <button type="button" class="vt-btn" id="inkErase">ممحاة</button>
+    <button type="button" class="vt-btn" id="inkUndo">تراجع</button>
+    <button type="button" class="vt-btn is-done" id="inkDone">تم</button>
     <button type="button" class="ink-dot is-on" data-ink="#e11d48" aria-label="أحمر"></button>
     <button type="button" class="ink-dot" data-ink="#111827" aria-label="أسود"></button>
     <button type="button" class="ink-dot" data-ink="#2563eb" aria-label="أزرق"></button>
-    <button type="button" class="vt-btn" id="inkErase">ممحاة</button>
-    <button type="button" class="vt-btn" id="inkUndo">تراجع</button>
     <button type="button" class="vt-btn" id="inkClear">امسح الصفحة</button>
-    <button type="button" class="vt-btn is-done" id="inkDone">تم</button>
+  </div>
+  <div class="ink-text-row" id="inkTextRow" hidden>
+    <input class="m-input" id="inkTextInput" type="text" placeholder="اكتب النص وبعدين المس مكانه في الصفحة" autocomplete="off">
   </div>
 </div>
 <div id="storagePage" class="settings-page" hidden>
@@ -177,7 +183,7 @@
   </div>
   <div class="sp-body" id="settingsScroll"></div>
 </div>
-<script src="./app.js?v=139"></script>
+<script src="./app.js?v=140"></script>
 <script>
 if ('serviceWorker' in navigator) {
   var hadController = !!navigator.serviceWorker.controller;

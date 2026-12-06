@@ -1210,3 +1210,9 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 /* v116: صفحات الملف في اتجاه LTR عشان الزووم ما يزحلقش الشاشة في RTL */
 .viewer-body .vw-pg { direction: ltr; }
 .viewer-body .vw-prog, .viewer-body .vw-none { direction: rtl; }
+
+/* أدوات الرسم على الصفحة: خانة النص جوه الشريط */
+.ink-tools .m-input { flex: 0 0 auto; min-width: 210px; }
+.ink-tools .vt-btn.is-on { background: var(--accent, #e11d48); color: #fff; border-color: transparent; }
+.ink-text-row { padding: 6px 12px; border-top: 1px solid var(--line); background: var(--card); }
+.ink-text-row .m-input { width: 100%; }
