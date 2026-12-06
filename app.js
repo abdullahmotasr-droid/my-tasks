@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v136';
+const BUILD = 'v137';
 const APK_VERSION = '1.18';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -9138,7 +9138,19 @@ function iePaint() {
       return [Math.round((e.clientX - r.left) * (cv.width / r.width)), Math.round((e.clientY - r.top) * (cv.height / r.height))];
     };
     cv.addEventListener('pointerdown', function (e) {
-      if (!ieState || ieTool !== 'mark') return;
+      if (!ieState) return;
+      if (ieTool === 'text') {
+        e.preventDefault();
+        const ti = document.getElementById('ieText');
+        const v = ti ? String(ti.value || '').trim() : '';
+        if (!v) { snack('اكتب النص الأول في الخانة', null); return; }
+        const p0 = pos(e);
+        ieState.texts.push({ s: v, x: p0[0], y: p0[1] });
+        if (ti) ti.value = '';
+        iePaint();
+        return;
+      }
+      if (ieTool !== 'mark') return;
       e.preventDefault();
       drawing = { color: '#f5c542', w: Math.max(10, Math.round(14 * ieState.scale * 2)), pts: [pos(e)] };
       ieState.strokes.push(drawing);
