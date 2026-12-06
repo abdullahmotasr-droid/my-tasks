@@ -764,7 +764,7 @@ html, body { overscroll-behavior-y: contain; }
 .vw-embed-note { font-size: .7rem; color: var(--ink-3); }
 .done-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 2px 10px; }
 .done-note { font-size: .74rem; color: var(--ink-3); }
-.done-bar .mini { text-decoration: none; white-space: nowrap; flex: 0 0 auto; }
+.done-bar .mini { text-decoration: none; white-space: nowrap; flex: 0 0 auto; width: auto; height: 30px; padding: 0 12px; font-size: .74rem; font-weight: 600; }
 .chip.donechip.is-on { background: var(--accent); color: #fff; border-color: transparent; }
 .dn-head { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: .84rem; margin-bottom: 8px; }
 .dn-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-top: 1px solid rgba(0,0,0,.06); }
