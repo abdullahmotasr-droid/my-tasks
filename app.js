@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v81';
+const BUILD = 'v82';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -3154,12 +3154,61 @@ async function shareCrop() {
   setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
 }
 
+/* محرّك الـPDF: بنجرّب نسخة الموديولز الأول، ولو الويب فيو ما بيفهمهاش (أندرويد قديم)
+   بنحمّل النسخة العادية بسكريبت عادي. الاتنين بيشتغلوا من غير نت بعد أول مرة. */
+let pdfjsPromise = null;
+function loadLegacyPdfjs() {
+  return new Promise(function (res, rej) {
+    if (window.pdfjsLib) { res(window.pdfjsLib); return; }
+    const sc = document.createElement('script');
+    sc.src = './pdf.legacy.min.js';
+    sc.onload = function () { window.pdfjsLib ? res(window.pdfjsLib) : rej(new Error('no pdfjsLib')); };
+    sc.onerror = function () { rej(new Error('legacy load failed')); };
+    document.head.appendChild(sc);
+  });
+}
+function loadPdfjs() {
+  if (pdfjsPromise) return pdfjsPromise;
+  const wantLegacy = isAndroidApp() || /[?&]pdf=legacy/.test(location.search);
+  pdfjsPromise = (async function () {
+    if (!wantLegacy) {
+      try {
+        const m = await import('./pdf.min.mjs');
+        m.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
+        return m;
+      } catch (e) {}
+    }
+    const legacy = await loadLegacyPdfjs();
+    legacy.GlobalWorkerOptions.workerSrc = './pdf.worker.legacy.min.js';
+    return legacy;
+  })().catch(function (e) { pdfjsPromise = null; throw e; });
+  return pdfjsPromise;
+}
+
+function renderPdfFallback(body, name, url, why) {
+  const safe = esc(name || 'ملف.pdf');
+  body.innerHTML = '<div class="vw-none">'
+    + '<div class="vw-none-t">مقدرتش أعرض الـ PDF جوه التطبيق</div>'
+    + (why ? '<div class="vw-none-s">' + esc(why) + '</div>' : '')
+    + '<div class="vw-none-acts">'
+    + '<button type="button" class="btn primary" data-act="pdf-retry">جرّب تاني</button>'
+    + '<a class="btn ghost" download="' + safe + '" href="' + url + '">نزّل نسخة</a>'
+    + '</div>'
+    + '<div class="vw-none-h">ولو لسه مش بيتعرض، نزّله وافتحه من تطبيق PDF على الموبايل.</div>'
+    + '</div>';
+}
+
 async function renderPdfInto(body, url, name, t) {
   body.innerHTML = '<div class="vw-load">بيفتح الـ PDF…</div>';
+  let pdfjs = null;
+  try { pdfjs = await loadPdfjs(); } catch (e) { renderPdfFallback(body, name, url, 'محرّك العرض مش اتحمّل على الجهاز ده'); return; }
   try {
-    const pdfjs = await import('./pdf.min.mjs');
-    pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
-    const doc = await pdfjs.getDocument({ url: url, isEvalSupported: false, standardFontDataUrl: './standard_fonts/' }).promise;
+    const resp = await fetch(url);
+    const buf = await resp.arrayBuffer();
+    const head = new Uint8Array(buf.slice(0, 5));
+    const isPdf = buf.byteLength > 4 && head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46;
+    if (!isPdf) { renderPdfFallback(body, name, url, 'الملف اللي محفوظ مش PDF — غالبًا صفحة تسجيل دخول اتحفظت مكان الملف'); return; }
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, standardFontDataUrl: './standard_fonts/' }).promise;
     body.innerHTML = '';
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const width = Math.min((body.clientWidth || 360) - 20, 820);
@@ -3191,8 +3240,7 @@ async function renderPdfInto(body, url, name, t) {
     initInkPages(body);
     attachPdfTracking(t, body);
   } catch (e) {
-    body.innerHTML = '<div class="vw-none"><div>مقدرتش أعرض الـ PDF جوه التطبيق</div>'
-      + '<a class="btn ghost" download="' + esc(name || 'file.pdf') + '" href="' + url + '">نزّله</a></div>';
+    renderPdfFallback(body, name, url, 'الصفحات مش اتعرضت على الجهاز ده');
   }
 }
 
@@ -4575,6 +4623,11 @@ document.addEventListener('click', function (event) {
   if (act === 'pick-h') { if (pickState) { pickState.h12 = parseInt(btn.getAttribute('data-h'), 10); renderPicker(); } return; }
   if (act === 'pick-mi') { if (pickState) { pickState.mi = parseInt(btn.getAttribute('data-mi'), 10); renderPicker(); } return; }
   if (act === 'pick-ap') { if (pickState) { pickState.ap = btn.getAttribute('data-ap'); renderPicker(); } return; }
+  if (act === 'pdf-retry') {
+    const vb = document.getElementById('viewerBody');
+    if (vb && viewerUrl) renderPdfInto(vb, viewerUrl, currentViewerName, currentViewerTopic);
+    return;
+  }
   if (act === 'crop-undo') { if (pendingCrop && pendingCrop.strokes && pendingCrop.strokes.length) { pendingCrop.strokes.pop(); pendingCrop.repaint(); } return; }
   if (act === 'crop-clear') { if (pendingCrop && pendingCrop.repaint) { pendingCrop.strokes = []; pendingCrop.repaint(); } return; }
   if (act === 'crop-save') { saveCropNote(); return; }

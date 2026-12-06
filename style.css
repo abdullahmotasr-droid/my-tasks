@@ -954,3 +954,9 @@ html.is-booting body::after { content: ''; position: fixed; left: 50%; top: 50%;
 .goal-txt small { display: block; font-size: .7rem; color: var(--ink-3); margin-top: 2px; }
 .goal-bar { margin-top: 10px; height: 6px; border-radius: 999px; background: var(--bg-soft); overflow: hidden; }
 .goal-bar i { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width .25s var(--ease); }
+
+/* ---------- v82: بديل لما الـPDF ما يتعرضش ---------- */
+.vw-none-t { font-size: .95rem; font-weight: 800; margin-bottom: 6px; }
+.vw-none-s { font-size: .78rem; color: var(--ink-2); margin-bottom: 12px; line-height: 1.6; }
+.vw-none-acts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 10px; }
+.vw-none-h { font-size: .72rem; color: var(--ink-3); line-height: 1.6; }
