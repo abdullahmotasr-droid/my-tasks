@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v73';
+const BUILD = 'v74';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -734,6 +734,7 @@ function groupsHtml(groups) {
 }
 
 function installBanner() {
+  if (isAndroidApp()) return '';
   if (isStandalone() || prefs.hideInstall || ui.installBannerHidden) return '';
   return `<div class="install-banner">
     <div class="ib-text"><b>ثبّت التطبيق على الشاشة</b><span>افتح اللينك في كروم مش المتصفح اللي جوه واتساب، وبعدين اختار «إضافة إلى الشاشة الرئيسية».</span></div>
@@ -2562,6 +2563,14 @@ function blobToB64(b) {
   });
 }
 function hasNativeOut() { return !!(window.Mataloub && window.Mataloub.outStart); }
+
+/* التطبيق بينده الدالة دي لما يبقى فيه ملف جوه الصفحة (blob) عايز ينزّله على التليفون */
+window.mtSaveBlobUrl = function (url, name, mime) {
+  fetch(url).then(function (r) { return r.blob(); }).then(function (b) {
+    return nativeOut('save', name || 'file', mime || b.type || 'application/octet-stream', b);
+  }).catch(function () { });
+  return 'started';
+};
 async function nativeOut(kind, name, mime, blob) {
   const id = 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   try {
@@ -2789,7 +2798,7 @@ function renderItemPage(s, t) {
       ${local
         ? `<button type="button" class="pg-cell" data-act="item-download" data-subject="${sid}" data-topic="${tid}"><b>تنزيل</b><small>على تليفونه</small></button>
            <button type="button" class="pg-cell" data-act="share-local" data-subject="${sid}" data-topic="${tid}"><b>مشاركة</b><small>واتساب أو أي تطبيق</small></button>`
-        : ((openUrl && inApp) ? `<button type="button" class="pg-cell" data-act="item-open-file" data-subject="${sid}" data-topic="${tid}"><b>جوه التطبيق</b><small>من غير ما تسيب الصفحة</small></button>` : '')
+        : ((openUrl && inApp && !isAndroidApp()) ? `<button type="button" class="pg-cell" data-act="item-open-file" data-subject="${sid}" data-topic="${tid}"><b>جوه التطبيق</b><small>من غير ما تسيب الصفحة</small></button>` : '')
           + `<button type="button" class="pg-cell" data-act="add-local" data-subject="${sid}" data-topic="${tid}"><b>حفظ على الجهاز</b><small>مرة واحدة ويفتح بعدها من غير نت</small></button>`}
     </div>
     <div class="pg-prog">
@@ -2803,7 +2812,9 @@ function renderItemPage(s, t) {
     </div>
     ${notesSectionHtml(s, t.id, 'ملاحظات على الملف ده', 'مفيش ملاحظات على الملف ده لسه')}
     ${kids.length ? '<div class="pg-sec">جواه<span>' + kids.length + '</span></div>' + kids.map(function (k) { return topicRowHtml(s, k, kids); }).join('') : ''}
-    <div class="pg-hint">الملفات اللي بتحفظها بتتخزن في مكتبة التطبيق على تليفونه، وبتفتح بعد كده من غير نت ومن غير تسجيل دخول. والباقي بيفتح في تاب بحساب الجامعة عشان مايسألكش كل مرة.</div>`;
+    <div class="pg-hint">${isAndroidApp()
+      ? 'الملف بيتحفظ في مكتبة التطبيق لوحده أول ما تفتحه، ومن هنا تنزله على تليفونك أو تشاركه.'
+      : 'الملفات اللي بتحفظها بتتخزن في مكتبة التطبيق على تليفونه، وبتفتح بعد كده من غير نت ومن غير تسجيل دخول. والباقي بيفتح في تاب بحساب الجامعة عشان مايسألكش كل مرة.'}</div>`;
   hydrateNoteImages();
   saveNav();
 }
@@ -2954,8 +2965,12 @@ function viewSettings() {
   };
   const permText = perm === 'granted' ? 'شغالة على الجهاز ده' : perm === 'denied' ? 'مقفولة من إعدادات المتصفح' : perm === 'unsupported' ? 'المتصفح ده مش بيدعمها' : 'لسه متفعّلتش';
 
+  const appCard = isAndroidApp()
+    ? '<div class="section-label">التطبيق</div><div class="set-card"><div class="set-row"><div><div class="label">تطبيق أندرويد</div><div class="sub">متثبت على الموبايل وبيتحدث لوحده</div></div></div></div>'
+    : '';
   return `
-    <div class="section-label">التطبيق</div>
+    ${appCard}
+${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
     <div class="set-card">
       <div class="set-row">
         <div><div class="label">${standalone ? 'متثبت على الشاشة' : 'ثبّت التطبيق'}</div><div class="sub">${standalone ? 'بتفتحه من الأيقونة، وبيشتغل من غير نت' : 'أيقونة على الشاشة الرئيسية'}</div></div>
@@ -2964,7 +2979,8 @@ function viewSettings() {
       ${standalone ? '' : '<div class="set-actions"><div class="sub">افتح اللينك في كروم مش المتصفح اللي جوه واتساب، وبعدين من القائمة اختار «إضافة إلى الشاشة الرئيسية».</div></div>'}
     </div>
 
-    <div class="section-label">تنبيهات التطبيق</div>
+`}
+    ${isAndroidApp() ? '' : `    <div class="section-label">تنبيهات التطبيق</div>
     <div class="set-card">
       <div class="set-row">
         <div><div class="label">تنبيهات من التطبيق</div><div class="sub">${permText}</div></div>
@@ -2994,7 +3010,8 @@ function viewSettings() {
       <div class="set-row"><div class="sub">أندرويد بيشغّلها في الخلفية كل فترة مش في وقت محدد، والآيفون مش بيدعمها من غير سيرفر. وبتتأكد كمان كل مرة تفتح التطبيق. واتساب تفضل الأساس.</div></div>
     </div>
 
-    <div class="section-label">الشكل</div>
+`}
+        <div class="section-label">الشكل</div>
     <div class="set-card">
       <div class="set-row">
         <div><div class="label">الثيم</div><div class="sub">بيتبع النظام إلا لو اخترت بنفسك</div></div>
@@ -3215,6 +3232,11 @@ function render(animate) {
 
 function isStandalone() {
   return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+}
+
+/* جوه تطبيق الأندرويد؟ التطبيق بيحط window.Mataloub، والمتصفح مابيحطهوش */
+function isAndroidApp() {
+  return !!(window.Mataloub && window.Mataloub.outStart);
 }
 
 window.addEventListener('beforeinstallprompt', function (e) {
@@ -3552,6 +3574,10 @@ document.addEventListener('click', function (event) {
   if (sh) {
     if (!currentViewerBlob) return;
     const nm = currentViewerName || 'file';
+    if (hasNativeOut()) {
+      nativeOut('share', nm, currentViewerBlob.type || 'application/octet-stream', currentViewerBlob);
+      return;
+    }
     let f = null;
     try { f = new File([currentViewerBlob], nm, { type: currentViewerBlob.type || 'application/octet-stream' }); } catch (e) { f = null; }
     if (f && navigator.canShare && navigator.canShare({ files: [f] })) {
@@ -3564,6 +3590,11 @@ document.addEventListener('click', function (event) {
   const sv = event.target && event.target.closest && event.target.closest('#viewerSave');
   if (sv) {
     if (!currentViewerBlob || !viewerUrl) return;
+    if (hasNativeOut()) {
+      nativeOut('save', currentViewerName || 'file', currentViewerBlob.type || 'application/octet-stream', currentViewerBlob);
+      snack('بيتحفظ في التنزيلات', null);
+      return;
+    }
     const a = document.createElement('a');
     a.href = viewerUrl;
     a.download = currentViewerName || 'file';
