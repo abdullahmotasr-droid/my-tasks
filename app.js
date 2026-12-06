@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v125';
+const BUILD = 'v126';
 const APK_VERSION = '1.10';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -3560,6 +3560,36 @@ document.addEventListener('click', function (e) {
 document.addEventListener('touchend', function (e) {
   if (Date.now() < markClickBlock && e.cancelable) e.preventDefault();
 }, { passive: false, capture: true });
+/* ترتيب الملاحظات: بنشيل الملاحظة من مكانها وندخّلها في المكان اللي سبتها فيه،
+   والنمر على الصفحة بتتظبط لوحدها على ترتيب القايمة. */
+function reorderNote(arr, note, page, idx) {
+  const oldIdx = arr.indexOf(note);
+  if (oldIdx < 0) return false;
+  const curPage = note.pos ? Number(note.pos.page) : 0;
+  const pageNotes = arr.filter(function (n) { return n !== note && n.pos && Number(n.pos.page) === page; });
+  const before = pageNotes[Math.max(0, Math.min(idx, pageNotes.length))] || null;
+  if (curPage === page) {
+    let self = 0;
+    for (let i = 0; i < oldIdx; i++) { const n = arr[i]; if (n.pos && Number(n.pos.page) === page) self++; }
+    const where = before ? pageNotes.indexOf(before) : pageNotes.length;
+    if (self === where) return false;
+  }
+  arr.splice(oldIdx, 1);
+  note.pos = Object.assign({}, note.pos || {}, { page: page });
+  delete note.pos.t;
+  let at;
+  if (before) at = arr.indexOf(before);
+  else if (pageNotes.length) at = arr.indexOf(pageNotes[pageNotes.length - 1]) + 1;
+  else {
+    at = arr.length;
+    for (let i = 0; i < arr.length; i++) {
+      const p = arr[i].pos ? Number(arr[i].pos.page) : 0;
+      if (p && p > page) { at = i; break; }
+    }
+  }
+  arr.splice(at < 0 ? arr.length : at, 0, note);
+  return true;
+}
 function wireMarkDrag(btn, pg, t) {
   let holdT = 0, startY = 0, startX = 0, moved = false;
   const clearHold = function () { if (holdT) { clearTimeout(holdT); holdT = 0; } };
@@ -3582,10 +3612,39 @@ function wireMarkDrag(btn, pg, t) {
     const pgs = pagesOf();
     for (let i = 0; i < pgs.length; i++) pgs[i].classList.toggle('is-drop', i + 1 === n);
   };
+  /* مكان السقوط جوه الصفحة: العلامات اللي فوق الصباع بتعدّي، والخط اللي تحت الصباع
+     هو المكان اللي الملاحظة هتنزل فيه. */
+  const dropIdx = function (n, y) {
+    const pgs = pagesOf();
+    const pg = pgs[n - 1];
+    if (!pg) return 0;
+    const ms = Array.prototype.slice.call(pg.querySelectorAll('.vw-mark:not(.is-more)')).filter(function (m) { return m !== btn; });
+    for (let i = 0; i < ms.length; i++) {
+      const r = ms[i].getBoundingClientRect();
+      if (y < r.top + r.height / 2) return i;
+    }
+    return ms.length;
+  };
+  const paintGap = function (n, idx) {
+    const pgs = pagesOf();
+    for (let i = 0; i < pgs.length; i++) {
+      const gs = pgs[i].querySelectorAll('.vw-mark-gap');
+      for (let k = 0; k < gs.length; k++) if (gs[k].parentNode) gs[k].parentNode.removeChild(gs[k]);
+    }
+    const pg = pgs[n - 1];
+    if (!pg) return;
+    let wrap = pg.querySelector('.vw-marks');
+    if (!wrap) { wrap = document.createElement('div'); wrap.className = 'vw-marks'; pg.appendChild(wrap); }
+    const ms = Array.prototype.slice.call(wrap.querySelectorAll('.vw-mark:not(.is-more)')).filter(function (m) { return m !== btn; });
+    const gap = document.createElement('div');
+    gap.className = 'vw-mark-gap';
+    if (idx >= ms.length) wrap.appendChild(gap); else wrap.insertBefore(gap, ms[idx]);
+  };
   const ghostAt = function (x, y) {
     if (!markDrag || !markDrag.ghost) return;
     markDrag.ghost.style.left = (x - 18) + 'px';
-    markDrag.ghost.style.top = (y - 18) + 'px';
+    /* الشبح فوق الصباع شوية عشان خط المكان اللي هتنزل فيه يبان تحته */
+    markDrag.ghost.style.top = (y - 58) + 'px';
   };
   const tick = function () {
     if (!markDrag || !markDrag.active) return;
@@ -3598,6 +3657,11 @@ function wireMarkDrag(btn, pg, t) {
     else if (y > r.bottom - edge) b.scrollTop += Math.max(4, (y - (r.bottom - edge)) / 3);
     markDrag.page = pageUnder(y);
     paintDrop(markDrag.page);
+    const di = dropIdx(markDrag.page, y);
+    if (di !== markDrag.idx || markDrag.gapPage !== markDrag.page) {
+      markDrag.idx = di; markDrag.gapPage = markDrag.page;
+      paintGap(markDrag.page, di);
+    }
     requestAnimationFrame(tick);
   };
   const begin = function (x, y) {
@@ -3609,7 +3673,8 @@ function wireMarkDrag(btn, pg, t) {
     g.className = 'vw-mark-ghost';
     g.innerHTML = btn.innerHTML;
     document.body.appendChild(g);
-    markDrag = { note: note, sid: s2.id, tid: t.id, active: true, page: Number(btn.getAttribute('data-page')) || 1, ghost: g, x: x, y: y };
+    markDrag = { note: note, sid: s2.id, tid: t.id, active: true, page: Number(btn.getAttribute('data-page')) || 1, ghost: g, x: x, y: y, idx: -1, gapPage: 0 };
+    btn.classList.add('is-dragging');
     blockMarkClicks(900);
     document.addEventListener('pointermove', onDocMove, true);
     document.addEventListener('pointerup', onDocUp, true);
@@ -3644,16 +3709,35 @@ function wireMarkDrag(btn, pg, t) {
     const wrapEl = document.getElementById('viewerWrap');
     if (wrapEl) wrapEl.classList.remove('is-markdrag');
     paintDrop(0);
+    paintGap(0, 0);
+    try { btn.classList.remove('is-dragging'); } catch (e) {}
     if (!st) return;
     if (st.ghost && st.ghost.parentNode) st.ghost.parentNode.removeChild(st.ghost);
     if (!dropped) return;
     const target = st.page;
-    const cur = st.note && st.note.pos ? Number(st.note.pos.page) : 0;
-    if (!target || target === cur) { snack('الملاحظة على نفس الصفحة', null); return; }
-    st.note.pos = Object.assign({}, st.note.pos || {}, { page: target });
-    delete st.note.pos.t;
+    if (!target) return;
+    const s2 = reviewSubject(st.sid) || currentViewerSubject;
+    const arr = s2 ? noteListFor(s2, st.tid) : null;
+    if (!arr || !st.note) return;
+    const cur = st.note.pos ? Number(st.note.pos.page) : 0;
+    const idx = (typeof st.idx === 'number' && st.idx >= 0) ? st.idx : 999;
+    const before = arr.map(function (n) { return { n: n, page: n.pos ? Number(n.pos.page) : 0 }; });
+    const moved = reorderNote(arr, st.note, target, idx);
+    if (!moved) { snack('الملاحظة زي ما هي', null); return; }
     notesChanged(st.sid);
-    snack('الملاحظة اتنقلت لصفحة ' + target, null);
+    const num = arr.filter(function (n) { return n.pos && Number(n.pos.page) === target; }).indexOf(st.note) + 1;
+    const msg = target === cur
+      ? 'الملاحظة بقت رقم ' + num + ' على الصفحة'
+      : 'الملاحظة اتنقلت لصفحة ' + target + (num ? ' وبقت رقم ' + num : '');
+    snack(msg, function () {
+      arr.length = 0;
+      before.forEach(function (b) {
+        if (b.n.pos) { if (b.page) b.n.pos.page = b.page; else delete b.n.pos.page; }
+        arr.push(b.n);
+      });
+      notesChanged(st.sid);
+      snack('رجعت زي ما كانت', null);
+    });
   };
   btn.addEventListener('pointerdown', function (e) {
     if (e.button && e.button !== 0) return;
