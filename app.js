@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v140';
+const BUILD = 'v141';
 const APK_VERSION = '1.20';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -3644,6 +3644,75 @@ document.addEventListener('click', function (e) {
 document.addEventListener('touchend', function (e) {
   if (Date.now() < markClickBlock && e.cancelable) e.preventDefault();
 }, { passive: false, capture: true });
+/* دمج ملاحظتين: لما تسيب علامة ملاحظة فوق علامة تانية بنسأله الأول،
+   وبعد ما يوافق بنجمع النصين والصور في ملاحظة واحدة. */
+function noteMergePreview(a, b) {
+  const t1 = String((a && a.text) || '').trim();
+  const t2 = String((b && b.text) || '').trim();
+  return '«' + (t1.length > 40 ? t1.slice(0, 40) + '…' : t1) + '» + «' + (t2.length > 40 ? t2.slice(0, 40) + '…' : t2) + '»';
+}
+function mergeNoteText(a, b) {
+  const x = String(a || '').trim(), y = String(b || '').trim();
+  if (x && y) return x + ' · ' + y;
+  return x || y;
+}
+function mergeNotes(sid, tid, srcId, dstId) {
+  const s = reviewSubject(sid);
+  const arr = s ? noteListFor(s, tid) : null;
+  if (!arr) return null;
+  const src = arr.filter(function (n) { return n && String(n.id) === String(srcId); })[0];
+  const dst = arr.filter(function (n) { return n && String(n.id) === String(dstId); })[0];
+  if (!src || !dst || src === dst) return null;
+  const srcIdx = arr.indexOf(src);
+  const snap = {
+    src: src, srcIdx: srcIdx,
+    srcText: src.text || '', srcDetail: src.detail || '', srcImp: !!src.imp, srcCreated: src.createdAt || '',
+    dstText: dst.text || '', dstDetail: dst.detail || '', dstImp: !!dst.imp, dstCreated: dst.createdAt || '',
+    dstImages: (dst.images || []).slice(), dstDone: !!dst.done, dstId: dst.id
+  };
+  dst.text = mergeNoteText(dst.text, src.text);
+  dst.detail = mergeNoteText(dst.detail, src.detail);
+  dst.imp = !!(dst.imp || src.imp);
+  if (src.createdAt && (!dst.createdAt || String(src.createdAt) < String(dst.createdAt))) dst.createdAt = src.createdAt;
+  if (!Array.isArray(dst.images)) dst.images = [];
+  const dstImgs = dst.images;
+  (src.images || []).forEach(function (k, i) {
+    const nk = 'note:' + dst.id + ':m' + Date.now().toString(36) + i;
+    try {
+      fileGet(k).then(function (b) {
+        if (!b) return;
+        filePut(nk, b).then(function () { if (dstImgs.indexOf(nk) < 0) dstImgs.push(nk); }, function () {});
+      }, function () {});
+    } catch (e) {}
+    if (dstImgs.indexOf(nk) < 0) dstImgs.push(nk);
+  });
+  arr.splice(srcIdx, 1);
+  notesChanged(sid);
+  return snap;
+}
+function undoNoteMerge(sid, tid, snap) {
+  if (!snap) return;
+  const s = reviewSubject(sid);
+  const arr = s ? noteListFor(s, tid) : null;
+  if (!arr) return;
+  const dst = arr.filter(function (n) { return n && String(n.id) === String(snap.dstId); })[0]
+    || arr.filter(function (n) { return n && n.pos && String(n.id) !== String(snap.src.id); })[0];
+  if (dst) {
+    dst.text = snap.dstText;
+    dst.detail = snap.dstDetail;
+    dst.imp = snap.dstImp;
+    dst.createdAt = snap.dstCreated;
+    dst.images = snap.dstImages.slice();
+    dst.done = snap.dstDone;
+  }
+  snap.src.text = snap.srcText;
+  snap.src.detail = snap.srcDetail;
+  snap.src.imp = snap.srcImp;
+  snap.src.createdAt = snap.srcCreated;
+  if (arr.indexOf(snap.src) < 0) arr.splice(Math.max(0, Math.min(snap.srcIdx, arr.length)), 0, snap.src);
+  notesChanged(sid);
+}
+
 /* ترتيب الملاحظات: بنشيل الملاحظة من مكانها وندخّلها في المكان اللي سبتها فيه،
    والنمر على الصفحة بتتظبط لوحدها على ترتيب القايمة. */
 function reorderNote(arr, note, page, idx) {
@@ -3803,6 +3872,34 @@ function wireMarkDrag(btn, pg, t) {
     const s2 = reviewSubject(st.sid) || currentViewerSubject;
     const arr = s2 ? noteListFor(s2, st.tid) : null;
     if (!arr || !st.note) return;
+    /* سابها فوق علامة تانية؟ يبقى نسأله قبل ما ندمج */
+    const overId = (function () {
+      const pgs = pagesOf();
+      const pg = pgs[target - 1];
+      if (!pg) return '';
+      const ms = Array.prototype.slice.call(pg.querySelectorAll('.vw-mark:not(.is-more)')).filter(function (m) { return m !== btn; });
+      for (let i = 0; i < ms.length; i++) {
+        const r = ms[i].getBoundingClientRect();
+        const pad = 12;
+        if (st.x >= r.left - pad && st.x <= r.right + pad && st.y >= r.top - pad && st.y <= r.bottom + pad) {
+          return ms[i].getAttribute('data-note') || '';
+        }
+      }
+      return '';
+    })();
+    if (overId && String(overId) !== String(st.note.id)) {
+      const other = arr.filter(function (n) { return n && String(n.id) === String(overId); })[0];
+      if (other) {
+        askConfirm({
+          title: 'أدمج الملاحظتين؟',
+          text: 'هتبقى ملاحظة واحدة فيها: ' + noteMergePreview(other, st.note),
+          yes: 'أيوه ادمجهم',
+          op: 'do-note-merge',
+          key: st.sid + '|' + (st.tid || '') + '|' + st.note.id + '|' + other.id
+        });
+        return;
+      }
+    }
     const cur = st.note.pos ? Number(st.note.pos.page) : 0;
     const idx = (typeof st.idx === 'number' && st.idx >= 0) ? st.idx : 999;
     const before = arr.map(function (n) { return { n: n, page: n.pos ? Number(n.pos.page) : 0 }; });
@@ -7510,6 +7607,17 @@ document.addEventListener('click', function (event) {
     const op0 = m0.op || '';
     const key0 = m0.key || '';
     closeModal();
+    if (op0 === 'do-note-merge' && key0) {
+      const bits = key0.split('|');
+      const sidM = bits[0], tidM = bits[1] || null, srcM = bits[2], dstM = bits[3];
+      const snap = mergeNotes(sidM, tidM, srcM, dstM);
+      if (!snap) { snack('مقدرتش أدمجهم', null); return; }
+      snack('الملاحظتين بقوا واحدة', function () {
+        undoNoteMerge(sidM, tidM, snap);
+        snack('رجعتهم ملاحظتين تاني', null);
+      });
+      return;
+    }
     if (op0 === 'do-note-del' && key0) {
       const bits = key0.split('|');
       const s2 = reviewSubject(bits[0]);
