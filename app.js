@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v152';
+const BUILD = 'v153';
 const APK_VERSION = '1.21';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -5885,6 +5885,60 @@ function deviceLabel(d) {
 }
 /* اللي هيترفع: الرسم والتظليل والنص لكل صفحة، والملاحظات بكل بياناتها، وهوية الجهاز.
    الملفات نفسها (PDF/فيديو) مش بتترفع. */
+const SYNC_IMG_KEY = 'mataloub.syncimg';
+function syncImgMap() { try { return JSON.parse(localStorage.getItem(SYNC_IMG_KEY) || '{}'); } catch (e) { return {}; } }
+function syncImgSave(m) { try { localStorage.setItem(SYNC_IMG_KEY, JSON.stringify(m || {})); } catch (e) {} }
+function syncImageKeys() {
+  const rev = reviewState();
+  const seen = Object.create(null);
+  const out = [];
+  Object.keys(rev.noteMap || {}).forEach(function (k) {
+    const arr = rev.noteMap[k];
+    if (!Array.isArray(arr)) return;
+    arr.forEach(function (n) {
+      if (!n || !Array.isArray(n.images)) return;
+      n.images.forEach(function (key) { if (key && !seen[key]) { seen[key] = 1; out.push(key); } });
+    });
+  });
+  return out;
+}
+async function syncPostImage(key, blob, device) {
+  const u = syncUrlGet();
+  if (!u) return { ok: false, msg: 'مفيش رابط متسجل' };
+  try {
+    const b64 = await blobToB64(blob);
+    const res = await fetch(u, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'image', device: device || '', key: key, mime: blob.type || 'image/png', data: b64 })
+    });
+    const txt = await res.text();
+    let j = null;
+    try { j = JSON.parse(txt); } catch (e) {}
+    if (!res.ok) return { ok: false, msg: 'السيرفر رد ' + res.status };
+    if (j && j.ok) return { ok: true, msg: String(j.saved || key) };
+    return { ok: false, msg: (j && j.error) ? String(j.error) : ('رد غير متوقع: ' + String(txt || '').slice(0, 120)) };
+  } catch (e) { return { ok: false, msg: String((e && e.message) || e) }; }
+}
+async function syncImagesUpload(onStep) {
+  const keys = syncImageKeys();
+  const map = syncImgMap();
+  let done = 0, skipped = 0, failed = 0, lastErr = '';
+  let dev = '';
+  try { dev = ((syncPayload() || {}).device || {}).id || ''; } catch (e) {}
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    if (onStep) onStep(done + skipped + failed + 1, keys.length);
+    let blob = null;
+    try { blob = await fileGet(key); } catch (e) { blob = null; }
+    if (!blob) { skipped++; continue; }
+    if (map[key] && map[key].s === blob.size) { skipped++; continue; }
+    const r = await syncPostImage(key, blob, dev);
+    if (r.ok) { done++; map[key] = { s: blob.size, at: Date.now() }; syncImgSave(map); }
+    else { failed++; lastErr = r.msg || ''; }
+  }
+  return { total: keys.length, done: done, skipped: skipped, failed: failed, msg: lastErr };
+}
 const SYNC_LAST_KEY = 'mataloub.synclast';
 function syncLastGet() { try { return JSON.parse(localStorage.getItem(SYNC_LAST_KEY) || 'null'); } catch (e) { return null; } }
 function syncLastSet(o) { try { if (o) localStorage.setItem(SYNC_LAST_KEY, JSON.stringify(o)); else localStorage.removeItem(SYNC_LAST_KEY); } catch (e) {} }
@@ -7864,14 +7918,33 @@ document.addEventListener('click', function (event) {
   if (act === 'sync-upload') {
     const msgU = document.getElementById('syncUpMsg');
     if (!syncUrlGet()) { if (msgU) msgU.textContent = 'مفيش رابط متسجل'; return; }
-    if (msgU) msgU.textContent = 'برفع…';
+    if (msgU) msgU.textContent = 'برفع البيانات…';
     syncUpload().then(function (r) {
-      syncLastSet({ ok: !!r.ok, at: Date.now(), msg: r.msg || '', size: r.size || 0 });
       const stU = document.getElementById('syncLastState');
-      if (stU) stU.textContent = syncLastLine();
+      if (!r.ok) {
+        syncLastSet({ ok: false, at: Date.now(), msg: r.msg || '', size: r.size || 0 });
+        if (stU) stU.textContent = syncLastLine();
+        const mFail = document.getElementById('syncUpMsg');
+        if (mFail) mFail.textContent = 'فشل: ' + (r.msg || '');
+        snack('الرفع فشل', null);
+        return;
+      }
       const m2U = document.getElementById('syncUpMsg');
-      if (m2U) m2U.textContent = (r.ok ? 'اترفع ✓ ' : 'فشل: ') + (r.msg || '');
-      snack(r.ok ? 'اترفع على جوجل درايف' : 'الرفع فشل', null);
+      if (m2U) m2U.textContent = 'البيانات اترفعت ✓ — برفع الصور…';
+      return syncImagesUpload(function (i, n) {
+        const elP = document.getElementById('syncUpMsg');
+        if (elP) elP.textContent = 'برفع الصور ' + i + '/' + n + '…';
+      }).then(function (im) {
+        const extra = im.total
+          ? (' · صور: ' + im.done + ' اترفعت' + (im.skipped ? ' · ' + im.skipped + ' موجودة' : '') + (im.failed ? ' · ' + im.failed + ' فشلت' + (im.msg ? ' (' + im.msg + ')' : '') : ''))
+          : ' · مفيش صور';
+        syncLastSet({ ok: im.failed === 0, at: Date.now(), msg: (r.msg || '') + extra, size: r.size || 0 });
+        const st2 = document.getElementById('syncLastState');
+        if (st2) st2.textContent = syncLastLine();
+        const m3 = document.getElementById('syncUpMsg');
+        if (m3) m3.textContent = 'اترفع ✓ ' + (r.msg || '') + extra;
+        snack(im.failed ? 'فيه صور مرفعتش' : 'اترفع على جوجل درايف', null);
+      });
     });
     return;
   }
