@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v128';
+const BUILD = 'v129';
 const APK_VERSION = '1.10';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -1805,7 +1805,7 @@ function renderModal() {
     body = '<div class="m-sub">' + esc(modalWhere(s, m.tid ? topicById(s, m.tid) : null)) + '</div>'
       + '<div class="m-actions"><button type="button" class="btn primary" data-act="page-save-gallery" data-page="' + (m.page || 0) + '">احفظ الصفحة في معرض التليفون</button></div>'
       + '<div class="m-actions"><button type="button" class="btn ghost" data-act="page-share" data-page="' + (m.page || 0) + '">شارك الصفحة</button></div>'
-      + '<div class="m-sub" style="margin-top:8px">الصفحة بتتحفظ في المعرض جوه مجلد باسم المادة.</div>';
+      + '<div class="m-sub" style="margin-top:8px">الصفحة بتتحفظ في المعرض جوه مجلد باسم المادة. لو المعرض مش بيحفظ، استخدم «شارك الصفحة» واختار منه تطبيق الصور وبعدين حفظ.</div>';
   } else if (m.kind === 'img-source') {
     const nS = noteByIdIn(noteListFor(s, m.tid || null), m.nid);
     if (!nS) { closeModalNow(); return; }
@@ -4351,15 +4351,28 @@ async function pageShotBlob(idx) {
   const pgs = body.querySelectorAll('.vw-pg');
   const pg = body.querySelector('.vw-pg[data-page="' + idx + '"]') || pgs[idx];
   if (!pg) return null;
-  const cv = pg.querySelector('.vw-page');
+  let cv = pg.querySelector('.vw-page');
   const ink = pg.querySelector('.vw-ink');
   if (!cv) return null;
-  const out = document.createElement('canvas');
-  out.width = cv.width; out.height = cv.height;
-  const ctx = out.getContext('2d');
-  ctx.drawImage(cv, 0, 0);
-  if (ink) ctx.drawImage(ink, 0, 0);
-  const blob = await new Promise(function (res) { out.toBlob(function (b) { res(b); }, 'image/png'); });
+  for (let w = 0; w < 6 && (!cv.width || !cv.height); w++) {
+    await new Promise(function (r) { setTimeout(r, 200); });
+    cv = pg.querySelector('.vw-page');
+    if (!cv) return null;
+  }
+  const grab = function () {
+    const out = document.createElement('canvas');
+    out.width = cv.width; out.height = cv.height;
+    const ctx = out.getContext('2d');
+    ctx.drawImage(cv, 0, 0);
+    if (ink) ctx.drawImage(ink, 0, 0);
+    return new Promise(function (res) { out.toBlob(function (b) { res(b); }, 'image/png'); });
+  };
+  let blob = await grab();
+  if (!blob || blob.size < 1200) {
+    await new Promise(function (r) { setTimeout(r, 350); });
+    const again = await grab();
+    if (again && (!blob || again.size > blob.size)) blob = again;
+  }
   if (!blob) return null;
   const base = String(currentViewerName || 'file').replace(/\.[a-z0-9]+$/i, '');
   return { blob: blob, name: base + ' - صفحة ' + (idx + 1) + '.png' };
