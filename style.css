@@ -1072,3 +1072,9 @@ html.is-booting body::after { content: ''; position: fixed; left: 50%; top: 50%;
 .sp-body .st-filter { padding: 0 14px; margin: 10px 0 12px; }
 .sp-body .st-chips { padding: 0 14px 6px; }
 .set-row > .btn.small { flex: 0 0 auto; min-width: 84px; height: 38px; padding: 0 14px; }
+
+.sp-list { padding: 0; }
+.sp-item { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; border: 0; border-bottom: 1px solid var(--line); background: transparent; font: inherit; font-size: .94rem; font-weight: 600; color: var(--ink); text-align: right; }
+.sp-item:last-child { border-bottom: 0; }
+.sp-item:active { background: var(--bg-soft); }
+.sp-arrow { color: var(--ink-3); font-size: 1.15rem; line-height: 1; }

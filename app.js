@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v91';
+const BUILD = 'v93';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -4141,6 +4141,36 @@ function paintStorage() {
 
 
 /* ================= v90: درايف + حساب الجامعة ================= */
+
+/* ================= v93: الإعدادات قايمة أزرار، وكل واحد صفحته ================= */
+function settingsParts() {
+  const raw = viewSettings();
+  const chunks = String(raw).split('<div class="section-label">');
+  const head = chunks.shift();
+  const out = [];
+  chunks.forEach(function (p, i) {
+    const end = p.indexOf('</div>');
+    const title = p.slice(0, end < 0 ? 40 : end).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    out.push({ id: 'sec' + i, title: title, html: '<div class="section-label">' + p });
+  });
+  if (head && head.replace(/\s+/g, '').length) out.unshift({ id: 'secapp', title: 'التطبيق', html: head });
+  return out;
+}
+function settingsListHtml() {
+  const parts = settingsParts().filter(function (p) {
+    if (p.title.indexOf('درايف') !== -1) return false;
+    if (p.title.indexOf('الإصدار') !== -1) return false;
+    return true;
+  });
+  const items = parts.map(function (p) {
+    return '<button type="button" class="sp-item" data-act="sub-open" data-id="' + esc(p.id) + '"><span>' + esc(p.title) + '</span><span class="sp-arrow">&#8249;</span></button>';
+  }).join('');
+  return '<div class="section-label">الإعدادات</div>'
+    + '<div class="set-card sp-list">' + items
+    + '<button type="button" class="sp-item" data-act="drive-open-page"><span>درايف</span><span class="sp-arrow">&#8249;</span></button>'
+    + '</div>'
+    + '<div class="set-row"><div class="sub">كل زر بيفتح صفحته لوحده.</div></div>';
+}
 function driveCfg() {
   try { const v = JSON.parse(localStorage.getItem('mataloub-drive') || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; }
 }
@@ -4216,7 +4246,8 @@ async function driveBackup() {
   const c = storageCache || await storageScan();
   const sel = stSelected();
   const selKeys2 = Object.keys(sel);
-  const keys = selKeys2.length ? selKeys2 : c.files.concat(c.imgs).map(function (f) { return f.key; });
+  const sk0 = driveSkipped();
+  const keys = (selKeys2.length ? selKeys2 : c.files.concat(c.imgs).map(function (f) { return f.key; })).filter(function (k) { return !sk0[k]; });
   if (!keys.length) { snack('مفيش حاجة تترفع', null); return; }
   let folderId = '';
   try { folderId = await driveFolder(tok); } catch (e) { snack('مش قادر أعمل فولدر على درايف', null); return; }
@@ -4242,10 +4273,11 @@ async function driveBackup() {
 let autoBkTimer = null;
 function scheduleAutoBackup() {
   if (!driveTokenLive()) return;
-  const cfg = driveCfg();
-  if (cfg.auto === false) return;
+  const mode = driveCfg().mode || 'auto';
+  if (mode === 'manual') return;
+  const wait = mode === 'auto' ? 15000 : (mode === '60' ? 3600000 : 900000);
   clearTimeout(autoBkTimer);
-  autoBkTimer = setTimeout(function () { driveAutoSync(); }, 15000);
+  autoBkTimer = setTimeout(function () { driveAutoSync(); }, wait);
 }
 async function driveAutoSync() {
   const tok = driveTokenLive();
@@ -4255,7 +4287,8 @@ async function driveAutoSync() {
   if (ui.driveBusy) return;
   try {
     const folderId = await driveFolder(tok);
-    const keys = Object.keys(autoBkPending);
+    const skA = driveSkipped();
+    const keys = Object.keys(autoBkPending).filter(function (k) { return !skA[k]; });
     if (keys.length) {
       ui.driveBusy = { done: 0, total: keys.length };
       render();
@@ -4296,6 +4329,98 @@ async function driveAutoSync() {
     if (ui.tab === 'settings') render();
   } catch (e) {}
 }
+
+/* ================= v92: صفحة درايف ================= */
+function driveMode() { return driveCfg().mode || 'auto'; }
+function driveSkipped() { const c = driveCfg(); return c.skip && typeof c.skip === 'object' ? c.skip : {}; }
+function driveSetSkip(k, on) {
+  const c = driveCfg();
+  const sk = Object.assign({}, c.skip || {});
+  if (on) sk[k] = 1; else delete sk[k];
+  driveSaveCfg({ skip: sk });
+}
+async function driveListFiles() {
+  const tok = driveTokenLive();
+  if (!tok) return { ok: false, files: [] };
+  const cfg = driveCfg();
+  try {
+    const fid = cfg.folderId || await driveFolder(tok);
+    const q = encodeURIComponent("'" + fid + "' in parents and trashed=false");
+    const r = await fetch('https://www.googleapis.com/drive/v3/files?q=' + q + '&pageSize=200&orderBy=modifiedTime desc&fields=files(id,name,size,modifiedTime,mimeType,webViewLink)', {
+      headers: { Authorization: 'Bearer ' + tok }
+    });
+    if (!r.ok) return { ok: false, files: [] };
+    const j = await r.json();
+    return { ok: true, files: (j.files || []) };
+  } catch (e) { return { ok: false, files: [] }; }
+}
+function driveRefresh() {
+  ui.driveLoading = true; render();
+  driveListFiles().then(function (res) {
+    ui.driveLoading = false;
+    ui.driveFiles = res.files || [];
+    ui.driveListOk = res.ok;
+    render();
+  });
+}
+function drivePageHtml() {
+  const cfg = driveCfg();
+  const live = !!driveTokenLive();
+  const mode = driveMode();
+  const sk = driveSkipped();
+  const chip = function (val, label) {
+    return '<button type="button" class="chip' + (mode === val ? ' is-on' : '') + '" data-act="drive-mode" data-val="' + val + '">' + label + '</button>';
+  };
+  const files = ui.driveFiles || [];
+  const rows = files.map(function (f) {
+    const sz = f.size ? fmtBytes(Number(f.size)) : '';
+    const dt = f.modifiedTime ? fmtDay(new Date(f.modifiedTime)) : '';
+    const renaming = ui.driveRenameId === f.id;
+    return '<div class="st-row">'
+      + '<div class="st-row-main"><b dir="auto">' + esc(f.name) + '</b><small>' + esc([sz, dt].filter(Boolean).join(' · ')) + '</small>'
+      + (renaming
+        ? '<div class="st-filter" style="margin:8px 0 0"><input type="text" id="driveRenameInput" value="' + esc(f.name) + '" autocomplete="off"></div>'
+        : '')
+      + '</div>'
+      + (renaming
+        ? '<button type="button" class="mini txt" data-act="drive-rename-save" data-id="' + esc(f.id) + '">احفظ</button>'
+        : '<button type="button" class="mini txt" data-act="drive-rename" data-id="' + esc(f.id) + '">غيّر الاسم</button>')
+      + (f.webViewLink && !renaming ? '<button type="button" class="mini txt" data-act="drive-open-file" data-url="' + esc(f.webViewLink) + '">افتح</button>' : '')
+      + '</div>';
+  }).join('');
+  const localRows = (storageCache ? storageCache.files.concat(storageCache.imgs) : []).map(function (f) {
+    const on = !sk[f.key];
+    const nm = f.name || f.title || f.key;
+    return '<div class="st-row">'
+      + '<div class="st-row-main"><b dir="auto">' + esc(nm) + '</b><small>' + esc(fmtBytes(f.size)) + (f.subject ? ' · ' + esc(f.subject) : '') + '</small></div>'
+      + '<button type="button" class="st-check' + (on ? ' is-on' : '') + '" data-act="drive-skip" data-key="' + esc(f.key) + '" aria-label="يترفع">' + (on ? '✓' : '') + '</button>'
+      + '</div>';
+  }).join('');
+  return '<div class="section-label">درايف</div>'
+    + '<div class="set-card">'
+    + '<div class="set-row"><div><div class="label">' + (live ? 'مربوط' : 'مش مربوط') + '</div><div class="sub">' + (cfg.lastAt ? 'آخر نسخ: ' + esc(fmtDay(new Date(cfg.lastAt))) + ' · ' + esc(ampm(new Date(cfg.lastAt))) : 'لسه محصلش نسخ') + '</div></div>'
+    + '<button type="button" class="mini txt" data-act="drive-connect">' + (live ? 'جدّد' : 'اربط') + '</button></div>'
+    + (cfg.clientId ? '' : '<div class="st-filter"><input type="text" id="driveClientId" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off"></div>'
+      + '<div class="set-actions"><button type="button" class="btn small primary" data-act="drive-save-id">احفظ المعرّف</button></div>')
+    + '</div>'
+    + '<div class="section-label">النسخ</div>'
+    + '<div class="set-card">'
+    + '<div class="set-row"><div><div class="label">إمتى ينسخ</div><div class="sub">' + (mode === 'auto' ? 'بعد كل تغيير' : mode === 'manual' ? 'يدوي بس' : 'كل ' + (mode === '60' ? 'ساعة' : mode + ' دقيقة')) + '</div></div></div>'
+    + '<div class="set-actions"><div class="chips" style="margin:0">' + chip('auto', 'تلقائي') + chip('15', 'كل ١٥ دقيقة') + chip('60', 'كل ساعة') + chip('manual', 'يدوي') + '</div></div>'
+    + '<div class="set-row"><div><div class="label">انسخ دلوقتي</div><div class="sub">' + (ui.driveBusy ? 'بيرفع ' + ui.driveBusy.done + ' من ' + ui.driveBusy.total + '…' : 'الملفات والصور اللي عليها ✓ تحت') + '</div></div>'
+    + '<button type="button" class="mini txt" data-act="drive-backup">ابدأ</button></div>'
+    + '</div>'
+    + '<div class="section-label">اللي على درايف</div>'
+    + '<div class="set-card">'
+    + '<div class="set-row"><div><div class="label">' + (live ? (files.length + ' ملف') : 'محتاج ربط') + '</div><div class="sub">' + (live ? 'الأحدث الأول' : 'اربط درايف عشان تشوف اللي اترفع') + '</div></div>'
+    + '<button type="button" class="mini txt" data-act="drive-refresh">' + (ui.driveLoading ? 'بيجيب…' : 'حدّث') + '</button></div>'
+    + (rows || '<div class="set-row"><div class="sub">' + (live ? (ui.driveListOk === false ? 'مش قادر أقرا القائمة — جرّب تحديث' : 'مفيش ملفات لسه') : 'لسه مفيش ربط') + '</div></div>')
+    + '</div>'
+    + '<div class="section-label">اللي يترفع</div>'
+    + '<div class="set-card">'
+    + (localRows || '<div class="set-row"><div class="sub">مفيش حاجة محفوظة على الجهاز</div></div>')
+    + '</div>';
+}
 function driveSectionHtml() {
   const cfg = driveCfg();
   const live = !!driveTokenLive();
@@ -4306,6 +4431,8 @@ function driveSectionHtml() {
     + '<div class="set-card">'
     + '<div class="set-row"><div><div class="label">جوجل درايف</div><div class="sub">' + state + ' · آخر نسخة: ' + last + '</div></div>'
     + '<button type="button" class="mini txt" data-act="drive-connect">' + (live ? 'جدّد' : 'اربط درايف') + '</button></div>'
+    + '<div class="set-row"><div><div class="label">إدارة درايف</div><div class="sub">الملفات اللي اترفعت، الأسماء، وإمتى ينسخ</div></div>'
+    + '<button type="button" class="mini txt" data-act="drive-open-page">افتح</button></div>'
     + (cfg.clientId ? ''
       : '<div class="set-row"><div><div class="label">معرّف التطبيق من جوجل</div><div class="sub">تجيبه مرة واحدة من Google Cloud Console (نوع Web application و origin الموقع). الصقه هنا.</div></div></div>'
         + '<div class="st-filter"><input type="text" id="driveClientId" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off"></div>'
@@ -4645,11 +4772,32 @@ function render(animate) {
   renderView(animate);
   hideSplash();
   if (!window.__notifyPoll) { window.__notifyPoll = setInterval(checkNotifyMark, 30000); checkNotifyMark(); }
+  const dpEl = document.getElementById('drivePage');
+  if (dpEl) {
+    if (ui.drivePage) {
+      const dbody = document.getElementById('driveScroll');
+      if (dbody) dbody.innerHTML = drivePageHtml();
+      dpEl.hidden = false;
+    } else dpEl.hidden = true;
+  }
+  const subEl = document.getElementById('subPage');
+  if (subEl) {
+    if (ui.sub) {
+      const part = settingsParts().filter(function (p) { return p.id === ui.sub; })[0];
+      const st = document.getElementById('subTitle');
+      const sb = document.getElementById('subScroll');
+      if (st) st.textContent = part ? part.title : '';
+      if (sb) sb.innerHTML = part ? part.html : '';
+      subEl.hidden = false;
+    } else {
+      subEl.hidden = true;
+    }
+  }
   const spEl = document.getElementById('settingsPage');
   if (spEl) {
-    if (ui.tab === 'settings') {
+    if (ui.tab === 'settings' && !ui.drivePage && !ui.sub) {
       const body = document.getElementById('settingsScroll');
-      if (body) body.innerHTML = viewSettings();
+      if (body) body.innerHTML = settingsListHtml();
       spEl.hidden = false;
     } else {
       spEl.hidden = true;
@@ -5638,6 +5786,39 @@ document.addEventListener('click', function (event) {
     });
     return;
   }
+  if (act === 'sub-open') { ui.sub = btn.getAttribute('data-id'); render(); if (ui.sub === 'sec' + 2) { /* noop */ } return; }
+  if (act === 'sub-close') { ui.sub = null; render(); return; }
+  if (act === 'drive-open-page') { ui.drivePage = true; render(); if (driveTokenLive() && !ui.driveFiles) driveRefresh(); return; }
+  if (act === 'drive-close') { ui.drivePage = false; ui.driveRenameId = null; render(); return; }
+  if (act === 'drive-refresh') { driveRefresh(); return; }
+  if (act === 'drive-open-file') { const u = btn.getAttribute('data-url'); if (u) window.open(u, '_blank'); return; }
+  if (act === 'drive-rename') { ui.driveRenameId = btn.getAttribute('data-id'); render(); return; }
+  if (act === 'drive-rename-save') {
+    const id0 = btn.getAttribute('data-id');
+    const inp = document.getElementById('driveRenameInput');
+    const nm = inp ? String(inp.value || '').trim() : '';
+    const tok = driveTokenLive();
+    if (!id0 || !nm || !tok) { snack('مش قادر أغيّر الاسم', null); return; }
+    fetch('https://www.googleapis.com/drive/v3/files/' + id0, {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: nm })
+    }).then(function (r) {
+      if (!r.ok) { snack('جوجل رفضت التغيير', null); return; }
+      ui.driveRenameId = null;
+      driveRefresh();
+      snack('الاسم اتغيّر', null);
+    }).catch(function () { snack('مامشيش', null); });
+    return;
+  }
+  if (act === 'drive-skip') {
+    const k = btn.getAttribute('data-key') || '';
+    const willUpload = !driveSkipped()[k];
+    driveSetSkip(k, willUpload);
+    render();
+    return;
+  }
+  if (act === 'drive-mode') { driveSaveCfg({ mode: btn.getAttribute('data-val') || 'auto' }); render(); return; }
   if (act === 'settings-close') { ui.tab = ui.lastTab || 'today'; ui.lastTab = null; render(true); return; }
   if (act === 'drive-save-id') {
     const el = document.getElementById('driveClientId');
