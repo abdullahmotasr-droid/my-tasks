@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v64';
+const BUILD = 'v65';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -2172,9 +2172,9 @@ function navSnapshot() {
 function saveNav() {
   try { localStorage.setItem(NAV_KEY, JSON.stringify(navSnapshot())); } catch (e) {}
 }
-function restoreNav() {
+function restoreNav(raw) {
   let n = null;
-  try { n = JSON.parse(localStorage.getItem(NAV_KEY) || 'null'); } catch (e) { return; }
+  try { n = JSON.parse(raw || localStorage.getItem(NAV_KEY) || 'null'); } catch (e) { return; }
   if (!n) return;
   if (n.tab) ui.tab = n.tab;
   if (n.saved) { ui.savedPage = true; ui.sheet = 'subject'; }
@@ -2187,6 +2187,12 @@ function restoreNav() {
   } else { return; }
   renderReviewSheet();
   el.sheetWrap.hidden = false;
+  try {
+    history.pushState({ instSheet: 'subject' }, '');
+    sheetPushed = true;
+    if (ui.reviewChapter) { history.pushState({ instSheet: 'chapter' }, ''); chapterPushed = true; }
+    if (ui.reviewItem) { history.pushState({ instItem: 1 }, ''); }
+  } catch (e) {}
 }
 
 function renderReviewSheet() {
@@ -4402,7 +4408,8 @@ async function boot() {
   render();
   loadTasks().then(function () {
     loadReview().then(function () {
-      reconcileSessions(); startTicker(); render(); restoreNav();
+      const navRaw = localStorage.getItem(NAV_KEY);
+      reconcileSessions(); startTicker(); render(); restoreNav(navRaw);
       checkUpdate(false);
     });
   });
