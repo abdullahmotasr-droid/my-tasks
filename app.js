@@ -3,8 +3,8 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v134';
-const APK_VERSION = '1.17';
+const BUILD = 'v135';
+const APK_VERSION = '1.18';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -8245,6 +8245,15 @@ document.addEventListener('click', function (event) {
     snack('الملاحظة بقت على صفحة ' + pg2, null);
     return;
   }
+  if (act === 'dl-pause' || act === 'dl-resume' || act === 'dl-cancel') {
+    const idD = btn.getAttribute('data-id');
+    if (!idD || !dlState[idD]) return;
+    if (act === 'dl-pause') { dlState[idD].state = 'pause'; if (window.Mataloub && window.Mataloub.dlPause) window.Mataloub.dlPause(idD); }
+    else if (act === 'dl-resume') { dlState[idD].state = 'run'; if (window.Mataloub && window.Mataloub.dlResume) window.Mataloub.dlResume(idD); }
+    else { dlState[idD].state = 'cancel'; if (window.Mataloub && window.Mataloub.dlCancel) window.Mataloub.dlCancel(idD); }
+    dlRender();
+    return;
+  }
   if (act === 'crop-gallery') {
     const cv = document.getElementById('cropCanvas');
     if (!cv || !pendingCrop) return;
@@ -9001,6 +9010,51 @@ document.addEventListener('change', function (e) {
   if (t.id === 'shSubject') { ui.modal.sid = t.value; ui.modal.tid = ''; renderModal(); }
   else if (t.id === 'shTopic') { ui.modal.tid = t.value; renderModal(); }
 });
+
+/* ===== التنزيلات: شريط تقدّم مع وقف مؤقت وإلغاء ===== */
+const dlState = {};
+function dlRender() {
+  let panel = document.getElementById('dlPanel');
+  const ids = Object.keys(dlState);
+  if (!ids.length) { if (panel) panel.hidden = true; return; }
+  if (!panel) {
+    panel = document.createElement('div');
+    panel.id = 'dlPanel';
+    panel.className = 'dl-panel';
+    document.body.appendChild(panel);
+  }
+  panel.hidden = false;
+  panel.innerHTML = ids.map(function (id) {
+    const d = dlState[id];
+    const pct = d.total > 0 ? Math.min(100, Math.round(d.got * 100 / d.total)) : 0;
+    const mb = Math.round(d.got / 104857.6) / 10;
+    const tot = d.total > 0 ? ' من ' + (Math.round(d.total / 104857.6) / 10) : '';
+    const label = d.state === 'pause' ? 'واقف مؤقت' : (d.state === 'cancel' ? 'بيلغي…' : 'بينزل');
+    return '<div class="dl-row">'
+      + '<div class="dl-top"><span class="dl-name">' + esc(d.name || 'ملف') + '</span><span class="dl-pct">' + (d.total > 0 ? pct + '%' : '') + '</span></div>'
+      + '<div class="dl-bar"><i style="width:' + (d.total > 0 ? Math.max(2, pct) : 8) + '%"></i></div>'
+      + '<div class="dl-meta">' + label + ' · ' + mb + ' ميجا' + tot + '</div>'
+      + '<div class="dl-acts">'
+      + (d.state === 'run'
+        ? '<button type="button" class="btn small ghost" data-act="dl-pause" data-id="' + esc(id) + '">وقف مؤقت</button>'
+        : '<button type="button" class="btn small primary" data-act="dl-resume" data-id="' + esc(id) + '">كمّل</button>')
+      + '<button type="button" class="btn small ghost" data-act="dl-cancel" data-id="' + esc(id) + '">إلغاء</button>'
+      + '</div></div>';
+  }).join('');
+}
+window.mtDl = function (id, name, got, total, state) {
+  if (!id) return;
+  if (state === 'done' || state === 'fail' || state === 'cancel') {
+    delete dlState[id];
+    dlRender();
+    if (state === 'done') snack('الملف اتحمّل: ' + (name || ''), null);
+    else if (state === 'fail') snack('التحميل وقف', null);
+    else snack('التحميل اتلغى', null);
+    return;
+  }
+  dlState[id] = { name: name || '', got: Number(got) || 0, total: Number(total) || -1, state: state === 'pause' ? 'pause' : 'run' };
+  dlRender();
+};
 
 /* التطبيق بيقولنا الملف اتكتب فين فعلاً، وبنوريه على الشاشة */
 window.mtSavedOut = function (kind, name, path, uri, size) {
