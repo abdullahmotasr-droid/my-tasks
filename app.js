@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v76';
+const BUILD = 'v77';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -1418,8 +1418,20 @@ function notesListSorted(s, tid) {
 
 function notesSorted(s) { return notesListSorted(s, null); }
 
+function fmtClock(sec) {
+  const v = Math.max(0, Math.round(Number(sec) || 0));
+  return Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0');
+}
+function notePosLabel(n) {
+  if (!n || !n.pos) return '';
+  if (n.pos.page) return ' · صفحة ' + n.pos.page;
+  if (typeof n.pos.t === 'number') return ' · عند ' + fmtClock(n.pos.t);
+  return '';
+}
+
 function noteRowHtml(s, n, tid) {
   const when = n.createdAt ? fmtDay(new Date(n.createdAt)) : '';
+  const posLabel = notePosLabel(n);
   const sid = esc(s.id), nid = esc(n.id);
   const tt = tid ? ' data-topic="' + esc(tid) + '"' : '';
   const imgs = (Array.isArray(n.images) && n.images.length)
@@ -1433,7 +1445,7 @@ function noteRowHtml(s, n, tid) {
     + '<button type="button" class="mini' + (n.done ? ' ok' : '') + '" data-act="note-done" data-subject="' + sid + '" data-note="' + nid + '"' + tt + ' aria-label="اتعملت">✓</button>'
     + '<button type="button" class="nt-sum" data-act="note-expand" data-subject="' + sid + '" data-note="' + nid + '"' + tt + '>'
     + '<span class="nt-sum-text">' + (n.text ? esc(n.text) : '📷 صورة' + (n.images && n.images.length > 1 ? ' ×' + n.images.length : '')) + '</span>'
-    + '<span class="nt-sum-meta">' + esc(when) + (n.done ? ' · اتعملت' : '') + '</span>'
+    + '<span class="nt-sum-meta">' + esc(when) + esc(posLabel) + (n.done ? ' · اتعملت' : '') + '</span>'
     + '</button>'
     + '<button type="button" class="mini imp' + (n.imp ? ' is-on' : '') + '" data-act="note-imp" data-subject="' + sid + '" data-note="' + nid + '"' + tt + ' aria-label="مهمة">★</button>'
     + '<button type="button" class="mini" data-act="note-del" data-subject="' + sid + '" data-note="' + nid + '"' + tt + ' aria-label="امسح">×</button>'
@@ -1552,7 +1564,8 @@ function renderModal() {
   if (m.kind === 'note-new') {
     const t = m.tid ? topicById(s, m.tid) : null;
     title = 'ملاحظة جديدة';
-    body = '<div class="m-sub">' + esc(modalWhere(s, t)) + '</div>'
+    const posTxt = m.pos ? (m.pos.page ? ' · صفحة ' + m.pos.page : (typeof m.pos.t === 'number' ? ' · عند ' + fmtClock(m.pos.t) : '')) : '';
+    body = '<div class="m-sub">' + esc(modalWhere(s, t) + posTxt) + '</div>'
       + '<input class="m-input" data-note-input data-focus type="text" placeholder="اكتب الملاحظة في سطر" autocomplete="off" value="' + esc(m.text || '') + '">'
       + '<input class="m-input" data-note-detail type="text" placeholder="تفصيلة (اختياري)" autocomplete="off" value="' + esc(m.detail || '') + '">'
       + '<button type="button" class="m-flag' + (m.imp ? ' is-on' : '') + '" data-act="note-imp-draft">★ ' + (m.imp ? 'مهمة' : 'علّمها مهمة') + '</button>'
@@ -2472,6 +2485,11 @@ async function saveLocalFile(t, f) {
     await filePut(key, f);
     localFilesMap()[key] = { name: f.name, type: f.type || '', size: f.size || 0, at: Date.now() };
     saveStore();
+    const pend = ui.pendingOpen;
+    if (pend && pend.key === key) {
+      ui.pendingOpen = null;
+      setTimeout(function () { openLocalTopic(pend.sid, pend.tid); }, 500);
+    }
     if (ui.sheet === 'subject') renderReviewSheet();
     snack('اتحفظت على الجهاز · ' + fmtBytes(f.size), null);
   } catch (e) {
@@ -2606,18 +2624,46 @@ async function openEmbedTopic(sid, tid) {
   showEmbed(s, t, src);
 }
 
+/* ليه التنزيل ممكن ما يشتغلش: نسخة تطبيق قديمة مفيهاش الجسر، أو مفيش رابط للملف. */
+function libBlockReason(s, t) {
+  if (!isAndroidApp()) return 'web';
+  if (!(window.Mataloub && window.Mataloub.fetchIntoLibrary)) return 'oldapp';
+  if (!srcUrl(s, t)) return 'nourl';
+  return '';
+}
+
+/* زرار واحد: افتح الملف. لو مش محفوظ، بينزل الأول وبعدين يفتح لوحده. */
+function openFileFlow(sid, tid) {
+  const s = reviewSubject(sid);
+  const t = s ? topicById(s, tid) : null;
+  if (!s || !t) return;
+  if (hasLocal(t)) { openLocalTopic(sid, tid); return; }
+  const why = libBlockReason(s, t);
+  if (why === 'oldapp') { snack('نسخة التطبيق اللي عندك قديمة ومفيهاش التنزيل. نزّل آخر نسخة من نفس اللينك', null); return; }
+  if (why === 'nourl') { snack('الملف ده مش مربوط بمسار في شيربوينت', null); return; }
+  if (why === 'web') { pickLocalFile(sid, tid); return; }
+  ui.pendingOpen = { key: localKey(t), sid: s.id, tid: t.id };
+  window.Mataloub.fetchIntoLibrary(srcUrl(s, t), baseName(t.path) || t.title, '');
+  snack('بينزل الملف… هيفتح لوحده أول ما يخلص', null);
+}
+
 async function openLocalTopic(sid, tid) {
   const s = reviewSubject(sid);
   const t = s ? topicById(s, tid) : null;
   if (!t) return;
   const blob = await fileGet(localKey(t));
   if (!blob) { snack('مفيش نسخة على الجهاز', null); return; }
-  showViewer(t, blob);
+  showViewer(t, blob, s);
 }
 
 let viewerUrl = '';
 let currentViewerBlob = null;
 let currentViewerName = '';
+let currentViewerTopic = null;
+let currentViewerSubject = null;
+let currentViewerPage = 1;
+let currentViewerPages = 0;
+let currentViewerTime = 0;
 
 function playbackMap() {
   try { return JSON.parse(localStorage.getItem('matloub.pos') || '{}'); } catch (e) { return {}; }
@@ -2625,10 +2671,26 @@ function playbackMap() {
 function savePlayback() {
   try { localStorage.setItem('matloub.pos', JSON.stringify(playbackMap())); } catch (e) {}
 }
+function setPlayback(k, v) {
+  if (!k) return;
+  const m = playbackMap();
+  m[k] = v;
+  try { localStorage.setItem('matloub.pos', JSON.stringify(m)); } catch (e) {}
+}
 let viewerPushed = false;
+let pdfScrollHandler = null;
 
-function showViewer(t, blob) {
+function showViewer(t, blob, s) {
   const meta = localMeta(t) || {};
+  currentViewerTopic = t || null;
+  currentViewerSubject = s || null;
+  currentViewerPage = 1;
+  currentViewerPages = 0;
+  currentViewerTime = 0;
+  const noteBtn0 = document.getElementById('viewerNote');
+  if (noteBtn0) noteBtn0.hidden = !(t && s);
+  const posPill0 = document.getElementById('viewerPos');
+  if (posPill0) { posPill0.hidden = true; posPill0.textContent = ''; }
   const name = meta.name || t.title;
   const type = blob.type || meta.type || '';
   const wrap = document.getElementById('viewerWrap');
@@ -2643,6 +2705,7 @@ function showViewer(t, blob) {
   const saveBtn = document.getElementById('viewerSave');
   if (shareBtn) shareBtn.hidden = !(navigator.canShare && window.File);
   if (saveBtn) saveBtn.hidden = false;
+  if (pdfScrollHandler) { body.removeEventListener('scroll', pdfScrollHandler); pdfScrollHandler = null; }
   body.innerHTML = '';
   body.scrollTop = 0;
   if (/^image\//.test(type)) {
@@ -2660,18 +2723,20 @@ function showViewer(t, blob) {
       }
       let lastSave = 0;
       vid.addEventListener('timeupdate', function () {
+        currentViewerTime = vid.currentTime || 0;
+        const pill = document.getElementById('viewerPos');
+        if (pill) { pill.hidden = false; pill.textContent = fmtClock(currentViewerTime); }
         const now = Date.now();
         if (now - lastSave < 4000) return;
         lastSave = now;
-        playbackMap()[pk] = vid.currentTime;
-        savePlayback();
+        setPlayback(pk, vid.currentTime);
       });
-      vid.addEventListener('pause', function () { playbackMap()[pk] = vid.currentTime; savePlayback(); });
+      vid.addEventListener('pause', function () { setPlayback(pk, vid.currentTime); });
     }
   } else if (/^audio\//.test(type)) {
     body.innerHTML = '<audio class="vw-audio" src="' + viewerUrl + '" controls></audio>';
   } else if (/pdf/i.test(type) || /\.pdf$/i.test(name)) {
-    renderPdfInto(body, viewerUrl, name);
+    renderPdfInto(body, viewerUrl, name, t);
   } else {
     body.innerHTML = '<div class="vw-none"><div>النوع ده مش بيتعرض جوه التطبيق</div>'
       + '<a class="btn ghost" download="' + esc(name) + '" href="' + viewerUrl + '">نزّله</a></div>';
@@ -2711,7 +2776,46 @@ function closeViewer() {
   viewerUrl = '';
 }
 
-async function renderPdfInto(body, url, name) {
+function attachPdfTracking(t, body) {
+  const canvases = Array.prototype.slice.call(body.querySelectorAll('.vw-page'));
+  if (!canvases.length) return;
+  currentViewerPages = canvases.length;
+  const key = t ? 'p:' + localKey(t) : '';
+  const saved = key ? playbackMap()[key] : 0;
+  const topOf = function (c) {
+    return c.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
+  };
+  const goTo = function (n) {
+    const c = canvases[Math.max(0, Math.min(canvases.length - 1, n - 1))];
+    if (c) body.scrollTop = topOf(c) - 6;
+  };
+  const mark = function () {
+    const wr = document.getElementById('viewerWrap');
+    if (!body.clientHeight || (wr && wr.hidden)) return;
+    if (!canvases[0] || !canvases[0].isConnected) return;
+    let idx = 1;
+    for (let i = 0; i < canvases.length; i++) {
+      if (topOf(canvases[i]) - 60 <= body.scrollTop) idx = i + 1; else break;
+    }
+    currentViewerPage = idx;
+    const pill = document.getElementById('viewerPos');
+    if (pill) { pill.hidden = false; pill.textContent = 'صفحة ' + idx + ' / ' + canvases.length; }
+  };
+  if (saved) { goTo(saved); }
+  mark();
+  let last = 0;
+  if (pdfScrollHandler) body.removeEventListener('scroll', pdfScrollHandler);
+  pdfScrollHandler = function () {
+    const now = Date.now();
+    if (now - last < 600) return;
+    last = now;
+    mark();
+    if (key) setPlayback(key, currentViewerPage);
+  };
+  body.addEventListener('scroll', pdfScrollHandler);
+}
+
+async function renderPdfInto(body, url, name, t) {
   body.innerHTML = '<div class="vw-load">بيفتح الـ PDF…</div>';
   try {
     const pdfjs = await import('./pdf.min.mjs');
@@ -2736,6 +2840,7 @@ async function renderPdfInto(body, url, name) {
       ctx.direction = 'ltr';
       await page.render({ canvasContext: ctx, viewport: vp }).promise;
     }
+    attachPdfTracking(t, body);
   } catch (e) {
     body.innerHTML = '<div class="vw-none"><div>مقدرتش أعرض الـ PDF جوه التطبيق</div>'
       + '<a class="btn ghost" download="' + esc(name || 'file.pdf') + '" href="' + url + '">نزّله</a></div>';
@@ -2789,19 +2894,8 @@ function renderItemPage(s, t) {
       </span>
       <span class="pg-file-badge ${local ? 'is-local' : ''}">${local ? 'على الجهاز' : 'تيمز'}</span>
     </div>` : ''}
-    ${local
-      ? `<button type="button" class="pg-main" data-act="open-local" data-subject="${sid}" data-topic="${tid}"><span>افتح الملف</span><small>من غير نت ومن غير تسجيل دخول</small></button>`
-      : (openUrl
-        ? `<a class="pg-main" href="${esc(openUrl)}" target="_blank" rel="noopener noreferrer"><span>افتح الملف</span><small>بيفتح في تاب بحساب الجامعة</small></a>`
-        : '')}
-    <div class="pg-grid">
-      ${local
-        ? `<button type="button" class="pg-cell" data-act="item-download" data-subject="${sid}" data-topic="${tid}"><b>تنزيل</b><small>على تليفونه</small></button>
-           <button type="button" class="pg-cell" data-act="share-local" data-subject="${sid}" data-topic="${tid}"><b>مشاركة</b><small>واتساب أو أي تطبيق</small></button>`
-        : ((openUrl && inApp && !isAndroidApp()) ? `<button type="button" class="pg-cell" data-act="item-open-file" data-subject="${sid}" data-topic="${tid}"><b>جوه التطبيق</b><small>من غير ما تسيب الصفحة</small></button>` : '')
-          + (isAndroidApp() && openUrl ? `<button type="button" class="pg-cell" data-act="dl-lib" data-subject="${sid}" data-topic="${tid}"><b>نزّل في المكتبة</b><small>ويفتح بعدها من غير نت</small></button>` : '')
-          + `<button type="button" class="pg-cell" data-act="add-local" data-subject="${sid}" data-topic="${tid}"><b>حفظ على الجهاز</b><small>مرة واحدة ويفتح بعدها من غير نت</small></button>`}
-    </div>
+    <button type="button" class="pg-main" data-act="file-open" data-subject="${sid}" data-topic="${tid}"><span>افتح الملف</span><small>${local ? 'من مكتبة التطبيق، من غير نت' : (isAndroidApp() ? 'بينزل مرة واحدة وبيفتح بعدها من غير نت' : 'بيفتح جوه التطبيق بعد ما تحفظه مرة')}</small></button>
+    ${openUrl ? `<a class="pg-alt" href="${esc(openUrl)}" target="_blank" rel="noopener noreferrer"><span>افتح الأصل في شيربوينت</span><small>عشان تتأكد إن الملف اتغير</small></a>` : ''}
     <div class="pg-prog">
       <div class="pg-prog-top"><span>التقدم في الملف</span><b>${p}%</b></div>
       <div class="pg-prog-bar"><i style="width:${p}%"></i></div>
@@ -3616,6 +3710,15 @@ function closeSheet() {
 }
 
 document.addEventListener('click', function (event) {
+  const vn = event.target && event.target.closest && event.target.closest('#viewerNote');
+  if (vn) {
+    if (!currentViewerTopic || !currentViewerSubject) return;
+    let pos = null;
+    if (currentViewerPages) pos = { page: currentViewerPage };
+    else if (currentViewerTime > 0) pos = { t: Math.round(currentViewerTime) };
+    openModal({ kind: 'note-new', sid: currentViewerSubject.id, tid: currentViewerTopic.id, pos: pos });
+    return;
+  }
   const sh = event.target && event.target.closest && event.target.closest('#viewerShare');
   if (sh) {
     if (!currentViewerBlob) return;
@@ -4038,12 +4141,14 @@ document.addEventListener('click', function (event) {
     testNotification();
     return;
   }
+  if (act === 'file-open') { openFileFlow(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
   if (act === 'dl-lib') {
     const sid4 = btn.getAttribute('data-subject'), tid4 = btn.getAttribute('data-topic');
     const s4 = reviewSubject(sid4);
     const t4 = s4 ? topicById(s4, tid4) : null;
     const u4 = s4 && t4 ? srcUrl(s4, t4) : '';
-    if (!u4 || !isAndroidApp() || !window.Mataloub.fetchIntoLibrary) { snack('مش متاح هنا', null); return; }
+    const why4 = s4 && t4 ? libBlockReason(s4, t4) : 'nourl';
+    if (why4) { snack(why4 === 'oldapp' ? 'نسخة التطبيق اللي عندك قديمة ومفيهاش التنزيل. نزّل آخر نسخة من نفس اللينك' : (why4 === 'nourl' ? 'الملف ده مش مربوط بمسار في شيربوينت' : 'ده بيشتغل جوه التطبيق بس'), null); return; }
     window.Mataloub.fetchIntoLibrary(u4, baseName(t4.path) || t4.title, '');
     snack('بينزل ويستقر في المكتبة…', null);
     return;
@@ -4496,7 +4601,8 @@ document.addEventListener('click', function (event) {
       createdAt: new Date().toISOString(),
       done: false,
       doneAt: '',
-      imp: !!(ui.modal && ui.modal.imp)
+      imp: !!(ui.modal && ui.modal.imp),
+      pos: (ui.modal && ui.modal.pos) || null
     });
     closeModal();
     notesChanged(s.id);
@@ -4815,5 +4921,97 @@ document.addEventListener('visibilitychange', function () {
 window.addEventListener('pagehide', function () {
   try { reviewState().subjects.forEach(sessionBeat); } catch (e) {}
 });
+
+/* سحب الشيت أو النافذة لتحت يقفلها. لو جوه في تمرير، السحب بيمسك بس لما تكون في الأول،
+   عشان الإصبع ما يتخانقش مع التمرير جوه الشيت. */
+(function installDragDismiss() {
+  let card = null, scroller = null, startY = 0, dy = 0, t0 = 0, dragging = false, mouseOn = false;
+
+  function pick(target) {
+    if (!target || !target.closest) return null;
+    const mw = el.modalWrap, sw = el.sheetWrap;
+    let c = null;
+    if (mw && !mw.hidden) c = target.closest('.modal');
+    if (!c && sw && !sw.hidden) c = target.closest('.sheet');
+    return c;
+  }
+
+  function backdropOf(c) {
+    const p = c && c.parentNode;
+    return p ? p.querySelector('.sheet-backdrop, .modal-backdrop') : null;
+  }
+
+  function begin(target, y) {
+    const c = pick(target);
+    if (!c) return false;
+    card = c;
+    scroller = c.classList.contains('sheet') ? c : c.querySelector('.modal-body');
+    startY = y; dy = 0; t0 = Date.now(); dragging = true;
+    card.style.transition = 'none';
+    return true;
+  }
+
+  function move(y) {
+    if (!dragging || !card) return false;
+    dy = y - startY;
+    if (dy <= 0) { card.style.transform = ''; return false; }
+    if (scroller && scroller.scrollTop > 0) {
+      card.style.transform = '';
+      dragging = false; card = null; scroller = null;
+      return false;
+    }
+    card.style.transform = 'translateY(' + dy + 'px)';
+    const bd = backdropOf(card);
+    if (bd) bd.style.opacity = String(Math.max(0, 1 - dy / 340));
+    return true;
+  }
+
+  function end() {
+    if (!dragging || !card) { dragging = false; card = null; return; }
+    const c = card, bd = backdropOf(c);
+    const fast = (Date.now() - t0) < 320;
+    const shut = dy > 96 || (fast && dy > 42);
+    const isSheet = c.classList.contains('sheet');
+    dragging = false; card = null; scroller = null;
+    if (shut) {
+      c.style.transition = 'transform .17s ease, opacity .17s ease';
+      c.style.transform = 'translateY(110%)';
+      if (bd) bd.style.opacity = '0';
+      setTimeout(function () {
+        c.style.transition = ''; c.style.transform = '';
+        if (bd) bd.style.opacity = '';
+        try { if (isSheet) closeSheet(); else closeModal(); } catch (e) {}
+      }, 165);
+    } else {
+      c.style.transition = 'transform .18s ease';
+      c.style.transform = '';
+      if (bd) bd.style.opacity = '';
+      setTimeout(function () { c.style.transition = ''; }, 200);
+    }
+    dy = 0;
+  }
+
+  document.addEventListener('touchstart', function (e) {
+    if (!e.touches || e.touches.length !== 1) return;
+    begin(e.target, e.touches[0].clientY);
+  }, { passive: true });
+
+  document.addEventListener('touchmove', function (e) {
+    if (!dragging || !card || !e.touches || !e.touches.length) return;
+    if (move(e.touches[0].clientY) && e.cancelable) e.preventDefault();
+  }, { passive: false });
+
+  document.addEventListener('touchend', end);
+  document.addEventListener('touchcancel', end);
+
+  // نفس الحركة بالماوس، من المقبض أو راس النافذة بس، عشان ما يتخانقش مع تحديد النص
+  document.addEventListener('mousedown', function (e) {
+    if (e.button !== 0 || !e.target || !e.target.closest) return;
+    if (!e.target.closest('.sheet-grab, .modal-head')) return;
+    mouseOn = begin(e.target, e.clientY);
+  });
+  document.addEventListener('mousemove', function (e) { if (mouseOn) move(e.clientY); });
+  document.addEventListener('mouseup', function () { if (mouseOn) { mouseOn = false; end(); } });
+})();
 
 boot();

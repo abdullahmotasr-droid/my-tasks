@@ -1,10 +1,10 @@
-const CACHE = 'matloub-v76';
+const CACHE = 'matloub-v77';
 const ASSETS = [
   './',
   './index.html',
-  './app.js?v=76',
-  './style.css?v=76',
-  './fonts.css?v=76',
+  './app.js?v=77',
+  './style.css?v=77',
+  './fonts.css?v=77',
   './manifest.json',
   './tasks.json',
   './review.json',

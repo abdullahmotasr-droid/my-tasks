@@ -835,7 +835,8 @@ html, body { overscroll-behavior-y: contain; }
 .sv-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: right; background: transparent; border: 0; color: var(--ink); }
 .sv-main b { font-size: .82rem; font-weight: 600; overflow-wrap: anywhere; }
 .sv-main small { font-size: .64rem; color: var(--ink-3); }
-.viewer-act { flex: 0 0 auto; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.28); background: transparent; color: #fff; font-size: .76rem; font-weight: 600; }
+.viewer-act { flex: 0 0 auto; height: 32px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-soft); color: var(--ink); font-size: .74rem; font-weight: 700; font-family: inherit; }
+.viewer-name { font-size: .8rem; }
 .viewer-act:active { transform: scale(.96); }
 .nt-src { font-size: .62rem; color: var(--ink-3); margin: 10px 2px 2px; }
 
@@ -885,3 +886,15 @@ html, body { overscroll-behavior-y: contain; }
 .pg-step { flex: 1; min-height: 40px; border: 1px solid var(--line); border-radius: 11px; background: transparent; color: var(--ink-2); font-family: inherit; font-size: .78rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pg-step.is-on { background: var(--sc, var(--accent)); border-color: transparent; color: #fff; }
 .pg-flag.is-part { background: color-mix(in srgb, var(--sc, var(--accent)) 14%, transparent); color: var(--sc, var(--accent)); }
+
+/* ---------- v77: صفحة الملف بزرارين، وعارض الملفات بموضع ---------- */
+.pg-alt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 100%; min-height: 50px; margin-top: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--card, #fff); color: var(--ink-2); text-decoration: none; }
+.pg-alt:active { transform: scale(.99); }
+.pg-alt span { font-size: .86rem; font-weight: 700; }
+.pg-alt small { font-size: .64rem; color: var(--ink-3); }
+.viewer-pos { font-size: .68rem; font-weight: 700; color: var(--ink-2); background: var(--bg-soft); padding: 4px 8px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+
+/* ---------- v77: مقبض واضح للنافذة، وسحب لتحت يقفل ---------- */
+.modal { touch-action: pan-y; }
+.modal::before { content: ''; display: block; width: 38px; height: 4px; border-radius: 999px; background: var(--line); margin: 8px auto 0; flex: 0 0 auto; }
+.sheet, .modal { will-change: transform; }
