@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v114';
+const BUILD = 'v115';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -1705,6 +1705,23 @@ function renderModal() {
       + '<div class="m-actions"><button type="button" class="btn primary" data-act="share-file-plain">الملف كامل (PDF)</button></div>'
       + (hasPageInk ? '<div class="m-actions"><button type="button" class="btn ghost" data-act="share-file-page">الصفحة اللي انا عليها بس</button></div>' : '')
       + '<div class="m-sub" style="margin-top:8px">الملف بينزل بنفس اسمه في تيمز + «المطلوب مني». الصفحة لوحدها بتطلع صورة PNG بالرسم اللي عليها.</div>';
+  } else if (m.kind === 'mng-row-menu') {
+    const t = m.tid ? topicById(s, m.tid) : null;
+    const isSub = m.rowKind === 'sub';
+    title = isSub ? (s.title || 'المادة') : ((t && t.title) || 'العنصر');
+    const sidAttr = ' data-subject="' + esc(s.id) + '"';
+    const tidAttr = m.tid ? ' data-topic="' + esc(m.tid) + '"' : '';
+    body = '<div class="m-sub">' + esc(isSub ? 'المادة' : (m.rowKind === 'chap' ? 'فصل' : 'ملف')) + '</div>'
+      + '<div class="m-list">'
+      + '<button type="button" class="m-item" data-act="' + (isSub ? 'mng-sub-ren' : 'mng-top-ren') + '"' + sidAttr + tidAttr + '>تعديل الاسم</button>'
+      + (m.rowKind === 'chap' ? '<button type="button" class="m-item" data-act="mng-file-add"' + sidAttr + tidAttr + '>أضف ملف للفصل</button>' : '')
+      + '<button type="button" class="m-item" data-act="' + (isSub ? 'mng-sub-del' : 'mng-top-del') + '"' + sidAttr + tidAttr + '>امسح</button>'
+      + '</div>';
+  } else if (m.kind === 'mng-new-chap') {
+    title = 'فصل جديد';
+    body = '<div class="m-sub">' + esc(s.title || '') + '</div>'
+      + '<input class="m-input" type="text" data-chap-input data-focus placeholder="اسم الفصل" autocomplete="off">'
+      + '<div class="m-actions"><button type="button" class="btn primary" data-act="mng-chap-create" data-subject="' + esc(s.id) + '">أضف الفصل</button></div>';
   } else if (m.kind === 'page-notes') {
     const t = m.tid ? topicById(s, m.tid) : null;
     const list = (noteListFor(s, m.tid || null) || []).filter(function (n) { return n && n.pos && Number(n.pos.page) === Number(m.page); });
@@ -4598,67 +4615,92 @@ function mngSubjects() {
 }
 
 function mngOpenSet() { if (!ui.mngOpen || typeof ui.mngOpen !== 'object') ui.mngOpen = {}; return ui.mngOpen; }
+const MNG_ICO_FOLDER = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
+const MNG_ICO_FILE = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 3h7l4 4v14H7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 3v4h4" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>';
+const MNG_ICO_CHEV = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function mngRow(o) {
+  /* o: {kind, id, title, sub, hasKids, open, acts:[...], ico} */
+  const chev = o.hasKids ? '<span class="tr-chev' + (o.open ? ' is-open' : '') + '">' + MNG_ICO_CHEV + '</span>' : '<span class="tr-chev is-empty"></span>';
+  const plus = o.plusAct ? '<button type="button" class="tr-icobtn" data-act="' + o.plusAct + '"' + o.plusData + ' aria-label="أضف">+</button>' : '';
+  const more = o.menuAct ? '<button type="button" class="tr-icobtn" data-act="' + o.menuAct + '"' + o.menuData + ' aria-label="خيارات">⋯</button>' : '';
+  const mainAct = o.mainAct || '';
+  const tag = mainAct ? 'button' : 'div';
+  return '<div class="tr-node' + (o.cls ? ' ' + o.cls : '') + '">'
+    + '<' + tag + ' type="button" class="tr-row' + (mainAct ? ' is-tap' : '') + '"'
+    + (mainAct ? ' data-act="' + mainAct + '"' + (o.mainData || '') : '') + '>'
+    + chev
+    + '<span class="tr-ico">' + (o.ico || '') + '</span>'
+    + '<span class="tr-txt"><b dir="auto">' + esc(o.title || 'بدون اسم') + '</b>' + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</span>'
+    + '</' + tag + '>'
+    + plus + more
+    + '</div>';
+}
+
 function mngPageHtml() {
   const subs = mngSubjects();
   const openSet = mngOpenSet();
   if (!ui.mngChap || typeof ui.mngChap !== 'object') ui.mngChap = {};
   const chapOpen = ui.mngChap;
-  const addSub = '<div class="set-row mng-add"><input class="m-input" id="mngNewSub" type="text" placeholder="اسم المادة الجديدة" autocomplete="off">'
-    + '<button type="button" class="mini txt ok" data-act="mng-sub-add">أضف مادة</button></div>';
-  if (!subs.length) return addSub + '<div class="st-empty">مفيش مواد لسه. اكتب اسم مادة فوق واضغط «أضف مادة».</div>';
+  const addSub = '<div class="tree-add"><input class="m-input" id="mngNewSub" type="text" placeholder="اسم المادة الجديدة" autocomplete="off">'
+    + '<button type="button" class="tr-addbtn" data-act="mng-sub-add">+ مادة</button></div>';
+  if (!subs.length) return addSub + '<div class="st-empty">مفيش مواد لسه. اكتب اسم مادة فوق واضغط «+ مادة».</div>';
 
-  const fileRow = function (s, t) {
-    return '<div class="mng-row is-file">'
-      + '<button type="button" class="mng-row-t as-btn" data-act="mng-open-file" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">'
-      + '<b dir="auto">' + esc(t.title || 'بدون اسم') + '</b>'
-      + '<small>' + (hasLocal(t) ? 'محفوظ على الجهاز' : 'ملف') + '</small></button>'
-      + '<button type="button" class="mini txt" data-act="mng-top-ren" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">تعديل</button>'
-      + '<button type="button" class="mini txt" data-act="mng-top-del" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">امسح</button>'
-      + '</div>';
-  };
-
-  return addSub + subs.map(function (s) {
+  return addSub + '<div class="tree">' + subs.map(function (s) {
     const tops = Array.isArray(s.topics) ? s.topics : [];
     const isOpen = !!openSet[s.id];
-    const head = '<button type="button" class="mng-head' + (isOpen ? ' is-open' : '') + '" data-act="mng-toggle" data-subject="' + esc(s.id) + '">'
-      + '<span class="mng-caret">' + (isOpen ? '▾' : '▸') + '</span>'
-      + '<span class="mng-name" dir="auto">' + esc(s.title || 'بدون اسم') + '</span>'
-      + '<small>' + tops.length + ' عنصر</small>'
-      + '</button>';
-    if (!isOpen) return '<div class="mng-branch">' + head + '</div>';
+    const head = mngRow({
+      kind: 'sub', title: s.title, sub: tops.length + ' عنصر', ico: MNG_ICO_FOLDER,
+      hasKids: true, open: isOpen, mainAct: 'mng-toggle',
+      mainData: ' data-subject="' + esc(s.id) + '"',
+      plusAct: 'mng-chap-new', plusData: ' data-subject="' + esc(s.id) + '"',
+      menuAct: 'mng-menu', menuData: ' data-subject="' + esc(s.id) + '" data-kind="sub"',
+      cls: 'tr-sub'
+    });
+    if (!isOpen) return '<div class="tr-branch">' + head + '</div>';
 
     const roots = tops.filter(function (t) { return !t.parentId; });
     const body = roots.map(function (t) {
       const kids = tops.filter(function (k) { return k.parentId === t.id; });
-      const isFile = !!srcUrl(s, t) || !!t.srcKey;
-      if (isFile && !kids.length) return fileRow(s, t);
+      const isFile = (!!srcUrl(s, t) || !!t.srcKey) && !kids.length;
+      if (isFile) {
+        return mngRow({
+          kind: 'file', title: t.title, sub: hasLocal(t) ? 'محفوظ على الجهاز' : 'ملف', ico: MNG_ICO_FILE,
+          hasKids: false, open: false,
+          mainAct: 'mng-open-file',
+          mainData: ' data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '"',
+          menuAct: 'mng-menu', menuData: ' data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '" data-kind="file"',
+          cls: 'tr-file'
+        });
+      }
       const cOpen = !!chapOpen[t.id];
-      const cHead = '<button type="button" class="mng-head mng-chead' + (cOpen ? ' is-open' : '') + '" data-act="mng-chap-toggle" data-topic="' + esc(t.id) + '">'
-        + '<span class="mng-caret">' + (cOpen ? '▾' : '▸') + '</span>'
-        + '<span class="mng-name" dir="auto">' + esc(t.title || 'فصل') + '</span>'
-        + '<small>' + kids.length + ' ملف</small>'
-        + '</button>';
+      const cHead = mngRow({
+        kind: 'chap', title: t.title, sub: kids.length + ' ملف', ico: MNG_ICO_FOLDER,
+        hasKids: true, open: cOpen, mainAct: 'mng-chap-toggle',
+        mainData: ' data-topic="' + esc(t.id) + '"',
+        plusAct: 'mng-file-add', plusData: ' data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '"',
+        menuAct: 'mng-menu', menuData: ' data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '" data-kind="chap"',
+        cls: 'tr-chap'
+      });
       const cBody = cOpen
-        ? '<div class="mng-kids mng-chap-kids">'
-          + (kids.length ? kids.map(function (k) { return fileRow(s, k); }).join('') : '<div class="st-empty" style="margin:6px 0">مفيش ملفات في الفصل ده</div>')
-          + '<div class="set-row mng-add"><button type="button" class="mini txt ok" data-act="mng-file-add" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">+ أضف ملف للفصل</button>'
-          + '<button type="button" class="mini txt" data-act="mng-top-ren" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">تعديل الاسم</button>'
-          + '<button type="button" class="mini txt" data-act="mng-top-del" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">امسح</button></div>'
+        ? '<div class="tr-kids">'
+          + (kids.length ? kids.map(function (k) {
+              return mngRow({
+                kind: 'file', title: k.title, sub: hasLocal(k) ? 'محفوظ على الجهاز' : 'ملف', ico: MNG_ICO_FILE,
+                hasKids: false, open: false,
+                mainAct: 'mng-open-file',
+                mainData: ' data-subject="' + esc(s.id) + '" data-topic="' + esc(k.id) + '"',
+                menuAct: 'mng-menu', menuData: ' data-subject="' + esc(s.id) + '" data-topic="' + esc(k.id) + '" data-kind="file"',
+                cls: 'tr-file'
+              });
+            }).join('') : '<div class="tr-empty">مفيش ملفات في الفصل ده</div>')
           + '</div>'
         : '';
-      return '<div class="mng-chap">' + cHead + cBody + '</div>';
+      return '<div class="tr-branch tr-chap-branch">' + cHead + cBody + '</div>';
     }).join('');
 
-    return '<div class="mng-branch is-open">' + head
-      + '<div class="mng-kids">'
-      + '<div class="mng-row mng-subrow"><div class="mng-row-t"><b>المادة</b><small>الاسم اللي بيظهر في كل حاجة</small></div>'
-      + '<button type="button" class="mini txt" data-act="mng-sub-ren" data-subject="' + esc(s.id) + '">تعديل الاسم</button>'
-      + '<button type="button" class="mini txt" data-act="mng-sub-del" data-subject="' + esc(s.id) + '">امسح</button></div>'
-      + (body || '<div class="st-empty" style="margin:6px 0">المادة فاضية</div>')
-      + '<div class="set-row mng-add"><input class="m-input" id="mngNewChap_' + esc(s.id) + '" type="text" placeholder="اسم الفصل الجديد" autocomplete="off">'
-      + '<button type="button" class="mini txt ok" data-act="mng-chap-add" data-subject="' + esc(s.id) + '">+ أضف فصل</button></div>'
-      + '</div></div>';
-  }).join('');
+    return '<div class="tr-branch is-open">' + head + '<div class="tr-kids">' + (body || '<div class="tr-empty">المادة فاضية</div>') + '</div></div>';
+  }).join('') + '</div>';
 }
 
 async function addPhotosToNote(s, tid, note, files) {
@@ -7218,6 +7260,33 @@ document.addEventListener('click', function (event) {
     if (!ui.mngChap) ui.mngChap = {};
     ui.mngChap[idC] = !ui.mngChap[idC];
     render();
+    return;
+  }
+  if (act === 'mng-menu') {
+    openModal({
+      kind: 'mng-row-menu',
+      sid: btn.getAttribute('data-subject') || '',
+      tid: btn.getAttribute('data-topic') || '',
+      rowKind: btn.getAttribute('data-kind') || ''
+    });
+    return;
+  }
+  if (act === 'mng-chap-new') {
+    openModal({ kind: 'mng-new-chap', sid: btn.getAttribute('data-subject') || '' });
+    return;
+  }
+  if (act === 'mng-chap-create') {
+    const s2 = reviewSubject(btn.getAttribute('data-subject'));
+    if (!s2) return;
+    const inp = el.modalBody.querySelector('[data-chap-input]');
+    const v = inp ? inp.value.trim() : '';
+    if (!v) { snack('اكتب اسم الفصل الأول', null); if (inp) inp.focus(); return; }
+    if (!Array.isArray(s2.topics)) s2.topics = [];
+    s2.topics.push({ id: 't' + Date.now().toString(36), title: v, parentId: null, topics: [] });
+    saveStore();
+    closeModal();
+    render();
+    snack('اتضاف الفصل: ' + v, null);
     return;
   }
   if (act === 'mng-chap-add') {

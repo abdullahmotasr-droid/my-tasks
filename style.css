@@ -1143,3 +1143,28 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .mng-chap-kids { margin-right: 4px; }
 .mng-row-t.as-btn { display: block; width: 100%; text-align: right; background: none; border: 0; font: inherit; color: var(--ink); padding: 0; }
 .mng-row.is-file { padding-right: 4px; }
+
+/* v115: شجرة ملفات حقيقية */
+.tree { padding: 4px 0 10px; }
+.tree-add { display: flex; gap: 8px; align-items: center; padding: 10px 2px; }
+.tree-add .m-input { margin: 0; flex: 1; min-width: 0; }
+.tr-addbtn { flex: 0 0 auto; height: 38px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg-soft); color: var(--ink); font: inherit; font-size: .8rem; font-weight: 700; }
+.tr-branch { }
+.tr-node { position: relative; display: flex; align-items: center; gap: 2px; }
+.tr-kids { position: relative; margin-right: 20px; border-right: 1px solid var(--line); }
+.tr-kids > .tr-node::before { content: ''; position: absolute; right: -20px; top: 50%; width: 20px; height: 1px; background: var(--line); }
+.tr-kids > .tr-node:last-child::after { content: ''; position: absolute; right: -21px; top: 50%; bottom: 0; width: 2px; background: var(--bg); }
+.tr-row { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 9px 4px; background: none; border: 0; font: inherit; color: var(--ink); text-align: right; }
+.tr-row.is-tap:active { background: var(--bg-soft); border-radius: 10px; }
+.tr-chev { flex: 0 0 auto; width: 16px; height: 16px; display: grid; place-items: center; color: var(--ink-3); transition: transform .18s var(--ease); }
+.tr-chev.is-open { transform: rotate(90deg); }
+.tr-chev.is-empty { opacity: 0; }
+.tr-ico { flex: 0 0 auto; display: grid; place-items: center; width: 18px; height: 18px; color: var(--ink-3); }
+.tr-sub > .tr-row .tr-ico, .tr-chap > .tr-row .tr-ico { color: var(--accent); }
+.tr-txt { flex: 1 1 auto; min-width: 0; display: block; max-width: 62vw; }
+.tr-txt b { display: block; font-size: .9rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr-sub > .tr-row .tr-txt b { font-weight: 800; font-size: .95rem; }
+.tr-txt small { display: block; font-size: .72rem; color: var(--ink-3); margin-top: 1px; }
+.tr-icobtn { flex: 0 0 auto; width: 32px; height: 32px; border: 0; border-radius: 10px; background: none; color: var(--ink-3); font: inherit; font-size: 1rem; line-height: 1; display: grid; place-items: center; }
+.tr-icobtn:active { background: var(--bg-soft); color: var(--ink); }
+.tr-empty { font-size: .74rem; color: var(--ink-3); padding: 8px 6px; }
