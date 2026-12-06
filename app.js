@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v48';
+const BUILD = 'v49';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -771,6 +771,42 @@ function viewAll() {
   return html;
 }
 
+function doneListHtml() {
+  const done = state.items.filter(function (i) { return i.done; });
+  if (!done.length) return '<div class="stat wide"><div class="u">لسه معلّمتش حاجة خلصت. أول ما تعلم على حاجة هتظهر هنا بالتاريخ.</div></div>';
+  const when = function (i) {
+    if (!i.doneAt) return 'من غير تاريخ';
+    const d = new Date(i.doneAt);
+    if (isNaN(d)) return 'من غير تاريخ';
+    const today = startOfDay(new Date());
+    const dd = startOfDay(d);
+    const diff = Math.round((today - dd) / 86400000);
+    if (diff === 0) return 'النهاردة';
+    if (diff === 1) return 'امبارح';
+    if (diff < 7) return 'قبل ' + diff + ' أيام';
+    return d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' });
+  };
+  const groups = {};
+  done.forEach(function (i) {
+    const k = i.course || 'من غير مادة';
+    (groups[k] = groups[k] || []).push(i);
+  });
+  const key = function (i) { const t = i.doneAt ? new Date(i.doneAt).getTime() : 0; return isNaN(t) ? 0 : t; };
+  return Object.keys(groups).sort(function (a, b) {
+    const ma = Math.max.apply(null, groups[a].map(key));
+    const mb = Math.max.apply(null, groups[b].map(key));
+    return mb - ma;
+  }).map(function (k) {
+    const rows = groups[k].sort(function (x, y) { return key(y) - key(x); });
+    return '<div class="stat wide"><div class="dn-head">' + esc(k) + '<span class="count">' + rows.length + '</span></div>'
+      + rows.map(function (i) {
+        return '<div class="dn-row"><button type="button" class="dn-undo" data-act="undo" data-id="' + esc(i.id) + '" aria-label="رجّعها">↺</button>'
+          + '<div class="dn-main"><div class="dn-t">' + esc(i.title) + '</div><div class="dn-d">' + esc(when(i)) + '</div></div></div>';
+      }).join('')
+      + '</div>';
+  }).join('');
+}
+
 function viewStats() {
   const items = state.items;
   const today = new Date();
@@ -833,6 +869,8 @@ function viewStats() {
     <div class="stat wide"><div class="bars">${bars || '<div class="u">لسه مفيش بيانات.</div>'}</div></div>
     <div class="section-label">الفاينالات الجاية</div>
     <div class="countdown">${finalsHtml}</div>
+    <div class="section-label">خلصتها<span class="count">${doneAll.length}</span></div>
+    ${doneListHtml()}
     <div class="note-box"><b>الأرقام دي على الجهاز ده</b>بتتحسب من اللي علّمته خلص هنا. أي تعديل على الكالندر مش بيوصل للتطبيق لوحده.</div>`;
 }
 
@@ -3176,6 +3214,12 @@ document.addEventListener('click', function (event) {
   if (act === 'add-local') { pickLocalFile(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
   if (act === 'open-local') { openLocalTopic(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
   if (act === 'open-embed') { openEmbedTopic(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
+  if (act === 'undo') {
+    const id = btn.getAttribute('data-id');
+    const it = state.items.filter(function (x) { return x.id === id; })[0];
+    if (it) { it.done = false; it.doneAt = ''; it.again = false; it.againAt = ''; persist(); render(); snack('رجّعتها للقائمة', null); }
+    return;
+  }
   if (act === 'del-local-ask') { ui.confirmDelLocal = btn.getAttribute('data-topic'); renderReviewSheet(); return; }
   if (act === 'del-local') { deleteLocal(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
   if (act === 'chapter-open') {
