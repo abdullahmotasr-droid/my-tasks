@@ -1,4 +1,4 @@
-const CACHE = 'matloub-v154';
+const CACHE = 'matloub-v155';
 const ASSETS = [
   './',
   './index.html',
@@ -136,8 +136,10 @@ self.addEventListener('fetch', function (event) {
     const key = new Request(url.origin + url.pathname);
     event.respondWith(
       fetch(request, { cache: 'no-store' }).then(function (response) {
-        const copy = response.clone();
-        caches.open(CACHE).then(function (cache) { cache.put(key, copy); });
+        if (response && response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then(function (cache) { cache.put(key, copy); });
+        }
         return response;
       }).catch(function () {
         return caches.match(key, { ignoreSearch: true }).then(function (cached) {

@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v154';
+const BUILD = 'v155';
 const APK_VERSION = '1.21';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -261,10 +261,22 @@ function applyBase(base, meta) {
 function loadTasks() {
   return fetch(TASKS_URL + '?t=' + Date.now(), { cache: 'no-store' })
     .then(function (r) {
+      if (r.status === 404 || r.status === 410) return { missing: true };
       if (!r.ok) throw new Error('http ' + r.status);
       return r.json();
     })
     .then(function (j) {
+      if (j && j.missing) {
+        if (store && store.base && store.base.length) {
+          applyBase(store.base, Object.assign({}, store.meta || {}, { offline: false }));
+          seedReview();
+          render();
+        } else {
+          state.items = [];
+          render();
+        }
+        return false;
+      }
       if (!j || !Array.isArray(j.items)) throw new Error('bad tasks.json');
       applyBase(j.items, { updated: j.updated || '', fetchedAt: Date.now(), offline: !navigator.onLine });
       seedReview();
@@ -1513,10 +1525,16 @@ function loadReview() {
   const rev = reviewState();
   return fetch(REVIEW_URL + '?t=' + Date.now(), { cache: 'no-store' })
     .then(function (r) {
+      if (r.status === 404 || r.status === 410) return { missing: true };
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
     })
     .then(function (j) {
+      if (j && j.missing) {
+        rev.sync = { at: Date.now(), added: 0, error: '', matched: [] };
+        saveStore();
+        return { changed: false, added: 0, error: '', matched: [] };
+      }
       const res = mergeReview(j, { forceEmpty: true });
       rev.sync = { at: Date.now(), added: res.added, error: '', matched: res.matched };
       saveStore();
