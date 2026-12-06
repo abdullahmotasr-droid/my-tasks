@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v150';
+const BUILD = 'v151';
 const APK_VERSION = '1.21';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -1903,7 +1903,17 @@ function renderModal() {
           return '<div class="sync-row"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>';
         }).join('') + '</div>'
       + '<div class="m-sub">الصور بتترفع لوحدها وبحجمها الكامل بعد كده (وتقدر تخليها على الواي فاي بس).</div>'
-      + '<div class="m-actions"><button type="button" class="btn primary" data-act="modal-close">تمام</button></div>';
+      + '<div class="m-sep"></div>'
+      + '<div class="label">رابط النسخ (Apps Script)</div>'
+      + '<div class="sub" id="syncUrlState">' + (syncUrlGet() ? 'الرابط متسجل ✓ · ' + esc(syncTestLine()) : 'مفيش رابط متسجل — الصق الرابط اللي هيطلع لك من Apps Script') + '</div>'
+      + '<input class="m-input" id="syncUrl" type="password" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">'
+      + '<div class="m-actions">'
+      + '<button type="button" class="btn primary" data-act="sync-url-save">احفظ الرابط</button>'
+      + '<button type="button" class="btn ghost" data-act="sync-url-test">اختبر الاتصال</button>'
+      + '</div>'
+      + (syncUrlGet() ? '<div class="m-actions"><button type="button" class="btn ghost danger" data-act="sync-url-del">امسح الرابط من الجهاز</button></div>' : '')
+      + '<div class="m-sub" id="syncUrlMsg"></div>'
+      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="modal-close">تمام</button></div>';
     return;
   }
   const s = reviewSubject(m.sid);
@@ -5870,6 +5880,44 @@ function deviceLabel(d) {
 }
 /* اللي هيترفع: الرسم والتظليل والنص لكل صفحة، والملاحظات بكل بياناتها، وهوية الجهاز.
    الملفات نفسها (PDF/فيديو) مش بتترفع. */
+/* ===== رابط النسخ (Apps Script): بيتخزن على الجهاز بس، مش بيتبعت مع أي بيانات ومش بيتعرض على الشاشة ===== */
+const SYNC_URL_KEY = 'mataloub.syncurl';
+const SYNC_TEST_KEY = 'mataloub.synctest';
+function syncUrlGet() { try { return localStorage.getItem(SYNC_URL_KEY) || ''; } catch (e) { return ''; } }
+function syncUrlSet(u) { try { if (u) localStorage.setItem(SYNC_URL_KEY, u); else localStorage.removeItem(SYNC_URL_KEY); } catch (e) {} }
+function syncTestGet() { try { return JSON.parse(localStorage.getItem(SYNC_TEST_KEY) || 'null'); } catch (e) { return null; } }
+function syncTestSet(o) { try { if (o) localStorage.setItem(SYNC_TEST_KEY, JSON.stringify(o)); else localStorage.removeItem(SYNC_TEST_KEY); } catch (e) {} }
+function syncUrlOk(u) { return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_\-]+\/exec$/.test(String(u || '').trim()); }
+function syncTestLine() {
+  const t = syncTestGet();
+  if (!t || !t.at) return 'لسه مجربتش الاتصال';
+  let when = '';
+  try { when = ampm(new Date(t.at)); } catch (e) { when = ''; }
+  return (t.ok ? 'الاتصال شغال' : 'الاتصال مش شغال') + (when ? ' · آخر اختبار ' + when : '') + (t.ok ? '' : (t.msg ? ' · ' + t.msg : ''));
+}
+async function syncPing() {
+  const u = syncUrlGet();
+  if (!u) return { ok: false, msg: 'مفيش رابط متسجل' };
+  try {
+    const ctl = ('AbortController' in window) ? new AbortController() : null;
+    const tm = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 20000) : null;
+    const res = await fetch(u, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'ping', device: ((syncPayload() || {}).device || {}).id || '' }),
+      signal: ctl ? ctl.signal : undefined
+    });
+    if (tm) clearTimeout(tm);
+    const txt = await res.text();
+    let j = null;
+    try { j = JSON.parse(txt); } catch (e) {}
+    if (!res.ok) return { ok: false, msg: 'السيرفر رد ' + res.status };
+    if (j && j.ok) return { ok: true, msg: j.folder ? ('المجلد: ' + j.folder) : 'تمام' };
+    return { ok: false, msg: (j && j.error) ? String(j.error) : ('رد غير متوقع: ' + String(txt || '').slice(0, 140)) };
+  } catch (e) {
+    return { ok: false, msg: String((e && e.message) || e) };
+  }
+}
 function syncPayload() {
   const rev = reviewState();
   const subs = Array.isArray(rev.subjects) ? rev.subjects : [];
@@ -7756,6 +7804,38 @@ document.addEventListener('click', function (event) {
   if (act === 'sub-close') { closePageNow(true); return; }
   if (act === 'tt-day') { ui.ttDay = btn.getAttribute('data-day') || ''; render(); return; }
   if (act === 'sync-open') { openModal({ kind: 'sync-info', payload: syncPayload() }); return; }
+  if (act === 'sync-url-save') {
+    const inpU = document.getElementById('syncUrl');
+    const vU = inpU ? String(inpU.value || '').trim() : '';
+    if (!syncUrlOk(vU)) { snack('الرابط مش شكله صح — لازم يبدأ بـ https://script.google.com/macros/s/ وينتهي بـ /exec', null); return; }
+    syncUrlSet(vU);
+    if (inpU) inpU.value = '';
+    syncTestSet(null);
+    snack('الرابط اتحفظ على الجهاز', null);
+    openModal({ kind: 'sync-info', payload: syncPayload() });
+    return;
+  }
+  if (act === 'sync-url-del') {
+    syncUrlSet('');
+    syncTestSet(null);
+    snack('الرابط اتشال من الجهاز', null);
+    openModal({ kind: 'sync-info', payload: syncPayload() });
+    return;
+  }
+  if (act === 'sync-url-test') {
+    const mEl = document.getElementById('syncUrlMsg');
+    if (!syncUrlGet()) { if (mEl) mEl.textContent = 'مفيش رابط متسجل — احفظ الرابط الأول'; return; }
+    if (mEl) mEl.textContent = 'بجرب الاتصال…';
+    syncPing().then(function (r) {
+      syncTestSet({ ok: !!r.ok, at: Date.now(), msg: r.msg || '' });
+      const st = document.getElementById('syncUrlState');
+      if (st) st.textContent = 'الرابط متسجل ✓ · ' + syncTestLine();
+      const m2 = document.getElementById('syncUrlMsg');
+      if (m2) m2.textContent = (r.ok ? 'الاتصال شغال ✓ ' : 'مش شغال: ') + (r.msg || '');
+      snack(r.ok ? 'الاتصال شغال' : 'الاتصال مش شغال', null);
+    });
+    return;
+  }
   if (act === 'drive-open-page') { ui.drivePage = true; render(); pushPageHistory(); if (driveTokenLive() && !ui.driveFiles) driveRefresh(); return; }
   if (act === 'drive-close') { ui.driveRenameId = null; closePageNow(true); return; }
   if (act === 'drive-subj-rule') {

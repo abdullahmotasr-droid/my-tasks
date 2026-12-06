@@ -1280,3 +1280,5 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .tt-next b { color: #b91c1c; }
 
 #ieCanvas.ie-tap-text { cursor: crosshair; }
+
+.m-sep { height: 1px; background: var(--line); margin: 14px 0 10px; }
