@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preload" href="./fonts/plex-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="./fonts.css?v=88">
-<link rel="stylesheet" href="./style.css?v=94">
+<link rel="stylesheet" href="./style.css?v=95">
 </head>
 <body>
 <div class="splash" id="splash" aria-hidden="true">
@@ -141,6 +141,13 @@
     <button type="button" class="vt-btn is-done" id="inkDone">تم</button>
   </div>
 </div>
+<div id="storagePage" class="settings-page" hidden>
+  <div class="sp-head">
+    <button type="button" class="sp-back" data-act="storage-close" aria-label="رجوع">&#8594;</button>
+    <div class="sp-title">إدارة</div>
+  </div>
+  <div class="sp-body" id="storagePageScroll"></div>
+</div>
 <div id="subPage" class="settings-page" hidden>
   <div class="sp-head">
     <button type="button" class="sp-back" data-act="sub-close" aria-label="رجوع">&#8594;</button>
@@ -162,7 +169,7 @@
   </div>
   <div class="sp-body" id="settingsScroll"></div>
 </div>
-<script src="./app.js?v=94"></script>
+<script src="./app.js?v=95"></script>
 <script>
 if ('serviceWorker' in navigator) {
   var hadController = !!navigator.serviceWorker.controller;

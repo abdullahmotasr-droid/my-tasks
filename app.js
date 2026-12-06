@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v94';
+const BUILD = 'v95';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -4147,12 +4147,16 @@ function storageInner() {
     ? '<div class="st-selbar"><span>' + selKeys.length + ' محدد · ' + esc(fmtBytes(stSelSize())) + '</span>'
       + '<button type="button" class="mini txt' + (ui.confirmSelDel ? ' danger-btn' : '') + '" data-act="storage-delsel">' + (ui.confirmSelDel ? 'متأكد؟ امسح' : 'امسح المحدد') + '</button></div>'
     : '';
+  if (!ui.storagePage) {
+    return '<div class="set-row"><div><div class="label">إدارة الملفات والصور</div><div class="sub">' + esc(fmtBytes(total)) + ' على الجهاز · ' + c.files.length + ' ملف · ' + c.noteCount + ' صورة</div></div>'
+      + '<button type="button" class="mini txt" data-act="storage-open-page">افتح</button></div>';
+  }
   return '<div class="set-row"><div style="flex:1"><div class="label">المكتبة</div><div class="sub">' + esc(fmtBytes(total)) + ' على الجهاز' + (c.quota ? ' · من أصل ' + esc(fmtBytes(c.quota)) + ' متاحة' : '') + '</div></div></div>'
     + (pct >= 1 ? '<div class="st-bar"><i style="width:' + pct + '%"></i></div>' : '')
     + (bad.length ? '<div class="st-warn">' + bad.length + ' ملف محفوظ مش سليم (غالبًا صفحة تسجيل دخول). امسحه ونزّله تاني بعد ما تسجّل دخول.</div>' : '')
-    + '<div class="set-row"><div><div class="label">التفاصيل</div><div class="sub">' + c.files.length + ' ملف · ' + c.noteCount + ' صورة</div></div>'
-    + '<button type="button" class="mini txt" data-act="storage-toggle">' + (ui.storageOpen ? 'اقفل' : 'اعرض') + '</button></div>'
-    + (ui.storageOpen
+    + '<div class="set-row"><div><div class="label">إدارة</div><div class="sub">' + c.files.length + ' ملف · ' + c.noteCount + ' صورة</div></div>'
+    + (ui.storagePage ? '' : '<button type="button" class="mini txt" data-act="storage-toggle">' + (ui.storageOpen ? 'اقفل' : 'اعرض') + '</button>') + '</div>'
+    + ((ui.storageOpen || ui.storagePage)
       ? '<div class="st-filter"><input type="search" id="stFilter" placeholder="دوّر على مادة أو ملف…" value="' + esc(q) + '" autocomplete="off"></div>'
         + stChips(c)
         + '<div class="st-tools"><button type="button" class="mini txt" data-act="storage-selall">حدد الكل</button>'
@@ -4599,7 +4603,7 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
       </div>
     </div>
 
-    <div class="section-label">التخزين</div>
+    <div class="section-label">إدارة</div>
     <div class="set-card" id="storageBox">${storageInner()}</div>
 
     <div class="section-label">النسخ الاحتياطي</div>
@@ -4810,6 +4814,14 @@ function render(animate) {
       dpEl.hidden = false;
     } else dpEl.hidden = true;
   }
+  const stpEl = document.getElementById('storagePage');
+  if (stpEl) {
+    if (ui.storagePage) {
+      const sbody = document.getElementById('storagePageScroll');
+      if (sbody) sbody.innerHTML = storageInner();
+      stpEl.hidden = false;
+    } else stpEl.hidden = true;
+  }
   const subEl = document.getElementById('subPage');
   if (subEl) {
     if (ui.sub) {
@@ -4825,7 +4837,7 @@ function render(animate) {
   }
   const spEl = document.getElementById('settingsPage');
   if (spEl) {
-    if (ui.tab === 'settings' && !ui.drivePage && !ui.sub) {
+    if (ui.tab === 'settings' && !ui.drivePage && !ui.sub && !ui.storagePage) {
       const body = document.getElementById('settingsScroll');
       if (body) body.innerHTML = settingsListHtml();
       spEl.hidden = false;
@@ -5870,6 +5882,8 @@ document.addEventListener('click', function (event) {
   }
   if (act === 'ms-login') { window.open('https://login.microsoftonline.com/', '_blank'); return; }
   if (act === 'ms-switch') { store.meta = store.meta || {}; store.meta.msAccount = ''; saveStore(); render(); return; }
+  if (act === 'storage-open-page') { ui.storagePage = true; render(); if (!storageCache) storageScan().then(function () { if (ui.storagePage) render(); }); return; }
+  if (act === 'storage-close') { ui.storagePage = false; render(); return; }
   if (act === 'st-open') { stOpen(btn.getAttribute('data-key'), btn.getAttribute('data-img') === '1'); return; }
   if (act === 'st-type') { ui.storageType = btn.getAttribute('data-val') || 'all'; paintStorage(); return; }
   if (act === 'st-size') { ui.storageSize = btn.getAttribute('data-val') || 'all'; paintStorage(); return; }
