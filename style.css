@@ -835,3 +835,6 @@ html, body { overscroll-behavior-y: contain; }
 .sv-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: right; background: transparent; border: 0; color: var(--ink); }
 .sv-main b { font-size: .82rem; font-weight: 600; overflow-wrap: anywhere; }
 .sv-main small { font-size: .64rem; color: var(--ink-3); }
+.viewer-act { flex: 0 0 auto; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.28); background: transparent; color: #fff; font-size: .76rem; font-weight: 600; }
+.viewer-act:active { transform: scale(.96); }
+.nt-src { font-size: .62rem; color: var(--ink-3); margin: 10px 2px 2px; }

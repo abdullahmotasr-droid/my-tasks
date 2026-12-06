@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v62';
+const BUILD = 'v63';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -1437,6 +1437,7 @@ function notesBlockHtml(s, inSheet) {
       + '<input type="text" data-note-detail placeholder="تفصيلة (اختياري)" autocomplete="off">'
       + '<div class="nt-actions">'
       + '<button type="button" class="btn small primary" data-act="note-add" data-subject="' + esc(s.id) + '">أضف</button>'
+      + '<button type="button" class="btn small ghost" data-act="note-photo" data-subject="' + esc(s.id) + '">صورة</button>'
       + '<button type="button" class="btn small ghost" data-act="note-close" data-subject="' + esc(s.id) + '">إلغاء</button>'
       + '</div></div>'
     : '';
@@ -2156,6 +2157,37 @@ function topicRowHtml(s, t, siblings, inner) {
     + '</div>';
 }
 
+const NAV_KEY = 'matloub.nav';
+function navSnapshot() {
+  return {
+    tab: ui.tab,
+    subject: ui.reviewSubject || null,
+    chapter: ui.reviewChapter || null,
+    item: ui.reviewItem || null,
+    saved: !!ui.savedPage,
+    sheet: ui.sheet || null
+  };
+}
+function saveNav() {
+  try { localStorage.setItem(NAV_KEY, JSON.stringify(navSnapshot())); } catch (e) {}
+}
+function restoreNav() {
+  let n = null;
+  try { n = JSON.parse(localStorage.getItem(NAV_KEY) || 'null'); } catch (e) { return; }
+  if (!n) return;
+  if (n.tab) ui.tab = n.tab;
+  if (n.saved) { ui.savedPage = true; ui.sheet = 'subject'; }
+  else if (n.subject && reviewSubject(n.subject)) {
+    ui.reviewSubject = n.subject;
+    ui.sheet = 'subject';
+    const subj = reviewSubject(n.subject);
+    if (n.chapter && (subj.topics || []).some(function (x) { return x.id === n.chapter; })) ui.reviewChapter = n.chapter;
+    if (n.item && topicById(subj, n.item)) ui.reviewItem = n.item;
+  } else { return; }
+  renderReviewSheet();
+  el.sheetWrap.hidden = false;
+}
+
 function renderReviewSheet() {
   if (ui.savedPage) { renderSavedPage(); return; }
   const s = reviewSubject(ui.reviewSubject);
@@ -2345,6 +2377,15 @@ async function openLocalTopic(sid, tid) {
 }
 
 let viewerUrl = '';
+let currentViewerBlob = null;
+let currentViewerName = '';
+
+function playbackMap() {
+  try { return JSON.parse(localStorage.getItem('matloub.pos') || '{}'); } catch (e) { return {}; }
+}
+function savePlayback() {
+  try { localStorage.setItem('matloub.pos', JSON.stringify(playbackMap())); } catch (e) {}
+}
 let viewerPushed = false;
 
 function showViewer(t, blob) {
@@ -2357,12 +2398,37 @@ function showViewer(t, blob) {
   document.getElementById('viewerName').textContent = name;
   if (viewerUrl) { try { URL.revokeObjectURL(viewerUrl); } catch (e) {} }
   viewerUrl = URL.createObjectURL(blob);
+  currentViewerBlob = blob;
+  currentViewerName = name;
+  const shareBtn = document.getElementById('viewerShare');
+  const saveBtn = document.getElementById('viewerSave');
+  if (shareBtn) shareBtn.hidden = !(navigator.canShare && window.File);
+  if (saveBtn) saveBtn.hidden = false;
   body.innerHTML = '';
   body.scrollTop = 0;
   if (/^image\//.test(type)) {
     body.innerHTML = '<img class="vw-img" src="' + viewerUrl + '" alt="">';
   } else if (/^video\//.test(type)) {
     body.innerHTML = '<video class="vw-video" src="' + viewerUrl + '" controls playsinline></video>';
+    const vid = body.querySelector('video');
+    if (vid && t) {
+      const pk = 'v:' + localKey(t);
+      const pos = playbackMap()[pk];
+      if (pos && pos > 5) {
+        vid.addEventListener('loadedmetadata', function () {
+          try { if (pos < (vid.duration || 0) - 3) vid.currentTime = pos; } catch (e) {}
+        });
+      }
+      let lastSave = 0;
+      vid.addEventListener('timeupdate', function () {
+        const now = Date.now();
+        if (now - lastSave < 4000) return;
+        lastSave = now;
+        playbackMap()[pk] = vid.currentTime;
+        savePlayback();
+      });
+      vid.addEventListener('pause', function () { playbackMap()[pk] = vid.currentTime; savePlayback(); });
+    }
   } else if (/^audio\//.test(type)) {
     body.innerHTML = '<audio class="vw-audio" src="' + viewerUrl + '" controls></audio>';
   } else if (/pdf/i.test(type) || /\.pdf$/i.test(name)) {
@@ -2397,6 +2463,9 @@ function showEmbed(s, t, src) {
 function closeViewer() {
   const wrap = document.getElementById('viewerWrap');
   if (wrap) wrap.hidden = true;
+  const sb = document.getElementById('viewerShare'); if (sb) sb.hidden = true;
+  const db2 = document.getElementById('viewerSave'); if (db2) db2.hidden = true;
+  currentViewerBlob = null;
   const body = document.getElementById('viewerBody');
   if (body) body.innerHTML = '';
   if (viewerUrl) { try { URL.revokeObjectURL(viewerUrl); } catch (e) {} }
@@ -2485,7 +2554,7 @@ function renderItemPage(s, t) {
       ${openUrl ? (local
         ? `<a class="pg-cell" href="${esc(openUrl)}" target="_blank" rel="noopener noreferrer"><b>من تيمز</b><small>النسخة الأصلية</small></a>`
         : (inApp ? `<button type="button" class="pg-cell" data-act="item-open-file" data-subject="${sid}" data-topic="${tid}"><b>جوه التطبيق</b><small>من غير ما تسيب الصفحة</small></button>` : '')) : ''}
-      ${dl ? `<a class="pg-cell" href="${esc(dl)}" target="_blank" rel="noopener noreferrer"><b>نزّل</b><small>على الجهاز</small></a>` : ''}
+      ${local ? `<button type="button" class="pg-cell" data-act="item-download" data-subject="${sid}" data-topic="${tid}"><b>نزّل</b><small>ينزل في التنزيلات</small></button>` : ''}
       ${!kids.length ? `<button type="button" class="pg-cell" data-act="add-local" data-subject="${sid}" data-topic="${tid}"><b>${local ? 'بدّل النسخة' : 'حفظ على الجهاز'}</b><small>${local ? 'اختار ملف تاني' : 'يفتح بعدها من غير نت'}</small></button>` : ''}
     </div>
     <div class="pg-state">
@@ -2496,6 +2565,67 @@ function renderItemPage(s, t) {
     ${kids.length ? '<div class="pg-sec">جواه<span>' + kids.length + '</span></div>' + kids.map(function (k) { return topicRowHtml(s, k, kids); }).join('') : ''}
     <div class="pg-hint">الملفات اللي بتحفظها على الجهاز بتفتح بعد كده من غير نت ومن غير تسجيل دخول. والباقي بيفتح في تاب بحساب الجامعة عشان مايسألكش كل مرة.</div>`;
   hydrateNoteImages();
+}
+
+function chapterNotesFeedHtml(s, c) {
+  const rows = [];
+  topicNotesOf(s, c).forEach(function (n) { rows.push({ n: n, tid: c.id, src: 'ملاحظة الفصل' }); });
+  childrenOf(s, c.id).forEach(function (k) {
+    topicNotesOf(s, k).forEach(function (n) { rows.push({ n: n, tid: k.id, src: k.title }); });
+  });
+  rows.sort(function (a, b) { return String(b.n.createdAt || '').localeCompare(String(a.n.createdAt || '')); });
+  if (!rows.length) return '<div class="nt-empty">مفيش ملاحظات على الفصل ده لسه</div>';
+  return rows.map(function (r) {
+    return '<div class="nt-src">' + esc(r.src) + '</div>' + noteRowHtml(s, r.n, r.tid);
+  }).join('');
+}
+
+function normFileName(x) {
+  return String(x || '').toLowerCase()
+    .replace(/\.(pdf|mp4|m4v|mov|png|jpe?g|docx?|pptx?|xlsx?)$/i, '')
+    .replace(/[^a-z0-9\u0600-\u06FF]+/g, '');
+}
+
+function matchTopicForFile(s, cid, name) {
+  const kids = childrenOf(s, cid);
+  const target = normFileName(name);
+  if (!target) return null;
+  let hit = kids.filter(function (k) { return normFileName(baseName(k.path)) === target; })[0];
+  if (hit) return hit;
+  hit = kids.filter(function (k) {
+    const n = normFileName(baseName(k.path));
+    return n && (n.indexOf(target) >= 0 || target.indexOf(n) >= 0);
+  })[0];
+  return hit || null;
+}
+
+function pickManyLocalFiles(sid, cid) {
+  const s = reviewSubject(sid);
+  if (!s) return;
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.multiple = true;
+  inp.style.position = 'fixed';
+  inp.style.left = '-9999px';
+  document.body.appendChild(inp);
+  inp.addEventListener('change', function () {
+    const files = inp.files ? Array.prototype.slice.call(inp.files) : [];
+    if (inp.parentNode) inp.parentNode.removeChild(inp);
+    if (!files.length) return;
+    let matched = 0, skipped = 0;
+    (async function () {
+      for (let i = 0; i < files.length; i++) {
+        const t = matchTopicForFile(s, cid, files[i].name);
+        if (!t) { skipped++; continue; }
+        try { await filePut(localKey(t), files[i]); localFilesMap()[localKey(t)] = { name: files[i].name, type: files[i].type || '', size: files[i].size || 0, at: Date.now() }; matched++; } catch (e) { skipped++; }
+      }
+      saveStore();
+      renderReviewSheet();
+      render();
+      snack('اتحفظ ' + matched + ' ملف' + (skipped ? ' · ' + skipped + ' مالهمش عنصر' : ''), null);
+    })();
+  });
+  inp.click();
 }
 
 function renderChapterPage(s, c) {
@@ -2522,12 +2652,14 @@ function renderChapterPage(s, c) {
       ${notes.length ? '<span>ملاحظات: ' + notes.length + '</span>' : ''}
     </div>
     <div class="pg-state">
-      <button type="button" class="pg-pill ${ui.chpNote ? 'is-on' : ''}" data-act="chp-note" data-topic="${esc(c.id)}">ملاحظة الفصل${notes.length ? ' · ' + notes.length : ''}</button>
-      <button type="button" class="pg-pill" data-act="rsheet-edit" data-subject="${esc(s.id)}" data-topic="${esc(c.id)}">غيّر الاسم</button>
+      <button type="button" class="pg-pill ${ui.chpNote ? 'is-on' : ''}" data-act="chp-note" data-topic="${esc(c.id)}">أضف ملاحظة</button>
+      <button type="button" class="pg-pill" data-act="save-all" data-subject="${esc(s.id)}" data-topic="${esc(c.id)}">حفظ ملفات الفصل</button>
     </div>
     ${ui.chpNote ? topicNotesCardHtml(s, c) : ''}
     <div class="pg-sec">اللي جوه الفصل<span>${st.doneKids}/${st.kids.length}</span></div>
     ${st.kids.length ? st.kids.map(function (k) { return topicRowHtml(s, k, st.kids); }).join('') : '<div class="nt-empty">مفيش عناصر في الفصل ده</div>'}
+    <div class="pg-sec">ملاحظات الفصل<span>${topicNotesOf(s, c).length + childrenOf(s, c.id).reduce(function (a, k) { return a + topicNotesOf(s, k).length; }, 0)}</span></div>
+    ${chapterNotesFeedHtml(s, c)}
     <div class="pg-hint">اضغط على أي عنصر يفتح صفحته، ومن هناك تحفظ الملف على الجهاز مرة واحدة ويفتح بعدها من غير نت.</div>`;
   hydrateNoteImages();
 }
@@ -2808,6 +2940,7 @@ function render(animate) {
   renderHeader();
   renderTabs();
   renderView(animate);
+  saveNav();
 }
 
 /* ================= install ================= */
@@ -3149,6 +3282,31 @@ function closeSheet() {
 }
 
 document.addEventListener('click', function (event) {
+  const sh = event.target && event.target.closest && event.target.closest('#viewerShare');
+  if (sh) {
+    if (!currentViewerBlob) return;
+    const nm = currentViewerName || 'file';
+    let f = null;
+    try { f = new File([currentViewerBlob], nm, { type: currentViewerBlob.type || 'application/octet-stream' }); } catch (e) { f = null; }
+    if (f && navigator.canShare && navigator.canShare({ files: [f] })) {
+      navigator.share({ files: [f], title: nm }).catch(function () {});
+    } else {
+      snack('المشاركة مش مدعومة على المتصفح ده', null);
+    }
+    return;
+  }
+  const sv = event.target && event.target.closest && event.target.closest('#viewerSave');
+  if (sv) {
+    if (!currentViewerBlob || !viewerUrl) return;
+    const a = document.createElement('a');
+    a.href = viewerUrl;
+    a.download = currentViewerName || 'file';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); }, 3000);
+    snack('بينزل في مجلد التنزيلات', null);
+    return;
+  }
   const x = event.target && event.target.closest && event.target.closest('#viewerClose');
   if (!x) return;
   if (viewerPushed) { try { history.back(); return; } catch (e) {} }
@@ -3160,6 +3318,20 @@ window.addEventListener('popstate', function () {
   if (viewerPushed) {
     viewerPushed = false;
     closeViewer();
+    return;
+  }
+  if (ui.savedPage) {
+    ui.savedPage = false;
+    renderReviewSheet();
+    el.sheetWrap.hidden = true;
+    render();
+    return;
+  }
+  if (ui.reviewItem) {
+    ui.reviewItem = null;
+    ui.topicNote = null;
+    renderReviewSheet();
+    saveNav();
     return;
   }
   if (chapterPushed) {
@@ -3599,8 +3771,10 @@ document.addEventListener('click', function (event) {
   if (act === 'item-open') {
     ui.reviewItem = btn.getAttribute('data-topic');
     ui.topicNote = null;
+    try { history.pushState({ instItem: 1 }, ''); } catch (e) {}
     renderReviewSheet();
     el.sheetWrap.hidden = false;
+    saveNav();
     return;
   }
   if (act === 'item-close') { ui.reviewItem = null; ui.topicNote = null; renderReviewSheet(); return; }
@@ -3828,6 +4002,28 @@ document.addEventListener('click', function (event) {
     const s = reviewSubject(btn.getAttribute('data-subject'));
     ui.noteComposer = null;
     if (s) notesChanged(s.id, null); else render();
+    return;
+  }
+  if (act === 'item-download') {
+    const sid3 = btn.getAttribute('data-subject'), tid3 = btn.getAttribute('data-topic');
+    const ss = reviewSubject(sid3);
+    const t3 = ss ? topicById(ss, tid3) : null;
+    if (!t3) return;
+    fileGet(localKey(t3)).then(function (b) {
+      if (!b) { snack('مفيش نسخة على الجهاز', null); return; }
+      const m = localMeta(t3) || {};
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(b);
+      a.download = m.name || baseName(t3.path) || t3.title;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); if (a.parentNode) a.parentNode.removeChild(a); }, 4000);
+      snack('بينزل في مجلد التنزيلات', null);
+    });
+    return;
+  }
+  if (act === 'save-all') {
+    pickManyLocalFiles(btn.getAttribute('data-subject'), btn.getAttribute('data-topic'));
     return;
   }
   if (act === 'saved-open') {
@@ -4205,7 +4401,7 @@ async function boot() {
   render();
   loadTasks().then(function () {
     loadReview().then(function () {
-      reconcileSessions(); startTicker(); render();
+      reconcileSessions(); startTicker(); render(); restoreNav();
       checkUpdate(false);
     });
   });
