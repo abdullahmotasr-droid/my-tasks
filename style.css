@@ -762,6 +762,11 @@ html, body { overscroll-behavior-y: contain; }
 .vw-embed-bar { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 8px 14px; }
 .vw-embed-bar .mini { text-decoration: none; }
 .vw-embed-note { font-size: .7rem; color: var(--ink-3); }
+.day-done-row { display: flex; justify-content: flex-start; margin: -2px 2px 8px; }
+.day-done-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px dashed rgba(0,0,0,.16); background: transparent; color: var(--ink-3); font-size: .7rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; }
+.day-done-btn.is-on { background: var(--bg-soft); color: var(--ink-2); border-style: solid; }
+.day-done-btn .count { font-size: .66rem; opacity: .8; }
+.day-done-list { margin-bottom: 10px; opacity: .92; }
 .done-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 2px 10px; }
 .done-note { font-size: .74rem; color: var(--ink-3); }
 .done-bar .mini { text-decoration: none; white-space: nowrap; flex: 0 0 auto; width: auto; height: 30px; padding: 0 12px; font-size: .74rem; font-weight: 600; }

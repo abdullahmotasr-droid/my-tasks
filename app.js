@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v52';
+const BUILD = 'v53';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -127,6 +127,8 @@ function saveStore() {
 }
 let freshIds = {};
 let state = { items: [] };
+let doneMapCache = {};
+
 let ui = {
   reviewChapter: null,
   chpNote: false,
@@ -137,6 +139,8 @@ let ui = {
   filters: { courses: [], kinds: [], prios: [] },
   sort: 'due',
   doneOnly: false,
+  reviewItem: null,
+  doneDay: {},
   sheet: null,
   editingId: null,
   draft: null,
@@ -616,7 +620,6 @@ function toolbarHtml() {
   const courses = coursesInData();
   const sortLabel = (SORTS.find(function (s) { return s.id === ui.sort; }) || SORTS[0]).label;
   return `<div class="toolbar">
-    <button type="button" class="chip donechip${ui.doneOnly ? ' is-on' : ''}" data-act="done-only">خلصتها</button>
     <button type="button" class="chip${ui.filters.courses.length === 0 ? ' is-on' : ''}" data-act="course-all">الكل</button>
     ${courses.map(function (c) {
       const on = ui.filters.courses.indexOf(c) >= 0;
@@ -659,6 +662,22 @@ function dayGroups(list) {
   return groups;
 }
 
+function doneDayMap() {
+  const map = {};
+  const base = filtered();
+  base.forEach(function (it) {
+    if (!it.done) return;
+    let t = 0;
+    if (it.doneAt) { const d = new Date(it.doneAt); if (!isNaN(d)) t = d.getTime(); }
+    const key = t ? isoDate(startOfDay(new Date(t))) : 'undated';
+    (map[key] = map[key] || []).push(it);
+  });
+  Object.keys(map).forEach(function (k) {
+    map[k].sort(function (a, b) { return String(b.doneAt || '').localeCompare(String(a.doneAt || '')); });
+  });
+  return map;
+}
+
 function groupsHtml(groups) {
   return groups.map(function (g) {
     const open = !g.collapsible || !!ui.openDays[g.key];
@@ -670,7 +689,15 @@ function groupsHtml(groups) {
          </button>`
       : `<div class="section-label">${esc(g.label)}<span class="count">${g.rows.length}</span></div>`;
     const body = open ? g.rows.map(function (it, i) { return cardHtml(it, i); }).join('') : '';
-    return head + body;
+    const dm = (typeof doneMapCache !== 'undefined' && doneMapCache) ? doneMapCache : {};
+    const dRows = dm[g.key] || [];
+    const dOn = !!ui.doneDay[g.key];
+    const dHead = dRows.length
+      ? '<div class="day-done-row"><button type="button" class="day-done-btn' + (dOn ? ' is-on' : '') + '" data-act="day-done" data-key="' + esc(g.key) + '">'
+        + (dOn ? 'اقفل اللي خلص' : 'اللي خلص في اليوم ده') + '<span class="count">' + dRows.length + '</span></button></div>'
+        + (dOn ? '<div class="day-done-list">' + dRows.map(function (it, i) { return cardHtml(it, i); }).join('') + '</div>' : '')
+      : '';
+    return head + dHead + body;
   }).join('');
 }
 
@@ -799,7 +826,7 @@ function exportDoneLog() {
 }
 
 function viewToday() {
-  if (ui.doneOnly) return installBanner() + toolbarHtml() + doneViewHtml();
+  doneMapCache = doneDayMap();
   const open = filtered().filter(function (i) { return !i.done; });
   const today = dueTodayItems(open);
   let html = installBanner() + toolbarHtml();
@@ -814,7 +841,7 @@ function viewToday() {
 }
 
 function viewAll() {
-  if (ui.doneOnly) return toolbarHtml() + doneViewHtml();
+  doneMapCache = doneDayMap();
   const list = filtered();
   const open = list.filter(function (i) { return !i.done; });
   const done = sortItems(list.filter(function (i) { return i.done; }));
@@ -1842,7 +1869,7 @@ function topicRowHtml(s, t, siblings, inner) {
     ? '<input type="text" class="t-edit" value="' + esc(t.title) + '" data-act="rsheet-rename" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="اسم الموضوع">'
     : (isParent
       ? '<button type="button" class="t-name t-name-btn" data-act="chapter-open" data-topic="' + tid + '"><span dir="auto">' + esc(t.title) + '</span>' + chev + '</button>'
-      : '<span class="t-name" dir="auto">' + esc(t.title) + '</span>');
+      : '<button type="button" class="t-name t-name-btn" data-act="item-open" data-subject="' + sid + '" data-topic="' + tid + '"><span dir="auto">' + esc(t.title) + '</span>' + chev + '</button>');
 
   const estMin = topicEstMin(s, t);
   const overridden = typeof estMap()[topicEstKey(s, t)] === 'number';
@@ -1940,6 +1967,11 @@ function topicRowHtml(s, t, siblings, inner) {
 function renderReviewSheet() {
   const s = reviewSubject(ui.reviewSubject);
   if (!s) return;
+  if (ui.reviewItem) {
+    const it = topicById(s, ui.reviewItem);
+    if (it) { renderItemPage(s, it); return; }
+    ui.reviewItem = null;
+  }
   if (ui.reviewChapter) {
     const c = (s.topics || []).filter(function (x) { return x.id === ui.reviewChapter; })[0];
     if (c) { renderChapterPage(s, c); return; }
@@ -2211,6 +2243,43 @@ function chapterPct(s, c) {
   const kids = childrenOf(s, c.id);
   const doneKids = kids.filter(function (k) { return k.done; }).length;
   return { kids: kids, doneKids: doneKids, pct: kids.length ? Math.round((doneKids / kids.length) * 100) : 0 };
+}
+
+function renderItemPage(s, t) {
+  const done = !!t.done;
+  const src = srcEmbedUrl(s, t);
+  const direct = srcViewUrl(s, t);
+  const dl = srcUrl(s, t) ? srcUrl(s, t) + '?download=1' : '';
+  const sid = esc(s.id), tid = esc(t.id);
+  const kids = childrenOf(s, t.id);
+  const notes = topicNotesOf(s, t);
+  el.sheet.style.setProperty('--sc', subjectColor(s.course));
+  el.sheet.classList.add('is-page');
+  el.sheet.innerHTML = `
+    <div class="chp-top">
+      <button type="button" class="chp-back" data-act="item-close" aria-label="رجوع">→</button>
+      <div class="chp-head">
+        <div class="chp-t" dir="auto">${esc(t.title)}</div>
+        <div class="chp-seq">${esc(s.title)} · ${esc(TOPIC_KINDS[t.kind] || 'ملف')}${done ? ' · خلصتها' : ''}</div>
+      </div>
+    </div>
+    ${t.path ? '<div class="tri-path" dir="ltr">' + esc(t.path) + '</div>' : ''}
+    ${Array.isArray(t.src) && t.src.length ? '<div class="tri-src">من تيمز · ' + esc(t.src.join(' · ')) + '</div>' : ''}
+    <div class="sheet-actions">
+      ${src ? '<button type="button" class="btn primary" data-act="item-open-file" data-subject="' + sid + '" data-topic="' + tid + '">افتح الملف</button>' : ''}
+      ${direct ? '<a class="btn ghost" href="' + esc(direct) + '" target="_blank" rel="noopener noreferrer">تاب جديد</a>' : ''}
+      ${dl ? '<a class="btn ghost" href="' + esc(dl) + '" target="_blank" rel="noopener noreferrer">نزّل</a>' : ''}
+    </div>
+    <div class="sheet-actions">
+      <button type="button" class="btn ${done ? 'ghost' : 'primary'}" data-act="item-toggle" data-subject="${sid}" data-topic="${tid}">${done ? 'شيل التعليم' : 'علّم خلص'}</button>
+      <button type="button" class="btn ghost" data-act="item-note" data-subject="${sid}" data-topic="${tid}">ملاحظة${notes.length ? ' (' + notes.length + ')' : ''}</button>
+      ${!kids.length ? (hasLocal(t)
+        ? '<button type="button" class="btn ghost" data-act="open-local" data-subject="' + sid + '" data-topic="' + tid + '">افتح من الجهاز</button>'
+        : '<button type="button" class="btn ghost" data-act="add-local" data-subject="' + sid + '" data-topic="' + tid + '">نسخة على الجهاز</button>') : ''}
+    </div>
+    ${ui.topicNote === t.id ? topicNotesCardHtml(s, t) : ''}
+    ${kids.length ? '<div class="section-label">جواه<span class="count">' + kids.length + '</span></div>' + kids.map(function (k) { return topicRowHtml(s, k, kids); }).join('') : ''}
+    <div class="chp-hint">الملف بيفتح جوه التطبيق بحساب الجامعة. لو ظهرت صفحة تسجيل دخول، سجّل دخولك مرة واحدة.</div>`;
 }
 
 function renderChapterPage(s, c) {
@@ -3300,8 +3369,6 @@ document.addEventListener('click', function (event) {
   if (act === 'add-local') { pickLocalFile(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
   if (act === 'open-local') { openLocalTopic(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
   if (act === 'open-embed') { openEmbedTopic(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
-  if (act === 'done-only') { ui.doneOnly = !ui.doneOnly; render(); return; }
-  if (act === 'done-export') { exportDoneLog(); return; }
   if (act === 'undo') {
     const id = btn.getAttribute('data-id');
     const it = state.items.filter(function (x) { return x.id === id; })[0];
@@ -3310,6 +3377,28 @@ document.addEventListener('click', function (event) {
   }
   if (act === 'del-local-ask') { ui.confirmDelLocal = btn.getAttribute('data-topic'); renderReviewSheet(); return; }
   if (act === 'del-local') { deleteLocal(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
+  if (act === 'day-done') { const k = btn.getAttribute('data-key'); ui.doneDay[k] = !ui.doneDay[k]; render(); return; }
+  if (act === 'item-open') {
+    ui.reviewItem = btn.getAttribute('data-topic');
+    ui.topicNote = null;
+    renderReviewSheet();
+    el.sheetWrap.hidden = false;
+    return;
+  }
+  if (act === 'item-close') { ui.reviewItem = null; ui.topicNote = null; renderReviewSheet(); return; }
+  if (act === 'item-open-file') { openEmbedTopic(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
+  if (act === 'item-toggle') {
+    const sid2 = btn.getAttribute('data-subject'), tid2 = btn.getAttribute('data-topic');
+    const ss = reviewSubject(sid2), tt = ss ? topicById(ss, tid2) : null;
+    if (tt) { setDone(tt.id, !tt.done, false); renderReviewSheet(); }
+    return;
+  }
+  if (act === 'item-note') {
+    const tid3 = btn.getAttribute('data-topic');
+    ui.topicNote = ui.topicNote === tid3 ? null : tid3;
+    renderReviewSheet();
+    return;
+  }
   if (act === 'chapter-open') {
     openChapterPage(btn.getAttribute('data-topic'));
     return;
