@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v90';
+const BUILD = 'v91';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -4302,7 +4302,7 @@ function driveSectionHtml() {
   const selN = stSelKeys().length;
   const last = cfg.lastAt ? (fmtDay(new Date(cfg.lastAt)) + ' · ' + ampm(new Date(cfg.lastAt))) : 'لسه محصلش نسخ';
   const state = live ? 'مربوط' : (cfg.clientId ? 'المعرّف محفوظ · لسه محتاج تربط' : 'مش مربوط');
-  return '<div class="section-label">النسخة الاحتياطية</div>'
+  return '<div class="section-label">النسخ على درايف</div>'
     + '<div class="set-card">'
     + '<div class="set-row"><div><div class="label">جوجل درايف</div><div class="sub">' + state + ' · آخر نسخة: ' + last + '</div></div>'
     + '<button type="button" class="mini txt" data-act="drive-connect">' + (live ? 'جدّد' : 'اربط درايف') + '</button></div>'
@@ -4378,8 +4378,8 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
       <div class="set-row">
         <div><div class="label">تحديث التطبيق</div><div class="sub" id="updSub">${esc(updateSubText())}</div></div>
         ${updState().avail
-          ? '<button type="button" class="mini ok" id="updGo" data-act="update-apply">حدّث لـ ' + esc(updState().avail) + '</button>'
-          : '<button type="button" class="mini" data-act="update-check">افحص</button>'}
+          ? '<button type="button" class="mini txt ok" id="updGo" data-act="update-apply">حدّث لـ ' + esc(updState().avail) + '</button>'
+          : '<button type="button" class="mini txt" data-act="update-check">افحص</button>'}
       </div>
       <div class="set-row">
         <div><div class="label">آخر تحديث للقائمة</div><div class="sub">${esc(lastUpdateText())}</div></div>
@@ -4607,7 +4607,7 @@ function renderView(animate) {
   else if (ui.tab === 'all') html = viewAll();
   else if (ui.tab === 'review') html = viewReview();
   else if (ui.tab === 'stats') html = viewStats();
-  else html = viewSettings();
+  else html = '';
   /* نفس الشكل بالحرف؟ مفيش داعي نمسح ونعيد بناء الصفحة — ده اللي كان بيعمل رفة. */
   if (html === lastViewHtml && lastViewTab === ui.tab && el.view.innerHTML.length) return;
   const keepY = window.scrollY || document.documentElement.scrollTop || 0;
@@ -4645,6 +4645,16 @@ function render(animate) {
   renderView(animate);
   hideSplash();
   if (!window.__notifyPoll) { window.__notifyPoll = setInterval(checkNotifyMark, 30000); checkNotifyMark(); }
+  const spEl = document.getElementById('settingsPage');
+  if (spEl) {
+    if (ui.tab === 'settings') {
+      const body = document.getElementById('settingsScroll');
+      if (body) body.innerHTML = viewSettings();
+      spEl.hidden = false;
+    } else {
+      spEl.hidden = true;
+    }
+  }
   if (ui.tab === 'settings') {
     if (storageCache) paintStorage();
     else storageScan().then(function () { if (ui.tab === 'settings') paintStorage(); });
@@ -5628,6 +5638,7 @@ document.addEventListener('click', function (event) {
     });
     return;
   }
+  if (act === 'settings-close') { ui.tab = ui.lastTab || 'today'; ui.lastTab = null; render(true); return; }
   if (act === 'drive-save-id') {
     const el = document.getElementById('driveClientId');
     const v = el ? String(el.value || '').trim() : '';
@@ -6285,6 +6296,7 @@ el.tabbar.addEventListener('click', function (event) {
     el.view.scrollIntoView({ block: 'start', behavior: 'smooth' });
     return;
   }
+  ui.lastTab = ui.tab;
   ui.tab = tab;
   ui.confirmReset = false;
   window.scrollTo({ top: 0, behavior: 'smooth' });
