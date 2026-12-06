@@ -943,3 +943,14 @@ html, body { overscroll-behavior-y: contain; }
 /* ---------- v80: من غير ما الرئيسية تلمع قبل شاشة الرجوع ---------- */
 html.is-booting #view { opacity: 0; }
 html.is-booting body::after { content: ''; position: fixed; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 999px; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+
+/* ---------- v81: هدف النهاردة ---------- */
+.goal-card { margin: 10px 0 12px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); }
+.goal-card.is-done { border-color: var(--accent); }
+.goal-row { display: flex; align-items: center; gap: 12px; }
+.goal-num { font-size: 1.15rem; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+.goal-num span { font-size: .78rem; font-weight: 700; color: var(--ink-3); }
+.goal-txt b { display: block; font-size: .84rem; }
+.goal-txt small { display: block; font-size: .7rem; color: var(--ink-3); margin-top: 2px; }
+.goal-bar { margin-top: 10px; height: 6px; border-radius: 999px; background: var(--bg-soft); overflow: hidden; }
+.goal-bar i { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width .25s var(--ease); }

@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v80';
+const BUILD = 'v81';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -874,13 +874,52 @@ function exportDoneLog() {
   snack('السجل نزل كملف JSON', null);
 }
 
+/* ---------- تشجيع المذاكرة: هدف النهاردة والسلسلة ---------- */
+function dailyGoal() {
+  const g = store && store.meta && store.meta.goal;
+  const n = parseInt(g, 10);
+  return isNaN(n) ? 3 : Math.max(1, Math.min(10, n));
+}
+function todayDoneCount() {
+  const m = doneDayMap() || {};
+  return (m[isoDate(startOfDay(new Date()))] || []).length;
+}
+function streakDays() {
+  const m = doneDayMap() || {};
+  const base = startOfDay(new Date());
+  let n = 0;
+  for (let i = 0; i < 400; i++) {
+    const dd = new Date(base.getFullYear(), base.getMonth(), base.getDate() - i);
+    const k = isoDate(dd);
+    const got = (m[k] || []).length;
+    if (got) n++;
+    else if (i === 0) continue; /* النهاردة لسه ما خلصش، ما بيكسرش السلسلة */
+    else break;
+  }
+  return n;
+}
+function studyNudgeHtml() {
+  const goal = dailyGoal();
+  const done = todayDoneCount();
+  const pct = Math.min(100, Math.round((done / goal) * 100));
+  const streak = streakDays();
+  let line;
+  if (done >= goal) line = 'خلصت هدف النهاردة';
+  else if (done) line = 'فاضل ' + (goal - done) + ' على هدف النهاردة';
+  else line = 'هدف النهاردة ' + goal + ' حاجات';
+  const sub = streak > 1 ? 'سلسلة ' + streak + ' أيام ورا بعض' : 'أول حاجة النهاردة بتبدأ السلسلة';
+  return '<div class="goal-card' + (done >= goal ? ' is-done' : '') + '">'
+    + '<div class="goal-row"><div class="goal-num">' + done + '<span>/' + goal + '</span></div>'
+    + '<div class="goal-txt"><b>' + esc(line) + '</b><small>' + esc(sub) + '</small></div></div>'
+    + '<div class="goal-bar"><i style="width:' + pct + '%"></i></div></div>';
+}
 function viewToday() {
   doneMapCache = doneDayMap();
   const open = filtered().filter(function (i) { return !i.done; });
   const today = dueTodayItems(open);
   const tKey = isoDate(startOfDay(new Date()));
   const todayDone = ((doneMapCache || {})[tKey] || []).length;
-  let html = installBanner() + toolbarHtml();
+  let html = installBanner() + toolbarHtml() + studyNudgeHtml();
   if (today.length || todayDone) {
     html += '<div class="day-head-row"><div class="section-label">النهاردة<span class="count">' + today.length + '</span></div>' + dayDoneChip(tKey) + '</div>';
     html += dayDoneList(tKey);
