@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v89';
+const BUILD = 'v90';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -125,6 +125,7 @@ function saveStore() {
   } else {
     try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {}
   }
+  scheduleAutoBackup();
 }
 let freshIds = {};
 let state = { items: [] };
@@ -2573,12 +2574,13 @@ function fileGet(key) {
     } catch (e) { resolve(null); }
   });
 }
+let autoBkPending = {};
 function filePut(key, blob) {
   return new Promise(function (resolve, reject) {
     if (!db) { reject(new Error('no db')); return; }
     const tx = db.transaction(DB_FILES, 'readwrite');
     tx.objectStore(DB_FILES).put(blob, key);
-    tx.oncomplete = function () { resolve(true); };
+    tx.oncomplete = function () { autoBkPending[key] = 1; resolve(true); scheduleAutoBackup(); };
     tx.onerror = function () { reject(tx.error || new Error('put failed')); };
   });
 }
@@ -4060,6 +4062,24 @@ function stRow(item, isImg) {
     + '<button type="button" class="mini txt' + (confirm ? ' danger-btn' : '') + '" data-act="storage-del" data-key="' + esc(item.key) + '">' + (confirm ? 'متأكد؟' : 'حذف') + '</button>'
     + '</div>';
 }
+function stChips(c) {
+  const t = ui.storageType || 'all';
+  const z = ui.storageSize || 'all';
+  const sj = ui.storageSubject || '';
+  const chip = function (act, val, label, on) {
+    return '<button type="button" class="chip' + (on ? ' is-on' : '') + '" data-act="' + act + '" data-val="' + esc(val) + '">' + label + '</button>';
+  };
+  const subjNames = (c.groups || []).map(function (g) { return g.name; });
+  return '<div class="st-chips">'
+    + chip('st-type', 'all', 'الكل', t === 'all') + chip('st-type', 'files', 'ملفات', t === 'files') + chip('st-type', 'imgs', 'صور', t === 'imgs')
+    + '<span class="st-sep"></span>'
+    + chip('st-size', 'all', 'أي حجم', z === 'all') + chip('st-size', 'big', 'أكبر من 5 ميجا', z === 'big') + chip('st-size', 'small', 'أقل من ميجا', z === 'small')
+    + '</div>'
+    + '<div class="st-chips">'
+    + chip('st-subj', '', 'كل المواد', !sj)
+    + subjNames.map(function (n) { return chip('st-subj', n, esc(n), sj === n); }).join('')
+    + '</div>';
+}
 function storageInner() {
   const c = storageCache;
   if (!c) return '<div class="set-row"><div class="sub">بيتحسب…</div></div>';
@@ -4069,14 +4089,24 @@ function storageInner() {
   const bad = c.files.filter(function (f) { return f.bad; });
   const q = String(ui.storageFilter || '').trim();
   const match = function (name) { return !q || String(name).indexOf(q) !== -1; };
+  const fType = ui.storageType || 'all';
+  const fSize = ui.storageSize || 'all';
+  const fSubj = ui.storageSubject || '';
+  const sizeOk = function (n) {
+    if (fSize === 'big') return n >= 5 * 1024 * 1024;
+    if (fSize === 'small') return n < 1024 * 1024;
+    return true;
+  };
   const groups = (c.groups || []).filter(function (g) {
+    if (fSubj && g.name !== fSubj) return false;
     if (!q) return true;
     return g.name.indexOf(q) !== -1 || g.files.some(function (f) { return match(f.name); }) || g.imgs.some(function (f) { return match(f.title); });
   });
   const selKeys = stSelKeys();
   const tree = groups.map(function (g) {
-    const rows = g.files.filter(function (f) { return match(f.name) || g.name.indexOf(q) !== -1; }).map(function (f) { return stRow(f, false); }).join('');
-    const imgRows = g.imgs.filter(function (f) { return match(f.title) || g.name.indexOf(q) !== -1; }).map(function (f) { return stRow(f, true); }).join('');
+    const rows = fType === 'imgs' ? '' : g.files.filter(function (f) { return (match(f.name) || g.name.indexOf(q) !== -1) && sizeOk(f.size); }).map(function (f) { return stRow(f, false); }).join('');
+    const imgRows = fType === 'files' ? '' : g.imgs.filter(function (f) { return (match(f.title) || g.name.indexOf(q) !== -1) && sizeOk(f.size); }).map(function (f) { return stRow(f, true); }).join('');
+    if (!rows && !imgRows) return '';
     return '<div class="st-group">'
       + '<div class="st-group-head"><span>' + esc(g.name) + '</span><small>' + esc(fmtBytes(g.bytes)) + '</small></div>'
       + (rows || '')
@@ -4094,6 +4124,7 @@ function storageInner() {
     + '<button type="button" class="mini txt" data-act="storage-toggle">' + (ui.storageOpen ? 'اقفل' : 'اعرض') + '</button></div>'
     + (ui.storageOpen
       ? '<div class="st-filter"><input type="search" id="stFilter" placeholder="دوّر على مادة أو ملف…" value="' + esc(q) + '" autocomplete="off"></div>'
+        + stChips(c)
         + '<div class="st-tools"><button type="button" class="mini txt" data-act="storage-selall">حدد الكل</button>'
         + (selKeys.length ? '<button type="button" class="mini txt" data-act="storage-selnone">إلغاء التحديد</button>' : '') + '</div>'
         + selBar
@@ -4108,6 +4139,198 @@ function paintStorage() {
   if (box) box.innerHTML = storageInner();
 }
 
+
+/* ================= v90: درايف + حساب الجامعة ================= */
+function driveCfg() {
+  try { const v = JSON.parse(localStorage.getItem('mataloub-drive') || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; }
+}
+function driveSaveCfg(o) {
+  const c = Object.assign(driveCfg(), o || {});
+  try { localStorage.setItem('mataloub-drive', JSON.stringify(c)); } catch (e) {}
+  return c;
+}
+function driveTokenLive() {
+  const c = driveCfg();
+  return c.token && c.exp && Date.now() < c.exp - 60000 ? c.token : '';
+}
+function driveLoadGis() {
+  return new Promise(function (resolve, reject) {
+    if (window.google && google.accounts && google.accounts.oauth2) { resolve(true); return; }
+    const sc = document.createElement('script');
+    sc.src = 'https://accounts.google.com/gsi/client';
+    sc.async = true;
+    sc.onload = function () { resolve(true); };
+    sc.onerror = function () { reject(new Error('gis')); };
+    document.head.appendChild(sc);
+  });
+}
+async function driveConnect() {
+  const cfg = driveCfg();
+  if (!cfg.clientId) { snack('حط معرّف التطبيق الأول', null); return; }
+  try { await driveLoadGis(); } catch (e) { snack('مش قادر أوصل لجوجل — اتأكد من النت', null); return; }
+  try {
+    const client = google.accounts.oauth2.initTokenClient({
+      client_id: cfg.clientId,
+      scope: 'https://www.googleapis.com/auth/drive.file',
+      callback: function (resp) {
+        if (resp && resp.access_token) {
+          driveSaveCfg({ token: resp.access_token, exp: Date.now() + ((resp.expires_in || 3600) * 1000), at: Date.now() });
+          render();
+          snack('درايف اتوصل', null);
+        } else {
+          snack('ماحصلش ربط', null);
+        }
+      }
+    });
+    client.requestAccessToken({ prompt: '' });
+  } catch (e) { snack('الربط مامشيش', null); }
+}
+async function driveFolder(tok) {
+  const cfg = driveCfg();
+  if (cfg.folderId) return cfg.folderId;
+  const r = await fetch('https://www.googleapis.com/drive/v3/files?fields=id', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'المطلوب مني - نسخة احتياطية', mimeType: 'application/vnd.google-apps.folder' })
+  });
+  if (!r.ok) throw new Error('folder ' + r.status);
+  const j = await r.json();
+  driveSaveCfg({ folderId: j.id });
+  return j.id;
+}
+async function driveUploadBlob(blob, name, folderId, tok) {
+  const meta = { name: name, mimeType: blob.type || 'application/octet-stream' };
+  if (folderId) meta.parents = [folderId];
+  const form = new FormData();
+  form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+  form.append('file', blob, name);
+  const r = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + tok }, body: form
+  });
+  if (!r.ok) throw new Error('upload ' + r.status);
+  return r.json();
+}
+async function driveBackup() {
+  const tok = driveTokenLive();
+  if (!tok) { snack('اربط درايف الأول', null); return; }
+  const c = storageCache || await storageScan();
+  const sel = stSelected();
+  const selKeys2 = Object.keys(sel);
+  const keys = selKeys2.length ? selKeys2 : c.files.concat(c.imgs).map(function (f) { return f.key; });
+  if (!keys.length) { snack('مفيش حاجة تترفع', null); return; }
+  let folderId = '';
+  try { folderId = await driveFolder(tok); } catch (e) { snack('مش قادر أعمل فولدر على درايف', null); return; }
+  ui.driveBusy = { done: 0, total: keys.length };
+  render();
+  let ok = 0, fail = 0;
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    const blob = await fileGet(k);
+    if (blob) {
+      const meta = localFilesMap()[k] || {};
+      const nm = String(meta.name || k).replace(/[\\/:*?"<>|]/g, '-');
+      try { await driveUploadBlob(blob, nm, folderId, tok); ok++; } catch (e) { fail++; }
+    }
+    ui.driveBusy = { done: i + 1, total: keys.length };
+    render();
+  }
+  ui.driveBusy = null;
+  driveSaveCfg({ lastAt: Date.now(), lastOk: ok, lastFail: fail });
+  render();
+  snack('اترفع ' + ok + (fail ? ' · فشل ' + fail : ''), null);
+}
+let autoBkTimer = null;
+function scheduleAutoBackup() {
+  if (!driveTokenLive()) return;
+  const cfg = driveCfg();
+  if (cfg.auto === false) return;
+  clearTimeout(autoBkTimer);
+  autoBkTimer = setTimeout(function () { driveAutoSync(); }, 15000);
+}
+async function driveAutoSync() {
+  const tok = driveTokenLive();
+  if (!tok) return;
+  const cfg = driveCfg();
+  if (cfg.auto === false) return;
+  if (ui.driveBusy) return;
+  try {
+    const folderId = await driveFolder(tok);
+    const keys = Object.keys(autoBkPending);
+    if (keys.length) {
+      ui.driveBusy = { done: 0, total: keys.length };
+      render();
+      const ids = Object.assign({}, cfg.ids || {});
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        const blob = await fileGet(k);
+        if (blob) {
+          const meta = localFilesMap()[k] || {};
+          const nm = String(meta.name || k).replace(/[\\/:*?"<>|]/g, '-');
+          try {
+            if (ids[k]) {
+              await fetch('https://www.googleapis.com/upload/drive/v3/files/' + ids[k] + '?uploadType=media', {
+                method: 'PATCH', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': blob.type || 'application/octet-stream' }, body: blob
+              });
+            } else {
+              const j = await driveUploadBlob(blob, nm, folderId, tok);
+              if (j && j.id) ids[k] = j.id;
+            }
+            delete autoBkPending[k];
+          } catch (e) {}
+        } else { delete autoBkPending[k]; }
+      }
+      driveSaveCfg({ ids: ids });
+      ui.driveBusy = null;
+      render();
+    }
+    const snap = new Blob([JSON.stringify(store || {})], { type: 'application/json' });
+    if (cfg.stateId) {
+      await fetch('https://www.googleapis.com/upload/drive/v3/files/' + cfg.stateId + '?uploadType=media', {
+        method: 'PATCH', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: snap
+      });
+    } else {
+      const j = await driveUploadBlob(snap, 'mataloub-state.json', folderId, tok);
+      if (j && j.id) driveSaveCfg({ stateId: j.id });
+    }
+    driveSaveCfg({ lastAt: Date.now() });
+    if (ui.tab === 'settings') render();
+  } catch (e) {}
+}
+function driveSectionHtml() {
+  const cfg = driveCfg();
+  const live = !!driveTokenLive();
+  const selN = stSelKeys().length;
+  const last = cfg.lastAt ? (fmtDay(new Date(cfg.lastAt)) + ' · ' + ampm(new Date(cfg.lastAt))) : 'لسه محصلش نسخ';
+  const state = live ? 'مربوط' : (cfg.clientId ? 'المعرّف محفوظ · لسه محتاج تربط' : 'مش مربوط');
+  return '<div class="section-label">النسخة الاحتياطية</div>'
+    + '<div class="set-card">'
+    + '<div class="set-row"><div><div class="label">جوجل درايف</div><div class="sub">' + state + ' · آخر نسخة: ' + last + '</div></div>'
+    + '<button type="button" class="mini txt" data-act="drive-connect">' + (live ? 'جدّد' : 'اربط درايف') + '</button></div>'
+    + (cfg.clientId ? ''
+      : '<div class="set-row"><div><div class="label">معرّف التطبيق من جوجل</div><div class="sub">تجيبه مرة واحدة من Google Cloud Console (نوع Web application و origin الموقع). الصقه هنا.</div></div></div>'
+        + '<div class="st-filter"><input type="text" id="driveClientId" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off"></div>'
+        + '<div class="set-actions"><button type="button" class="btn small primary" data-act="drive-save-id">احفظ المعرّف</button></div>')
+    + '<div class="set-row"><div><div class="label">اللي هيترفع</div><div class="sub">' + (selN ? selN + ' حاجة محددة من إدارة التخزين' : 'كل الملفات والصور') + '</div></div>'
+    + '<button type="button" class="mini txt" data-act="drive-backup">ابدأ النسخ</button></div>'
+    + '<div class="set-row"><div><div class="label">النسخ التلقائي</div><div class="sub">' + (driveTokenLive() ? ((driveCfg().auto === false) ? 'مقفول' : 'شغال — كل تغيير بيترفع لوحده بعد ١٥ ثانية') : 'واقف لحد ما تربط درايف') + '</div></div>'
+    + (driveTokenLive() ? '<button type="button" class="mini txt" data-act="drive-auto">' + (driveCfg().auto === false ? 'شغّله' : 'اقفله') + '</button>' : '') + '</div>'
+    + (ui.driveBusy ? '<div class="set-row"><div class="sub">بيرفع ' + ui.driveBusy.done + ' من ' + ui.driveBusy.total + '…</div></div>' : '')
+    + '<div class="set-row"><div class="sub">المرفوع بيروح فولدر «المطلوب مني - نسخة احتياطية» في درايفك. التطبيق بيشوف اللي هو رفعه بس، مش باقي درايفك.</div></div>'
+    + '</div>';
+}
+function msSectionHtml() {
+  const meta = (store && store.meta) || {};
+  const em = meta.msAccount || '';
+  return '<div class="section-label">الحساب الجامعي</div>'
+    + '<div class="set-card">'
+    + '<div class="set-row"><div><div class="label">حساب الجامعة (تيمز)</div><div class="sub">' + (em ? esc(em) : 'مش محفوظ') + '</div></div>'
+    + (em ? '<button type="button" class="mini txt" data-act="ms-switch">بدّل</button>' : '') + '</div>'
+    + '<div class="st-filter"><input type="email" id="msEmail" placeholder="name@university.edu.eg" value="' + esc(em) + '" autocomplete="off"></div>'
+    + '<div class="set-actions"><button type="button" class="btn small primary" data-act="ms-save">احفظ الحساب</button>'
+    + '<button type="button" class="btn small ghost" data-act="ms-login">افتح تسجيل الدخول</button></div>'
+    + '<div class="set-row"><div class="sub">تسجيل الدخول بيحصل عند مايكروسوفت في المتصفح، والتطبيق مابيشوفش باسوردك. ربط الجلسة جوه التطبيق محتاج تسجيل تطبيق في Azure من حساب الجامعة، وده الخطوة الجاية.</div></div>'
+    + '</div>';
+}
 function viewSettings() {
   const seg = function (options, current, act) {
     return '<div class="seg">' + options.map(function (o) {
@@ -4193,6 +4416,8 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
     </div>
 
 
+        ${msSectionHtml()}
+        ${driveSectionHtml()}
         <div class="section-label">الشكل</div>
     <div class="set-card">
       <div class="set-row">
@@ -5403,6 +5628,29 @@ document.addEventListener('click', function (event) {
     });
     return;
   }
+  if (act === 'drive-save-id') {
+    const el = document.getElementById('driveClientId');
+    const v = el ? String(el.value || '').trim() : '';
+    if (!v) { snack('الصق المعرّف الأول', null); return; }
+    driveSaveCfg({ clientId: v });
+    render(); snack('المعرّف اتحفظ', null); return;
+  }
+  if (act === 'drive-connect') { driveConnect(); return; }
+  if (act === 'drive-backup') { driveBackup(); return; }
+  if (act === 'drive-auto') { driveSaveCfg({ auto: driveCfg().auto === false }); render(); return; }
+  if (act === 'ms-save') {
+    const el = document.getElementById('msEmail');
+    const v = el ? String(el.value || '').trim() : '';
+    if (!v) { snack('اكتب إيميل الجامعة', null); return; }
+    store.meta = store.meta || {};
+    store.meta.msAccount = v;
+    saveStore(); render(); snack('اتحفظ', null); return;
+  }
+  if (act === 'ms-login') { window.open('https://login.microsoftonline.com/', '_blank'); return; }
+  if (act === 'ms-switch') { store.meta = store.meta || {}; store.meta.msAccount = ''; saveStore(); render(); return; }
+  if (act === 'st-type') { ui.storageType = btn.getAttribute('data-val') || 'all'; paintStorage(); return; }
+  if (act === 'st-size') { ui.storageSize = btn.getAttribute('data-val') || 'all'; paintStorage(); return; }
+  if (act === 'st-subj') { ui.storageSubject = btn.getAttribute('data-val') || ''; paintStorage(); return; }
   if (act === 'storage-toggle') { ui.storageOpen = !ui.storageOpen; ui.confirmStorageKey = null; paintStorage(); return; }
   if (act === 'storage-sel') {
     const kk = btn.getAttribute('data-key') || '';

@@ -1052,3 +1052,8 @@ html.is-booting body::after { content: ''; position: fixed; left: 50%; top: 50%;
 .mini.txt { width: auto; height: auto; min-height: 30px; padding: 5px 11px; border-radius: 10px; font-size: .73rem; font-weight: 700; white-space: nowrap; }
 .st-tools .mini.txt { min-width: 88px; }
 .st-selbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--card-2, #fff); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; font-size: .74rem; margin-bottom: 8px; }
+
+.st-chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 6px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.st-chips::-webkit-scrollbar { display: none; }
+.st-chips .chip { flex: 0 0 auto; }
+.st-sep { flex: 0 0 1px; align-self: stretch; background: var(--line); margin: 2px 4px; }
