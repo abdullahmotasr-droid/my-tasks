@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v71';
+const BUILD = 'v72';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -2477,6 +2477,74 @@ async function saveLocalFile(t, f) {
     snack('مقدرتش أحفظ الملف على الجهاز', null);
   }
 }
+
+/* ---------- استقبال ملف من تطبيق الأندرويد ----------
+   التطبيق بيحمّل الملف اللي بيتفتح جواه، وبعدين بينده على الدوال دي
+   عشان الملف يتحط في مكتبة التطبيق على طول من غير ما يدوس حاجة. */
+function findFileTopicByName(name) {
+  const rev = reviewState();
+  const target = normFileName(name);
+  if (!target) return null;
+  let soft = null;
+  for (let i = 0; i < rev.subjects.length; i++) {
+    const s = rev.subjects[i];
+    const list = s.topics || [];
+    for (let j = 0; j < list.length; j++) {
+      const t = list[j];
+      if (childrenOf(s, t.id).length) continue;
+      const cands = [t.title, baseName(t.path || '')].map(normFileName).filter(Boolean);
+      if (cands.indexOf(target) !== -1) return { s: s, t: t };
+      if (!soft) {
+        for (let k = 0; k < cands.length; k++) {
+          if (cands[k].length > 3 && (cands[k].indexOf(target) !== -1 || target.indexOf(cands[k]) !== -1)) { soft = { s: s, t: t }; break; }
+        }
+      }
+    }
+  }
+  return soft;
+}
+
+const mtIngestBuf = {};
+function mtB64Blob(b64, mime) {
+  const bin = atob(b64);
+  const len = bin.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: mime || 'application/octet-stream' });
+}
+async function mtIngestOne(name, mime, b64) {
+  const hit = findFileTopicByName(name);
+  if (!hit) { snack('نزل الملف، بس مش لاقي ملف في التطبيق بالاسم ده', null); return 'nomatch'; }
+  try {
+    const blob = mtB64Blob(b64, mime);
+    const f = new File([blob], name || hit.t.title, { type: mime || blob.type || '' });
+    await saveLocalFile(hit.t, f);
+    return 'ok';
+  } catch (e) { return 'err'; }
+}
+function mtTellApp(status) {
+  try { if (window.Mataloub && window.Mataloub.done) window.Mataloub.done(String(status)); } catch (e) {}
+}
+window.mtIngestStart = function (id, name, mime) {
+  mtIngestBuf[id] = { name: name || '', mime: mime || '', parts: [] };
+  return true;
+};
+window.mtIngestChunk = function (id, b64) {
+  const b = mtIngestBuf[id];
+  if (b && b64) b.parts.push(b64);
+  return true;
+};
+window.mtIngestEnd = function (id) {
+  const b = mtIngestBuf[id];
+  delete mtIngestBuf[id];
+  if (!b) return 'nobuf';
+  mtIngestOne(b.name, b.mime, b.parts.join('')).then(mtTellApp);
+  return 'started';
+};
+window.mtIngestBase64 = function (name, mime, b64) {
+  mtIngestOne(name, mime, b64).then(mtTellApp);
+  return 'started';
+};
 
 async function deleteLocal(sid, tid) {
   const s = reviewSubject(sid);
