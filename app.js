@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v109';
+const BUILD = 'v110';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -3509,8 +3509,13 @@ function wireInkPage(pg) {
       currentViewerPage = page + 1;
       lastInkPage = page;
       try { if (navigator.vibrate) navigator.vibrate(12); } catch (er) {}
-      openModal({ kind: 'page-menu', sid: currentViewerSubject ? currentViewerSubject.id : '', tid: currentViewerTopic ? currentViewerTopic.id : null, page: page });
+      openPageMenu(page);
     }, 500);
+  };
+  const openPageMenu = function (idx) {
+    currentViewerPage = idx + 1;
+    lastInkPage = idx;
+    openModal({ kind: 'page-menu', sid: currentViewerSubject ? currentViewerSubject.id : '', tid: currentViewerTopic ? currentViewerTopic.id : null, page: idx });
   };
   const holdMove = function (e) {
     if (!holdT || !holdAt) return;
@@ -3528,7 +3533,13 @@ function wireInkPage(pg) {
     pg.addEventListener('pointermove', holdMove);
     pg.addEventListener('pointerup', clearHold);
     pg.addEventListener('pointercancel', clearHold);
-    pg.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    /* أندرويد ويب فيو بيطلّع contextmenu مع الضغط الطويل، فده طريق تاني مضمون */
+    pg.addEventListener('contextmenu', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (viewerDraw || viewerCut) return;
+      openPageMenu(page);
+    });
   }
   const rel = function (e) {
     const r = ink.getBoundingClientRect();
@@ -4489,35 +4500,41 @@ function mngSubjects() {
   return r && Array.isArray(r.subjects) ? r.subjects : [];
 }
 
+function mngOpenSet() { if (!ui.mngOpen || typeof ui.mngOpen !== 'object') ui.mngOpen = {}; return ui.mngOpen; }
 function mngPageHtml() {
   const subs = mngSubjects();
+  const openSet = mngOpenSet();
   const add = '<div class="set-row mng-add"><input class="m-input" id="mngNewSub" type="text" placeholder="اسم المادة الجديدة" autocomplete="off">'
     + '<button type="button" class="mini txt ok" data-act="mng-sub-add">أضف</button></div>';
   if (!subs.length) return add + '<div class="st-empty">مفيش مواد لسه. اكتب اسم مادة فوق واضغط «أضف».</div>';
   return add + subs.map(function (s) {
     const tops = Array.isArray(s.topics) ? s.topics : [];
+    const isOpen = !!openSet[s.id];
+    const head = '<button type="button" class="mng-head' + (isOpen ? ' is-open' : '') + '" data-act="mng-toggle" data-subject="' + esc(s.id) + '">'
+      + '<span class="mng-caret">' + (isOpen ? '▾' : '▸') + '</span>'
+      + '<span class="mng-name" dir="auto">' + esc(s.title || 'بدون اسم') + '</span>'
+      + '<small>' + tops.length + ' عنصر</small>'
+      + '</button>';
+    if (!isOpen) return '<div class="mng-branch">' + head + '</div>';
     const rows = tops.map(function (t) {
       const kind = (t.srcKey || t.path) ? 'ملف' : ((t.embed || t.video) ? 'فيديو' : 'فصل');
-      const notes = (function () {
-        const r = store.review || {};
-        const k = t.srcKey ? ('t:' + t.srcKey) : '';
-        const n = (r.noteMap && k) ? r.noteMap[k] : null;
-        return Array.isArray(n) && n.length ? n.length + ' ملاحظة' : '';
-      })();
-      return '<div class="set-row mng-row">'
-        + '<div style="flex:1;min-width:0"><div class="label">' + esc(t.title || 'بدون اسم') + '</div>'
-        + '<div class="sub">' + kind + (t.parentId ? ' · جوه فصل' : '') + (notes ? ' · ' + notes : '') + '</div></div>'
+      const r = store.review || {};
+      const k = t.srcKey ? ('t:' + t.srcKey) : '';
+      const n = (r.noteMap && k) ? r.noteMap[k] : null;
+      const notes = Array.isArray(n) && n.length ? n.length + ' ملاحظة' : '';
+      return '<div class="mng-row' + (t.parentId ? ' is-kid' : '') + '">'
+        + '<div class="mng-row-t"><b dir="auto">' + esc(t.title || 'بدون اسم') + '</b><small>' + kind + (notes ? ' · ' + notes : '') + '</small></div>'
         + '<button type="button" class="mini txt" data-act="mng-top-ren" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">تعديل</button>'
         + '<button type="button" class="mini txt" data-act="mng-top-del" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">امسح</button>'
         + '</div>';
     }).join('');
-    return '<div class="st-group">'
-      + '<div class="st-group-head"><span>' + esc(s.title || 'بدون اسم') + '</span><small>' + tops.length + ' عنصر</small></div>'
-      + '<div class="set-row"><div style="flex:1"><div class="label">المادة</div><div class="sub">الاسم اللي بيظهر في كل حاجة</div></div>'
+    return '<div class="mng-branch is-open">' + head
+      + '<div class="mng-kids">'
+      + '<div class="mng-row mng-subrow"><div class="mng-row-t"><b>المادة</b><small>الاسم اللي بيظهر في كل حاجة</small></div>'
       + '<button type="button" class="mini txt" data-act="mng-sub-ren" data-subject="' + esc(s.id) + '">تعديل الاسم</button>'
       + '<button type="button" class="mini txt" data-act="mng-sub-del" data-subject="' + esc(s.id) + '">امسح</button></div>'
       + (rows || '<div class="st-empty" style="margin:6px 0">المادة فاضية — ضيف فصولها من صفحة المادة.</div>')
-      + '</div>';
+      + '</div></div>';
   }).join('');
 }
 
@@ -7036,6 +7053,13 @@ document.addEventListener('click', function (event) {
     if (!part) return;
     ui.sub = part.id;
     pushPageHistory();
+    render();
+    return;
+  }
+  if (act === 'mng-toggle') {
+    const sidT = btn.getAttribute('data-subject');
+    const setT = mngOpenSet();
+    setT[sidT] = !setT[sidT];
     render();
     return;
   }
