@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v124';
+const BUILD = 'v125';
 const APK_VERSION = '1.10';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -4633,17 +4633,35 @@ function renderPdfFallback(body, name, url, why, kind) {
     + '</div>';
 }
 
+/* أي انتظار هنا ليه وقت محدد: لو المحرّك أو الملف خد وقت طويل، بنقول للمستخدم
+   ونديه زرار محاولة تانية بدل ما الشاشة تفضل معلقة على «بيفتح الـ PDF…» */
+function pTimeout(promise, ms, tag) {
+  return new Promise(function (res, rej) {
+    const to = setTimeout(function () { rej(new Error(tag || 'timeout')); }, ms);
+    promise.then(function (v) { clearTimeout(to); res(v); }, function (e) { clearTimeout(to); rej(e); });
+  });
+}
+function vwSlowNotice(body) {
+  const box = body && body.querySelector('.vw-load');
+  if (!box || box.querySelector('[data-act="pdf-retry"]')) return;
+  box.innerHTML = '<div>بياخد وقت أطول من المعتاد…</div>'
+    + '<div class="vw-none-acts" style="margin-top:10px">'
+    + '<button type="button" class="btn primary" data-act="pdf-retry">جرّب تاني</button>'
+    + '</div>';
+}
 async function renderPdfInto(body, url, name, t) {
   body.innerHTML = '<div class="vw-load">بيفتح الـ PDF…</div>';
+  let slowT = setTimeout(function () { vwSlowNotice(body); }, 9000);
+  const clearSlow = function () { if (slowT) { clearTimeout(slowT); slowT = 0; } };
   let pdfjs = null;
-  try { pdfjs = await ensurePdfjs(); } catch (e) { renderPdfFallback(body, name, url, '', 'engine'); return; }
+  try { pdfjs = await pTimeout(ensurePdfjs(), 25000, 'engine'); } catch (e) { clearSlow(); renderPdfFallback(body, name, url, '', 'engine'); return; }
   try {
-    const resp = await fetch(url);
-    const buf = await resp.arrayBuffer();
+    const resp = await pTimeout(fetch(url), 30000, 'fetch');
+    const buf = await pTimeout(resp.arrayBuffer(), 30000, 'body');
     const head = new Uint8Array(buf.slice(0, 5));
     const isPdf = buf.byteLength > 4 && head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46;
     if (!isPdf) { renderPdfFallback(body, name, url, 'الملف اللي محفوظ مش PDF — غالبًا صفحة تسجيل دخول اتحفظت مكان الملف'); return; }
-    const doc = await pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, standardFontDataUrl: './standard_fonts/' }).promise;
+    const doc = await pTimeout(pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, standardFontDataUrl: './standard_fonts/' }).promise, 30000, 'doc');
     if (t) { try { localStorage.setItem('pages:' + localKey(t), String(doc.numPages)); } catch (e) {} }
     body.innerHTML = '<div class="vw-prog" id="vwProg"><div class="vw-prog-t">بيفتح الملف… <span id="vwProgN">0 من ' + doc.numPages + '</span></div><div class="vw-prog-bar"><i id="vwProgFill"></i></div></div>';
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -4677,13 +4695,18 @@ async function renderPdfInto(body, url, name, t) {
       ctx.direction = 'ltr';
       await page.render({ canvasContext: ctx, viewport: vp }).promise;
     }
+    clearSlow();
     const __prDone = document.getElementById('vwProg');
     if (__prDone && __prDone.parentNode) __prDone.parentNode.removeChild(__prDone);
     initInkPages(body);
     renderPageMarks(body, t);
     attachPdfTracking(t, body);
   } catch (e) {
-    renderPdfFallback(body, name, url, 'الصفحات مش اتعرضت على الجهاز ده');
+    clearSlow();
+    const why = (e && String(e.message || '').indexOf('timeout') >= 0)
+      ? 'الملف خد وقت طويل في الفتح — جرّب تاني. ولو النت ضعيف، سيب الملف يفتح مرة واحدة وبعدها بيفتح من غير نت'
+      : 'الصفحات مش اتعرضت على الجهاز ده';
+    renderPdfFallback(body, name, url, why);
   }
 }
 
@@ -8713,3 +8736,11 @@ document.addEventListener('click', function (e) {
 })();
 
 boot();
+
+/* تحميل محرّك الـPDF في الخلفية بعد ما التطبيق يفتح،
+   عشان أول ملف يتفتح بعد التحديث ما يستناش التحميل. */
+(function warmPdfEngine() {
+  const go = function () { try { ensurePdfjs().catch(function () {}); } catch (e) {} };
+  if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 6000 });
+  else setTimeout(go, 3500);
+})();
