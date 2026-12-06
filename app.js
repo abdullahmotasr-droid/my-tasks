@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v143';
+const BUILD = 'v144';
 const APK_VERSION = '1.20';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -1721,7 +1721,29 @@ function renderModal() {
     iePaint();
     return;
   }
-  if (m.kind === 'save-info') {
+  if (m.kind === 'sync-info') {
+    el.modalTitle.textContent = 'النسخ والمزامنة';
+    const p = m.payload || syncPayload();
+    const kb = Math.max(1, Math.round(JSON.stringify(p).length / 1024));
+    const d = p.device;
+    const rows = [
+      ['الجهاز', deviceLabel(d)],
+      ['معرّف الجهاز', d.id],
+      ['المواد', String(p.counts.subjects)],
+      ['العناصر (ملفات/فصول)', String(p.counts.topics)],
+      ['الملاحظات', String(p.counts.notes)],
+      ['صور الملاحظات', String(p.counts.images)],
+      ['صفحات عليها رسم', String(p.counts.inkPages) + (p.counts.inkItems ? ' · ' + p.counts.inkItems + ' خط/نص' : '')],
+      ['حجم البيانات', kb + ' كيلو']
+    ];
+    el.modalBody.innerHTML = '<div class="m-sub">ده اللي بيترفع من الجهاز ده: الرسم والتظليل والنص اللي على الصفحات، والملاحظات بنصوصها وتفاصيلها ونجومها ومكانها، ومعرّف الجهاز ونوعه. الملفات نفسها (PDF والفيديو) مش بتترفع — أصلها موجود على تيمز.</div>'
+      + '<div class="sync-rows">' + rows.map(function (r) {
+          return '<div class="sync-row"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>';
+        }).join('') + '</div>'
+      + '<div class="m-sub">الصور بتترفع لوحدها وبحجمها الكامل بعد كده (وتقدر تخليها على الواي فاي بس).</div>'
+      + '<div class="m-actions"><button type="button" class="btn primary" data-act="modal-close">تمام</button></div>';
+    return;
+  } else if (m.kind === 'save-info') {
     el.modalTitle.textContent = 'اتحفظ في المعرض';
     const kb = m.size ? (Math.round(m.size / 102.4) / 10) + ' كيلو' : '';
     el.modalBody.innerHTML = '<div class="m-sub">الصورة اتحفظت هنا:</div>'
@@ -5648,6 +5670,8 @@ function settingsListHtml() {
   }).join('');
   return '<div class="section-label">الإعدادات</div>'
     + '<div class="set-card sp-list">' + items
+    + '<button type="button" class="sp-item" data-act="sync-open"><span class="sp-two"><span>النسخ والمزامنة</span>'
+    + '<span class="sp-sub">اللي هيترفع من الجهاز ده</span></span><span class="sp-arrow">&#8249;</span></button>'
     + '<button type="button" class="sp-item" data-act="drive-open-page"><span>درايف</span><span class="sp-arrow">&#8249;</span></button>'
     + '<button type="button" class="sp-item" data-act="about-open"><span class="sp-two"><span>الإصدار والتحديث</span>'
     + '<span class="sp-sub">' + esc(BUILD) + (isAndroidApp() && apkVersion() ? ' · التطبيق ' + esc(apkVersion()) : '') + (updState().avail ? ' · في تحديث ' + esc(updState().avail) : '') + '</span></span>'
@@ -5655,6 +5679,91 @@ function settingsListHtml() {
     + '</div>'
     + '<div class="set-row"><div class="sub">كل زر بيفتح صفحته لوحده.</div></div>';
 }
+/* ===== v144: هوية الجهاز واللي هيترفع ===== */
+function deviceInfo() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem('mataloub-device') || 'null'); } catch (e) {}
+  if (d && d.id) {
+    /* بنحدّث نسخة التطبيق كل مرة عشان نعرف كل جهاز بأي نسخة */
+    const nowApp = isAndroidApp() ? (apkVersion() || '') : '';
+    if (nowApp && nowApp !== d.app) { d.app = nowApp; try { localStorage.setItem('mataloub-device', JSON.stringify(d)); } catch (e) {} }
+    return d;
+  }
+  const ua = navigator.userAgent || '';
+  const mm = ua.match(/Android[^;]*;\s*([^)]+)\)/);
+  d = {
+    id: 'dev_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    at: new Date().toISOString(),
+    platform: isAndroidApp() ? 'android' : 'web',
+    app: isAndroidApp() ? (apkVersion() || '') : '',
+    browser: (/Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'متصفح'),
+    model: (mm && mm[1] ? String(mm[1]).replace(/Build.*$/, '').trim() : '')
+  };
+  try { localStorage.setItem('mataloub-device', JSON.stringify(d)); } catch (e) {}
+  return d;
+}
+function deviceLabel(d) {
+  d = d || deviceInfo();
+  if (d.platform === 'android') return 'تطبيق أندرويد' + (d.app ? ' ' + d.app : '') + (d.model ? ' · ' + d.model : '');
+  return d.browser + (d.model ? ' · ' + d.model : '') + ' (متصفح)';
+}
+/* اللي هيترفع: الرسم والتظليل والنص لكل صفحة، والملاحظات بكل بياناتها، وهوية الجهاز.
+   الملفات نفسها (PDF/فيديو) مش بتترفع. */
+function syncPayload() {
+  const rev = reviewState();
+  const subs = Array.isArray(rev.subjects) ? rev.subjects : [];
+  const subjects = [];
+  const notes = [];
+  const ink = {};
+  let topicCount = 0, noteCount = 0, imgCount = 0, inkPages = 0, inkItems = 0;
+  subs.forEach(function (s) {
+    const topics = (s.topics || []).map(function (t) {
+      topicCount++;
+      const lk = localKey(t);
+      const pfx = 'ink:' + lk + ':';
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k || k.indexOf(pfx) !== 0) continue;
+          const arr = JSON.parse(localStorage.getItem(k) || '[]');
+          if (Array.isArray(arr) && arr.length) {
+            ink[lk + '#' + k.slice(pfx.length)] = arr;
+            inkPages++;
+            inkItems += arr.length;
+          }
+        }
+      } catch (e) {}
+      return { id: t.id, title: t.title || '', parentId: t.parentId || null, srcKey: t.srcKey || '', path: t.path || '', kind: t.kind || '' };
+    });
+    subjects.push({ id: s.id, title: s.title || '', examAt: s.examAt || '', topics: topics });
+  });
+  Object.keys(rev.noteMap || {}).forEach(function (k) {
+    const arr = rev.noteMap[k];
+    if (!Array.isArray(arr)) return;
+    const src = k.indexOf('t:') === 0 ? k.slice(2) : '';
+    arr.forEach(function (n) {
+      if (!n) return;
+      noteCount++;
+      const imgs = Array.isArray(n.images) ? n.images.slice() : [];
+      imgCount += imgs.length;
+      notes.push({
+        src: src, id: n.id, text: n.text || '', detail: n.detail || '',
+        imp: !!n.imp, done: !!n.done, doneAt: n.doneAt || '', createdAt: n.createdAt || '',
+        pos: n.pos || null, images: imgs
+      });
+    });
+  });
+  return {
+    v: 1,
+    at: new Date().toISOString(),
+    device: deviceInfo(),
+    subjects: subjects,
+    notes: notes,
+    ink: ink,
+    counts: { subjects: subjects.length, topics: topicCount, notes: noteCount, images: imgCount, inkPages: inkPages, inkItems: inkItems }
+  };
+}
+
 function driveCfg() {
   try { const v = JSON.parse(localStorage.getItem('mataloub-drive') || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; }
 }
@@ -7479,6 +7588,7 @@ document.addEventListener('click', function (event) {
   }
   if (act === 'sub-open') { ui.sub = btn.getAttribute('data-id'); render(); pushPageHistory(); return; }
   if (act === 'sub-close') { closePageNow(true); return; }
+  if (act === 'sync-open') { openModal({ kind: 'sync-info', payload: syncPayload() }); return; }
   if (act === 'drive-open-page') { ui.drivePage = true; render(); pushPageHistory(); if (driveTokenLive() && !ui.driveFiles) driveRefresh(); return; }
   if (act === 'drive-close') { ui.driveRenameId = null; closePageNow(true); return; }
   if (act === 'drive-subj-rule') {
