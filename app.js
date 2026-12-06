@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v149';
+const BUILD = 'v150';
 const APK_VERSION = '1.21';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -1032,7 +1032,8 @@ const TT_GAPS = 'الجدول اللي عندي ناقص: الخميس مش مو
 const TT_PARTIAL = {
   mon: 'عندي سكشن ولاب الدوائر بس — باقي يوم الاثنين مش معروف.',
   tue: 'عندي سكشن الماث بس — باقي يوم الثلاثاء مش معروف.',
-  thu: 'الخميس مش موجود عندي خالص — مفيش ولا موعد واحد.'
+  thu: 'الخميس مش موجود عندي خالص — مفيش ولا موعد واحد.',
+  fri: 'الجمعة مفيش عندي ولا موعد — ممكن تكون فاضية فعلاً، وممكن تكون ناقصة معايا.'
 };
 const TT_EVENTS = [
   { d: '2026-12-07', from: '09:30', to: '10:30', s: 'امتحان معمل Electrical Circuits 1', kind: 'امتحان' },
