@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v108';
+const BUILD = 'v109';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -1576,6 +1576,11 @@ function notesChanged(sid) {
   saveStore();
   render();
   if (ui.sheet === 'subject' && ui.reviewSubject === sid) renderReviewSheet();
+  /* الملف المفتوح: العلامات على الصفحات بتتحدّث على طول من غير ما يقفله ويفتحه تاني */
+  try {
+    const vb = document.getElementById('viewerBody');
+    if (vb && currentViewerTopic && currentViewerSubject) renderPageMarks(vb, currentViewerTopic);
+  } catch (e) {}
 }
 
 /* ---------- modal windows ----------
@@ -3483,33 +3488,54 @@ function wireInkPage(pg) {
   ink.dataset.wired = '1';
   const page = pageIndexOf(ink);
   let cur = null, cutStart = null, cutRect = null, erased = false;
-  const rel = function (e) {
-    const r = ink.getBoundingClientRect();
-    return { x: (e.clientX - r.left) / (r.width || 1), y: (e.clientY - r.top) / (r.height || 1), w: r.width, px: e.clientX - r.left, py: e.clientY - r.top };
-  };
+
+  /* الدوسة الطويلة بتتسمع على الصفحة نفسها مش على طبقة الرسم،
+     لأن طبقة الرسم بتستقبل اللمس بس وقت الرسم. */
   let holdT = 0, holdAt = null;
   const clearHold = function () {
     if (holdT) { clearTimeout(holdT); holdT = 0; }
     holdAt = null;
   };
+  const holdStart = function (e) {
+    if (viewerDraw || viewerCut) return;
+    const p0 = (e.touches && e.touches[0]) ? e.touches[0] : e;
+    if (!p0 || typeof p0.clientX !== 'number') return;
+    holdAt = { x: p0.clientX, y: p0.clientY };
+    if (holdT) clearTimeout(holdT);
+    holdT = setTimeout(function () {
+      holdT = 0;
+      if (!holdAt) return;
+      holdAt = null;
+      currentViewerPage = page + 1;
+      lastInkPage = page;
+      try { if (navigator.vibrate) navigator.vibrate(12); } catch (er) {}
+      openModal({ kind: 'page-menu', sid: currentViewerSubject ? currentViewerSubject.id : '', tid: currentViewerTopic ? currentViewerTopic.id : null, page: page });
+    }, 500);
+  };
+  const holdMove = function (e) {
+    if (!holdT || !holdAt) return;
+    const p0 = (e.touches && e.touches[0]) ? e.touches[0] : e;
+    if (!p0) return;
+    if (Math.abs(p0.clientX - holdAt.x) > 12 || Math.abs(p0.clientY - holdAt.y) > 12) clearHold();
+  };
+  if (!pg.dataset.holdWired) {
+    pg.dataset.holdWired = '1';
+    pg.addEventListener('touchstart', holdStart, { passive: true });
+    pg.addEventListener('touchmove', holdMove, { passive: true });
+    pg.addEventListener('touchend', clearHold);
+    pg.addEventListener('touchcancel', clearHold);
+    pg.addEventListener('pointerdown', holdStart);
+    pg.addEventListener('pointermove', holdMove);
+    pg.addEventListener('pointerup', clearHold);
+    pg.addEventListener('pointercancel', clearHold);
+    pg.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
+  const rel = function (e) {
+    const r = ink.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / (r.width || 1), y: (e.clientY - r.top) / (r.height || 1), w: r.width, px: e.clientX - r.left, py: e.clientY - r.top };
+  };
   ink.addEventListener('pointerdown', function (e) {
-    if (!viewerDraw && !viewerCut) {
-      /* دوسة طويلة على الصفحة: تحفظها في المعرض أو تشاركها */
-      holdAt = { x: e.clientX, y: e.clientY };
-      clearTimeout(holdT);
-      holdT = setTimeout(function () {
-        holdT = 0;
-        if (!holdAt) return;
-        holdAt = null;
-        currentViewerPage = page + 1;
-        lastInkPage = page;
-        try {
-          if (navigator.vibrate) navigator.vibrate(12);
-        } catch (er) {}
-        openModal({ kind: 'page-menu', sid: currentViewerSubject ? currentViewerSubject.id : '', tid: currentViewerTopic ? currentViewerTopic.id : null, page: page });
-      }, 520);
-      return;
-    }
+    if (!viewerDraw && !viewerCut) return;
     e.preventDefault();
     try { ink.setPointerCapture(e.pointerId); } catch (er) {}
     const p = rel(e);
@@ -6485,6 +6511,20 @@ document.addEventListener('click', function (event) {
     const op0 = m0.op || '';
     const key0 = m0.key || '';
     closeModal();
+    if (op0 === 'do-note-del' && key0) {
+      const bits = key0.split('|');
+      const s2 = reviewSubject(bits[0]);
+      const tid2 = bits[1] || null;
+      const nid2 = bits[2];
+      if (s2) {
+        const list = noteListFor(s2, tid2) || [];
+        const i = list.map(function (n) { return String(n.id); }).indexOf(String(nid2));
+        if (i >= 0) list.splice(i, 1);
+        notesChanged(s2.id);
+      }
+      snack('اتمسحت الملاحظة', null);
+      return;
+    }
     if (op0 === 'mng-del-sub' && key0) {
       const arr = mngSubjects();
       const i = arr.map(function (x) { return x.id; }).indexOf(key0);
@@ -7146,11 +7186,7 @@ document.addEventListener('click', function (event) {
     return;
   }
   if (act === 'note-img') {
-    const k = btn.getAttribute('data-imgkey');
-    fileGet(k).then(function (b) {
-      if (b) showViewer({ title: 'صورة' }, b);
-      else snack('الصورة مش موجودة على الجهاز', null);
-    });
+    stOpen(btn.getAttribute('data-imgkey'), true);
     return;
   }
   if (act === 'note-attach') {
@@ -7240,17 +7276,15 @@ document.addEventListener('click', function (event) {
   }
   if (act === 'note-del') {
     const s = reviewSubject(btn.getAttribute('data-subject'));
-    const n = s ? noteByIdIn(noteListFor(s, btn.getAttribute('data-topic')), btn.getAttribute('data-note')) : null;
+    const tidD = btn.getAttribute('data-topic') || '';
+    const n = s ? noteByIdIn(noteListFor(s, tidD || null), btn.getAttribute('data-note')) : null;
     if (!s || !n) return;
-    const list = noteListFor(s, btn.getAttribute('data-topic')) || [];
-    const idx = list.indexOf(n);
-    list.splice(idx, 1);
-    closeModal();
-    notesChanged(s.id);
-    snack('اتمسحت الملاحظة', function () {
-      const back = noteListFor(s, btn.getAttribute('data-topic'));
-      if (back) back.splice(Math.min(idx, back.length), 0, n);
-      notesChanged(s.id);
+    askConfirm({
+      title: 'امسح الملاحظة؟',
+      text: (n.text || 'ملاحظة') + (n.images && n.images.length ? ' · ومعاها ' + n.images.length + ' صورة' : ''),
+      yes: 'امسح الملاحظة',
+      op: 'do-note-del',
+      key: s.id + '|' + tidD + '|' + n.id
     });
     return;
   }

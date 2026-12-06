@@ -1080,7 +1080,7 @@ html.is-booting body::after { content: ''; position: fixed; left: 50%; top: 50%;
 .sp-arrow { color: var(--ink-3); font-size: 1.15rem; line-height: 1; }
 
 .st-open-btn { background: transparent; border: 0; padding: 0; text-align: right; font: inherit; color: inherit; width: auto; flex: 1; min-width: 0; }
-.img-light { position: fixed; inset: 0; z-index: 95; background: rgba(0,0,0,.9); display: none; align-items: center; justify-content: center; padding: 16px; }
+.img-light { position: fixed; inset: 0; z-index: 150; background: rgba(0,0,0,.9); display: none; align-items: center; justify-content: center; padding: 16px; }
 .img-light.is-on { display: flex; }
 .img-light img { max-width: 100%; max-height: 100%; border-radius: 10px; }
 
@@ -1111,3 +1111,8 @@ html.is-booting body::after { content: ''; position: fixed; left: 50%; top: 50%;
 /* v106: ملاحظات الفيديو بالدقيقة */
 .vw-video-acts { display: flex; gap: 8px; padding: 10px 12px; flex-wrap: wrap; }
 .vw-video-acts .btn { flex: 1 1 auto; }
+
+/* v109: الصورة بتفتح فوق نافذة الملاحظة، ومنع تحديد النص في التطبيق */
+html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; user-select: text; }
+.viewer-body, .vw-pg, .vw-page { -webkit-touch-callout: none; }
