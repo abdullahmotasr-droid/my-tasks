@@ -1136,3 +1136,10 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .modal .m-actions { flex: 0 0 auto; }
 .modal .m-actions .btn { min-height: 44px; }
 .modal .m-actions + .m-actions { margin-top: 8px; }
+
+/* v113: شجرة جوه الشجرة — فصول وملفات */
+.mng-chap { border-bottom: 1px solid var(--line); }
+.mng-chead { padding: 12px 4px; }
+.mng-chap-kids { margin-right: 4px; }
+.mng-row-t.as-btn { display: block; width: 100%; text-align: right; background: none; border: 0; font: inherit; color: var(--ink); padding: 0; }
+.mng-row.is-file { padding-right: 4px; }
