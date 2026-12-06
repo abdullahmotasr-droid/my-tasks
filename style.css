@@ -1100,3 +1100,10 @@ html.is-booting body::after { content: ''; position: fixed; left: 50%; top: 50%;
 .set-row.mng-add .m-input { margin: 0; flex: 1; min-width: 0; }
 .set-row.mng-row { padding-top: 11px; padding-bottom: 11px; }
 .set-row.mng-row .mini { flex: 0 0 auto; }
+
+/* v104: اختيار ملفات الفصل اللي تتحفظ */
+.m-checks { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 10px; }
+.m-check { display: flex; align-items: center; gap: 10px; padding: 11px 4px; border-bottom: 1px solid var(--line); font-size: .9rem; }
+.m-check:last-child { border-bottom: 0; }
+.m-check input { width: 20px; height: 20px; accent-color: var(--accent); flex: 0 0 auto; }
+.m-check span { flex: 1; min-width: 0; }

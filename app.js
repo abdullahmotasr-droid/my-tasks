@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v103';
+const BUILD = 'v104';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -1699,6 +1699,22 @@ function renderModal() {
       + '<div class="m-actions"><button type="button" class="btn primary" data-act="share-file-plain">الملف كامل (PDF)</button></div>'
       + (hasPageInk ? '<div class="m-actions"><button type="button" class="btn ghost" data-act="share-file-page">الصفحة اللي انا عليها بس</button></div>' : '')
       + '<div class="m-sub" style="margin-top:8px">الملف بينزل بنفس اسمه في تيمز + «المطلوب مني». الصفحة لوحدها بتطلع صورة PNG بالرسم اللي عليها.</div>';
+  } else if (m.kind === 'chapter-save') {
+    const c = m.tid ? topicById(s, m.tid) : null;
+    if (!c) { closeModalNow(); return; }
+    const files = chapterFilesOf(s, c);
+    title = 'حفظ ملفات الفصل';
+    body = '<div class="m-sub">' + esc(modalWhere(s, c)) + '</div>'
+      + (files.length
+        ? '<div class="m-checks">' + files.map(function (k) {
+            const on = hasLocal(k);
+            return '<label class="m-check"><input type="checkbox" data-chap-file="' + esc(k.id) + '"' + (on ? ' disabled' : '') + '>'
+              + '<span>' + esc(k.title || baseName(k.path) || 'ملف') + (on ? ' · محفوظ على الجهاز' : '') + '</span></label>';
+          }).join('') + '</div>'
+        : '<div class="m-sub">مفيش ملفات مربوطة بالفصل ده. جرّب «من ملفات التليفون».</div>')
+      + '<div class="m-actions"><button type="button" class="btn primary" data-act="chap-save-go"' + sidA + tidA + '>احفظ المحدد</button></div>'
+      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="chap-save-pick"' + sidA + tidA + '>من ملفات التليفون</button></div>'
+      + '<div class="m-sub" style="margin-top:8px">علّم على اللي عايزه بس، والباقي مش هينزل.</div>';
   } else if (m.kind === 'page-menu') {
     title = 'صفحة ' + ((m.page || 0) + 1);
     body = '<div class="m-sub">' + esc(modalWhere(s, m.tid ? topicById(s, m.tid) : null)) + '</div>'
@@ -4183,6 +4199,11 @@ function matchTopicForFile(s, cid, name) {
     return n && (n.indexOf(target) >= 0 || target.indexOf(n) >= 0);
   })[0];
   return hit || null;
+}
+
+function chapterFilesOf(s, c) {
+  if (!s || !c) return [];
+  return childrenOf(s, c.id).filter(function (k) { return !!srcUrl(s, k); });
 }
 
 function pickManyLocalFiles(sid, cid) {
@@ -6794,7 +6815,39 @@ document.addEventListener('click', function (event) {
     return;
   }
   if (act === 'save-all') {
-    pickManyLocalFiles(btn.getAttribute('data-subject'), btn.getAttribute('data-topic'));
+    openModal({ kind: 'chapter-save', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic') });
+    return;
+  }
+  if (act === 'chap-save-pick') {
+    const sidC = btn.getAttribute('data-subject'), tidC = btn.getAttribute('data-topic');
+    closeModal();
+    pickManyLocalFiles(sidC, tidC);
+    return;
+  }
+  if (act === 'chap-save-go') {
+    const sC = reviewSubject(btn.getAttribute('data-subject'));
+    const cC = sC ? topicById(sC, btn.getAttribute('data-topic')) : null;
+    if (!sC || !cC) return;
+    const boxes = Array.prototype.slice.call(el.modalBody.querySelectorAll('[data-chap-file]'));
+    const ids = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.getAttribute('data-chap-file'); });
+    if (!ids.length) { snack('علّم على ملف واحد على الأقل', null); return; }
+    closeModal();
+    if (!isAndroidApp() || !(window.Mataloub && window.Mataloub.fetchIntoLibrary)) {
+      snack('من المتصفح بنجيبها من ملفات التليفون', null);
+      pickManyLocalFiles(sC.id, cC.id);
+      return;
+    }
+    ui.pendingOpen = null;
+    let n = 0;
+    ids.forEach(function (id) {
+      const k = topicById(sC, id);
+      if (!k || hasLocal(k)) return;
+      const u = srcUrl(sC, k);
+      if (!u) return;
+      window.Mataloub.fetchIntoLibrary(u, baseName(k.path) || k.title, '');
+      n++;
+    });
+    snack(n ? 'بينزل ' + n + ' ملف… هيظهروا في المكتبة أول ما يخلصوا' : 'مفيش حاجة جديدة تتحفظ', null);
     return;
   }
   if (act === 'saved-open') {
