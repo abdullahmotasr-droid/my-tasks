@@ -867,3 +867,21 @@ html, body { overscroll-behavior-y: contain; }
 .nt-add { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px; margin: 4px 0 10px; border: 1px dashed color-mix(in srgb, var(--accent) 46%, var(--line)); border-radius: 12px; background: color-mix(in srgb, var(--accent) 6%, transparent); color: var(--accent); font-family: inherit; font-size: .86rem; font-weight: 700; }
 .nt-add:active { transform: scale(.99); }
 .nt-src { display: inline-block; font-size: .64rem; color: var(--ink-3); margin: 12px 2px 4px; padding: 2px 9px; border-radius: 999px; background: var(--bg-soft); border: 1px solid var(--line); }
+
+/* ---------- v70: importance on notes, per-file percentage ---------- */
+.mini.imp { color: var(--ink-3); font-size: .84rem; line-height: 1; }
+.mini.imp.is-on { color: var(--warn); }
+.nt-card.is-imp { border-color: color-mix(in srgb, var(--warn) 42%, var(--line)); background: color-mix(in srgb, var(--warn) 8%, var(--bg-soft)); }
+.nt-imp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 2px 6px; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); font-size: .74rem; font-weight: 700; }
+.nt-imp-head .count { font-variant-numeric: tabular-nums; opacity: .8; }
+.m-flag { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 6px; padding: 9px 12px; border-radius: 11px; border: 1px solid var(--line); background: var(--bg-soft); color: var(--ink-2); font-family: inherit; font-size: .82rem; font-weight: 700; }
+.m-flag.is-on { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); background: color-mix(in srgb, var(--warn) 13%, transparent); color: var(--warn); }
+.pg-prog { margin: 16px 0 6px; }
+.pg-prog-top { display: flex; align-items: baseline; justify-content: space-between; font-size: .78rem; color: var(--ink-2); margin-bottom: 6px; }
+.pg-prog-top b { font-size: .98rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pg-prog-bar { height: 8px; border-radius: 999px; background: var(--bg-soft); overflow: hidden; margin-bottom: 9px; }
+.pg-prog-bar i { display: block; height: 100%; border-radius: 999px; background: var(--sc, var(--accent)); transition: width .2s var(--ease); }
+.pg-steps { display: flex; gap: 6px; }
+.pg-step { flex: 1; min-height: 40px; border: 1px solid var(--line); border-radius: 11px; background: transparent; color: var(--ink-2); font-family: inherit; font-size: .78rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pg-step.is-on { background: var(--sc, var(--accent)); border-color: transparent; color: #fff; }
+.pg-flag.is-part { background: color-mix(in srgb, var(--sc, var(--accent)) 14%, transparent); color: var(--sc, var(--accent)); }
