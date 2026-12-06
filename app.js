@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v63';
+const BUILD = 'v64';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -1869,7 +1869,8 @@ function estOf(s, t) {
   const m = estMap();
   const k = topicEstKey(s, t);
   if (typeof m[k] === 'number') return m[k];
-  return Math.max(0, Number(t && t.est) || 0);
+  // التقديرات بتبدأ من صفر لحد ما هو يكتبها بنفسه؛ الحقل القابل للتعديل والمجاميع شغالين.
+  return 0;
 }
 
 function topicEstMin(s, t) {
