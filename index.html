@@ -15,8 +15,8 @@
 <meta name="apple-mobile-web-app-title" content="المطلوب مني">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preload" href="./fonts/plex-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./fonts.css?v=78">
-<link rel="stylesheet" href="./style.css?v=78">
+<link rel="stylesheet" href="./fonts.css?v=79">
+<link rel="stylesheet" href="./style.css?v=79">
 </head>
 <body>
 <div class="shell">
@@ -90,6 +90,11 @@
     <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
   </div>
 
+  <div class="pick-wrap" id="pickWrap" hidden>
+    <div class="pick-backdrop" data-act="pick-cancel"></div>
+    <div class="pick-card" id="pickCard"></div>
+  </div>
+
   <div class="modal-wrap" id="modalWrap" hidden>
     <div class="modal-backdrop" data-act="modal-close"></div>
     <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
@@ -131,7 +136,7 @@
     <button type="button" class="vt-btn is-done" id="inkDone">تم</button>
   </div>
 </div>
-<script src="./app.js?v=78"></script>
+<script src="./app.js?v=79"></script>
 <script>
 if ('serviceWorker' in navigator) {
   var hadController = !!navigator.serviceWorker.controller;

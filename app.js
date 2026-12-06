@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v78';
+const BUILD = 'v79';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -315,27 +315,42 @@ function updTimeText(ts) {
 
 function updateSubText() {
   const u = updState();
-  if (u.avail) return 'في نسخة جديدة ' + u.avail + ' · افحصت ' + updTimeText(u.checkedAt);
-  return 'إنت على آخر نسخة · افحصت ' + updTimeText(u.checkedAt);
+  if (u.busy) return 'بيتأكد من النسخة دلوقتي…';
+  if (!u.checkedAt) return 'لسه مفحصتش';
+  if (u.failAt === u.checkedAt) return 'مش قادر أتأكد دلوقتي · آخر محاولة ' + updTimeText(u.checkedAt);
+  if (u.avail) return 'في نسخة جديدة ' + u.avail + ' · اتأكدت ' + updTimeText(u.checkedAt);
+  return 'إنت على آخر نسخة ' + BUILD + ' · اتأكدت ' + updTimeText(u.checkedAt);
+}
+
+function paintUpdSub() {
+  const node = document.getElementById('updSub');
+  if (node) node.textContent = updateSubText();
 }
 
 function checkUpdate(manual) {
   const u = updState();
+  u.busy = true;
+  paintUpdSub();
   return fetch('./version.json?t=' + Date.now(), { cache: 'no-store' })
     .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(function (j) {
       const b = j && j.build ? String(j.build) : '';
       u.checkedAt = Date.now();
+      u.busy = false;
+      u.failAt = 0;
       u.avail = b && b !== BUILD ? b : '';
       if (!u.avail) u.dismissed = '';
       paintUpdateBar();
-      if (ui.tab === 'settings') render();
+      paintUpdSub();
+      if (u.avail && ui.tab === 'settings' && !document.getElementById('updGo')) render();
       if (manual) snack(u.avail ? 'في نسخة جديدة ' + u.avail : 'إنت على آخر نسخة ' + BUILD, null);
       return u.avail;
     })
     .catch(function () {
       u.checkedAt = Date.now();
-      if (ui.tab === 'settings') render();
+      u.busy = false;
+      u.failAt = u.checkedAt;
+      paintUpdSub();
       if (manual) snack('مش قادر أتأكد من التحديث دلوقتي', null);
       return '';
     });
@@ -2405,8 +2420,8 @@ function renderReviewSheet() {
     <div class="sheet-grab"></div>
     <h2>${esc(s.title)}</h2>
     <div class="fieldrow">
-      <label class="field"><span>ميعاد الفاينل</span><input type="date" id="rs-exam" value="${d ? isoDate(d) : ''}"></label>
-      <label class="field"><span>الساعة</span><input type="time" id="rs-time" value="${d && hasTime(s.examAt) ? hhmm(d) : ''}"></label>
+      <label class="field"><span>ميعاد الفاينل</span><input type="date" id="rs-exam" readonly value="${d ? isoDate(d) : ''}"></label>
+      <label class="field"><span>الساعة</span><input type="time" id="rs-time" readonly value="${d && hasTime(s.examAt) ? hhmm(d) : ''}"></label>
     </div>
     <div class="sheet-actions">
       <button type="button" class="btn primary" data-act="rsheet-new-open">موضوع +</button>
@@ -3368,23 +3383,23 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
         ${perm === 'granted' || perm === 'unsupported' ? '' : '<button type="button" class="btn small primary" data-act="notif-enable">فعّل</button>'}
       </div>
       <div class="set-row times">
-        <label class="field inline"><span>تنبيه قبل اليوم</span><input type="time" data-notif="eve" value="${esc(np.eve)}"></label>
-        <label class="field inline"><span>تنبيه يوم التسليم</span><input type="time" data-notif="day" value="${esc(np.day)}"></label>
+        <label class="field inline"><span>تنبيه قبل اليوم</span><input type="time" data-notif="eve" readonly value="${esc(np.eve)}"></label>
+        <label class="field inline"><span>تنبيه يوم التسليم</span><input type="time" data-notif="day" readonly value="${esc(np.day)}"></label>
       </div>
       <div class="set-row"><div class="label">إيه اللي ينبهك</div></div>
       <div class="set-actions"><div class="chips" style="margin:0">
         ${kindChip('event', 'مواعيد')}${kindChip('submit', 'تسليمات')}${kindChip('exam', 'امتحانات')}${kindChip('review', 'مراجعة')}
       </div></div>
       <div class="set-row">
-        <div><div class="label">تنبيه مراجعة يومي</div><div class="sub">${np.daily.on ? 'شغال الساعة ' + esc(np.daily.at) : 'مقفول'}</div></div>
+        <div><div class="label">تنبيه مراجعة يومي</div><div class="sub" id="dailySub">${np.daily.on ? 'شغال الساعة ' + esc(np.daily.at) : 'مقفول'}</div></div>
         <button type="button" class="btn small ${np.daily.on ? 'ghost' : 'primary'}" data-act="notif-daily">${np.daily.on ? 'اقفله' : 'شغّله'}</button>
       </div>
-      ${np.daily.on ? '<div class="set-row"><label class="field inline"><span>وقت المراجعة</span><input type="time" data-notif="daily-at" value="' + esc(np.daily.at) + '"></label></div>' : ''}
+      <div class="set-row" id="dailyAtRow" ${np.daily.on ? '' : 'hidden'}><label class="field inline"><span>وقت المراجعة</span><input type="time" data-notif="daily-at" readonly value="${esc(np.daily.at)}"></label></div>
       <div class="set-row">
-        <div><div class="label">ساعات الهدوء</div><div class="sub">${np.quiet.on ? 'مفيش تنبيه من ' + esc(np.quiet.from) + ' لـ ' + esc(np.quiet.to) : 'مقفولة'}</div></div>
+        <div><div class="label">ساعات الهدوء</div><div class="sub" id="quietSub">${np.quiet.on ? 'مفيش تنبيه من ' + esc(np.quiet.from) + ' لـ ' + esc(np.quiet.to) : 'مقفولة'}</div></div>
         <button type="button" class="btn small ${np.quiet.on ? 'ghost' : 'primary'}" data-act="notif-quiet">${np.quiet.on ? 'اقفلها' : 'شغّلها'}</button>
       </div>
-      ${np.quiet.on ? '<div class="set-row"><label class="field inline"><span>من</span><input type="time" data-notif="quiet-from" value="' + esc(np.quiet.from) + '"><span>لـ</span><input type="time" data-notif="quiet-to" value="' + esc(np.quiet.to) + '"></label></div>' : ''}
+      <div class="set-row" id="quietRow" ${np.quiet.on ? '' : 'hidden'}><label class="field inline"><span>من</span><input type="time" data-notif="quiet-from" readonly value="${esc(np.quiet.from)}"><span>لـ</span><input type="time" data-notif="quiet-to" readonly value="${esc(np.quiet.to)}"></label></div>
       <div class="set-actions">
         <button type="button" class="btn small ghost" data-act="notif-test">جرّب تنبيه</button>
       </div>
@@ -3450,9 +3465,9 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
         <div><div class="label">الإصدار</div><div class="sub">${esc(BUILD)} · القائمة ${esc(listDateText(meta.updated))}</div></div>
       </div>
       <div class="set-row">
-        <div><div class="label">تحديث التطبيق</div><div class="sub">${esc(updateSubText())}</div></div>
+        <div><div class="label">تحديث التطبيق</div><div class="sub" id="updSub">${esc(updateSubText())}</div></div>
         ${updState().avail
-          ? '<button type="button" class="mini ok" data-act="update-apply">حدّث لـ ' + esc(updState().avail) + '</button>'
+          ? '<button type="button" class="mini ok" id="updGo" data-act="update-apply">حدّث لـ ' + esc(updState().avail) + '</button>'
           : '<button type="button" class="mini" data-act="update-check">افحص</button>'}
       </div>
       <div class="set-row">
@@ -4130,8 +4145,8 @@ function renderSheet() {
         ${courses.map(function (c) { return `<option value="${esc(c)}"${d.course === c ? ' selected' : ''}>${esc(c)}</option>`; }).join('')}
       </select></label>
       <div class="fieldrow">
-        <label class="field"><span>التاريخ</span><input type="date" id="f-date" value="${esc(d.date)}"></label>
-        <label class="field"><span>الساعة</span><input type="time" id="f-time" value="${esc(d.time)}"></label>
+        <label class="field"><span>التاريخ</span><input type="date" id="f-date" readonly value="${esc(d.date)}"></label>
+        <label class="field"><span>الساعة</span><input type="time" id="f-time" readonly value="${esc(d.time)}"></label>
       </div>
       <div class="field"><span>الأولوية</span>
         <div class="seg">${['high', 'normal', 'low'].map(function (p) {
@@ -4236,11 +4251,12 @@ function applyPrefs() {
   document.documentElement.setAttribute('data-fs', prefs.fs || 'md');
 }
 
-function savePrefs(patch) {
+function savePrefs(patch, opts) {
   Object.assign(prefs, patch || {});
   try { localStorage.setItem(KEY_THEME, JSON.stringify(prefs)); } catch (e) {}
   if (store) { store.prefs = prefs; saveStore(); }
   applyPrefs();
+  if (opts && opts.quiet) return;
   render();
 }
 
@@ -4433,20 +4449,38 @@ document.addEventListener('click', function (event) {
     const np = notifPrefs();
     const k = btn.getAttribute('data-kind');
     np.kinds[k] = !np.kinds[k];
-    savePrefs({});
+    btn.classList.toggle('is-on', !!np.kinds[k]);
+    savePrefs({}, { quiet: true });
+    pushRemindersToApp();
     return;
   }
   if (act === 'notif-daily') {
     const np = notifPrefs();
     np.daily.on = !np.daily.on;
-    savePrefs({});
+    btn.classList.toggle('primary', !np.daily.on);
+    btn.classList.toggle('ghost', np.daily.on);
+    btn.textContent = np.daily.on ? 'اقفله' : 'شغّله';
+    const sub = document.getElementById('dailySub');
+    if (sub) sub.textContent = np.daily.on ? 'شغال الساعة ' + np.daily.at : 'مقفول';
+    const row = document.getElementById('dailyAtRow');
+    if (row) row.hidden = !np.daily.on;
+    savePrefs({}, { quiet: true });
+    pushRemindersToApp();
     snack(np.daily.on ? 'تنبيه المراجعة شغال' : 'تنبيه المراجعة مقفول', null);
     return;
   }
   if (act === 'notif-quiet') {
     const np = notifPrefs();
     np.quiet.on = !np.quiet.on;
-    savePrefs({});
+    btn.classList.toggle('primary', !np.quiet.on);
+    btn.classList.toggle('ghost', np.quiet.on);
+    btn.textContent = np.quiet.on ? 'اقفلها' : 'شغّلها';
+    const sub2 = document.getElementById('quietSub');
+    if (sub2) sub2.textContent = np.quiet.on ? 'مفيش تنبيه من ' + np.quiet.from + ' لـ ' + np.quiet.to : 'مقفولة';
+    const row2 = document.getElementById('quietRow');
+    if (row2) row2.hidden = !np.quiet.on;
+    savePrefs({}, { quiet: true });
+    pushRemindersToApp();
     return;
   }
   if (act === 'notif-enable') {
@@ -4459,6 +4493,25 @@ document.addEventListener('click', function (event) {
     testNotification();
     return;
   }
+  if (act === 'pick-cancel') { closePicker(); return; }
+  if (act === 'pick-ok') { commitPicker(); return; }
+  if (act === 'pick-prev') { if (pickState) { pickState.m--; if (pickState.m < 0) { pickState.m = 11; pickState.y--; } renderPicker(); } return; }
+  if (act === 'pick-next') { if (pickState) { pickState.m++; if (pickState.m > 11) { pickState.m = 0; pickState.y++; } renderPicker(); } return; }
+  if (act === 'pick-today') { const nn = new Date(); if (pickState) { pickState.y = nn.getFullYear(); pickState.m = nn.getMonth(); pickState.d = nn.getDate(); renderPicker(); } return; }
+  if (act === 'pick-day') {
+    const dd = parseInt(btn.getAttribute('data-day'), 10);
+    const sh = parseInt(btn.getAttribute('data-shift') || '0', 10);
+    if (pickState) {
+      if (sh === -1) { pickState.m--; if (pickState.m < 0) { pickState.m = 11; pickState.y--; } }
+      else if (sh === 1) { pickState.m++; if (pickState.m > 11) { pickState.m = 0; pickState.y++; } }
+      pickState.d = dd;
+      renderPicker();
+    }
+    return;
+  }
+  if (act === 'pick-h') { if (pickState) { pickState.h12 = parseInt(btn.getAttribute('data-h'), 10); renderPicker(); } return; }
+  if (act === 'pick-mi') { if (pickState) { pickState.mi = parseInt(btn.getAttribute('data-mi'), 10); renderPicker(); } return; }
+  if (act === 'pick-ap') { if (pickState) { pickState.ap = btn.getAttribute('data-ap'); renderPicker(); } return; }
   if (act === 'crop-undo') { if (pendingCrop && pendingCrop.strokes && pendingCrop.strokes.length) { pendingCrop.strokes.pop(); pendingCrop.repaint(); } return; }
   if (act === 'crop-clear') { if (pendingCrop && pendingCrop.repaint) { pendingCrop.strokes = []; pendingCrop.repaint(); } return; }
   if (act === 'crop-save') { saveCropNote(); return; }
@@ -5243,6 +5296,119 @@ document.addEventListener('visibilitychange', function () {
 window.addEventListener('pagehide', function () {
   try { reviewState().subjects.forEach(sessionBeat); } catch (e) {}
 });
+
+/* ---------- منتقي التاريخ والوقت بتاعنا (بدل منتقي المتصفح) ---------- */
+const PICK_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const PICK_DOW = ['أحد', 'اتنين', 'تلات', 'أربع', 'خميس', 'جمعة', 'سبت'];
+let pickState = null;
+
+function pickFromIso(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || ''));
+  if (!m) return null;
+  return { y: +m[1], m: +m[2] - 1, d: +m[3] };
+}
+
+function openPicker(inp) {
+  const kind = inp && inp.type === 'time' ? 'time' : 'date';
+  const st = { inp: inp, kind: kind };
+  if (kind === 'date') {
+    const p = pickFromIso(inp.value);
+    const now = new Date();
+    st.y = p ? p.y : now.getFullYear();
+    st.m = p ? p.m : now.getMonth();
+    st.d = p ? p.d : now.getDate();
+  } else {
+    const parts = String(inp.value || '09:00').split(':');
+    let h = parseInt(parts[0], 10);
+    if (isNaN(h)) h = 9;
+    let mi = parseInt(parts[1], 10);
+    if (isNaN(mi)) mi = 0;
+    st.h24 = Math.max(0, Math.min(23, h));
+    st.mi = Math.max(0, Math.min(55, Math.round(mi / 5) * 5));
+    st.h12 = st.h24 % 12 || 12;
+    st.ap = st.h24 < 12 ? 'ص' : 'م';
+  }
+  pickState = st;
+  renderPicker();
+  const w = document.getElementById('pickWrap');
+  if (w) w.hidden = false;
+}
+
+function closePicker() {
+  const w = document.getElementById('pickWrap');
+  if (w) w.hidden = true;
+  pickState = null;
+}
+
+function renderPicker() {
+  const card = document.getElementById('pickCard');
+  const st = pickState;
+  if (!card || !st) return;
+  let html = '';
+  if (st.kind === 'date') {
+    const first = new Date(st.y, st.m, 1);
+    const startDow = first.getDay();
+    const daysInMonth = new Date(st.y, st.m + 1, 0).getDate();
+    const prevDays = new Date(st.y, st.m, 0).getDate();
+    const today = new Date();
+    html += '<div class="pick-head"><button type="button" class="pick-nav" data-act="pick-prev" aria-label="الشهر اللي فات">‹</button>'
+      + '<div class="pick-title">' + PICK_MONTHS[st.m] + ' ' + st.y + '</div>'
+      + '<button type="button" class="pick-nav" data-act="pick-next" aria-label="الشهر الجاي">›</button></div>';
+    html += '<div class="pick-dow">' + PICK_DOW.map(function (d) { return '<span>' + d + '</span>'; }).join('') + '</div>';
+    html += '<div class="pick-grid">';
+    for (let i = 0; i < startDow; i++) {
+      const dd = prevDays - startDow + i + 1;
+      html += '<button type="button" class="pick-day is-out" data-act="pick-day" data-day="' + dd + '" data-shift="-1">' + dd + '</button>';
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      const isOn = d === st.d;
+      const isToday = today.getFullYear() === st.y && today.getMonth() === st.m && today.getDate() === d;
+      html += '<button type="button" class="pick-day' + (isOn ? ' is-on' : '') + (isToday ? ' is-today' : '') + '" data-act="pick-day" data-day="' + d + '">' + d + '</button>';
+    }
+    const used = startDow + daysInMonth;
+    const rest = (7 - (used % 7)) % 7;
+    for (let i = 1; i <= rest; i++) html += '<button type="button" class="pick-day is-out" data-act="pick-day" data-day="' + i + '" data-shift="1">' + i + '</button>';
+    html += '</div>';
+  } else {
+    html += '<div class="pick-head"><div class="pick-title">الساعة</div></div>';
+    html += '<div class="pick-time"><div class="pick-col">';
+    for (let h = 1; h <= 12; h++) html += '<button type="button" class="pick-cell' + (h === st.h12 ? ' is-on' : '') + '" data-act="pick-h" data-h="' + h + '">' + h + '</button>';
+    html += '</div><div class="pick-col">';
+    for (let m = 0; m < 60; m += 5) html += '<button type="button" class="pick-cell' + (m === st.mi ? ' is-on' : '') + '" data-act="pick-mi" data-mi="' + m + '">' + pad(m) + '</button>';
+    html += '</div></div>';
+    html += '<div class="pick-ap"><button type="button" class="' + (st.ap === 'ص' ? 'is-on' : '') + '" data-act="pick-ap" data-ap="ص">ص</button>'
+      + '<button type="button" class="' + (st.ap === 'م' ? 'is-on' : '') + '" data-act="pick-ap" data-ap="م">م</button></div>';
+  }
+  html += '<div class="pick-actions">'
+    + (st.kind === 'date' ? '<button type="button" class="btn ghost" data-act="pick-today">النهاردة</button>' : '')
+    + '<button type="button" class="btn ghost" data-act="pick-cancel">إلغاء</button>'
+    + '<button type="button" class="btn primary" data-act="pick-ok">تم</button></div>';
+  card.innerHTML = html;
+}
+
+function commitPicker() {
+  const st = pickState;
+  if (!st) return;
+  const inp = st.inp;
+  if (st.kind === 'date') inp.value = st.y + '-' + pad(st.m + 1) + '-' + pad(st.d);
+  else {
+    const h = st.ap === 'ص' ? (st.h12 % 12) : (st.h12 % 12 + 12);
+    inp.value = pad(h) + ':' + pad(st.mi);
+  }
+  closePicker();
+  try {
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+  } catch (e) {}
+}
+
+document.addEventListener('click', function (e) {
+  const inp = e.target && e.target.closest ? e.target.closest('input[type="date"],input[type="time"]') : null;
+  if (!inp || inp.disabled) return;
+  e.preventDefault();
+  e.stopPropagation();
+  openPicker(inp);
+}, true);
 
 /* سحب الشيت أو النافذة لتحت يقفلها. لو جوه في تمرير، السحب بيمسك بس لما تكون في الأول،
    عشان الإصبع ما يتخانقش مع التمرير جوه الشيت. */
