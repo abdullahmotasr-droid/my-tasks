@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v83';
+const BUILD = 'v85';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -2148,6 +2148,15 @@ function reviewSubject(id) {
   return null;
 }
 
+function subjectOfTopic(t) {
+  if (!t) return null;
+  const rev = reviewState();
+  for (let i = 0; i < rev.subjects.length; i++) {
+    const subs = rev.subjects[i].topics || [];
+    for (let j = 0; j < subs.length; j++) if (subs[j].id === t.id) return rev.subjects[i];
+  }
+  return null;
+}
 function topicById(s, id) {
   for (let i = 0; i < (s.topics || []).length; i++) if (s.topics[i].id === id) return s.topics[i];
   return null;
@@ -2577,12 +2586,232 @@ function pickLocalFile(sid, tid) {
   inp.click();
 }
 
+/* ---------- علامة «خلصت» من بره التطبيق (notify.json) ---------- */
+let loudTimer = null;
+function fireLoud(title, body) {
+  let n = 0;
+  const once = function () {
+    if (document.visibilityState === 'visible' && document.hasFocus() && n > 0) { stopLoud(); return; }
+    try {
+      if (isAndroidApp() && window.Mataloub && window.Mataloub.notify) window.Mataloub.notify(title, body);
+      else if ('Notification' in window && Notification.permission === 'granted') {
+        const nn = new Notification(title, { body: body, tag: 'matloub-done', requireInteraction: true });
+        nn.onclick = function () { try { window.focus(); } catch (e) {} nn.close(); stopLoud(); };
+      }
+    } catch (e) {}
+    n++;
+    if (n >= 6) stopLoud();
+  };
+  stopLoud();
+  once();
+  loudTimer = setInterval(once, 20000);
+}
+function stopLoud() { if (loudTimer) { clearInterval(loudTimer); loudTimer = null; } }
+async function checkNotifyMark() {
+  try {
+    const r = await fetch('./notify.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const j = await r.json();
+    const id = String(j.id || j.at || '');
+    if (!id) return;
+    let seen = '';
+    try { seen = localStorage.getItem('matloub.notifyMark') || ''; } catch (e) {}
+    if (id === seen) return;
+    try { localStorage.setItem('matloub.notifyMark', id); } catch (e) {}
+    fireLoud(j.title || 'خلصنا', j.body || 'الشغل اللي طلبته خلص');
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'visible') { stopLoud(); checkNotifyMark(); }
+});
+
+/* ---------- فحص الملفات: هل اللي نزل ملف فعلاً؟ ---------- */
+function sniffHead(bytes) {
+  const n = bytes.length;
+  const b = function (i) { return bytes[i]; };
+  let txt = '';
+  try {
+    const lim = Math.min(n, 1024);
+    for (let i = 0; i < lim; i++) txt += String.fromCharCode(bytes[i]);
+  } catch (e) {}
+  const low = txt.toLowerCase();
+  const flat = low.replace(/\s+/g, ' ').trim();
+  const isPdf = n > 4 && b(0) === 0x25 && b(1) === 0x50 && b(2) === 0x44 && b(3) === 0x46;
+  const isJpg = n > 3 && b(0) === 0xFF && b(1) === 0xD8 && b(2) === 0xFF;
+  const isPng = n > 8 && b(0) === 0x89 && b(1) === 0x50 && b(2) === 0x4E && b(3) === 0x47;
+  const isZip = n > 4 && b(0) === 0x50 && b(1) === 0x4B;
+  const isMp4 = n > 12 && low.indexOf('ftyp') > 0 && low.indexOf('ftyp') < 12;
+  const isWebm = n > 4 && b(0) === 0x1A && b(1) === 0x45 && b(2) === 0xDF && b(3) === 0xA3;
+  const isMp3 = n > 3 && ((b(0) === 0x49 && b(1) === 0x44 && b(2) === 0x33) || (b(0) === 0xFF && (b(1) & 0xE0) === 0xE0));
+  const isOgg = n > 4 && b(0) === 0x4F && b(1) === 0x67 && b(2) === 0x67 && b(3) === 0x53;
+  const isHtml = flat.indexOf('<!doctype') === 0 || flat.indexOf('<html') === 0 || flat.indexOf('<?xml') === 0 || flat.indexOf('<head') === 0;
+  const isLogin = isHtml && /login\.microsoftonline|sign in to your account|adfs|shibboleth|<title>sign in|name="username"|id="password"|his-login|microsoftonline\.com/.test(flat);
+  let kind = 'other';
+  if (isPdf) kind = 'pdf';
+  else if (isPng || isJpg) kind = 'image';
+  else if (isMp4 || isWebm) kind = 'video';
+  else if (isMp3 || isOgg) kind = 'audio';
+  else if (isZip) kind = 'zip';
+  else if (isLogin) kind = 'login';
+  else if (isHtml) kind = 'html';
+  return { kind: kind, login: isLogin };
+}
+async function sniffBlob(blob) {
+  try {
+    const buf = await blob.slice(0, 1024).arrayBuffer();
+    return sniffHead(new Uint8Array(buf));
+  } catch (e) { return { kind: 'other', login: false }; }
+}
+function guessMime(name) {
+  const n = String(name || '').toLowerCase();
+  if (/\.pdf$/.test(n)) return 'application/pdf';
+  if (/\.mp4$/.test(n) || /\.m4v$/.test(n)) return 'video/mp4';
+  if (/\.webm$/.test(n)) return 'video/webm';
+  if (/\.mov$/.test(n)) return 'video/quicktime';
+  if (/\.mkv$/.test(n)) return 'video/x-matroska';
+  if (/\.mp3$/.test(n)) return 'audio/mpeg';
+  if (/\.m4a$/.test(n)) return 'audio/mp4';
+  if (/\.wav$/.test(n)) return 'audio/wav';
+  if (/\.ogg$/.test(n) || /\.opus$/.test(n)) return 'audio/ogg';
+  if (/\.png$/.test(n)) return 'image/png';
+  if (/\.jpe?g$/.test(n)) return 'image/jpeg';
+  if (/\.webp$/.test(n)) return 'image/webp';
+  if (/\.docx?$/.test(n)) return 'application/msword';
+  if (/\.pptx?$/.test(n)) return 'application/vnd.ms-powerpoint';
+  return '';
+}
+function effType(name, type) {
+  const t = String(type || '').toLowerCase();
+  if (!t || t === 'application/octet-stream' || t === 'binary/octet-stream' || t === 'application/unknown') {
+    return guessMime(name) || t;
+  }
+  return t;
+}
+function expectedKind(name, mime, path) {
+  const t = String(name || '') + ' ' + String(path || '');
+  if (/\.pdf$/i.test(String(name || '')) || /\.pdf$/i.test(String(path || '')) || /pdf/i.test(String(mime || ''))) return 'pdf';
+  if (/^image\//i.test(mime || '') || /\.(png|jpe?g|gif|webp|heic)$/i.test(t)) return 'image';
+  if (/^video\//i.test(mime || '') || /\.(mp4|webm|mkv|mov)$/i.test(t)) return 'video';
+  if (/^audio\//i.test(mime || '') || /\.(mp3|m4a|ogg|wav|opus)$/i.test(t)) return 'audio';
+  return '';
+}
+function markSaveBlock(sid, tid, why) {
+  const s = reviewSubject(sid);
+  const t = s ? topicById(s, tid) : null;
+  ui.saveBlock = { key: t ? localKey(t) : '', sid: sid, tid: tid, why: why };
+}
+
+/* ---------- التخزين ---------- */
+let storageCache = null;
+function idbKeys(prefix) {
+  return new Promise(function (resolve) {
+    const out = [];
+    if (!db) { resolve(out); return; }
+    try {
+      const req = db.transaction(DB_FILES, 'readonly').objectStore(DB_FILES).openCursor();
+      req.onsuccess = function () {
+        const c = req.result;
+        if (!c) { resolve(out); return; }
+        const k = String(c.key);
+        if (!prefix || k.indexOf(prefix) === 0) out.push(k);
+        c.continue();
+      };
+      req.onerror = function () { resolve(out); };
+    } catch (e) { resolve(out); }
+  });
+}
+function idbEntries() {
+  return new Promise(function (resolve) {
+    const out = [];
+    if (!db) { resolve(out); return; }
+    try {
+      const req = db.transaction(DB_FILES, 'readonly').objectStore(DB_FILES).openCursor();
+      req.onsuccess = function () {
+        const c = req.result;
+        if (!c) { resolve(out); return; }
+        out.push({ key: String(c.key), blob: c.value });
+        c.continue();
+      };
+      req.onerror = function () { resolve(out); };
+    } catch (e) { resolve(out); }
+  });
+}
+async function storageScan() {
+  const ents = await idbEntries();
+  const files = [];
+  let noteBytes = 0, noteCount = 0;
+  for (let i = 0; i < ents.length; i++) {
+    const k = ents[i].key, blob = ents[i].blob;
+    const size = (blob && blob.size) || 0;
+    if (k.indexOf('note:') === 0) { noteBytes += size; noteCount++; continue; }
+    const meta = localFilesMap()[k] || {};
+    const name = meta.name || k;
+    const info = blob ? await sniffBlob(blob) : { kind: 'other' };
+    const want = expectedKind(name, meta.type || (blob && blob.type) || '', '');
+    const bad = !blob || (want && info.kind !== want) || info.kind === 'html' || info.kind === 'login';
+    files.push({ key: k, size: size, name: name, type: meta.type || '', at: meta.at || 0, kind: info.kind, bad: bad });
+  }
+  files.sort(function (a, b) { return b.size - a.size; });
+  let used = 0, quota = 0;
+  try { const est = await navigator.storage.estimate(); used = est.usage || 0; quota = est.quota || 0; } catch (e) {}
+  storageCache = { files: files, noteBytes: noteBytes, noteCount: noteCount, used: used, quota: quota, at: Date.now() };
+  return storageCache;
+}
+async function deleteLocalCopy(key) {
+  await fileDel(key);
+  const m = localFilesMap();
+  delete m[key];
+  saveStore();
+  storageCache = null;
+}
+async function clearNoteImages() {
+  const keys = await idbKeys('note:');
+  for (let i = 0; i < keys.length; i++) await fileDel(keys[i]);
+  ((store && store.review && store.review.subjects) || []).forEach(function (s) {
+    (s.topics || []).forEach(function (t) {
+      ((t.notes) || []).forEach(function (n) { if (Array.isArray(n.images)) n.images = []; });
+    });
+    ((s.notes) || []).forEach(function (n) { if (Array.isArray(n.images)) n.images = []; });
+  });
+  saveStore();
+  storageCache = null;
+  return keys.length;
+}
+async function clearAppCache() {
+  try {
+    if (window.caches) {
+      const ks = await caches.keys();
+      for (let i = 0; i < ks.length; i++) await caches.delete(ks[i]);
+    }
+  } catch (e) {}
+  storageCache = null;
+}
+
 async function saveLocalFile(t, f) {
   const key = localKey(t);
   try {
+    const info = await sniffBlob(f);
+    const want = expectedKind(f.name, f.type, t.path);
+    if (info.kind === 'login' || info.kind === 'html') {
+      const so = subjectOfTopic(t);
+      markSaveBlock(so ? so.id : (ui.reviewSubject || ''), t.id, 'login');
+      if (ui.sheet === 'subject') renderReviewSheet();
+      snack('اللي نزل صفحة تسجيل دخول مش الملف — سجّل دخول الجامعة وجرّب تاني', null);
+      return;
+    }
+    if (want && info.kind !== want) {
+      const so2 = subjectOfTopic(t);
+      markSaveBlock(so2 ? so2.id : (ui.reviewSubject || ''), t.id, 'wrong');
+      if (ui.sheet === 'subject') renderReviewSheet();
+      snack('اللي نزل مش ' + (want === 'pdf' ? 'PDF' : 'ملف') + ' سليم — جرّب تنزله تاني', null);
+      return;
+    }
     try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
-    await filePut(key, f);
-    localFilesMap()[key] = { name: f.name, type: f.type || '', size: f.size || 0, at: Date.now() };
+    const realType = effType(f.name, f.type) || '';
+    const keep = (realType && realType !== f.type) ? new Blob([f], { type: realType }) : f;
+    await filePut(key, keep);
+    if (ui.saveBlock && ui.saveBlock.key === key) ui.saveBlock = null;
+    localFilesMap()[key] = { name: f.name, type: realType, size: f.size || 0, at: Date.now() };
     saveStore();
     const pend = ui.pendingOpen;
     if (pend && pend.key === key) {
@@ -2631,11 +2860,21 @@ function mtB64Blob(b64, mime) {
   return new Blob([bytes], { type: mime || 'application/octet-stream' });
 }
 async function mtIngestOne(name, mime, b64) {
-  const hit = findFileTopicByName(name);
-  if (!hit) { snack('نزل الملف، بس مش لاقي ملف في التطبيق بالاسم ده', null); return 'nomatch'; }
+  /* الأهم: الملف بيروح للملف اللي انت فتحته من التطبيق، مش بالاسم */
+  let hit = null;
+  if (ui.pendingOpen && ui.pendingOpen.sid && ui.pendingOpen.tid) {
+    const ps = reviewSubject(ui.pendingOpen.sid);
+    const pt = ps ? topicById(ps, ui.pendingOpen.tid) : null;
+    if (pt) hit = { s: ps, t: pt };
+  }
+  if (!hit) hit = findFileTopicByName(name);
+  if (!hit) { snack('نزل الملف، بس مش عارف ألحقه بأنهي ملف — افتح صفحة الملف واستخدم «حفظ نسخة»', null); return 'nomatch'; }
   try {
     const blob = mtB64Blob(b64, mime);
-    const f = new File([blob], name || hit.t.title, { type: mime || blob.type || '' });
+    const nm = name || baseName(hit.t.path || '') || hit.t.title;
+    const f = new File([blob], nm, { type: mime || blob.type || guessMime(nm) || '' });
+    if (ui.pendingOpen && ui.pendingOpen.key && localKey(hit.t) !== ui.pendingOpen.key) ui.pendingOpen = { key: localKey(hit.t), sid: hit.s.id, tid: hit.t.id };
+    else if (!ui.pendingOpen) ui.pendingOpen = { key: localKey(hit.t), sid: hit.s.id, tid: hit.t.id };
     await saveLocalFile(hit.t, f);
     return 'ok';
   } catch (e) { return 'err'; }
@@ -2658,6 +2897,16 @@ window.mtIngestEnd = function (id) {
   if (!b) return 'nobuf';
   mtIngestOne(b.name, b.mime, b.parts.join('')).then(mtTellApp);
   return 'started';
+};
+window.mtSaveBlocked = function (name, kind) {
+  const hit = findFileTopicByName(name);
+  if (hit) {
+    markSaveBlock(hit.s.id, hit.t.id, kind === 'wrong' ? 'wrong' : 'login');
+    ui.pendingOpen = null;
+    if (ui.sheet === 'subject') renderReviewSheet();
+  }
+  snack('اللي نزل صفحة تسجيل دخول مش الملف — سجّل دخول الجامعة وجرّب تاني', null);
+  return 'ok';
 };
 window.mtIngestBase64 = function (name, mime, b64) {
   mtIngestOne(name, mime, b64).then(mtTellApp);
@@ -2751,7 +3000,13 @@ async function openLocalTopic(sid, tid) {
   const t = s ? topicById(s, tid) : null;
   if (!t) return;
   const blob = await fileGet(localKey(t));
-  if (!blob) { snack('مفيش نسخة على الجهاز', null); return; }
+  if (!blob) {
+    const k = localKey(t);
+    const m = localFilesMap();
+    if (m[k]) { delete m[k]; saveStore(); }
+    snack('النسخة اللي على الجهاز مش موجودة — نزّلها تاني', null);
+    return;
+  }
   showViewer(t, blob, s);
 }
 
@@ -2793,7 +3048,7 @@ function showViewer(t, blob, s) {
   const posPill0 = document.getElementById('viewerPos');
   if (posPill0) { posPill0.hidden = true; posPill0.textContent = ''; }
   const name = meta.name || t.title;
-  const type = blob.type || meta.type || '';
+  const type = effType(name, blob.type || meta.type) || '';
   const wrap = document.getElementById('viewerWrap');
   const body = document.getElementById('viewerBody');
   if (!wrap || !body) return;
@@ -2839,8 +3094,20 @@ function showViewer(t, blob, s) {
   } else if (/pdf/i.test(type) || /\.pdf$/i.test(name)) {
     renderPdfInto(body, viewerUrl, name, t);
   } else {
-    body.innerHTML = '<div class="vw-none"><div>النوع ده مش بيتعرض جوه التطبيق</div>'
-      + '<a class="btn ghost" download="' + esc(name) + '" href="' + viewerUrl + '">نزّله</a></div>';
+    body.innerHTML = '<div class="vw-load">بيفتح الملف…</div>';
+    sniffBlob(blob).then(function (info) {
+      if (info.kind === 'login' || info.kind === 'html') {
+        renderPdfFallback(body, name, viewerUrl, 'الملف اللي محفوظ مش ملف — غالبًا صفحة تسجيل دخول اتحفظت مكانه');
+        return;
+      }
+      body.innerHTML = '<div class="vw-none">'
+        + '<div class="vw-none-t">النوع ده مش بيتعرض جوه التطبيق</div>'
+        + '<div class="vw-none-s">' + esc(name) + '</div>'
+        + '<div class="vw-none-acts">'
+        + '<a class="btn ghost" download="' + esc(name) + '" href="' + viewerUrl + '">نزّل نسخة</a>'
+        + '<button type="button" class="btn ghost" data-act="viewer-del">امسح النسخة دي</button>'
+        + '</div></div>';
+    });
   }
   const toolsEl = document.getElementById('viewerTools');
   if (toolsEl) toolsEl.hidden = false;
@@ -3298,6 +3565,10 @@ function renderPdfFallback(body, name, url, why) {
     + '<button type="button" class="btn primary" data-act="pdf-retry">جرّب تاني</button>'
     + '<a class="btn ghost" download="' + safe + '" href="' + url + '">نزّل نسخة</a>'
     + '</div>'
+    + '<div class="vw-none-acts">'
+    + '<button type="button" class="btn ghost" data-act="viewer-signin">سجّل دخول الجامعة</button>'
+    + '<button type="button" class="btn ghost" data-act="viewer-del">امسح النسخة دي</button>'
+    + '</div>'
     + '<div class="vw-none-h">ولو لسه مش بيتعرض، نزّله وافتحه من تطبيق PDF على الموبايل.</div>'
     + '</div>';
 }
@@ -3364,6 +3635,20 @@ function baseName(p) {
   return parts.length ? parts[parts.length - 1] : '';
 }
 
+function saveBlockCardHtml(s, t) {
+  if (!ui.saveBlock || ui.saveBlock.key !== localKey(t)) return '';
+  const login = ui.saveBlock.why === 'login';
+  return '<div class="save-block">'
+    + '<div class="sb-t">الملف مانزلش</div>'
+    + '<div class="sb-s">' + (login
+      ? 'اللي رجع من شيربوينت صفحة تسجيل دخول، مش الملف — الجلسة كانت خلصت. سجّل دخول الجامعة من هنا وبعدين جرّب التنزيل تاني، والملف هيتحفظ في المكتبة.'
+      : 'اللي نزل مش ملف سليم. سجّل دخول الجامعة وجرّب التنزيل تاني.') + '</div>'
+    + '<div class="sb-acts">'
+    + (srcViewUrl(s, t) ? '<button type="button" class="btn small primary" data-act="ms-signin" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">سجّل دخول الجامعة</button>' : '')
+    + '<button type="button" class="btn small ghost" data-act="dl-retry" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">جرّب التنزيل تاني</button>'
+    + '</div></div>';
+}
+
 function renderItemPage(s, t) {
   const p = leafPct(t);
   const done = p >= 100;
@@ -3397,6 +3682,8 @@ function renderItemPage(s, t) {
     </div>` : ''}
     <button type="button" class="pg-main" data-act="file-open" data-subject="${sid}" data-topic="${tid}"><span>افتح الملف</span><small>${local ? 'من مكتبة التطبيق، من غير نت' : (isAndroidApp() ? 'بينزل مرة واحدة وبيفتح بعدها من غير نت' : 'بيفتح جوه التطبيق بعد ما تحفظه مرة')}</small></button>
     ${openUrl ? `<a class="pg-alt" href="${esc(openUrl)}" target="_blank" rel="noopener noreferrer"><span>افتح الأصل في شيربوينت</span><small>عشان تتأكد إن الملف اتغير</small></a>` : ''}
+    ${saveBlockCardHtml(s, t)}
+    ${local ? `<div class="pg-lib"><span>${esc(fmtBytes((lm && lm.size) || 0))} على الجهاز</span><button type="button" class="pg-lib-del" data-act="local-del" data-subject="${sid}" data-topic="${tid}">${ui.confirmLocalDel === localKey(t) ? 'متأكد؟ امسح النسخة' : 'حذف من المكتبة'}</button></div>` : ''}
     <div class="pg-prog">
       <div class="pg-prog-top"><span>التقدم في الملف</span><b>${p}%</b></div>
       <div class="pg-prog-bar"><i style="width:${p}%"></i></div>
@@ -3540,6 +3827,37 @@ function renderChapterPage(s, c) {
   saveNav();
 }
 
+function storageInner() {
+  const c = storageCache;
+  if (!c) return '<div class="set-row"><div class="sub">بيتحسب…</div></div>';
+  const libBytes = c.files.reduce(function (a, f) { return a + f.size; }, 0);
+  const total = libBytes + c.noteBytes;
+  const pct = c.quota ? Math.min(100, Math.round((c.used / c.quota) * 100)) : 0;
+  const bad = c.files.filter(function (f) { return f.bad; });
+  const rows = c.files.map(function (f) {
+    const confirm = ui.confirmStorageKey === f.key;
+    return '<div class="st-file">'
+      + '<div class="st-file-main"><b dir="auto">' + esc(f.name) + '</b><small>' + esc(fmtBytes(f.size)) + (f.bad ? ' · <span class="st-bad">مش سليم</span>' : '') + '</small></div>'
+      + '<button type="button" class="mini' + (confirm ? ' danger-btn' : '') + '" data-act="storage-del" data-key="' + esc(f.key) + '">' + (confirm ? 'متأكد؟' : 'حذف') + '</button>'
+      + '</div>';
+  }).join('');
+  return '<div class="set-row"><div style="flex:1"><div class="label">المكتبة</div><div class="sub">' + esc(fmtBytes(total)) + ' على الجهاز' + (c.quota ? ' · من أصل ' + esc(fmtBytes(c.quota)) + ' متاحة' : '') + '</div></div></div>'
+    + '<div class="st-bar"><i style="width:' + Math.max(pct, total ? 2 : 0) + '%"></i></div>'
+    + (bad.length ? '<div class="st-warn">' + bad.length + ' ملف محفوظ مش سليم (غالبًا صفحة تسجيل دخول). امسحه ونزّله تاني بعد ما تسجّل دخول.</div>' : '')
+    + '<div class="set-row"><div><div class="label">ملفات محفوظة</div><div class="sub">' + c.files.length + ' ملف · ' + esc(fmtBytes(libBytes)) + '</div></div>'
+    + (c.files.length ? '<button type="button" class="mini" data-act="storage-toggle">' + (ui.storageOpen ? 'اقفل' : 'اعرض') + '</button>' : '') + '</div>'
+    + (ui.storageOpen && c.files.length ? '<div class="st-list">' + rows + '</div>' : '')
+    + '<div class="set-row"><div><div class="label">صور الملاحظات والمقتطفات</div><div class="sub">' + c.noteCount + ' صورة · ' + esc(fmtBytes(c.noteBytes)) + '</div></div>'
+    + (c.noteCount ? '<button type="button" class="mini' + (ui.confirmClearNotes ? ' danger-btn' : '') + '" data-act="storage-clear-notes">' + (ui.confirmClearNotes ? 'متأكد؟' : 'امسح الكل') + '</button>' : '') + '</div>'
+    + '<div class="set-row"><div><div class="label">كاش التطبيق</div><div class="sub">ملفات النسخ القديمة — بتمسح من غير ما تلمس بياناتك</div></div>'
+    + '<button type="button" class="mini' + (ui.confirmClearCache ? ' danger-btn' : '') + '" data-act="storage-clear-cache">' + (ui.confirmClearCache ? 'متأكد؟' : 'امسح') + '</button></div>'
+    + '<div class="set-row"><div class="sub">الحذف بيمسح النسخة اللي على الجهاز بس. الملف الأصلي في شيربوينت زي ما هو، وتقدر تنزله تاني في أي وقت.</div></div>';
+}
+function paintStorage() {
+  const box = document.getElementById('storageBox');
+  if (box) box.innerHTML = storageInner();
+}
+
 function viewSettings() {
   const seg = function (options, current, act) {
     return '<div class="seg">' + options.map(function (o) {
@@ -3579,7 +3897,22 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
     </div>
 
 `}
-        <div class="section-label">تنبيهات التطبيق</div>
+<div class="section-label">التطبيق والإصدار</div>
+    <div class="set-card">
+      <div class="set-row">
+        <div><div class="label">الإصدار</div><div class="sub">${esc(BUILD)} · القائمة ${esc(listDateText(meta.updated))}</div></div>
+      </div>
+      <div class="set-row">
+        <div><div class="label">تحديث التطبيق</div><div class="sub" id="updSub">${esc(updateSubText())}</div></div>
+        ${updState().avail
+          ? '<button type="button" class="mini ok" id="updGo" data-act="update-apply">حدّث لـ ' + esc(updState().avail) + '</button>'
+          : '<button type="button" class="mini" data-act="update-check">افحص</button>'}
+      </div>
+      <div class="set-row">
+        <div><div class="label">آخر تحديث للقائمة</div><div class="sub">${esc(lastUpdateText())}</div></div>
+      </div>
+    </div>
+        <div class="section-label">التنبيهات</div>
     <div class="set-card">
       <div class="set-row">
         <div><div class="label">تنبيهات من التطبيق</div><div class="sub">${permText}</div></div>
@@ -3634,6 +3967,9 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
       </div>
     </div>
 
+    <div class="section-label">التخزين</div>
+    <div class="set-card" id="storageBox">${storageInner()}</div>
+
     <div class="section-label">النسخ الاحتياطي</div>
     <div class="set-card">
       <div class="set-row">
@@ -3662,25 +3998,7 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
       </div>
     </div>
 
-    <div class="section-label">عن التطبيق</div>
-    <div class="set-card">
-      <div class="set-row">
-        <div><div class="label">الإصدار</div><div class="sub">${esc(BUILD)} · القائمة ${esc(listDateText(meta.updated))}</div></div>
-      </div>
-      <div class="set-row">
-        <div><div class="label">تحديث التطبيق</div><div class="sub" id="updSub">${esc(updateSubText())}</div></div>
-        ${updState().avail
-          ? '<button type="button" class="mini ok" id="updGo" data-act="update-apply">حدّث لـ ' + esc(updState().avail) + '</button>'
-          : '<button type="button" class="mini" data-act="update-check">افحص</button>'}
-      </div>
-      <div class="set-row">
-        <div><div class="label">آخر تحديث للقائمة</div><div class="sub">${esc(lastUpdateText())}</div></div>
-      </div>
-      <div class="set-row">
-        <div><div class="label">التنبيهات</div><div class="sub">التنبيهات بتيجي مني على واتساب، مش من التطبيق ده.</div></div>
-      </div>
-    </div>
-    <div class="note-box"><b>التطبيق ده نسخة من القائمة</b>الحاجات الجديدة بتنزل لوحدها من القائمة الأساسية. تعليمك وتعديلاتك بتفضل على الجهاز ده، وبتتقفل في أي وقت بنسخة احتياطية.</div>`;
+        <div class="note-box"><b>التطبيق ده نسخة من القائمة</b>الحاجات الجديدة بتنزل لوحدها من القائمة الأساسية. تعليمك وتعديلاتك بتفضل على الجهاز ده، وبتتقفل في أي وقت بنسخة احتياطية.</div>`;
 }
 
 /* ================= backup / restore ================= */
@@ -3838,6 +4156,11 @@ function render(animate) {
   renderHeader();
   renderTabs();
   renderView(animate);
+  if (!window.__notifyPoll) { window.__notifyPoll = setInterval(checkNotifyMark, 30000); checkNotifyMark(); }
+  if (ui.tab === 'settings') {
+    if (storageCache) paintStorage();
+    else storageScan().then(function () { if (ui.tab === 'settings') paintStorage(); });
+  }
   saveNav();
 }
 
@@ -4749,6 +5072,69 @@ document.addEventListener('click', function (event) {
     timerSave(null);
     studyTickStop();
     if (ui.sheet === 'subject') renderReviewSheet();
+    return;
+  }
+  if (act === 'ms-signin' || act === 'viewer-signin') {
+    const ss = act === 'viewer-signin' ? currentViewerSubject : reviewSubject(btn.getAttribute('data-subject'));
+    const tt = act === 'viewer-signin' ? currentViewerTopic : (ss ? topicById(ss, btn.getAttribute('data-topic')) : null);
+    const uu = ss && tt ? (srcViewUrl(ss, tt) || srcUrl(ss, tt)) : '';
+    if (!uu) { snack('الملف ده مش مربوط بمسار في شيربوينت', null); return; }
+    if (act === 'viewer-signin') closeViewer();
+    try { const w = window.open(uu, '_blank'); if (!w) location.href = uu; } catch (e) { try { location.href = uu; } catch (e2) {} }
+    snack('سجّل دخول الجامعة، وبعدين ارجع واعمل «جرّب التنزيل تاني»', null);
+    return;
+  }
+  if (act === 'dl-retry') {
+    const s6 = reviewSubject(btn.getAttribute('data-subject'));
+    const t6 = s6 ? topicById(s6, btn.getAttribute('data-topic')) : null;
+    if (!t6) return;
+    ui.saveBlock = null;
+    if (ui.sheet === 'subject') renderReviewSheet();
+    openFileFlow(s6.id, t6.id);
+    return;
+  }
+  if (act === 'local-del') {
+    const s7 = reviewSubject(btn.getAttribute('data-subject'));
+    const t7 = s7 ? topicById(s7, btn.getAttribute('data-topic')) : null;
+    if (!t7) return;
+    const k7 = localKey(t7);
+    if (ui.confirmLocalDel !== k7) { ui.confirmLocalDel = k7; if (ui.sheet === 'subject') renderReviewSheet(); snack('دوس تاني عشان تمسح النسخة من الجهاز', null); return; }
+    ui.confirmLocalDel = null;
+    deleteLocalCopy(k7).then(function () {
+      if (ui.sheet === 'subject') renderReviewSheet();
+      snack('اتمسحت من المكتبة · الأصل في شيربوينت زي ما هو', null);
+    });
+    return;
+  }
+  if (act === 'viewer-del') {
+    const t8 = currentViewerTopic;
+    if (!t8) return;
+    const k8 = localKey(t8);
+    closeViewer();
+    deleteLocalCopy(k8).then(function () {
+      if (ui.sheet === 'subject') renderReviewSheet();
+      snack('اتمسحت النسخة التالفة · جرّب تنزلها تاني', null);
+    });
+    return;
+  }
+  if (act === 'storage-toggle') { ui.storageOpen = !ui.storageOpen; ui.confirmStorageKey = null; paintStorage(); return; }
+  if (act === 'storage-del') {
+    const k9 = btn.getAttribute('data-key') || '';
+    if (ui.confirmStorageKey !== k9) { ui.confirmStorageKey = k9; paintStorage(); return; }
+    ui.confirmStorageKey = null;
+    deleteLocalCopy(k9).then(function () { return storageScan(); }).then(function () { paintStorage(); snack('اتمسح · المساحة اتفضّت', null); });
+    return;
+  }
+  if (act === 'storage-clear-notes') {
+    if (!ui.confirmClearNotes) { ui.confirmClearNotes = true; paintStorage(); return; }
+    ui.confirmClearNotes = false;
+    clearNoteImages().then(function (n) { return storageScan(); }).then(function () { paintStorage(); snack('اتمسحت صور الملاحظات', null); });
+    return;
+  }
+  if (act === 'storage-clear-cache') {
+    if (!ui.confirmClearCache) { ui.confirmClearCache = true; paintStorage(); return; }
+    ui.confirmClearCache = false;
+    clearAppCache().then(function () { return storageScan(); }).then(function () { paintStorage(); snack('الكاش اتمسح', null); });
     return;
   }
   if (act === 'pdf-retry') {
