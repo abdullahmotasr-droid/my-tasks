@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v135';
+const BUILD = 'v136';
 const APK_VERSION = '1.18';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -1699,6 +1699,24 @@ function renderModal() {
       h += '<div class="m-actions"><button type="button" class="btn ghost" data-act="share-existing">ضيفها على ملاحظة موجودة</button></div>';
     }
     el.modalBody.innerHTML = h;
+    return;
+  }
+  if (m.kind === 'img-edit') {
+    el.modalTitle.textContent = 'تعديل الصورة';
+    el.modalBody.innerHTML = '<div class="ie-wrap"><canvas id="ieCanvas"></canvas></div>'
+      + '<div class="m-actions">'
+      + '<button type="button" class="btn small ' + (ieTool === 'mark' ? 'primary' : 'ghost') + '" data-act="ie-tool-mark">تظليل</button>'
+      + '<button type="button" class="btn small ' + (ieTool === 'text' ? 'primary' : 'ghost') + '" data-act="ie-tool-text">نص</button>'
+      + '<button type="button" class="btn small ghost" data-act="ie-undo">تراجع</button>'
+      + '</div>'
+      + '<input class="m-input" id="ieText" type="text" placeholder="اكتب النص اللي عايز تضيفه" autocomplete="off">'
+      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="ie-add-text">حط النص في الصورة</button></div>'
+      + '<div class="m-actions"><button type="button" class="btn primary" data-act="ie-save-note">احفظ في الملاحظة</button></div>'
+      + '<div class="m-actions">'
+      + '<button type="button" class="btn ghost" data-act="ie-save-gallery">احفظ في المعرض</button>'
+      + '<button type="button" class="btn ghost" data-act="ie-share">شارك</button>'
+      + '</div>';
+    iePaint();
     return;
   }
   if (m.kind === 'save-info') {
@@ -5134,7 +5152,8 @@ function stOpen(key, isImg) {
         ov.addEventListener('click', function () { ov.classList.remove('is-on'); });
         document.body.appendChild(ov);
       }
-      ov.innerHTML = '<img alt="" src="' + u + '">';
+      ov.innerHTML = '<img alt="" src="' + u + '">'
+        + '<button type="button" class="img-light-edit" data-act="img-edit" data-imgkey="' + esc(key) + '">تعديل</button>';
       ov.classList.add('is-on');
     });
     return;
@@ -8245,6 +8264,56 @@ document.addEventListener('click', function (event) {
     snack('الملاحظة بقت على صفحة ' + pg2, null);
     return;
   }
+  if (act === 'img-edit') {
+    const k0 = btn.getAttribute('data-imgkey');
+    closeModalNow();
+    ieOpen(k0);
+    return;
+  }
+  if (act === 'ie-tool-mark' || act === 'ie-tool-text') {
+    ieTool = act === 'ie-tool-mark' ? 'mark' : 'text';
+    renderModal();
+    return;
+  }
+  if (act === 'ie-undo') {
+    if (ieState && ieState.strokes.length) ieState.strokes.pop();
+    else if (ieState && ieState.texts.length) ieState.texts.pop();
+    iePaint();
+    return;
+  }
+  if (act === 'ie-add-text') {
+    const ti = document.getElementById('ieText');
+    const v = ti ? String(ti.value || '').trim() : '';
+    if (!v) { snack('اكتب النص الأول', null); return; }
+    if (ieState) {
+      const cv0 = document.getElementById('ieCanvas');
+      ieState.texts.push({ s: v, x: Math.round((cv0 ? cv0.width : 100) / 2), y: Math.round((cv0 ? cv0.height : 100) / 2) });
+      iePaint();
+    }
+    if (ti) ti.value = '';
+    return;
+  }
+  if (act === 'ie-save-note' || act === 'ie-save-gallery' || act === 'ie-share') {
+    const key0 = ieState && ieState.key;
+    if (!key0) return;
+    ieOutput().then(function (b) {
+      if (!b) { snack('مقدرتش أجهز الصورة', null); return; }
+      if (act === 'ie-save-note') {
+        filePut(key0, b).then(function () {
+          closeModalNow();
+          notesChanged(currentViewerSubject ? currentViewerSubject.id : (reviewState().subjects[0] || {}).id);
+          snack('الصورة اتعدلت واتحفظت في الملاحظة', null);
+        }, function () { snack('مقدرتش أحفظ التعديل', null); });
+        return;
+      }
+      const nm = 'صورة معدّلة.png';
+      const folder = viewerSubjectName();
+      closeModalNow();
+      if (hasNativeOut()) nativeOut(act === 'ie-share' ? 'share' : 'gallery', nm, 'image/png', b, folder);
+      else snack('الحفظ في المعرض بيشتغل جوه التطبيق', null);
+    });
+    return;
+  }
   if (act === 'dl-pause' || act === 'dl-resume' || act === 'dl-cancel') {
     const idD = btn.getAttribute('data-id');
     if (!idD || !dlState[idD]) return;
@@ -9010,6 +9079,111 @@ document.addEventListener('change', function (e) {
   if (t.id === 'shSubject') { ui.modal.sid = t.value; ui.modal.tid = ''; renderModal(); }
   else if (t.id === 'shTopic') { ui.modal.tid = t.value; renderModal(); }
 });
+
+/* ===== تعديل صورة داخل الملاحظة: تظليل ونص، وحفظ في الملاحظة أو المعرض ===== */
+let ieState = null;   /* { key, img, scale, strokes: [], texts: [] } */
+let ieTool = 'mark';
+
+function ieOpen(key) {
+  if (!key) return;
+  fileGet(key).then(function (b) {
+    if (!b) { snack('الصورة مش موجودة على الجهاز', null); return; }
+    const u = URL.createObjectURL(b);
+    const img = new Image();
+    img.onload = function () {
+      const maxW = Math.min(360, (window.innerWidth || 360) - 60);
+      const scale = Math.min(1, maxW / (img.naturalWidth || 1));
+      ieState = { key: key, img: img, scale: scale, strokes: [], texts: [] };
+      ieTool = 'mark';
+      const ov = document.getElementById('imgLight');
+      if (ov) ov.classList.remove('is-on');
+      openModal({ kind: 'img-edit', key: key });
+    };
+    img.onerror = function () { snack('مقدرتش أفتح الصورة', null); };
+    img.src = u;
+  });
+}
+
+function iePaint() {
+  const cv = document.getElementById('ieCanvas');
+  if (!cv || !ieState) return;
+  const img = ieState.img, sc = ieState.scale;
+  cv.width = Math.max(1, Math.round(img.naturalWidth * sc));
+  cv.height = Math.max(1, Math.round(img.naturalHeight * sc));
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.drawImage(img, 0, 0, cv.width, cv.height);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ieState.strokes.forEach(function (st) {
+    ctx.globalAlpha = 0.35;
+    ctx.strokeStyle = st.color || '#f5c542';
+    ctx.lineWidth = st.w || 14;
+    ctx.beginPath();
+    st.pts.forEach(function (p, i) { if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]); });
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  });
+  ieState.texts.forEach(function (t) {
+    ctx.font = 'bold ' + Math.round(16 * Math.max(0.7, sc)) + 'px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#b91c1c';
+    ctx.fillText(t.s, t.x, t.y);
+  });
+  if (!cv.dataset.wired) {
+    cv.dataset.wired = '1';
+    let drawing = null;
+    const pos = function (e) {
+      const r = cv.getBoundingClientRect();
+      return [Math.round((e.clientX - r.left) * (cv.width / r.width)), Math.round((e.clientY - r.top) * (cv.height / r.height))];
+    };
+    cv.addEventListener('pointerdown', function (e) {
+      if (!ieState || ieTool !== 'mark') return;
+      e.preventDefault();
+      drawing = { color: '#f5c542', w: Math.max(10, Math.round(14 * ieState.scale * 2)), pts: [pos(e)] };
+      ieState.strokes.push(drawing);
+      iePaint();
+    });
+    cv.addEventListener('pointermove', function (e) {
+      if (!drawing) return;
+      e.preventDefault();
+      drawing.pts.push(pos(e));
+      iePaint();
+    });
+    const stop = function () { drawing = null; };
+    cv.addEventListener('pointerup', stop);
+    cv.addEventListener('pointercancel', stop);
+  }
+}
+
+function ieOutput() {
+  const st = ieState;
+  if (!st) return Promise.resolve(null);
+  const out = document.createElement('canvas');
+  out.width = st.img.naturalWidth;
+  out.height = st.img.naturalHeight;
+  const ctx = out.getContext('2d');
+  ctx.drawImage(st.img, 0, 0);
+  const k = 1 / (st.scale || 1);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  st.strokes.forEach(function (s2) {
+    ctx.globalAlpha = 0.35;
+    ctx.strokeStyle = s2.color || '#f5c542';
+    ctx.lineWidth = (s2.w || 14) * k;
+    ctx.beginPath();
+    s2.pts.forEach(function (p, i) { if (i === 0) ctx.moveTo(p[0] * k, p[1] * k); else ctx.lineTo(p[0] * k, p[1] * k); });
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  });
+  st.texts.forEach(function (t) {
+    ctx.font = 'bold ' + Math.round(16 * Math.max(0.7, 1)) + 'px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#b91c1c';
+    ctx.fillText(t.s, t.x * k, t.y * k);
+  });
+  return new Promise(function (res) { out.toBlob(function (b) { res(b); }, 'image/png'); });
+}
 
 /* ===== التنزيلات: شريط تقدّم مع وقف مؤقت وإلغاء ===== */
 const dlState = {};

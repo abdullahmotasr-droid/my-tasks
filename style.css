@@ -1112,6 +1112,12 @@ html.is-booting body::after { content: ''; position: fixed; left: 50%; top: 50%;
 .vw-mark-gap { width: 30px; height: 4px; border-radius: 3px; background: var(--accent); box-shadow: 0 0 0 3px rgba(0,0,0,.08); }
 .share-thumbs { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 10px; }
 .share-thumbs img { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+.img-light { position: fixed; inset: 0; z-index: 250; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.86); }
+.img-light.is-on { display: flex; }
+.img-light img { max-width: 94vw; max-height: 88vh; border-radius: 8px; }
+.img-light-edit { position: absolute; bottom: 22px; right: 18px; padding: 10px 18px; border: 0; border-radius: 12px; background: #fff; color: #111; font: inherit; font-weight: 700; }
+.ie-wrap { display: flex; justify-content: center; background: var(--bg-soft); border-radius: 10px; padding: 6px; margin-bottom: 8px; }
+#ieCanvas { max-width: 100%; height: auto; border-radius: 6px; touch-action: none; }
 .dl-panel { position: fixed; left: 10px; right: 10px; bottom: 86px; z-index: 235; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 26px rgba(0,0,0,.2); padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
 .dl-row { display: flex; flex-direction: column; gap: 6px; }
 .dl-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
