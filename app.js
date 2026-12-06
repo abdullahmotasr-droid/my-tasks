@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v126';
+const BUILD = 'v127';
 const APK_VERSION = '1.10';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -1667,6 +1667,38 @@ function renderModal() {
       + '<div class="m-actions"><button type="button" class="btn primary" data-act="mng-name-save"' + (m.sid ? ' data-subject="' + esc(m.sid) + '"' : '') + (m.tid ? ' data-topic="' + esc(m.tid) + '"' : '') + '>حفظ</button></div>';
     const fi = el.modalBody.querySelector('[data-focus]');
     if (fi) setTimeout(function () { try { fi.focus(); fi.select(); } catch (e) {} }, 60);
+    return;
+  }
+  if (m.kind === 'share-in') {
+    const subs = (reviewState().subjects || []).filter(function (x) { return x && x.id; });
+    if (!subs.length) { closeModalNow(); snack('لسه مفيش مواد', null); return; }
+    let sid0 = m.sid || subs[0].id;
+    let s0 = null;
+    for (let i = 0; i < subs.length; i++) if (subs[i].id === sid0) s0 = subs[i];
+    if (!s0) { s0 = subs[0]; sid0 = s0.id; }
+    const tops = (s0.topics || []).filter(function (t) { return t && t.id; });
+    const tid0 = m.tid || (tops[0] && tops[0].id) || '';
+    el.modalTitle.textContent = 'صورة جاية من تطبيق تاني';
+    let h = '<div class="m-sub">' + esc(mtShareCount() + ' صورة · اختار تحطها فين') + '</div>';
+    h += '<div class="share-thumbs">' + mtShareThumbs() + '</div>';
+    h += '<label class="field"><span>المادة</span><select id="shSubject">' + subs.map(function (x) {
+      return '<option value="' + esc(x.id) + '"' + (x.id === sid0 ? ' selected' : '') + '>' + esc(x.title || x.course || '') + '</option>';
+    }).join('') + '</select></label>';
+    h += '<label class="field"><span>الفصل / المحاضرة</span><select id="shTopic">' + (tops.length ? tops.map(function (t) {
+      return '<option value="' + esc(t.id) + '"' + (t.id === tid0 ? ' selected' : '') + '>' + esc(t.title || '') + '</option>';
+    }).join('') : '<option value="">بدون</option>') + '</select></label>';
+    if (m.pick) {
+      const list = tid0 ? (noteListFor(s0, tid0) || []) : [];
+      h += '<div class="m-sub">اختار الملاحظة اللي الصورة تتضاف عليها</div>';
+      h += list.length ? list.map(function (n) {
+        return '<button type="button" class="m-item" data-act="share-note" data-subject="' + esc(sid0) + '" data-topic="' + esc(tid0) + '" data-note="' + esc(n.id) + '">' + esc(n.text || '') + '</button>';
+      }).join('') : '<div class="m-sub">مفيش ملاحظات في الفصل ده</div>';
+      h += '<div class="m-actions"><button type="button" class="btn ghost" data-act="share-back">رجوع</button></div>';
+    } else {
+      h += '<div class="m-actions"><button type="button" class="btn primary" data-act="share-new">ملاحظة جديدة بالصورة</button></div>';
+      h += '<div class="m-actions"><button type="button" class="btn ghost" data-act="share-existing">ضيفها على ملاحظة موجودة</button></div>';
+    }
+    el.modalBody.innerHTML = h;
     return;
   }
   const s = reviewSubject(m.sid);
@@ -8281,6 +8313,51 @@ document.addEventListener('click', function (event) {
     snack('اتضافت الملاحظة', null);
     return;
   }
+  if (act === 'share-new') {
+    const sSel = document.getElementById('shSubject');
+    const tSel = document.getElementById('shTopic');
+    const sidS = sSel ? sSel.value : '';
+    const tidS = tSel ? tSel.value : '';
+    if (!sidS) return;
+    ui.noteDraftImgs = mtShareBlobs().map(function (blob) { return { blob: blob, url: URL.createObjectURL(blob) }; });
+    mtShareClear();
+    closeModalNow();
+    openModal({ kind: 'note-new', sid: sidS, tid: tidS || null, pos: tidS ? { page: 1 } : null });
+    return;
+  }
+  if (act === 'share-existing') {
+    const sSel = document.getElementById('shSubject');
+    const tSel = document.getElementById('shTopic');
+    if (ui.modal) {
+      ui.modal.sid = sSel ? sSel.value : ui.modal.sid;
+      ui.modal.tid = tSel ? tSel.value : ui.modal.tid;
+      ui.modal.pick = true;
+    }
+    renderModal();
+    return;
+  }
+  if (act === 'share-back') {
+    if (ui.modal) ui.modal.pick = false;
+    renderModal();
+    return;
+  }
+  if (act === 'share-note') {
+    const sS2 = reviewSubject(btn.getAttribute('data-subject'));
+    const tidS2 = btn.getAttribute('data-topic') || '';
+    const nS = sS2 ? noteByIdIn(noteListFor(sS2, tidS2), btn.getAttribute('data-note')) : null;
+    if (!sS2 || !nS) return;
+    if (!Array.isArray(nS.images)) nS.images = [];
+    mtShareBlobs().forEach(function (blob) {
+      const k = 'note:' + nS.id + ':' + nS.images.length;
+      try { filePut(k, blob); } catch (e) {}
+      nS.images.push(k);
+    });
+    mtShareClear();
+    closeModalNow();
+    notesChanged(sS2.id);
+    snack('الصورة اتضافت على الملاحظة', null);
+    return;
+  }
   if (act === 'note-done') {
     const s = reviewSubject(btn.getAttribute('data-subject'));
     const n = s ? noteByIdIn(noteListFor(s, btn.getAttribute('data-topic')), btn.getAttribute('data-note')) : null;
@@ -8818,6 +8895,46 @@ document.addEventListener('click', function (e) {
   document.addEventListener('mousemove', function (e) { if (mouseOn) move(e.clientY); });
   document.addEventListener('mouseup', function () { if (mouseOn) { mouseOn = false; end(); } });
 })();
+
+/* ===== صورة جاية من تطبيق تاني (مشاركة أندرويد) =====
+   التطبيق بيبعت الصورة على أجزاء، وهنا بنجمعها ونفتح نافذة نختار منها المادة والفصل والملاحظة. */
+let mtShareQ = [];
+let mtShareBuf = {};
+function mtShareCount() { return mtShareQ.length; }
+function mtShareThumbs() {
+  return mtShareQ.map(function (f) { return '<img src="' + f.url + '" alt="">'; }).join('');
+}
+function mtShareBlobs() { return mtShareQ.map(function (f) { return f.blob; }); }
+function mtShareClear() {
+  mtShareQ.forEach(function (f) { try { URL.revokeObjectURL(f.url); } catch (e) {} });
+  mtShareQ = [];
+}
+window.mtShareFile = function (id, name, mime) {
+  mtShareBuf[id] = { name: name || 'صورة', mime: mime || 'image/jpeg', parts: [] };
+};
+window.mtShareChunk = function (id, b64) {
+  const b = mtShareBuf[id];
+  if (b && b64) b.parts.push(b64);
+};
+window.mtShareDone = function (id) {
+  const b = mtShareBuf[id];
+  if (!b) return;
+  delete mtShareBuf[id];
+  try {
+    const bytes = b64ToBytes(b.parts.join(''));
+    const blob = new Blob([bytes], { type: b.mime || 'image/jpeg' });
+    mtShareQ.push({ name: b.name, mime: b.mime, blob: blob, url: URL.createObjectURL(blob) });
+    if (ui.modal && ui.modal.kind === 'share-in') renderModal();
+    else if (mtShareQ.length === 1) openModal({ kind: 'share-in' });
+  } catch (e) {}
+};
+
+document.addEventListener('change', function (e) {
+  const t = e.target;
+  if (!t || !t.id || !ui.modal || ui.modal.kind !== 'share-in') return;
+  if (t.id === 'shSubject') { ui.modal.sid = t.value; ui.modal.tid = ''; renderModal(); }
+  else if (t.id === 'shTopic') { ui.modal.tid = t.value; renderModal(); }
+});
 
 boot();
 

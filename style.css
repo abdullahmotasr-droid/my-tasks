@@ -1110,6 +1110,8 @@ html.is-booting body::after { content: ''; position: fixed; left: 50%; top: 50%;
 .vw-pg.is-drop { outline: 2px dashed var(--accent); outline-offset: 3px; }
 .vw-mark.is-dragging { opacity: .28; }
 .vw-mark-gap { width: 30px; height: 4px; border-radius: 3px; background: var(--accent); box-shadow: 0 0 0 3px rgba(0,0,0,.08); }
+.share-thumbs { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 10px; }
+.share-thumbs img { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
 
 .vw-mark b { font-size: .85rem; font-weight: 800; }
 
