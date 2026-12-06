@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v110';
+const BUILD = 'v111';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -5365,6 +5365,23 @@ function isStandalone() {
 }
 
 /* جوه تطبيق الأندرويد؟ التطبيق بيحط window.Mataloub، والمتصفح مابيحطهوش */
+/* زر الرجوع في الأندرويد: بنقفل اللي مفتوح الأول، وبعدين نرجّع من الإعدادات، وبعد كده نسيب النظام */
+window.mtBack = function () {
+  try {
+    if (ui.modal) { closeModal(); return '1'; }
+    if (ui.storagePage || ui.drivePage || ui.sub) { closePageNow(false); return '1'; }
+    if (el.sheetWrap && !el.sheetWrap.hidden) { closeSheet(); return '1'; }
+    if (ui.tab === 'settings') {
+      ui.tab = (ui.lastTab && ui.lastTab !== 'settings') ? ui.lastTab : 'today';
+      ui.lastTab = null;
+      render(true);
+      return '1';
+    }
+    if (ui.savedPage) { ui.savedPage = false; render(); return '1'; }
+  } catch (e) {}
+  return '0';
+};
+
 function isAndroidApp() {
   return !!(window.Mataloub && window.Mataloub.outStart);
 }
@@ -6390,7 +6407,12 @@ document.addEventListener('click', function (event) {
     return;
   }
   if (act === 'drive-mode') { driveSaveCfg({ mode: btn.getAttribute('data-val') || 'auto' }); render(); return; }
-  if (act === 'settings-close') { ui.tab = ui.lastTab || 'today'; ui.lastTab = null; render(true); return; }
+  if (act === 'settings-close') {
+    ui.tab = (ui.lastTab && ui.lastTab !== 'settings') ? ui.lastTab : 'today';
+    ui.lastTab = null;
+    render(true);
+    return;
+  }
   if (act === 'drive-save-id') {
     const el = document.getElementById('driveClientId');
     const v = el ? String(el.value || '').trim() : '';

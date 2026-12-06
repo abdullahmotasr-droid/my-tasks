@@ -1022,13 +1022,14 @@ html.is-booting body::after { content: ''; position: fixed; left: 50%; top: 50%;
 .splash-name { font-size: 1.05rem; font-weight: 800; letter-spacing: .2px; color: var(--ink, #1b1a18); }
 .splash.is-gone { opacity: 0; visibility: hidden; pointer-events: none; }
 
-.modal { max-height: 90vh; display: flex; flex-direction: column; }
-.modal-body { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.modal { max-height: 84vh; max-height: 84dvh; display: flex; flex-direction: column; }
+.modal-body { overflow-y: auto; min-height: 0; overscroll-behavior: contain; -webkit-overflow-scrolling: auto; }
 .crop-wrap { display: flex; align-items: center; justify-content: center; max-height: 44vh; overflow: hidden; margin: 6px 0 10px; }
 #cropCanvas { max-width: 100%; max-height: 44vh; border-radius: 12px; touch-action: none; }
 .crop-toggle { gap: 8px; }
 .crop-toggle .chip { flex: 1; }
-.modal-body .m-actions { position: sticky; bottom: 0; }
+/* الأزرار مش بتلزق تحت: كانت بتتراكب على بعض لما الكيبورد يفتح */
+.modal-body .m-actions { position: static; }
 
 .st-group { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 6px; }
 .st-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0 2px; font-size: .78rem; font-weight: 800; }
@@ -1130,3 +1131,8 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .mng-row-t { flex: 1; min-width: 0; }
 .mng-row-t b { display: block; font-size: .88rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mng-row-t small { font-size: .74rem; color: var(--ink-3); }
+
+/* v111: نافذة الملاحظة مع الكيبورد مفتوح */
+.modal .m-actions { flex: 0 0 auto; }
+.modal .m-actions .btn { min-height: 44px; }
+.modal .m-actions + .m-actions { margin-top: 8px; }
