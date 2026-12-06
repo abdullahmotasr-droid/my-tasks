@@ -758,3 +758,7 @@ html, body { overscroll-behavior-y: contain; }
 .viewer-body .vw-audio { display: block; width: 100%; margin: 24px auto; }
 .vw-load, .vw-none { padding: 40px 16px; text-align: center; color: var(--ink-2); font-size: .86rem; }
 .vw-none .btn { margin-top: 14px; display: inline-block; text-decoration: none; }
+.viewer-body .vw-embed { display: block; width: 100%; height: calc(100vh - 128px); border: 0; background: #fff; border-radius: 8px; }
+.vw-embed-bar { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 8px 14px; }
+.vw-embed-bar .mini { text-decoration: none; }
+.vw-embed-note { font-size: .7rem; color: var(--ink-3); }
