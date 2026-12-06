@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v141';
+const BUILD = 'v142';
 const APK_VERSION = '1.20';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -1904,9 +1904,26 @@ function renderModal() {
         + (t ? '<button type="button" class="btn ghost" data-act="note-add-snippet"' + sidA + tidA + nA + '>أضف مقتطف</button>' : '')
         + '</div>'
         + '<div class="m-actions">'
+        + '<button type="button" class="btn ghost" data-act="note-merge-pick"' + sidA + tidA + nA + '>ادمجها مع ملاحظة تانية</button>'
+        + '</div>'
+        + '<div class="m-actions">'
         + '<button type="button" class="btn ghost danger" data-act="note-del"' + sidA + tidA + nA + '>امسح</button>'
         + '</div>';
     }
+  } else if (m.kind === 'note-merge-pick') {
+    const t = m.tid ? topicById(s, m.tid) : null;
+    const list = (noteListFor(s, m.tid || null) || []).filter(function (n) { return n && String(n.id) !== String(m.nid); });
+    title = 'ادمجها مع مين؟';
+    body = '<div class="m-sub">' + esc(modalWhere(s, t)) + ' · هتندمج في الملاحظة اللي تختارها وتفضل هي</div>'
+      + (list.length
+        ? '<div class="m-list">' + list.map(function (n) {
+            const pgTxt = n.pos && n.pos.page ? 'صفحة ' + n.pos.page : (n.pos && typeof n.pos.t === 'number' ? 'عند ' + fmtClock(n.pos.t) : '');
+            return '<button type="button" class="m-item" data-act="note-merge-go"' + sidA + tidA + ' data-src="' + esc(m.nid) + '" data-note="' + esc(n.id) + '">'
+              + '<span>' + esc((n.text || '📷 صورة').slice(0, 60)) + (n.imp ? ' ★' : '') + '</span>'
+              + '<small>' + esc(pgTxt) + '</small></button>';
+          }).join('') + '</div>'
+        : '<div class="m-sub">مفيش ملاحظات تانية في ' + esc(t ? 'الملف ده' : 'المادة دي') + '</div>')
+      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="note-back"' + sidA + tidA + ' data-note="' + esc(m.nid) + '">رجوع</button></div>';
   } else if (m.kind === 'topic-menu') {
     const t = m.tid ? topicById(s, m.tid) : null;
     if (!t) { closeModalNow(); return; }
@@ -3872,20 +3889,24 @@ function wireMarkDrag(btn, pg, t) {
     const s2 = reviewSubject(st.sid) || currentViewerSubject;
     const arr = s2 ? noteListFor(s2, st.tid) : null;
     if (!arr || !st.note) return;
-    /* سابها فوق علامة تانية؟ يبقى نسأله قبل ما ندمج */
+    /* سابها فوق علامة تانية؟ يبقى نسأله قبل ما ندمج.
+       بنقيس على صباعه وعلى الشبح اللي فوق صباعه، وبناخد أقرب علامة في أي صفحة،
+       عشان العلامات صغيرة والسحب بالسنتيمتر مش دقيق. */
     const overId = (function () {
-      const pgs = pagesOf();
-      const pg = pgs[target - 1];
-      if (!pg) return '';
-      const ms = Array.prototype.slice.call(pg.querySelectorAll('.vw-mark:not(.is-more)')).filter(function (m) { return m !== btn; });
-      for (let i = 0; i < ms.length; i++) {
-        const r = ms[i].getBoundingClientRect();
-        const pad = 12;
-        if (st.x >= r.left - pad && st.x <= r.right + pad && st.y >= r.top - pad && st.y <= r.bottom + pad) {
-          return ms[i].getAttribute('data-note') || '';
+      const all = Array.prototype.slice.call(document.querySelectorAll('#viewerBody .vw-mark:not(.is-more)'))
+        .filter(function (m) { return m !== btn; });
+      const pts = [[st.x, st.y], [st.x, st.y - 58]];
+      let best = '', bestD = 1e9;
+      for (let p = 0; p < pts.length; p++) {
+        for (let i = 0; i < all.length; i++) {
+          const r = all[i].getBoundingClientRect();
+          const dx = Math.max(r.left - pts[p][0], 0, pts[p][0] - r.right);
+          const dy = Math.max(r.top - pts[p][1], 0, pts[p][1] - r.bottom);
+          const d = Math.sqrt(dx * dx + dy * dy);
+          if (d <= 46 && d < bestD) { bestD = d; best = all[i].getAttribute('data-note') || ''; }
         }
       }
-      return '';
+      return best;
     })();
     if (overId && String(overId) !== String(st.note.id)) {
       const other = arr.filter(function (n) { return n && String(n.id) === String(overId); })[0];
@@ -8603,6 +8624,30 @@ document.addEventListener('click', function (event) {
     const i = parseInt(btn.getAttribute('data-i'), 10);
     if (ui.noteDraftImgs && !isNaN(i)) ui.noteDraftImgs.splice(i, 1);
     renderModal();
+    return;
+  }
+  if (act === 'note-merge-pick') {
+    openModal({ kind: 'note-merge-pick', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic') || null, nid: btn.getAttribute('data-note') });
+    return;
+  }
+  if (act === 'note-merge-go') {
+    const sidG = btn.getAttribute('data-subject');
+    const tidG = btn.getAttribute('data-topic') || null;
+    const srcG = btn.getAttribute('data-src');
+    const dstG = btn.getAttribute('data-note');
+    const sG = reviewSubject(sidG);
+    const arrG = sG ? noteListFor(sG, tidG) : null;
+    if (!arrG) return;
+    const curG = arrG.filter(function (n) { return n && String(n.id) === String(srcG); })[0];
+    const othG = arrG.filter(function (n) { return n && String(n.id) === String(dstG); })[0];
+    if (!curG || !othG) return;
+    askConfirm({
+      title: 'أدمج الملاحظتين؟',
+      text: 'هتبقى ملاحظة واحدة فيها: ' + noteMergePreview(othG, curG),
+      yes: 'أيوه ادمجهم',
+      op: 'do-note-merge',
+      key: sidG + '|' + (tidG || '') + '|' + curG.id + '|' + othG.id
+    });
     return;
   }
   if (act === 'note-add') {

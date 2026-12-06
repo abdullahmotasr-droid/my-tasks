@@ -1094,7 +1094,7 @@ html.is-booting body::after { content: ''; position: fixed; left: 50%; top: 50%;
 
 .vw-pg { position: relative; overflow: visible; }
 .vw-marks { position: absolute; top: 12px; right: 12px; left: auto; z-index: 6; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
-.vw-mark { position: static; z-index: 6; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: .9rem; font-weight: 800; line-height: 1; box-shadow: 0 4px 10px rgba(0,0,0,.22); touch-action: none; }
+.vw-mark { position: static; z-index: 6; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: .9rem; font-weight: 800; line-height: 1; box-shadow: 0 4px 10px rgba(0,0,0,.22); touch-action: none; }
 .vw-mark.is-imp { background: #b45309; }
 .vw-mark { position: relative; }
 .vw-mark-star { position: absolute; top: -7px; left: -7px; width: 15px; height: 15px; display: grid; place-items: center; border-radius: 50%; background: #fff; color: #b45309; font-size: .6rem; font-style: normal; line-height: 1; box-shadow: 0 1px 3px rgba(0,0,0,.28); }
