@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v66';
+const BUILD = 'v67';
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -2185,6 +2185,7 @@ function restoreNavWhenReady(raw, tries) {
   }
   navRestoring = false;
   restoreNav(raw);
+  render();
   saveNav();
 }
 function restoreNav(raw) {
