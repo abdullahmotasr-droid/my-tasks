@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v153';
+const BUILD = 'v154';
 const APK_VERSION = '1.21';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -1903,6 +1903,9 @@ function renderModal() {
           return '<div class="sync-row"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>';
         }).join('') + '</div>'
       + '<div class="m-sub">الصور بتترفع لوحدها وبحجمها الكامل بعد كده (وتقدر تخليها على الواي فاي بس).</div>'
+      + '<div class="m-sep"></div>'
+      + '<div class="label">مفتاح الحماية</div>'
+      + syncKeyUi()
       + '<div class="m-sep"></div>'
       + '<div class="label">رابط النسخ (Apps Script)</div>'
       + '<div class="sub" id="syncUrlState">' + (syncUrlGet() ? 'الرابط متسجل ✓ · ' + esc(syncTestLine()) : 'مفيش رابط متسجل — الصق الرابط اللي هيطلع لك من Apps Script') + '</div>'
@@ -5910,7 +5913,7 @@ async function syncPostImage(key, blob, device) {
     const res = await fetch(u, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'image', device: device || '', key: key, mime: blob.type || 'image/png', data: b64 })
+      body: JSON.stringify({ action: 'image', key: syncKeyGet(), device: device || '', imgKey: key, mime: blob.type || 'image/png', data: b64 })
     });
     const txt = await res.text();
     let j = null;
@@ -5953,10 +5956,11 @@ function syncLastLine() {
 async function syncUpload() {
   const u = syncUrlGet();
   if (!u) return { ok: false, msg: 'مفيش رابط متسجل' };
+  if (!syncKeyGet()) return { ok: false, msg: 'مفيش مفتاح — ولّده الأول' };
   let body = '';
   try {
     const p = syncPayload();
-    body = JSON.stringify({ action: 'upload', device: ((p || {}).device || {}).id || '', payload: p });
+    body = JSON.stringify({ action: 'upload', key: syncKeyGet(), device: ((p || {}).device || {}).id || '', payload: p });
   } catch (e) { return { ok: false, msg: 'مقدرتش أجهز البيانات' }; }
   try {
     const ctl = ('AbortController' in window) ? new AbortController() : null;
@@ -5972,6 +5976,39 @@ async function syncUpload() {
   } catch (e) {
     return { ok: false, msg: String((e && e.message) || e), size: body.length };
   }
+}
+/* ===== مفتاح الحماية: التطبيق بيولّده، وبيتحط في Code.gs، وكل طلب لازم يبعته ===== */
+const SYNC_KEY_KEY = 'mataloub.synckey';
+const SYNC_KEY_PEND = 'mataloub.synckey.pending';
+function syncKeyGet() { try { return localStorage.getItem(SYNC_KEY_KEY) || ''; } catch (e) { return ''; } }
+function syncKeySet(k) { try { if (k) localStorage.setItem(SYNC_KEY_KEY, k); else localStorage.removeItem(SYNC_KEY_KEY); } catch (e) {} }
+function syncKeyPending() { try { return sessionStorage.getItem(SYNC_KEY_PEND) || ''; } catch (e) { return ''; } }
+function syncKeyPendingSet(k) { try { if (k) sessionStorage.setItem(SYNC_KEY_PEND, k); else sessionStorage.removeItem(SYNC_KEY_PEND); } catch (e) {} }
+function syncKeyGen() {
+  const bytes = new Uint8Array(16);
+  try { (window.crypto || window.msCrypto).getRandomValues(bytes); }
+  catch (e) { for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256); }
+  let out = '';
+  for (let i = 0; i < bytes.length; i++) out += ('0' + bytes[i].toString(16)).slice(-2);
+  return out;
+}
+function syncKeyUi() {
+  const key = syncKeyGet();
+  const pend = syncKeyPending();
+  if (key && pend) {
+    return '<div class="sub">انسخ المفتاح ده وحطه في Code.gs مكان SYNC_KEY (بين العلامتين) وبعدين اضغط «خلصت». مش هيظهر تاني بعد كده.</div>'
+      + '<input class="m-input sync-key" id="syncKeyOut" type="text" readonly value="' + esc(key) + '" dir="ltr">'
+      + '<div class="m-actions">'
+      + '<button type="button" class="btn ghost" data-act="sync-key-copy">انسخ المفتاح</button>'
+      + '<button type="button" class="btn primary" data-act="sync-key-done">خلصت</button>'
+      + '</div>';
+  }
+  if (key) {
+    return '<div class="sub">المفتاح متولد على الجهاز ✓ وبيتبعت مع كل طلب. لو مش نسخته في Code.gs، ولّد واحد جديد وانسخه.</div>'
+      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="sync-key-gen">ولّد مفتاح جديد</button></div>';
+  }
+  return '<div class="sub">مفيش مفتاح لسه. ولّد واحد، وانقله لـ Code.gs — من غيره السكربت بيرفض أي طلب.</div>'
+    + '<div class="m-actions"><button type="button" class="btn primary" data-act="sync-key-gen">ولّد مفتاح</button></div>';
 }
 /* ===== رابط النسخ (Apps Script): بيتخزن على الجهاز بس، مش بيتبعت مع أي بيانات ومش بيتعرض على الشاشة ===== */
 const SYNC_URL_KEY = 'mataloub.syncurl';
@@ -5991,13 +6028,14 @@ function syncTestLine() {
 async function syncPing() {
   const u = syncUrlGet();
   if (!u) return { ok: false, msg: 'مفيش رابط متسجل' };
+  if (!syncKeyGet()) return { ok: false, msg: 'مفيش مفتاح — ولّده الأول' };
   try {
     const ctl = ('AbortController' in window) ? new AbortController() : null;
     const tm = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 20000) : null;
     const res = await fetch(u, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'ping', device: ((syncPayload() || {}).device || {}).id || '' }),
+      body: JSON.stringify({ action: 'ping', key: syncKeyGet(), device: ((syncPayload() || {}).device || {}).id || '' }),
       signal: ctl ? ctl.signal : undefined
     });
     if (tm) clearTimeout(tm);
@@ -7897,6 +7935,29 @@ document.addEventListener('click', function (event) {
   if (act === 'sub-close') { closePageNow(true); return; }
   if (act === 'tt-day') { ui.ttDay = btn.getAttribute('data-day') || ''; render(); return; }
   if (act === 'sync-open') { openModal({ kind: 'sync-info', payload: syncPayload() }); return; }
+  if (act === 'sync-key-gen') {
+    const k = syncKeyGen();
+    syncKeySet(k);
+    syncKeyPendingSet(k);
+    syncTestSet(null);
+    snack('المفتاح اتولد — انسخه وحطه في Code.gs', null);
+    openModal({ kind: 'sync-info', payload: syncPayload() });
+    return;
+  }
+  if (act === 'sync-key-copy') {
+    const k = syncKeyGet();
+    const inp = document.getElementById('syncKeyOut');
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(k); } catch (e) {}
+    try { if (inp) { inp.removeAttribute('readonly'); inp.select(); document.execCommand('copy'); inp.setAttribute('readonly', 'readonly'); } } catch (e) {}
+    snack('المفتاح اتنسخ', null);
+    return;
+  }
+  if (act === 'sync-key-done') {
+    syncKeyPendingSet('');
+    snack('تمام — المفتاح مش هيظهر تاني', null);
+    openModal({ kind: 'sync-info', payload: syncPayload() });
+    return;
+  }
   if (act === 'sync-url-save') {
     const inpU = document.getElementById('syncUrl');
     const vU = inpU ? String(inpU.value || '').trim() : '';

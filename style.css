@@ -1282,3 +1282,5 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 #ieCanvas.ie-tap-text { cursor: crosshair; }
 
 .m-sep { height: 1px; background: var(--line); margin: 14px 0 10px; }
+
+.sync-key { font-family: ui-monospace, Menlo, monospace; font-size: .82rem; letter-spacing: .5px; direction: ltr; text-align: left; }
