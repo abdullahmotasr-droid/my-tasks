@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v82';
+const BUILD = 'v83';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
@@ -1571,10 +1571,32 @@ function notesChanged(sid) {
 let modalPushed = false;
 let modalBackPending = false;
 
+const __hideTimers = new WeakMap();
+function showAnimated(wrap) {
+  if (!wrap) return;
+  const t = __hideTimers.get(wrap);
+  if (t) { clearTimeout(t); __hideTimers.delete(wrap); }
+  wrap.classList.remove('is-closing');
+  wrap.hidden = false;
+}
+function hideAnimated(wrap, ms) {
+  if (!wrap) return;
+  const t = __hideTimers.get(wrap);
+  if (t) clearTimeout(t);
+  if (wrap.hidden) { wrap.hidden = true; return; }
+  wrap.classList.add('is-closing');
+  const id = setTimeout(function () {
+    wrap.classList.remove('is-closing');
+    wrap.hidden = true;
+    __hideTimers.delete(wrap);
+  }, ms || 150);
+  __hideTimers.set(wrap, id);
+}
+
 function openModal(m) {
   ui.modal = m;
   renderModal();
-  el.modalWrap.hidden = false;
+  showAnimated(el.modalWrap);
   if (!modalPushed) {
     try { history.pushState({ instModal: 1 }, ''); modalPushed = true; } catch (e) {}
   }
@@ -1582,7 +1604,7 @@ function openModal(m) {
 
 function closeModalNow() {
   ui.modal = null;
-  el.modalWrap.hidden = true;
+  hideAnimated(el.modalWrap, 150);
   el.modalBody.innerHTML = '';
   el.modalTitle.textContent = '';
 }
@@ -2426,7 +2448,7 @@ function restoreNav(raw) {
     if (n.item && topicById(subj, n.item)) ui.reviewItem = n.item;
   } else { return; }
   renderReviewSheet();
-  el.sheetWrap.hidden = false;
+  showAnimated(el.sheetWrap);
   try {
     history.pushState({ instSheet: 'subject' }, '');
     sheetPushed = true;
@@ -2782,7 +2804,7 @@ function showViewer(t, blob, s) {
   currentViewerName = name;
   const shareBtn = document.getElementById('viewerShare');
   const saveBtn = document.getElementById('viewerSave');
-  if (shareBtn) shareBtn.hidden = !(navigator.canShare && window.File);
+  if (shareBtn) shareBtn.hidden = false;
   if (saveBtn) saveBtn.hidden = false;
   if (pdfScrollHandler) { body.removeEventListener('scroll', pdfScrollHandler); pdfScrollHandler = null; }
   body.innerHTML = '';
@@ -3185,6 +3207,88 @@ function loadPdfjs() {
   return pdfjsPromise;
 }
 
+/* ---------- مؤقت مذاكرة 25 دقيقة، بيتسجل على الملف ---------- */
+const STUDY_MIN = 25;
+let studyTick = null;
+
+function studyKeyOf(t) { return t ? 'study:' + localKey(t) : ''; }
+function studyInfo(t) {
+  const k = studyKeyOf(t);
+  if (!k) return {};
+  try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; }
+}
+function studyAdd(t, sec) {
+  const k = studyKeyOf(t);
+  if (!k) return;
+  const inf = studyInfo(t);
+  inf.sec = (Number(inf.sec) || 0) + sec;
+  inf.runs = (Number(inf.runs) || 0) + 1;
+  try { localStorage.setItem(k, JSON.stringify(inf)); } catch (e) {}
+}
+function timerState() {
+  try { return JSON.parse(localStorage.getItem('matloub.timer') || 'null'); } catch (e) { return null; }
+}
+function timerSave(st) {
+  try {
+    if (st) localStorage.setItem('matloub.timer', JSON.stringify(st));
+    else localStorage.removeItem('matloub.timer');
+  } catch (e) {}
+}
+function timerLeft(st) {
+  if (!st) return STUDY_MIN * 60;
+  return st.running ? Math.max(0, Math.round((st.endAt - Date.now()) / 1000)) : Math.max(0, st.left || 0);
+}
+function fmtLeft(sec) {
+  return pad(Math.floor(sec / 60)) + ':' + pad(sec % 60);
+}
+function studyCardHtml(s, t) {
+  const inf = studyInfo(t);
+  const mins = Math.round((Number(inf.sec) || 0) / 60);
+  const st = timerState();
+  const mine = st && st.key === localKey(t);
+  const left = mine ? timerLeft(st) : STUDY_MIN * 60;
+  const running = !!(mine && st.running);
+  const started = mine && left < STUDY_MIN * 60;
+  return '<div class="study-card">'
+    + '<div class="study-row"><div class="study-txt"><b>مؤقت مذاكرة</b><small>' + (mins ? 'ذاكرت على الملف ده ' + mins + ' دقيقة' : STUDY_MIN + ' دقيقة مركزة') + '</small></div>'
+    + '<div class="study-time' + (running ? ' is-run' : '') + '" id="studyTime">' + fmtLeft(left) + '</div></div>'
+    + '<div class="study-acts">'
+    + (running
+      ? '<button type="button" class="btn small ghost" data-act="study-pause">وقّف مؤقت</button>'
+      : '<button type="button" class="btn small primary" data-act="study-start" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">' + (started ? 'كمّل' : 'ابدأ ' + STUDY_MIN + ' دقيقة') + '</button>')
+    + (started ? '<button type="button" class="btn small ghost" data-act="study-reset">إعادة</button>' : '')
+    + '</div></div>';
+}
+function notifyStudyDone(title) {
+  const body = 'خلصت ' + STUDY_MIN + ' دقيقة مذاكرة' + (title ? ' على ' + title : '');
+  try {
+    if (isAndroidApp() && window.Mataloub && window.Mataloub.notify) window.Mataloub.notify('مذاكرة', body);
+    else if ('Notification' in window && Notification.permission === 'granted') new Notification('مذاكرة', { body: body });
+  } catch (e) {}
+  snack(body, null);
+}
+function studyTickStop() {
+  if (studyTick) { clearInterval(studyTick); studyTick = null; }
+}
+function studyTickStart() {
+  if (studyTick) return;
+  studyTick = setInterval(function () {
+    const st = timerState();
+    if (!st || !st.running) { studyTickStop(); return; }
+    const left = timerLeft(st);
+    const node = document.getElementById('studyTime');
+    if (node) node.textContent = fmtLeft(left);
+    if (left <= 0) {
+      const s = reviewSubject(st.sid);
+      const t = s ? topicById(s, st.tid) : null;
+      timerSave(null);
+      studyTickStop();
+      if (t) studyAdd(t, STUDY_MIN * 60);
+      notifyStudyDone(t ? t.title : '');
+      if (ui.sheet === 'subject') renderReviewSheet();
+    }
+  }, 1000);
+}
 function renderPdfFallback(body, name, url, why) {
   const safe = esc(name || 'ملف.pdf');
   body.innerHTML = '<div class="vw-none">'
@@ -3302,6 +3406,7 @@ function renderItemPage(s, t) {
         }).join('')}
       </div>
     </div>
+    ${studyCardHtml(s, t)}
     ${notesSectionHtml(s, t.id, 'ملاحظات على الملف ده', 'مفيش ملاحظات على الملف ده لسه')}
     ${kids.length ? '<div class="pg-sec">جواه<span>' + kids.length + '</span></div>' + kids.map(function (k) { return topicRowHtml(s, k, kids); }).join('') : ''}
     <div class="pg-hint">${isAndroidApp()
@@ -4083,12 +4188,12 @@ function openSheet(kind, id) {
   ui.sheet = kind;
   ui.reviewChapter = null;
   pushSheetHistory();
-  if (kind === 'subject') { ui.reviewSubject = id; renderReviewSheet(); el.sheetWrap.hidden = false; saveNav(); return; }
+  if (kind === 'subject') { ui.reviewSubject = id; renderReviewSheet(); showAnimated(el.sheetWrap); saveNav(); return; }
   ui.editingId = id || null;
   ui.confirmDelete = false;
   ui.draft = kind === 'form' ? draftFrom(id ? find(id) : null) : null;
   renderSheet();
-  el.sheetWrap.hidden = false;
+  showAnimated(el.sheetWrap);
 }
 
 function pushSheetHistory() {
@@ -4106,7 +4211,7 @@ function closeSheetNow() {
   ui.draft = null;
   ui.confirmDelete = false;
   ui.pendingImport = null;
-  el.sheetWrap.hidden = true;
+  hideAnimated(el.sheetWrap, 160);
 }
 
 function closeSheet() {
@@ -4623,6 +4728,29 @@ document.addEventListener('click', function (event) {
   if (act === 'pick-h') { if (pickState) { pickState.h12 = parseInt(btn.getAttribute('data-h'), 10); renderPicker(); } return; }
   if (act === 'pick-mi') { if (pickState) { pickState.mi = parseInt(btn.getAttribute('data-mi'), 10); renderPicker(); } return; }
   if (act === 'pick-ap') { if (pickState) { pickState.ap = btn.getAttribute('data-ap'); renderPicker(); } return; }
+  if (act === 'study-start') {
+    const sid5 = btn.getAttribute('data-subject'), tid5 = btn.getAttribute('data-topic');
+    const s5 = reviewSubject(sid5), t5 = s5 ? topicById(s5, tid5) : null;
+    if (!t5) return;
+    const cur = timerState();
+    const base = cur && cur.key === localKey(t5) && !cur.running && cur.left ? cur.left : STUDY_MIN * 60;
+    timerSave({ key: localKey(t5), sid: sid5, tid: tid5, left: base, running: true, endAt: Date.now() + base * 1000 });
+    studyTickStart();
+    if (ui.sheet === 'subject') renderReviewSheet();
+    return;
+  }
+  if (act === 'study-pause') {
+    const cur2 = timerState();
+    if (cur2 && cur2.running) { cur2.left = timerLeft(cur2); cur2.running = false; timerSave(cur2); studyTickStop(); }
+    if (ui.sheet === 'subject') renderReviewSheet();
+    return;
+  }
+  if (act === 'study-reset') {
+    timerSave(null);
+    studyTickStop();
+    if (ui.sheet === 'subject') renderReviewSheet();
+    return;
+  }
   if (act === 'pdf-retry') {
     const vb = document.getElementById('viewerBody');
     if (vb && viewerUrl) renderPdfInto(vb, viewerUrl, currentViewerName, currentViewerTopic);

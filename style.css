@@ -960,3 +960,40 @@ html.is-booting body::after { content: ''; position: fixed; left: 50%; top: 50%;
 .vw-none-s { font-size: .78rem; color: var(--ink-2); margin-bottom: 12px; line-height: 1.6; }
 .vw-none-acts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 10px; }
 .vw-none-h { font-size: .72rem; color: var(--ink-3); line-height: 1.6; }
+
+/* ---------- v83: مؤقت مذاكرة + حركة ناعمة ---------- */
+.study-card { margin: 14px 0 4px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); }
+.study-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.study-txt b { display: block; font-size: .86rem; }
+.study-txt small { display: block; font-size: .7rem; color: var(--ink-3); margin-top: 2px; }
+.study-time { font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink); letter-spacing: .5px; }
+.study-time.is-run { color: var(--accent); }
+.study-acts { display: flex; gap: 8px; margin-top: 10px; }
+.study-acts .btn { flex: 1; }
+
+/* حركة: تبديل الشاشات */
+@keyframes viewIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+#view.enter { animation: viewIn .2s var(--ease) both; }
+
+/* حركة: قفل الشيت والنافذة */
+@keyframes sheetDown { to { transform: translateY(100%); } }
+@keyframes mOut { to { opacity: 0; transform: scale(.97); } }
+@keyframes fadeOut { to { opacity: 0; } }
+.sheet-wrap.is-closing .sheet { animation: sheetDown .16s var(--ease) both; }
+.sheet-wrap.is-closing .sheet-backdrop { animation: fadeOut .16s linear both; }
+.modal-wrap.is-closing .modal { animation: mOut .15s var(--ease) both; }
+.modal-wrap.is-closing .modal-backdrop { animation: fadeOut .15s linear both; }
+
+/* لمسة عند الدوس */
+.btn, .vt-btn, .mini, .chip, .pick-day, .pick-cell, .tab, .m-item, .nt-sum, .card, .subject-card, .topic-row {
+  transition: transform .12s var(--ease), background-color .16s var(--ease), color .16s var(--ease), border-color .16s var(--ease);
+}
+.btn:active, .vt-btn:active, .mini:active, .chip:active, .m-item:active, .nt-sum:active, .subject-card:active, .topic-row:active { transform: scale(.985); }
+.card:active { transform: scale(.995); }
+
+/* حلقة التقدم */
+.ring-fg { transition: stroke-dashoffset .55s var(--ease); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
