@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v231';
+const BUILD = 'v232';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -3724,6 +3724,39 @@ async function nativeOut(kind, name, mime, blob, folder) {
   }
 }
 
+/* v232: أي حفظ لصورة بيروح معرض التليفون جوه مجلد المادة، مش التنزيلات */
+function isImgBlob(b, name) {
+  const tp = (b && b.type) || '';
+  if (/^image\//.test(tp)) return true;
+  return /\.(png|jpe?g|webp|gif)$/i.test(String(name || ''));
+}
+function shareBlobWeb(b, name) {
+  let f = null;
+  try { f = new File([b], name, { type: b.type || 'image/png' }); } catch (e) { f = null; }
+  if (f && navigator.canShare && navigator.canShare({ files: [f] })) {
+    navigator.share({ files: [f], title: name }).catch(function () {});
+    return;
+  }
+  const url = URL.createObjectURL(b);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+  snack('المشاركة مش مدعومة هنا — الصورة اتحفظت في التنزيلات', null);
+}
+function saveImgToGallery(blob, name, folder) {
+  if (!blob) { snack('مقدرتش أجهز الصورة', null); return 'fail'; }
+  const fold = folder || viewerSubjectName();
+  if (hasNativeOut()) { nativeOut('gallery', name, blob.type || 'image/png', blob, fold); return 'native'; }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+  notifyFileSaved(name, 'اتحفظت في تنزيلات المتصفح — جوه التطبيق بتتحفظ في معرض التليفون جوه مجلد «' + fold + '»');
+  return 'download';
+}
+
 async function deleteLocal(sid, tid) {
   const s = reviewSubject(sid);
   const t = s ? topicById(s, tid) : null;
@@ -5046,14 +5079,7 @@ async function pageShotBlob(idx) {
 async function savePageToGallery(idx) {
   const shot = await pageShotBlob(idx);
   if (!shot) { snack('مقدرتش أجهز الصفحة', null); return; }
-  const folder = viewerSubjectName();
-  if (hasNativeOut()) { nativeOut('gallery', shot.name, 'image/png', shot.blob, folder); return; }
-  const url = URL.createObjectURL(shot.blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = shot.name;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-  notifyFileSaved(shot.name, 'اتحفظت في تنزيلات المتصفح — في التطبيق بتتحفظ في معرض التليفون جوه مجلد «' + folder + '»');
+  saveImgToGallery(shot.blob, shot.name, viewerSubjectName());
 }
 
 async function sharePageNow(idx) {
@@ -8175,6 +8201,10 @@ document.addEventListener('click', function (event) {
   const sv = event.target && event.target.closest && event.target.closest('#viewerSave');
   if (sv) {
     if (!currentViewerBlob || !viewerUrl) return;
+    if (isImgBlob(currentViewerBlob, currentViewerName)) {
+      saveImgToGallery(currentViewerBlob, outName(currentViewerTopic, currentViewerName || 'صورة'), viewerSubjectName());
+      return;
+    }
     if (hasNativeOut()) {
       const nmSv = outName(currentViewerTopic, currentViewerName || 'file');
       nativeOut('save', nmSv, currentViewerBlob.type || 'application/octet-stream', currentViewerBlob);
@@ -10151,8 +10181,12 @@ document.addEventListener('click', function (event) {
       const nm = 'صورة معدّلة.png';
       const folder = viewerSubjectName();
       closeModalNow();
-      if (hasNativeOut()) nativeOut(act === 'ie-share' ? 'share' : 'gallery', nm, 'image/png', b, folder);
-      else snack('الحفظ في المعرض بيشتغل جوه التطبيق', null);
+      if (act === 'ie-share') {
+        if (hasNativeOut()) nativeOut('share', nm, 'image/png', b, folder);
+        else shareBlobWeb(b, nm);
+        return;
+      }
+      saveImgToGallery(b, nm, folder);
     });
     return;
   }
@@ -10174,13 +10208,7 @@ document.addEventListener('click', function (event) {
       if (!b) { snack('مقدرتش أجهز المقتطف', null); return; }
       const nm3 = 'مقتطف - صفحة ' + pg3 + '.png';
       closeModalNow();
-      if (hasNativeOut()) { nativeOut('gallery', nm3, 'image/png', b, folder3); return; }
-      const u3 = URL.createObjectURL(b);
-      const a3 = document.createElement('a');
-      a3.href = u3; a3.download = nm3;
-      document.body.appendChild(a3); a3.click(); a3.remove();
-      setTimeout(function () { URL.revokeObjectURL(u3); }, 4000);
-      notifyFileSaved(nm3, 'اتحفظ في تنزيلات المتصفح');
+      saveImgToGallery(b, nm3, folder3);
     }, 'image/png');
     return;
   }
