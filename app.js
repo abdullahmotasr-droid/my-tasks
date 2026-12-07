@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v179';
+const BUILD = 'v180';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -600,11 +600,11 @@ function renderHeader() {
 
 function lastUpdateText() {
   const meta = (store && store.meta) || {};
-  if (meta.offline) return 'آخر تحديث: نسخة محفوظة على الجهاز';
+  if (meta.offline) return T('آخر تحديث: نسخة محفوظة على الجهاز', 'Last update: saved copy on this device');
   if (!meta.fetchedAt) return 'بيحمّل…';
   const d = new Date(meta.fetchedAt);
   const today = sameDay(d, new Date());
-  return 'آخر تحديث: ' + (today ? 'النهاردة ' + ampm(d) : fmtDay(d) + ' ' + ampm(d));
+  return T('آخر تحديث: ', 'Last update: ') + (today ? T('النهاردة ', 'Today ') + ampm(d) : fmtDay(d) + ' ' + ampm(d));
 }
 
 function renderTabs() {
@@ -826,7 +826,7 @@ function suggestionsHtml() {
   const sug = suggestionsFor(list);
   if (!sug.length) return '';
   let html = '<div class="section-label">اقتراحات مني<span class="count">' + sug.length + '</span></div>';
-  html += '<div class="sug-note">مش مستحقة النهاردة · اقتراحات بس لو عايز تبدأ بحاجة</div>';
+  html += '<div class="sug-note">' + T('مش مستحقة النهاردة · اقتراحات بس لو عايز تبدأ بحاجة', 'Not due today · suggestions if you want to start something') + '</div>';
   html += '<div class="sug-box">';
   html += sug.map(function (r) {
     const it = r.item;
@@ -885,10 +885,10 @@ function studyNudgeHtml() {
   const pct = Math.min(100, Math.round((done / goal) * 100));
   const streak = streakDays();
   let line;
-  if (done >= goal) line = 'خلصت هدف النهاردة';
-  else if (done) line = 'فاضل ' + (goal - done) + ' على هدف النهاردة';
-  else line = 'هدف النهاردة ' + goal + ' حاجات';
-  const sub = streak > 1 ? 'سلسلة ' + streak + ' أيام ورا بعض' : 'أول حاجة النهاردة بتبدأ السلسلة';
+  if (done >= goal) line = T('خلصت هدف النهاردة', 'Daily goal reached');
+  else if (done) line = LANG === 'en' ? (goal - done) + ' left to reach today\'s goal' : 'فاضل ' + (goal - done) + ' على هدف النهاردة';
+  else line = LANG === 'en' ? 'Today\'s goal: ' + goal + ' tasks' : 'هدف النهاردة ' + goal + ' حاجات';
+  const sub = streak > 1 ? (LANG === 'en' ? streak + ' days in a row' : 'سلسلة ' + streak + ' أيام ورا بعض') : T('أول حاجة النهاردة بتبدأ السلسلة', 'The first task today starts the streak');
   return '<div class="goal-card' + (done >= goal ? ' is-done' : '') + '">'
     + '<div class="goal-row"><div class="goal-num">' + done + '<span>/' + goal + '</span></div>'
     + '<div class="goal-txt"><b>' + esc(line) + '</b><small>' + esc(sub) + '</small></div></div>'
