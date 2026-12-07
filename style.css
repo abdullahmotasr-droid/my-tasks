@@ -93,6 +93,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .topbar.is-scrolled { border-bottom-color: var(--line); }
 .tb-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .tb-text { min-width: 0; }
+.tb-end { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
 .tb-text h1 { margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -.2px; }
 .tb-date { color: var(--ink-2); font-size: .85rem; margin-top: 2px; }
 .tb-sub { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; }
@@ -1456,3 +1457,82 @@ button.set-row, .set-row { text-align: start; }
 .pg-kicker { overflow-wrap: anywhere; word-break: break-word; unicode-bidi: plaintext; }
 .pg-head { min-width: 0; }
 .pg-top .pg-title { overflow-wrap: anywhere; }
+
+/* ================= v207: motion + usability pass ================= */
+:root{
+  --t1: 110ms; --t2: 170ms; --t3: 230ms;
+  --tap: cubic-bezier(.22,.75,.28,1);
+  --sp-1: 6px; --sp-2: 10px; --sp-3: 14px; --sp-4: 18px;
+}
+
+/* --- press feedback everywhere --- */
+.btn, .mini, .tab, .sp-item, .icon-btn, .check, .fab, .t-item, .card {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--t1) var(--tap), background var(--t2) var(--ease),
+              color var(--t2) var(--ease), box-shadow var(--t2) var(--ease),
+              border-color var(--t2) var(--ease);
+}
+.btn:active, .mini:active, .sp-item:active, .tab:active, .check:active { transform: scale(.96); }
+.card:active, .t-item:active { transform: scale(.992); }
+.fab:active { transform: scale(.92); }
+
+/* --- touch targets >= 44px --- */
+.icon-btn { width: 44px; height: 44px; }
+.mini { min-height: 40px; }
+.tab { min-height: 54px; }
+.set-row .mini.txt, .sp-arrow { min-height: 40px; }
+
+/* --- keyboard focus --- */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
+.btn:focus-visible, .mini:focus-visible, .tab:focus-visible, .icon-btn:focus-visible { outline-offset: 3px; }
+
+/* --- view transition: quick, directional, physical --- */
+@keyframes viewIn2 { from { opacity: 0; transform: translateY(10px) scale(.996); } to { opacity: 1; transform: none; } }
+#view.enter { animation: viewIn2 var(--t2) var(--tap) both; }
+
+/* --- list items settle in on a view change only --- */
+@keyframes itemIn { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+#view.enter > * { animation: none; }
+#view.enter .t-item, #view.enter .card, #view.enter .tt-card, #view.enter .st-row {
+  animation: itemIn var(--t3) var(--tap) both;
+}
+#view.enter .t-item:nth-child(2), #view.enter .card:nth-child(2) { animation-delay: 18ms; }
+#view.enter .t-item:nth-child(3), #view.enter .card:nth-child(3) { animation-delay: 36ms; }
+#view.enter .t-item:nth-child(4), #view.enter .card:nth-child(4) { animation-delay: 54ms; }
+#view.enter .t-item:nth-child(5), #view.enter .card:nth-child(5) { animation-delay: 68ms; }
+#view.enter .t-item:nth-child(6), #view.enter .card:nth-child(6) { animation-delay: 82ms; }
+#view.enter .t-item:nth-child(n+7), #view.enter .card:nth-child(n+7) { animation-delay: 92ms; }
+
+/* --- dismiss: a ticked row leaves with movement, not a snap --- */
+@keyframes itemOut { to { opacity: 0; transform: translateX(-16px) scale(.97); } }
+@keyframes itemOutRtl { to { opacity: 0; transform: translateX(16px) scale(.97); } }
+.t-item.is-out, .card.is-out { animation: itemOut 150ms var(--tap) both; }
+[dir="rtl"] .t-item.is-out, [dir="rtl"] .card.is-out { animation-name: itemOutRtl; }
+
+/* --- progress circle eases to its value --- */
+.ring-fg { transition: stroke-dashoffset 450ms var(--tap); }
+
+/* --- bell badge pops in --- */
+@keyframes badgePop { 0% { transform: scale(.3); opacity: 0; } 65% { transform: scale(1.18); } 100% { transform: scale(1); opacity: 1; } }
+.nbadge:not([hidden]) { animation: badgePop 240ms var(--tap) both; }
+
+/* --- sheets slide from the bottom edge and settle --- */
+@keyframes sheetRise { from { transform: translateY(100%); } to { transform: none; } }
+.sheet { animation: sheetRise 240ms var(--tap) both; }
+.pick-card { animation: sheetRise 210ms var(--tap) both; }
+
+/* --- type floor + wrapping (no clipped Arabic, no bad English wraps) --- */
+.sub, .m-sub, .t-meta, .tb-last, .label, .sp-sub, .field > span { font-size: max(.75rem, 12px); }
+.label, .card-title, .t-title, .sp-two > span:first-child, .set-row .sub { overflow-wrap: anywhere; }
+html[lang="en"] .label, html[lang="en"] .card-title, html[lang="en"] .t-title { hyphens: auto; }
+
+/* --- reduced motion --- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .t-item:active, .card:active, .btn:active, .mini:active, .tab:active, .sp-item:active, .check:active, .fab:active { transform: none; }
+}

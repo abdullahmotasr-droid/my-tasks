@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v205';
+const BUILD = 'v207';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -5938,8 +5938,8 @@ function settingsGroups() {
     { id: 'grp-look', title: T('الشكل والتنبيهات', 'Look & alerts'), sub: T('الألوان وحجم الخط والتنبيهات', 'Colors, text size and alerts'), parts: ['sec2', 'sec3'] },
     { id: 'grp-plan', title: T('خطة اليوم', "Today's plan"), sub: T('هدف الناردة وترتيب المهام', 'Daily goal and task order'), parts: ['sec4'] },
     { id: 'grp-files', title: T('المواد والملفات', 'Subjects & files'), sub: T('المواد والفصول والملفات المربوطة بيها', 'Subjects, chapters and their files'), parts: ['sec5'] },
-    { id: 'grp-data', title: T('بياناتك', 'Your data'), sub: T('درايف والمزامنة والمساحة والنسخ الاحتياطي', 'Drive, sync, storage and backup'), parts: ['sec1', 'sec6', 'sec7', 'sec9'] },
-    { id: 'grp-app', title: T('التطبيق', 'App'), sub: T('الحساب الجامعي والإصدار والتحديث', 'University account, version and update'), parts: ['sec0', 'sec8'] }
+    { id: 'grp-data', title: T('بياناتك', 'Your data'), sub: T('درايف والمزامنة والمساحة والنسخ الاحتياطي', 'Drive, sync, storage and backup'), parts: ['sec1', 'sec6', 'sec7', 'sec10'] },
+    { id: 'grp-app', title: T('التطبيق', 'App'), sub: T('الحساب والإصدار والتحديث', 'Account, version and update'), parts: ['sec0', 'sec8', 'sec9'] }
   ];
 }
 function settingsGroup(id) {
@@ -6778,14 +6778,32 @@ function driveSectionHtml() {
     + '<div class="set-row"><div class="sub">المرفوع بيروح فولدر «المطلوب مني - نسخة احتياطية» في درايفك. التطبيق بيشوف اللي هو رفعه بس، مش باقي درايفك.</div></div>'
     + '</div>';
 }
+/* v206: صف الحساب الشخصي منفصل عن حساب الجامعة (تيمز) */
+const ME_EMAIL_DEFAULT = 'abdullahmotasr@gmail.com';
+function meEmail() {
+  const meta = (store && store.meta) || {};
+  const v = String(meta.meEmail || '').trim();
+  return v || ME_EMAIL_DEFAULT;
+}
+function accountSectionHtml() {
+  const me = meEmail();
+  return '<div class="section-label">' + T('الحساب', 'Account') + '</div>'
+    + '<div class="set-card">'
+    + '<div class="set-row"><div style="flex:1;min-width:0"><div class="label">' + T('إيميلك', 'Your email') + '</div>'
+    + '<div class="sub" dir="ltr" style="text-align:start;word-break:break-all">' + esc(me) + '</div></div></div>'
+    + '<div class="st-filter"><input type="email" id="meEmail" dir="ltr" value="' + esc(me) + '" placeholder="name@gmail.com" autocomplete="off"></div>'
+    + '<div class="set-actions"><button type="button" class="btn small primary" data-act="me-save">' + T('احفظ الإيميل', 'Save the email') + '</button></div>'
+    + '<div class="set-row"><div class="sub">' + T('ده حسابك الشخصي. حساب الجامعة تحت لوحده.', 'This is your personal account. The university account is separate, below.') + '</div></div>'
+    + '</div>';
+}
 function msSectionHtml() {
   const meta = (store && store.meta) || {};
   const em = meta.msAccount || '';
   return '<div class="section-label">الحساب الجامعي</div>'
     + '<div class="set-card">'
-    + '<div class="set-row"><div><div class="label">حساب الجامعة (تيمز)</div><div class="sub">' + (em ? esc(em) : 'مش محفوظ') + '</div></div>'
+    + '<div class="set-row"><div><div class="label">' + T('إيميل الجامعة (تيمز)', 'University email (Teams)') + '</div><div class="sub" dir="ltr" style="text-align:start;word-break:break-all">' + (em ? esc(em) : T('مش محفوظ', 'Not saved')) + '</div></div>'
     + (em ? '<button type="button" class="mini txt" data-act="ms-switch">بدّل</button>' : '') + '</div>'
-    + '<div class="st-filter"><input type="email" id="msEmail" placeholder="name@university.edu.eg" value="' + esc(em) + '" autocomplete="off"></div>'
+    + '<div class="st-filter"><input type="email" id="msEmail" dir="ltr" placeholder="' + (em ? '' : 'name@university.edu.eg') + '" value="' + esc(em) + '" autocomplete="off"></div>'
     + '<div class="set-actions"><button type="button" class="btn small primary" data-act="ms-save">احفظ الحساب</button>'
     + '<button type="button" class="btn small ghost" data-act="ms-login">افتح تسجيل الدخول</button></div>'
     + '<div class="set-row"><div class="sub">تسجيل الدخول بيحصل عند مايكروسوفت في المتصفح، والتطبيق مابيشوفش باسوردك. ربط الجلسة جوه التطبيق محتاج تسجيل تطبيق في Azure من حساب الجامعة، وده الخطوة الجاية.</div></div>'
@@ -6971,6 +6989,8 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
         <div><div class="label">نسخة أمان تلقائية</div><div class="sub">${safety ? esc(safety) : 'بتتعمل لوحدها قبل أي استرجاع'}</div></div>
       </div>
     </div>
+
+    ${accountSectionHtml()}
 
     ${msSectionHtml()}
 
@@ -8463,6 +8483,14 @@ document.addEventListener('click', function (event) {
     store.meta.msAccount = v;
     saveStore(); render(); snack('اتحفظ', null); return;
   }
+  if (act === 'me-save') {
+    const el = document.getElementById('meEmail');
+    const v = el ? String(el.value || '').trim() : '';
+    if (!v) { snack(T('اكتب الإيميل الأول', 'Type the email first'), null); return; }
+    store.meta = store.meta || {};
+    store.meta.meEmail = v;
+    saveStore(); render(); snack(T('اتحفظ', 'Saved'), null); return;
+  }
   if (act === 'ms-login') { window.open('https://login.microsoftonline.com/', '_blank'); return; }
   if (act === 'ms-switch') { store.meta = store.meta || {}; store.meta.msAccount = ''; saveStore(); render(); return; }
   if (act === 'storage-open-page') { pushPageHistory(); ui.storagePage = true; render(); if (!storageCache) storageScan().then(function () { if (ui.storagePage) render(); }); return; }
@@ -9860,7 +9888,21 @@ document.addEventListener('click', function (event) {
     openModal({ kind: 'note-view', sid: s.id, tid: btn.getAttribute('data-topic') || null, nid: n.id });
     return;
   }
-  if (act === 'toggle') { const cur = find(id); setDone(id, !(cur && cur.done), true); return; }
+  if (act === 'toggle') {
+    const cur = find(id);
+    const willDone = !(cur && cur.done);
+    /* v207: الصف بيطلع بحركة بدل ما يختفي فجأة */
+    let card = null;
+    try { card = btn.closest('.t-item') || btn.closest('.card'); } catch (e) {}
+    const calm = document.documentElement.classList.contains('noanim') ||
+      (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (willDone && card && !calm && !card.classList.contains('is-out')) {
+      card.classList.add('is-out');
+      setTimeout(function () { setDone(id, true, true); }, 150);
+      return;
+    }
+    setDone(id, !(cur && cur.done), true); return;
+  }
   if (act === 'open') { openSheet('form', id); return; }
 });
 

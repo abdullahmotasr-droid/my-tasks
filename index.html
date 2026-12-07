@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preload" href="./fonts/plex-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="./fonts.css?v=88">
-<link rel="stylesheet" href="./style.css?v=205">
+<link rel="stylesheet" href="./style.css?v=207">
 </head>
 <body>
 <div class="splash" id="splash" aria-hidden="true">
@@ -33,16 +33,18 @@
         <h1>المطلوب مني</h1>
         <div class="tb-date" id="tbDate"></div>
       </div>
+      <div class="tb-end">
         <button type="button" class="icon-btn" id="btnNotif" data-act="notif-open-page" aria-label="الإشعارات">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 3 .6 4.6 1.6 5.8.5.6.1 1.7-.7 1.7H5.1c-.8 0-1.2-1.1-.7-1.7C5.4 13.6 6 12 6 9z"></path><path d="M9.5 19a2.5 2.5 0 0 0 5 0"></path></svg>
           <span class="nbadge" id="notifBadge" hidden></span>
         </button>
-      <div class="ring" id="ring" aria-hidden="true">
-        <svg viewBox="0 0 48 48">
-          <circle class="ring-bg" cx="24" cy="24" r="20"></circle>
-          <circle class="ring-fg" id="ringFg" cx="24" cy="24" r="20"></circle>
-        </svg>
-        <span id="ringPct">0%</span>
+        <div class="ring" id="ring" aria-hidden="true">
+          <svg viewBox="0 0 48 48">
+            <circle class="ring-bg" cx="24" cy="24" r="20"></circle>
+            <circle class="ring-fg" id="ringFg" cx="24" cy="24" r="20"></circle>
+          </svg>
+          <span id="ringPct">0%</span>
+        </div>
       </div>
     </div>
     <div class="tb-sub">
@@ -197,7 +199,7 @@
   </div>
   <div class="sp-body" id="settingsScroll"></div>
 </div>
-<script src="./app.js?v=205"></script>
+<script src="./app.js?v=207"></script>
 <script>
 if ('serviceWorker' in navigator) {
   var hadController = !!navigator.serviceWorker.controller;
