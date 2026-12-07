@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v221';
+const BUILD = 'v222';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7232,38 +7232,48 @@ function hideSplash() {
    قاعدة واحدة: أي عنصر بيترسم بيدخل بحركة تكبير، الحاوية الأول وبعدها اللي جواها،
    بترتيب الـDOM (اللي هو ترتيب RTL البصري). الحالة النهائية ظاهرة دايماً:
    لو الحركة ما اشتغلتش أو اتقطعت، العنصر بيبان عادي. مفيش عنصر بيعتمد على حدث انتهاء أنيميشن. */
-const GROW_MAX = 42;
-const GROW_STEP_MAX = 20;
-const GROW_TOTAL_MAX = 300;
+const GROW_MAX = 500;
+const GROW_GAP = 40;      /* المسافة الثابتة: بين العنصر وأول ابنه، وبين الأبناء نفسهم */
+const GROW_CAP = 800;     /* أقصى تأخير لجذر واحد، عشان الشاشة ما تتطوّلش */
 const GROW_DUR = 170;
 const grownOnce = (typeof WeakSet === 'function') ? new WeakSet() : null;
 
-function growOrigin(el) {
-  let r;
-  try { r = el.getBoundingClientRect(); } catch (e) { return; }
-  if (!r || !r.width) return;
-  let pr = r;
-  try { if (el.parentElement) { const q = el.parentElement.getBoundingClientRect(); if (q && q.width) pr = q; } } catch (e) {}
+function growOriginFrom(el, r, pr) {
+  if (!el || !r || !r.width) return;
+  const p = (pr && pr.width) ? pr : r;
   const cx = r.left + r.width / 2;
   const cy = r.top + r.height / 2;
-  const px = pr.left + pr.width / 2;
-  const py = pr.top + pr.height / 2;
+  const px = p.left + p.width / 2;
+  const py = p.top + p.height / 2;
   /* إحداثيات فيزيائية من يسار/فوق الشاشة — مفيش خصائص منطقية بتتقلب مع dir */
-  el.style.transformOrigin = (cx < px ? '0%' : '100%') + ' ' + (cy < py ? '0%' : '100%');
+  try {
+    el.style.transformOrigin = (cx < px ? '0%' : '100%') + ' ' + (cy < py ? '0%' : '100%');
+    el.style.setProperty('--sx', (cx < px ? -12 : 12) + 'px');
+    el.style.setProperty('--sy', (cy < py ? -12 : 12) + 'px');
+  } catch (e) {}
 }
 
-function growApply(el, delay) {
+function growOrigin(el) {
+  let r = null, pr = null;
+  try { r = el.getBoundingClientRect(); } catch (e) { return; }
+  try { if (el.parentElement) pr = el.parentElement.getBoundingClientRect(); } catch (e) {}
+  growOriginFrom(el, r, pr);
+}
+
+function growApply(el, delay, deep) {
   if (!el || el.nodeType !== 1) return;
+  const cls = deep ? 'slide-in' : 'grow-in';
   try {
     el.style.animationDelay = delay + 'ms';
     el.classList.remove('grow-in');
+    el.classList.remove('slide-in');
     void el.offsetWidth;
-    el.classList.add('grow-in');
+    el.classList.add(cls);
     if (grownOnce) grownOnce.add(el);
     clearTimeout(el.__growT);
     /* شبكة أمان: الكلاس بيتشال بمؤقت مهما حصل، فمفيش عنصر بيفضل مخفي */
     el.__growT = setTimeout(function () {
-      try { el.classList.remove('grow-in'); el.style.animationDelay = ''; } catch (e) {}
+      try { el.classList.remove('grow-in'); el.classList.remove('slide-in'); el.style.animationDelay = ''; } catch (e) {}
     }, delay + GROW_DUR + 80);
   } catch (e) {}
 }
@@ -7287,35 +7297,38 @@ function growSweep() {
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const roots = growRoots();
   if (!roots.length) return;
-  const picked = [];
-  for (let ri = 0; ri < roots.length && picked.length < GROW_MAX; ri++) {
-    const q = [roots[ri]];
-    let guard = 0;
-    while (q.length && picked.length < GROW_MAX && guard < 1500) {
-      const n = q.shift();
-      guard++;
-      const kids = n.children;
-      for (let i = 0; i < kids.length; i++) {
-        const c = kids[i];
-        const t = c.tagName;
-        if (t === 'SCRIPT' || t === 'STYLE' || t === 'PATH' || t === 'DEFS' || t === 'TEMPLATE') continue;
-        if (grownOnce && grownOnce.has(c)) continue;
-        q.push(c);
-        let r = null;
-        try { r = c.getBoundingClientRect(); } catch (e) {}
-        if (!r || r.width < 3 || r.height < 3) continue;
-        picked.push(c);
-        if (picked.length >= GROW_MAX) break;
+  const skip = { SCRIPT: 1, STYLE: 1, PATH: 1, DEFS: 1, TEMPLATE: 1 };
+  const plan = [];
+  /* كل عنصر عنده أبناء هو خطوة لوحده: بيبدأ، وبعد فاصل ثابت يبدأ أول ابن،
+     وبعده أخواته بفاصل برضه، وكل ابن بيكرر نفس الحكاية مع أبنائه لحد آخر ورقة. */
+  const visit = function (parent, parentRect, startAt, depth) {
+    const kids = parent.children;
+    let i = 0;
+    for (let k = 0; k < kids.length; k++) {
+      const c = kids[k];
+      if (skip[c.tagName]) continue;
+      if (grownOnce && grownOnce.has(c)) continue;
+      i++;
+      const d = Math.min(startAt + i * GROW_GAP, GROW_CAP);
+      let r = null;
+      try { r = c.getBoundingClientRect(); } catch (e) {}
+      if (r && r.width > 1 && r.height > 1 && plan.length < GROW_MAX) {
+        plan.push({ el: c, delay: Math.round(d), deep: depth >= 2, r: r, pr: parentRect });
       }
+      visit(c, (r && r.width) ? r : parentRect, d, depth + 1);
     }
+  };
+  for (let ri = 0; ri < roots.length; ri++) {
+    let rr = null;
+    try { rr = roots[ri].getBoundingClientRect(); } catch (e) {}
+    visit(roots[ri], rr, 0, 1);
   }
-  if (!picked.length) return;
-  const step = Math.min(GROW_STEP_MAX, GROW_TOTAL_MAX / Math.max(1, picked.length - 1));
-  for (let i = 0; i < picked.length; i++) {
-    const el = picked[i];
-    if (!el.isConnected) continue;
-    growOrigin(el);
-    growApply(el, Math.round(i * step));
+  /* المقاسات بتتقرأ كلها الأول وبعدين الحالة الابتدائية بتتكتب — قراءة تخطيط واحدة،
+     وكل عنصر بياخد حالته الصغيرة قبل أول رسم، فمفيش إطار بحجم كامل ثم تصغير */
+  for (let j = 0; j < plan.length; j++) {
+    const it = plan[j];
+    growOriginFrom(it.el, it.r, it.pr);
+    growApply(it.el, it.delay, it.deep);
   }
 }
 
@@ -7324,7 +7337,7 @@ function growSchedule() {
   growTimer = setTimeout(function () { growTimer = null; growSweep(); }, 90);
 }
 try {
-  new MutationObserver(function () { growSchedule(); })
+  new MutationObserver(function () { growSweep(); })
     .observe(document.documentElement, { childList: true, subtree: true });
 } catch (e) {}
 
@@ -8249,7 +8262,12 @@ function saveForm() {
   captureDraft();
   const d = ui.draft;
   if (!d || !d.title.trim()) return;
-  const due = d.date ? (d.time ? d.date + 'T' + d.time : d.date) : '';
+  let dueDate = d.date;
+  if (!dueDate && d.time) {
+    const n1 = new Date();
+    dueDate = n1.getFullYear() + '-' + pad(n1.getMonth() + 1) + '-' + pad(n1.getDate());
+  }
+  const due = dueDate ? (d.time ? dueDate + 'T' + d.time : dueDate) : '';
   const editingId = ui.editingId;
   if (editingId) {
     const it = find(editingId);
@@ -10803,6 +10821,8 @@ window.addEventListener('pagehide', function () {
 /* ---------- منتقي التاريخ والوقت بتاعنا (بدل منتقي المتصفح) ---------- */
 const PICK_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const PICK_DOW = ['أحد', 'اتنين', 'تلات', 'أربع', 'خميس', 'جمعة', 'سبت'];
+const PICK_MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const PICK_DOW_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 let pickState = null;
 
 function pickFromIso(v) {
@@ -10855,9 +10875,9 @@ function renderPicker() {
     const prevDays = new Date(st.y, st.m, 0).getDate();
     const today = new Date();
     html += '<div class="pick-head"><button type="button" class="pick-nav" data-act="pick-prev" aria-label="الشهر اللي فات">‹</button>'
-      + '<div class="pick-title">' + PICK_MONTHS[st.m] + ' ' + st.y + '</div>'
+      + '<div class="pick-title">' + (LANG === 'en' ? PICK_MONTHS_EN : PICK_MONTHS)[st.m] + ' ' + st.y + '</div>'
       + '<button type="button" class="pick-nav" data-act="pick-next" aria-label="الشهر الجاي">›</button></div>';
-    html += '<div class="pick-dow">' + PICK_DOW.map(function (d) { return '<span>' + d + '</span>'; }).join('') + '</div>';
+    html += '<div class="pick-dow">' + (LANG === 'en' ? PICK_DOW_EN : PICK_DOW).map(function (d) { return '<span>' + d + '</span>'; }).join('') + '</div>';
     html += '<div class="pick-grid">';
     for (let i = 0; i < startDow; i++) {
       const dd = prevDays - startDow + i + 1;
@@ -10873,20 +10893,64 @@ function renderPicker() {
     for (let i = 1; i <= rest; i++) html += '<button type="button" class="pick-day is-out" data-act="pick-day" data-day="' + i + '" data-shift="1">' + i + '</button>';
     html += '</div>';
   } else {
-    html += '<div class="pick-head"><div class="pick-title">الساعة</div></div>';
-    html += '<div class="pick-time"><div class="pick-col">';
+    /* v222: منتقي وقت بعجلات — أرقام كبيرة، سنتر، تأكيد وإلغاء واضحين */
+    html += '<div class="pick-head"><div class="pick-title">' + T('اختيار الوقت', 'Pick time') + '</div></div>';
+    html += '<div class="pick-big" id="pickBig">' + pickBigLabel(st) + '</div>';
+    html += '<div class="pick-wheels">';
+    html += '<div class="pick-wcol"><div class="pick-wlab">' + T('الساعة', 'Hour') + '</div><div class="pick-wheel" id="pickH"><div class="pick-pad"></div>';
     for (let h = 1; h <= 12; h++) html += '<button type="button" class="pick-cell' + (h === st.h12 ? ' is-on' : '') + '" data-act="pick-h" data-h="' + h + '">' + h + '</button>';
-    html += '</div><div class="pick-col">';
+    html += '<div class="pick-pad"></div></div></div>';
+    html += '<div class="pick-wcol"><div class="pick-wlab">' + T('الدقيقة', 'Minute') + '</div><div class="pick-wheel" id="pickM"><div class="pick-pad"></div>';
     for (let m = 0; m < 60; m += 5) html += '<button type="button" class="pick-cell' + (m === st.mi ? ' is-on' : '') + '" data-act="pick-mi" data-mi="' + m + '">' + pad(m) + '</button>';
-    html += '</div></div>';
-    html += '<div class="pick-ap"><button type="button" class="' + (st.ap === 'ص' ? 'is-on' : '') + '" data-act="pick-ap" data-ap="ص">ص</button>'
-      + '<button type="button" class="' + (st.ap === 'م' ? 'is-on' : '') + '" data-act="pick-ap" data-ap="م">م</button></div>';
+    html += '<div class="pick-pad"></div></div></div>';
+    html += '</div>';
+    html += '<div class="pick-ap"><button type="button" class="' + (st.ap === 'ص' ? 'is-on' : '') + '" data-act="pick-ap" data-ap="ص">' + T('ص', 'AM') + '</button>'
+      + '<button type="button" class="' + (st.ap === 'م' ? 'is-on' : '') + '" data-act="pick-ap" data-ap="م">' + T('م', 'PM') + '</button></div>';
   }
   html += '<div class="pick-actions">'
-    + (st.kind === 'date' ? '<button type="button" class="btn ghost" data-act="pick-today">النهاردة</button>' : '')
-    + '<button type="button" class="btn ghost" data-act="pick-cancel">إلغاء</button>'
-    + '<button type="button" class="btn primary" data-act="pick-ok">تم</button></div>';
+    + (st.kind === 'date' ? '<button type="button" class="btn ghost" data-act="pick-today">' + T('النهاردة', 'Today') + '</button>' : '')
+    + '<button type="button" class="btn primary" data-act="pick-ok">' + T('تم', 'Done') + '</button>'
+    + '<button type="button" class="btn ghost" data-act="pick-cancel">' + T('إلغاء', 'Cancel') + '</button></div>';
   card.innerHTML = html;
+  if (st.kind === 'time') pickWheelInit();
+}
+
+function pickBigLabel(st) {
+  return st.h12 + ':' + String(st.mi).padStart(2, '0') + ' ' + (st.ap === 'ص' ? T('ص', 'AM') : T('م', 'PM'));
+}
+function pickSyncBig() {
+  const b = document.getElementById('pickBig');
+  if (b && pickState && pickState.kind === 'time') b.textContent = pickBigLabel(pickState);
+}
+function pickWheelInit() {
+  const st = pickState;
+  if (!st || st.kind !== 'time') return;
+  const H = 46;
+  const wh = document.getElementById('pickH');
+  const wm = document.getElementById('pickM');
+  if (!wh || !wm) return;
+  /* السنترة لازم تحصل بعد ما المتصفح يحسب الأبعاد، مش في نفس اللحظة */
+  const center = function () {
+    try { wh.scrollTop = (st.h12 - 1) * H; } catch (e) {}
+    try { wm.scrollTop = Math.round(st.mi / 5) * H; } catch (e) {}
+  };
+  center();
+  requestAnimationFrame(function () { center(); setTimeout(center, 60); });
+  const wire = function (w, kind) {
+    let t = null;
+    const settle = function () {
+      const cells = w.querySelectorAll('.pick-cell');
+      if (!cells.length) return;
+      const i = Math.max(0, Math.min(cells.length - 1, Math.round(w.scrollTop / H)));
+      if (kind === 'h') st.h12 = i + 1;
+      else st.mi = i * 5;
+      for (let k = 0; k < cells.length; k++) cells[k].classList.toggle('is-on', k === i);
+      pickSyncBig();
+    };
+    w.addEventListener('scroll', function () { clearTimeout(t); t = setTimeout(settle, 90); }, { passive: true });
+  };
+  wire(wh, 'h');
+  wire(wm, 'm');
 }
 
 function commitPicker() {
@@ -10897,6 +10961,16 @@ function commitPicker() {
   else {
     const h = st.ap === 'ص' ? (st.h12 % 12) : (st.h12 % 12 + 12);
     inp.value = pad(h) + ':' + pad(st.mi);
+    /* لو الوقت اتحدد من غير تاريخ، التاريخ بياخد النهاردة بدل ما الوقت يضيع */
+    try {
+      const dInp = document.getElementById('f-date');
+      if (dInp && !dInp.value) {
+        const n0 = new Date();
+        dInp.value = n0.getFullYear() + '-' + pad(n0.getMonth() + 1) + '-' + pad(n0.getDate());
+        dInp.dispatchEvent(new Event('input', { bubbles: true }));
+        dInp.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    } catch (e) {}
   }
   closePicker();
   try {
