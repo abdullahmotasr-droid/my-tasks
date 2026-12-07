@@ -1552,18 +1552,6 @@ html[lang="en"] .label, html[lang="en"] .card-title, html[lang="en"] .t-title { 
 .sf-go { flex: 0 0 auto; font-size: .78rem; color: var(--accent); font-weight: 600; }
 .sf-note { font-size: .8rem; color: var(--ink-3); padding: 4px 2px 8px; }
 
-/* ================= v210: long-press record sheet ================= */
-.voice-btn {
-  display: flex; align-items: center; justify-content: center; gap: 10px;
-  width: 100%; min-height: 62px; margin: 6px 0 12px;
-  background: var(--accent); color: #fff; border: 0; border-radius: 18px;
-  font-family: inherit; font-size: 1.02rem; font-weight: 700; cursor: pointer;
-  box-shadow: 0 10px 24px rgba(180, 70, 40, .22);
-  transition: transform var(--t1) var(--tap), box-shadow var(--t2) var(--ease);
-}
-.voice-btn svg { width: 26px; height: 26px; }
-.voice-btn:active { transform: scale(.97); box-shadow: 0 4px 12px rgba(180, 70, 40, .2); }
-
 /* ================= v211: scale-in from each element's own corner ================= */
 @keyframes growIn { from { transform: scale(0); opacity: 0; } 60% { opacity: 1; } to { transform: scale(1); opacity: 1; } }
 .grow-in { animation: growIn 240ms var(--tap) both; }
