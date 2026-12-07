@@ -1389,3 +1389,52 @@ html.is-apk .pull-ind span:last-child { display: none; }
 .nv-when { font-size: 11.5px; color: var(--ink-3); margin-top: 6px; }
 .nt-done, .ns-done { flex: 0 0 auto; border: 0; background: transparent; color: var(--ok); display: grid; place-items: center; padding: 0 8px; }
 .nt-done svg, .ns-done svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- v194: سطح المكتب — نفس التطبيق بعرض الشاشة ---------- */
+@media (min-width: 900px) {
+  :root { --max: 1080px; --sidebar: 248px; }
+
+  .shell { max-width: none; margin-inline-start: var(--sidebar); }
+
+  .topbar { padding: 20px 36px 12px; }
+  .tb-text h1 { font-size: 1.65rem; }
+  .view { padding: 10px 36px 64px; max-width: 1060px; margin: 0 auto; width: 100%; }
+
+  .st-chips, .tt-chips { flex-wrap: wrap; overflow-x: visible; }
+
+  .tabbar {
+    inset-inline-start: 0; inset-inline-end: auto; left: auto; right: auto;
+    top: 0; bottom: 0; transform: none;
+    width: var(--sidebar); max-width: none; height: 100dvh;
+    grid-template-columns: 1fr; grid-auto-rows: 50px; align-content: start;
+    gap: 4px; padding: 22px 14px;
+    border-top: 0; border-inline-end: 1px solid var(--line);
+    background: var(--card-2);
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+  }
+  .tab { display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 0 14px; border-radius: 12px; font-size: .95rem; color: var(--ink-2); }
+  .tab svg { width: 21px; height: 21px; }
+  .tab.is-on { background: var(--accent-soft); color: var(--accent); }
+  .tab.is-on span { font-weight: 700; }
+
+  .fab { bottom: 28px; inset-inline-start: auto; inset-inline-end: calc(var(--sidebar) + 28px); }
+
+  .sheet-wrap { align-items: center; padding: 28px; }
+  .sheet { width: 100%; max-width: 720px; border-radius: var(--r-lg); max-height: 88vh; }
+  .sheet.is-page { max-width: 920px; border-radius: var(--r-lg); padding: 0 30px 34px; }
+
+  .npage { inset-inline-start: var(--sidebar); }
+  .npage-in { max-width: 920px; padding: 0 30px 40px; }
+  .settings-page { inset-inline-start: var(--sidebar); }
+  .sp-body { padding: 4px 30px 60px; max-width: 900px; width: 100%; margin: 0 auto; }
+
+  .nstrip { max-width: 1060px; padding: 0 36px 2px; }
+}
+
+@media (min-width: 900px) and (hover: hover) {
+  .icon-btn:hover { background: var(--bg-soft); color: var(--ink); }
+  .tab:hover { background: var(--bg-soft); color: var(--ink); }
+  .tab.is-on:hover { background: var(--accent-soft); color: var(--accent); }
+  .card-wrap:hover { box-shadow: var(--shadow-2); }
+  .pg-back:hover, .mini:hover { background: var(--bg-soft); }
+}
