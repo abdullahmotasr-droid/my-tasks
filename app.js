@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v168';
+const BUILD = 'v169';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -1824,7 +1824,7 @@ function renderModal() {
     return;
   }
   if (m.kind === 'sync-what') {
-    el.modalTitle.textContent = 'اللي بيترفع فعلاً';
+    el.modalTitle.textContent = 'حالة الرفع';
     el.modalBody.innerHTML = syncWhatHtml();
     return;
   }
@@ -5724,23 +5724,51 @@ function settingsParts() {
   if (head && head.replace(/\s+/g, '').length) out.unshift({ id: 'secapp', title: 'التطبيق', html: head });
   return out;
 }
-function settingsListHtml() {
-  const parts = settingsParts().filter(function (p) {
-    if (p.title.indexOf('درايف') !== -1) return false;
-    if (p.title.indexOf('الإصدار') !== -1) return false;
-    return true;
+/* v169: الإعدادات بقت خمس أبواب بدل ١٢ باب، وكل باب فيه كل حاجة تخصه */
+const SETTINGS_GROUPS = [
+  { id: 'grp-look', title: 'الشكل والتنبيهات', sub: 'الألوان وحجم الخط والتنبيهات', parts: ['sec2', 'sec3'] },
+  { id: 'grp-plan', title: 'خطة اليوم', sub: 'هدف النهاردة وترتيب المهام', parts: ['sec4'] },
+  { id: 'grp-files', title: 'المواد والملفات', sub: 'المواد والفصول والملفات المربوطة بيها', parts: ['sec5'] },
+  { id: 'grp-data', title: 'بياناتك', sub: 'درايف والمزامنة والمساحة والنسخ الاحتياطي', parts: ['sec1', 'sec6', 'sec7', 'sec9'] },
+  { id: 'grp-app', title: 'التطبيق', sub: 'الحساب الجامعي والإصدار والتحديث', parts: ['sec0', 'sec8'] }
+];
+function settingsGroup(id) {
+  return SETTINGS_GROUPS.filter(function (g) { return g.id === id; })[0] || null;
+}
+function driveRowHtml() {
+  return '<div class="section-label">درايف</div>'
+    + '<div class="set-card"><button type="button" class="sp-item" data-act="drive-open-page">'
+    + '<span class="sp-two"><span>ملفاتك على درايف</span><span class="sp-sub">تشوف وتنزّل وترفع، والنسخ بيتم من هنا</span></span>'
+    + '<span class="sp-arrow">&#8249;</span></button></div>';
+}
+function aboutRowHtml() {
+  return '<div class="section-label">الإصدار</div>'
+    + '<div class="set-card"><button type="button" class="sp-item" data-act="about-open">'
+    + '<span class="sp-two"><span>الإصدار والتحديث</span><span class="sp-sub">' + esc(BUILD)
+    + (isAndroidApp() && apkVersion() ? ' · التطبيق ' + esc(apkVersion()) : '')
+    + (updState().avail ? ' · في تحديث ' + esc(updState().avail) : '') + '</span></span>'
+    + '<span class="sp-arrow">&#8249;</span></button></div>';
+}
+function groupPageHtml(g) {
+  const parts = settingsParts();
+  let html = '';
+  g.parts.forEach(function (pid) {
+    const p = parts.filter(function (x) { return x.id === pid; })[0];
+    if (!p) return;
+    html += (pid === 'sec5') ? mngPageHtml() : p.html;
+    if (pid === 'sec1') html += driveRowHtml();
   });
-  const items = parts.map(function (p) {
-    return '<button type="button" class="sp-item" data-act="sub-open" data-id="' + esc(p.id) + '"><span>' + esc(p.title) + '</span><span class="sp-arrow">&#8249;</span></button>';
+  if (g.id === 'grp-app') html += aboutRowHtml();
+  return html;
+}
+function settingsListHtml() {
+  const items = SETTINGS_GROUPS.map(function (g) {
+    return '<button type="button" class="sp-item" data-act="sub-open" data-id="' + esc(g.id) + '">'
+      + '<span class="sp-two"><span>' + esc(g.title) + '</span><span class="sp-sub">' + esc(g.sub) + '</span></span>'
+      + '<span class="sp-arrow">&#8249;</span></button>';
   }).join('');
   return '<div class="section-label">الإعدادات</div>'
-    + '<div class="set-card sp-list">' + items
-    + '<button type="button" class="sp-item" data-act="drive-open-page"><span>درايف</span><span class="sp-arrow">&#8249;</span></button>'
-    + '<button type="button" class="sp-item" data-act="about-open"><span class="sp-two"><span>الإصدار والتحديث</span>'
-    + '<span class="sp-sub">' + esc(BUILD) + (isAndroidApp() && apkVersion() ? ' · التطبيق ' + esc(apkVersion()) : '') + (updState().avail ? ' · في تحديث ' + esc(updState().avail) : '') + '</span></span>'
-    + '<span class="sp-arrow">&#8249;</span></button>'
-    + '</div>'
-    + '<div class="set-row"><div class="sub">كل زر بيفتح صفحته لوحده.</div></div>';
+    + '<div class="set-card sp-list">' + items + '</div>';
 }
 /* ===== v144: هوية الجهاز واللي هيترفع ===== */
 function deviceInfo() {
@@ -6565,7 +6593,7 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
         <button type="button" class="mini txt" data-act="sync-open">افتح</button>
       </div>
       <div class="set-row">
-        <div><div class="label">اللي بيترفع فعلاً</div><div class="sub">كل ملاحظة وصورة وصفحة: مرفوعة ولا مستنية الرفع</div></div>
+        <div><div class="label">حالة الرفع</div><div class="sub">كل ملاحظة وصورة: اترفعت ولا لسه</div></div>
         <button type="button" class="mini txt" data-act="sync-what">شوف</button>
       </div>
     </div>
@@ -6867,13 +6895,14 @@ function render(animate) {
   const subEl = document.getElementById('subPage');
   if (subEl) {
     if (ui.sub) {
-      const part = settingsParts().filter(function (p) { return p.id === ui.sub; })[0];
+      const grp = settingsGroup(ui.sub);
+      const part = grp ? null : settingsParts().filter(function (p) { return p.id === ui.sub; })[0];
       const st = document.getElementById('subTitle');
       const sb = document.getElementById('subScroll');
-      if (st) st.textContent = part ? part.title : '';
+      if (st) st.textContent = grp ? grp.title : (part ? part.title : '');
       if (sb) {
         const keep = sb.scrollTop;
-        sb.innerHTML = part ? ((part.title.indexOf('المواد') !== -1) ? mngPageHtml() : part.html) : '';
+        sb.innerHTML = grp ? groupPageHtml(grp) : (part ? ((part.title.indexOf('المواد') !== -1) ? mngPageHtml() : part.html) : '');
         if (keep) sb.scrollTop = keep;
       }
       subEl.hidden = false;
@@ -9946,23 +9975,30 @@ document.addEventListener('click', function (e) {
     return dy > 0;
   }
 
-  function end() {
+  function end(e) {
     if (!dragging || !card) { dragging = false; card = null; return; }
     const c = card, bd = backdropOf(c);
     const ms = Math.max(1, Date.now() - t0);
     const vel = dy / ms;
     const shut = dy > 110 || (vel > 0.55 && dy > 34);
     const isSheet = c.classList.contains('sheet');
+    /* v169: أي سحب حقيقي بيمنع الدوسة اللي المتصفح بيبعتها بعد ما الصباع يتشال،
+       وهي اللي كانت بتفتح الشيت تاني بعد ما يتقفل */
+    if (Math.abs(dy) > 6) {
+      try { if (e && e.cancelable) e.preventDefault(); } catch (er) {}
+      window.__dragGuardUntil = Date.now() + 500;
+    }
     dragging = false; card = null; scroller = null;
     if (shut) {
-      c.style.transition = 'transform .2s cubic-bezier(.3,.8,.4,1), opacity .18s ease';
+      /* بنقفل الحالة فورًا، والحركة بقت على العنصر نفسه: مفيش إعادة رسم تقدر تفتحه تاني */
+      c.style.transition = 'none';
       c.style.transform = 'translateY(110%)';
       if (bd) bd.style.opacity = '0';
+      try { if (isSheet) closeSheet(); else closeModal(); } catch (er) {}
       setTimeout(function () {
         c.style.transition = ''; c.style.transform = '';
         if (bd) bd.style.opacity = '';
-        try { if (isSheet) closeSheet(); else closeModal(); } catch (e) {}
-      }, 165);
+      }, 230);
     } else {
       c.style.transition = 'transform .24s cubic-bezier(.2,1.25,.35,1)';
       c.style.transform = '';
@@ -10280,4 +10316,15 @@ boot();
   document.addEventListener('dragstart', function (e) { e.preventDefault(); });
   document.addEventListener('dragover', function (e) { e.preventDefault(); });
   document.addEventListener('drop', function (e) { e.preventDefault(); });
+})();
+
+/* v169: الدوسة اللي بتيجي بعد سحب الإغلاق مش بتعمل حاجة */
+(function () {
+  const block = function (e) {
+    if (Date.now() >= (window.__dragGuardUntil || 0)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  document.addEventListener('click', block, true);
+  document.addEventListener('pointerup', function () {}, true);
 })();
