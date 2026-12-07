@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v232';
+const BUILD = 'v233';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -3028,12 +3028,31 @@ function fileGet(key) {
   });
 }
 let autoBkPending = {};
+try { autoBkPending = JSON.parse(localStorage.getItem('matloub.bkPending') || '{}') || {}; } catch (e) { autoBkPending = {}; }
+function bkPendingSave() { try { localStorage.setItem('matloub.bkPending', JSON.stringify(autoBkPending)); } catch (e) {} }
+function bkPendingDrop(k) { try { delete autoBkPending[k]; bkPendingSave(); } catch (e) {} }
+/* v233: الطابور كان في الذاكرة بس، فأي ملف اتحفظ قبل قفل التطبيق ماكانش بيترفع أبدًا.
+   دلوقتي بيتخزن، وبنعيد بناءه من الملفات اللي على الجهاز اللي لسه مش مرفوعة. */
+async function driveSeedQueue() {
+  try {
+    const ents = await idbEntries();
+    const ids = driveCfg().ids || {};
+    let added = 0;
+    for (let i = 0; i < ents.length; i++) {
+      const k = ents[i].key;
+      if (!k || ids[k]) continue;
+      if (!autoBkPending[k]) { autoBkPending[k] = 1; added++; }
+    }
+    if (added) bkPendingSave();
+    return added;
+  } catch (e) { return 0; }
+}
 function filePut(key, blob) {
   return new Promise(function (resolve, reject) {
     if (!db) { reject(new Error('no db')); return; }
     const tx = db.transaction(DB_FILES, 'readwrite');
     tx.objectStore(DB_FILES).put(blob, key);
-    tx.oncomplete = function () { autoBkPending[key] = 1; resolve(true); scheduleAutoBackup(); };
+    tx.oncomplete = function () { autoBkPending[key] = 1; bkPendingSave(); resolve(true); scheduleAutoBackup(); };
     tx.onerror = function () { reject(tx.error || new Error('put failed')); };
   });
 }
@@ -6687,10 +6706,12 @@ function scheduleAutoBackup() {
   clearTimeout(autoBkTimer);
   autoBkTimer = setTimeout(function () { driveAutoSync(); }, wait);
 }
+let bkSeeded = false;
 async function driveAutoSync() {
   const tok = driveTokenLive();
   if (!tok) return;
   const cfg = driveCfg();
+  if (!bkSeeded) { bkSeeded = true; await driveSeedQueue(); }
   if (cfg.auto === false) return;
   if (ui.driveBusy) return;
   try {
@@ -6721,9 +6742,9 @@ async function driveAutoSync() {
               const j = await driveUploadBlob(blob, nm, folderId, tok);
               if (j && j.id) ids[k] = j.id;
             }
-            delete autoBkPending[k];
+            delete autoBkPending[k]; bkPendingSave();
           } catch (e) {}
-        } else { delete autoBkPending[k]; }
+        } else { delete autoBkPending[k]; bkPendingSave(); }
       }
       driveSaveCfg({ ids: ids });
       ui.driveBusy = null;
