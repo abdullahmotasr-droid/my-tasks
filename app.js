@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v182';
+const BUILD = 'v183';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -487,7 +487,7 @@ function whenText(it) {
   let label;
   if (diff === 0) label = 'النهاردة';
   else if (diff === 1) label = 'بكرة';
-  else if (diff === -1) label = 'امبارح';
+  else if (diff === -1) label = T('امبارح', 'Yesterday');
   else if (diff < 0) label = fmtDay(d);
   else if (diff < 7) label = fmtDay(d);
   else label = fmtDay(d);
@@ -833,7 +833,7 @@ function suggestionsHtml() {
     return '<div class="sug-row">'
       + '<button type="button" class="mini ok" data-act="toggle" data-id="' + esc(it.id) + '" aria-label="خلص">✓</button>'
       + '<div class="sug-main"><div class="sug-title">' + esc(it.title) + '</div>'
-      + '<div class="sug-meta">' + esc(whenText(it)) + (it.course ? ' · ' + esc(it.course) : '') + ' · ' + esc(r.why) + '</div></div>'
+      + '<div class="sug-meta">' + esc(whenText(it)) + (it.course ? ' · ' + esc(it.course) : '') + ' · ' + esc(T(r.why, EN_MAP[r.why] || r.why)) + '</div></div>'
       + '<button type="button" class="mini" data-act="sug-dismiss" data-id="' + esc(it.id) + '" aria-label="شيل الاقتراح">×</button>'
       + '</div>';
   }).join('');
