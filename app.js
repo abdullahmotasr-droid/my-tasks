@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v184';
+const BUILD = 'v185';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -9775,6 +9775,14 @@ const EN_MAP = {
   /* v179: كلمات أساسية بتتكرر في كل الشاشات */
   /* v182: لافتة التثبيت + شيبس المساحة + الأولويات */
   /* v184: شاشة كل المهام والحالات الفاضية */
+  /* v185: شاشة الإحصائيات وأنواع العناصر */
+  'نظرة سريعة': 'At a glance', 'خلصت الأسبوع ده': 'Done this week', 'أيام ورا بعض': 'Days in a row',
+  'مفتوح': 'Open', 'حسب المادة': 'By subject', 'الفاينالات الجاية': 'Upcoming finals',
+  'مفيش فاينالات جاية مسجلة.': 'No upcoming finals saved.', 'لسه مفيش بيانات.': 'No data yet.',
+  'حاجة': 'tasks', 'يوم': 'days',
+  'الأرقام دي على الجهاز ده': 'These numbers are on this device',
+  'بتتحسب من اللي علّمته خلص هنا. أي تعديل على الكالندر مش بيوصل للتطبيق لوحده.': 'Counted from what you marked done here. A calendar change does not reach the app by itself.',
+  'تسليم': 'Submission', 'فصل': 'Chapter', 'شيت': 'Sheet', 'تسجيل': 'Recording',
   'مفيش نتايج': 'No results',
   'جرّب تشيل الفلتر أو تغيّر كلمة البحث.': 'Try clearing the filter or changing the search.',
   'لسه مفيش حاجات': 'Nothing here yet',
