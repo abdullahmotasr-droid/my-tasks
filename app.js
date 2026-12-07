@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v209';
+const BUILD = 'v211';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7201,6 +7201,63 @@ function hideSplash() {
   }, 350);
 }
 
+/* v211: أي عنصر بيتضاف بيكبر من مكانه — scale(0) → scale(1)، والاتجاه من أقرب ركن لطرفه */
+const GROW_SEL = '.card, .t-item, .sp-item, .st-row, .sf-row, .subject-card, .tt-card, .idle-main, .section-label, .chip, .npage-item, .st-chip, .m-item, .tr-row, .mng-row';
+function growOrigin(el) {
+  let r;
+  try { r = el.getBoundingClientRect(); } catch (e) { return; }
+  if (!r || !r.width) return;
+  const cx = r.left + r.width / 2;
+  const cy = r.top + r.height / 2;
+  const ox = cx < window.innerWidth / 2 ? '0%' : '100%';
+  const oy = cy < window.innerHeight / 2 ? '0%' : '100%';
+  el.style.transformOrigin = ox + ' ' + oy;
+}
+function growIn(el) {
+  if (!el || el.nodeType !== 1) return;
+  if (document.documentElement.classList.contains('noanim')) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (el.classList.contains('grow-in')) return;
+  growOrigin(el);
+  el.classList.add('grow-in');
+  el.addEventListener('animationend', function () { el.classList.remove('grow-in'); }, { once: true });
+}
+let growQueue = [], growPending = false;
+function queueGrow(el) {
+  if (!el || !el.matches || !el.matches(GROW_SEL)) return;
+  if (growQueue.length > 40) return;
+  growQueue.push(el);
+  if (growPending) return;
+  growPending = true;
+  requestAnimationFrame(function () {
+    growPending = false;
+    const list = growQueue;
+    growQueue = [];
+    list.slice(0, 14).forEach(function (e, i) {
+      if (!e.isConnected) return;
+      e.style.animationDelay = (i * 14) + 'ms';
+      growIn(e);
+      setTimeout(function () { e.style.animationDelay = ''; }, 400 + i * 14);
+    });
+  });
+}
+try {
+  new MutationObserver(function (muts) {
+    for (let i = 0; i < muts.length; i++) {
+      const added = muts[i].addedNodes;
+      for (let j = 0; j < added.length; j++) {
+        const n = added[j];
+        if (n.nodeType !== 1) continue;
+        queueGrow(n);
+        if (n.querySelectorAll) {
+          const kids = n.querySelectorAll(GROW_SEL);
+          for (let k = 0; k < kids.length && k < 14; k++) queueGrow(kids[k]);
+        }
+      }
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+} catch (e) {}
+
 function render(animate) {
   try { schedulePushReminders(); } catch (e) {}
   renderHeader();
@@ -7875,6 +7932,18 @@ function renderSheet() {
         <button type="button" class="btn ghost" data-act="sheet-close">إلغاء</button>
         ${it ? `<button type="button" class="btn ${ui.confirmDelete ? 'danger' : 'ghost'}" data-act="${ui.confirmDelete ? 'delete-now' : 'delete-ask'}">${ui.confirmDelete ? 'متأكد؟ امسح' : 'امسح'}</button>` : ''}
       </div>`;
+    return;
+  }
+  if (ui.sheet === 'voice') {
+    el.sheet.innerHTML = `
+      <div class="sheet-grab"></div>
+      <h2>سجّل وأنا أضيفها</h2>
+      <div class="note-box"><b>إزاي بتشتغل</b>اضغط الزرار، هيقفل التطبيق ويفتح محادثتنا على واتساب. سجّل اللي عايز تضيفه بصوتك — زي «فكرني أسلم شيت ٣ الخميس» — وأنا هحطها في القائمة على طول.</div>
+      <button type="button" class="voice-btn" data-act="voice-wa">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3z" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span>سجّل على واتساب</span>
+      </button>
+      <div class="sheet-actions"><button type="button" class="btn ghost" data-act="sheet-close">إلغاء</button></div>`;
     return;
   }
   if (ui.sheet === 'import') {
@@ -9954,6 +10023,16 @@ document.addEventListener('click', function (event) {
     setDone(id, !(cur && cur.done), true); return;
   }
   if (act === 'open') { openSheet('form', id); return; }
+  if (act === 'voice-wa') {
+    /* رقم خط واتساب بتاع إنستنكت — فاضي معناها إن واتساب هو اللي يسأله يختار المحادثة */
+    const num = String(window.WA_INSTINCT || '');
+    const url = num ? ('https://wa.me/' + num) : 'https://wa.me/';
+    try {
+      if (isAndroidApp() && window.Mataloub && window.Mataloub.openExternal) window.Mataloub.openExternal(url);
+      else window.open(url, '_blank');
+    } catch (e) { try { location.href = url; } catch (e2) {} }
+    return;
+  }
   if (act === 'task-file') {
     const sidF = btn.getAttribute('data-subject');
     const tidF = btn.getAttribute('data-topic');
@@ -10009,7 +10088,24 @@ el.searchClear.addEventListener('click', function () {
 });
 
 el.btnFilter.addEventListener('click', function () { openSheet('filters'); });
-el.fab.addEventListener('click', function () { openSheet('form'); });
+/* v210: ضغطة طويلة على + بتفتح شيت التسجيل الصوتي، والضغطة العادية زي ما هي */
+let fabHold = null, fabHeld = false;
+el.fab.addEventListener('pointerdown', function () {
+  fabHeld = false;
+  clearTimeout(fabHold);
+  fabHold = setTimeout(function () {
+    fabHeld = true;
+    try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
+    openSheet('voice');
+  }, 450);
+});
+['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) {
+  el.fab.addEventListener(ev, function () { clearTimeout(fabHold); });
+});
+el.fab.addEventListener('click', function (e) {
+  if (fabHeld) { fabHeld = false; e.preventDefault(); e.stopPropagation(); return; }
+  openSheet('form');
+});
 
 el.sheet.addEventListener('change', function (event) {
   const t = event.target;
