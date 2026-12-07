@@ -1347,3 +1347,6 @@ html.is-apk .pull-ind span:last-child { display: none; }
 .tabbar .tab.is-on svg { animation: tabPop .32s var(--ease); }
 .btn, .mini, .sp-item, .chip { transition: transform .12s var(--ease), background .16s var(--ease), color .16s var(--ease), border-color .16s var(--ease), opacity .16s var(--ease); }
 .btn:active, .mini:active, .sp-item:active, .chip:active { transform: scale(.965); }
+
+/* v164: مفيش حاجة تحت شريط النظام في الصفحات الكاملة */
+.sheet.is-page { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 34px); }
