@@ -1600,6 +1600,3 @@ button:active:not([disabled]), .btn:active, .mini:active, .chip:active { transfo
   .rip { display: none; }
   button:active:not([disabled]), .btn:active, .mini:active, .chip:active { transform: none; }
 }
-
-/* v219: كل عنصر بيكبر من مكانه — 220ms بتوقيت متدرّج */
-.grow-in { animation: growIn 220ms cubic-bezier(.22,.61,.36,1) both; }
