@@ -1316,3 +1316,7 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 /* v160: سطر حالة صفحة درايف */
 #drvMsg { font-size: .8rem; color: var(--ink-2); margin: 4px 2px 10px; text-align: start; overflow-wrap: anywhere; }
 #drvMsg:empty { display: none; }
+
+/* v161: صف المجلد في صفحة درايف */
+.drv-folder { width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 8px 0; margin: 0; background: none; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; font-family: inherit; text-align: start; color: inherit; -webkit-tap-highlight-color: transparent; }
+.drv-folder .st-row-main { flex: 1; min-width: 0; }

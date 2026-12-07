@@ -6407,7 +6407,7 @@ function drivePageHtml() {
     const folders = items.filter(function (x) { return x.isFolder; });
     const files = items.filter(function (x) { return !x.isFolder; });
     list = folders.map(function (f) {
-      return '<button type="button" class="st-row" data-act="drv-open" data-id="' + esc(f.id) + '" data-name="' + esc(f.name) + '" style="width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);cursor:pointer">'
+      return '<button type="button" class="st-row drv-folder" data-act="drv-open" data-id="' + esc(f.id) + '" data-name="' + esc(f.name) + '">'
         + '<div class="st-row-main"><b dir="auto">' + esc(f.name) + '</b><small>مجلد</small></div>'
         + '<span class="sp-arrow">&#8249;</span></button>';
     }).join('') + files.map(function (f) {
