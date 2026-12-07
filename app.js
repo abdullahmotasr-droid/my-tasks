@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v220';
+const BUILD = 'v219';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7288,7 +7288,7 @@ function growSweep(root) {
     const queue = [root];
     const picked = [];
     let guard = 0;
-    while (queue.length && guard < 4000 && picked.length < 60) {
+    while (queue.length && guard < 4000 && picked.length < 90) {
       const n = queue.shift();
       guard++;
       for (let c = n.firstElementChild; c; c = c.nextElementSibling) {
@@ -7303,11 +7303,9 @@ function growSweep(root) {
       if (!r || r.width < 3 || r.height < 3) continue;
       picked.push(n);
     }
-    /* v220: ٣٥ مللي بين العناصر، ولو العناصر كتير بنوزّعهم على نفس السقف (٠.٦٦ ث) بدل ما يتجمّعوا في الآخر */
-    const step = Math.min(35, 660 / Math.max(1, picked.length - 1));
     picked.forEach(function (el, i) {
       if (!el.isConnected) return;
-      const d = Math.round(i * step);
+      const d = Math.min(i * 11, 520);
       el.style.animationDelay = d + 'ms';
       growIn(el);
       setTimeout(function () { try { el.style.animationDelay = ''; } catch (e) {} }, d + 400);
