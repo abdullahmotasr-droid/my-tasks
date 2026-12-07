@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v181';
+const BUILD = 'v182';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -9773,6 +9773,18 @@ if (window.matchMedia) {
 /* v173: قاموس نصوص الإعدادات — بالظبط زي ما هي مكتوبة، وأي حاجة مش في القاموس تفضل زي ما هي */
 const EN_MAP = {
   /* v179: كلمات أساسية بتتكرر في كل الشاشات */
+  /* v182: لافتة التثبيت + شيبس المساحة + الأولويات */
+  'ثبّت التطبيق على الشاشة': 'Add the app to your screen',
+  'افتح اللينك في كروم مش المتصفح اللي جوه واتساب، وبعدين اختار «إضافة إلى الشاشة الرئيسية».': 'Open the link in Chrome, not the browser inside WhatsApp, then choose «Add to Home screen».',
+  'عالية': 'High', 'عادية': 'Normal', 'منخفضة': 'Low',
+  'الكل': 'All', 'صور': 'Images', 'أي حجم': 'Any size', 'أكبر من 5 ميجا': 'Over 5 MB', 'أقل من ميجا': 'Under 1 MB',
+  'كل المواد': 'All subjects', 'حدد الكل': 'Select all', 'إلغاء التحديد': 'Clear selection',
+  'مفيش حاجة محفوظة على الجهاز': 'Nothing saved on this device',
+  'دوّر على مادة أو ملف…': 'Search a subject or file…',
+  'امسح المحدد': 'Delete selected', 'متأكد؟ امسح': 'Sure? Delete',
+  'كاش التطبيق': 'App cache',
+  'ملفات النسخ القديمة — بتمسح من غير ما تلمس بياناتك': 'Old copy files - cleared without touching your data',
+  'الحذف بيمسح النسخة اللي على الجهاز بس. الملف الأصلي في شيربوينت زي ما هو، وتقدر تنزله تاني في أي وقت.': 'Delete removes only the copy on this device. The original in SharePoint stays as it is, and you can download it again anytime.',
   'النهاردة': 'Today', 'بكرة': 'Tomorrow', 'امسح': 'Delete', 'متأكد؟': 'Sure?', 'أيوه': 'Yes',
   'تأكيد': 'Confirm', 'إلغاء': 'Cancel', 'خيارات': 'Options', 'ملاحظة': 'Note', 'ملاحظات': 'Notes',
   'ملف': 'File', 'الملف': 'File', 'ملفات': 'Files', 'الملفات': 'Files', 'محاضرة': 'Lecture', 'محاضرات': 'Lectures',
