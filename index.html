@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preload" href="./fonts/plex-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="./fonts.css?v=88">
-<link rel="stylesheet" href="./style.css?v=162">
+<link rel="stylesheet" href="./style.css?v=187">
 </head>
 <body>
 <div class="splash" id="splash" aria-hidden="true">
@@ -44,6 +44,10 @@
     <div class="tb-sub">
       <button type="button" class="tb-last" id="tbLast" data-act="refresh-now" aria-label="حدّث القائمة من النت"><span class="spin" aria-hidden="true"></span><span class="tb-last-text" id="tbLastText">بيحمّل…</span></button>
       <div class="tb-actions">
+        <button type="button" class="icon-btn" id="btnNotif" data-act="notif-open-page" aria-label="الإشعارات">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 3 .6 4.6 1.6 5.8.5.6.1 1.7-.7 1.7H5.1c-.8 0-1.2-1.1-.7-1.7C5.4 13.6 6 12 6 9z"></path><path d="M9.5 19a2.5 2.5 0 0 0 5 0"></path></svg>
+          <span class="nbadge" id="notifBadge" hidden></span>
+        </button>
         <button type="button" class="icon-btn" id="btnSearch" aria-label="بحث">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>
         </button>
@@ -58,6 +62,8 @@
       <button type="button" id="searchClear" aria-label="مسح البحث">×</button>
     </div>
   </header>
+
+  <div class="nstrip" id="notifStrip" hidden></div>
 
   <main class="view" id="view" tabindex="-1"></main>
 
@@ -91,6 +97,10 @@
       <span>إعدادات</span>
     </button>
   </nav>
+
+  <section class="npage" id="notifPage" hidden aria-label="الإشعارات">
+    <div class="npage-in" id="notifList"></div>
+  </section>
 
   <input type="file" id="importFile" accept="application/json,.json" hidden>
   <div class="sheet-wrap" id="sheetWrap" hidden>
@@ -187,7 +197,7 @@
   </div>
   <div class="sp-body" id="settingsScroll"></div>
 </div>
-<script src="./app.js?v=186"></script>
+<script src="./app.js?v=187"></script>
 <script>
 if ('serviceWorker' in navigator) {
   var hadController = !!navigator.serviceWorker.controller;

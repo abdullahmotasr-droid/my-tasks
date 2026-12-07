@@ -1360,3 +1360,32 @@ html.is-apk .pull-ind span:last-child { display: none; }
 
 /* v170: فلاتر التخزين بتلف على سطرين بدل ما تتقطع */
 .st-chips { flex-wrap: wrap; overflow-x: visible; }
+
+/* ---------- v187: مركز الإشعارات ---------- */
+#btnNotif { position: relative; }
+.nbadge { position: absolute; top: -1px; inset-inline-start: -1px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 10.5px; line-height: 17px; text-align: center; font-weight: 700; box-shadow: 0 0 0 2px var(--bg); }
+.nstrip { position: sticky; z-index: 4; padding: 0 14px 2px; max-width: var(--max); margin: 0 auto; background: var(--bg); }
+.ns-hi { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--accent); border-radius: var(--r-md); padding: 9px 11px; margin: 6px 0 4px; box-shadow: var(--shadow-2); }
+.ns-ic { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.ns-ic svg, .nt-ic svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ns-txt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ns-title { font-size: 13.5px; font-weight: 700; color: var(--ink); }
+.ns-body { font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ns-open { flex: 0 0 auto; border: 0; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 12.5px; font-weight: 700; padding: 7px 12px; border-radius: 999px; }
+.ns-x { flex: 0 0 auto; border: 0; background: transparent; color: var(--ink-3); font-size: 18px; line-height: 1; padding: 4px 2px; }
+.ns-more { display: block; width: 100%; text-align: start; border: 1px dashed var(--line); background: var(--card-2); color: var(--ink-2); font: inherit; font-size: 12.5px; padding: 8px 11px; border-radius: var(--r-md); margin: 0 0 6px; }
+.npage { position: fixed; inset: 0; z-index: 45; background: var(--bg); display: flex; flex-direction: column; }
+.npage-in { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 14px 28px; max-width: var(--max); margin: 0 auto; width: 100%; }
+.nt-row { display: flex; align-items: stretch; gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); margin: 8px 0; box-shadow: var(--shadow-1); overflow: hidden; }
+.nt-row.is-unread { border-color: var(--accent); }
+.nt-main { flex: 1 1 auto; min-width: 0; display: flex; gap: 10px; align-items: flex-start; border: 0; background: transparent; font: inherit; text-align: start; padding: 11px; color: var(--ink); }
+.nt-ic { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.nt-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.nt-title { font-size: 14px; font-weight: 700; }
+.nt-body { font-size: 12.5px; color: var(--ink-2); line-height: 1.5; }
+.nt-when { font-size: 11.5px; color: var(--ink-3); }
+.nt-x { flex: 0 0 auto; border: 0; background: transparent; color: var(--ink-3); font-size: 18px; padding: 0 12px; }
+.nt-empty { text-align: center; color: var(--ink-3); padding: 40px 0; font-size: 13.5px; }
+.nv-when { font-size: 11.5px; color: var(--ink-3); margin-top: 6px; }
+.nt-done, .ns-done { flex: 0 0 auto; border: 0; background: transparent; color: var(--ok); display: grid; place-items: center; padding: 0 8px; }
+.nt-done svg, .ns-done svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }

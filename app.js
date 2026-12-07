@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v186';
+const BUILD = 'v187';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -1770,6 +1770,13 @@ function renderModal() {
       + '<div class="m-actions"><button type="button" class="btn ghost" data-act="modal-close">إلغاء</button></div>';
     return;
   }
+  if (m.kind === 'notif-view') {
+    el.modalTitle.textContent = m.title || T('إشعار', 'Notification');
+    el.modalBody.innerHTML = '<div class="m-sub">' + esc(m.text || '') + '</div>'
+      + (m.ts ? '<div class="nv-when">' + esc(notifWhen(m.ts)) + '</div>' : '')
+      + '<div class="m-actions"><button type="button" class="btn primary" data-act="modal-close">' + T('تم', 'Done') + '</button></div>';
+    return;
+  }
   if (m.kind === 'mng-name') {
     el.modalTitle.textContent = m.label || 'تغيير الاسم';
     el.modalBody.innerHTML = '<div class="m-sub">' + esc(m.where || '') + '</div>'
@@ -2943,27 +2950,185 @@ function pickLocalFile(sid, tid) {
   inp.click();
 }
 
-/* ---------- علامة «خلصت» من بره التطبيق (notify.json) ---------- */
-let loudTimer = null;
-function fireLoud(title, body) {
-  let n = 0;
-  const once = function () {
-    if (document.visibilityState === 'visible' && document.hasFocus() && n > 0) { stopLoud(); return; }
-    try {
-      if (isAndroidApp() && window.Mataloub && window.Mataloub.notify) window.Mataloub.notify(title, body);
-      else if ('Notification' in window && Notification.permission === 'granted') {
-        const nn = new Notification(title, { body: body, tag: 'matloub-done', requireInteraction: true });
-        nn.onclick = function () { try { window.focus(); } catch (e) {} nn.close(); stopLoud(); };
-      }
-    } catch (e) {}
-    n++;
-    if (n >= 6) stopLoud();
-  };
-  stopLoud();
-  once();
-  loudTimer = setInterval(once, 20000);
+/* ================= v187: مركز الإشعارات ================= */
+const NOTIF_KEY = 'matloub.notifs';
+const NOTIF_MAX = 120;
+function notifLoad() {
+  try { const a = JSON.parse(localStorage.getItem(NOTIF_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
 }
-function stopLoud() { if (loudTimer) { clearInterval(loudTimer); loudTimer = null; } }
+function notifSave(a) {
+  try { localStorage.setItem(NOTIF_KEY, JSON.stringify((a || []).slice(0, NOTIF_MAX))); } catch (e) {}
+  notifPaint();
+}
+function pushNotif(o) {
+  if (!o || !o.id) return;
+  const a = notifLoad();
+  if (a.some(function (x) { return String(x.id) === String(o.id); })) return;
+  a.unshift({
+    id: String(o.id), ts: o.ts || Date.now(),
+    title: String(o.title || ''), body: String(o.body || ''),
+    kind: o.kind || 'info',
+    priority: o.priority === 'high' ? 'high' : 'normal',
+    target: o.target || null, read: false
+  });
+  notifSave(a);
+}
+function notifUnreadCount() { return notifLoad().filter(function (x) { return !x.read; }).length; }
+function notifMarkRead(id) {
+  const a = notifLoad();
+  a.forEach(function (x) { if (String(x.id) === String(id)) x.read = true; });
+  notifSave(a);
+}
+function notifDel(id) { notifSave(notifLoad().filter(function (x) { return String(x.id) !== String(id); })); }
+function notifClearAll() { notifSave([]); }
+function notifWhen(ts) {
+  const d = new Date(ts || 0);
+  if (isNaN(d.getTime())) return '';
+  const diff = dayDiff(new Date(), d);
+  if (diff <= 0) return T('النهاردة ', 'Today ') + ampm(d);
+  if (diff === 1) return T('امبارح ', 'Yesterday ') + ampm(d);
+  return fmtDay(d) + ' ' + ampm(d);
+}
+function notifIcon(kind) {
+  if (kind === 'message') return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7A2.5 2.5 0 0 1 17.5 16H9l-5 4z"></path></svg>';
+  if (kind === 'item') return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>';
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 3 .6 4.6 1.6 5.8.5.6.1 1.7-.7 1.7H5.1c-.8 0-1.2-1.1-.7-1.7C5.4 13.6 6 12 6 9z"></path><path d="M9.5 19a2.5 2.5 0 0 0 5 0"></path></svg>';
+}
+function notifDoneBtn(n, cls) {
+  const t = n.target || null;
+  if (!t || t.kind !== 'item' || !t.id) return '';
+  const there = (state.items || []).some(function (i) { return String(i.id) === String(t.id); });
+  if (!there) return '';
+  return '<button type="button" class="' + cls + '" data-act="notif-done" data-iid="' + esc(t.id) + '" data-nid="' + esc(n.id) + '" aria-label="' + T('علّمه خلص', 'Mark it done') + '">'
+    + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></button>';
+}
+function notifRowHtml(n) {
+  return '<div class="nt-row' + (n.read ? '' : ' is-unread') + '">'
+    + '<button type="button" class="nt-main" data-act="notif-row" data-id="' + esc(n.id) + '">'
+    + '<span class="nt-ic">' + notifIcon(n.kind) + '</span>'
+    + '<span class="nt-txt"><span class="nt-title">' + esc(n.title) + '</span>'
+    + (n.body ? '<span class="nt-body">' + esc(n.body) + '</span>' : '')
+    + '<span class="nt-when">' + esc(notifWhen(n.ts)) + '</span></span>'
+    + '</button>'
+    + notifDoneBtn(n, 'nt-done')
+    + '<button type="button" class="nt-x" data-act="notif-del" data-id="' + esc(n.id) + '" aria-label="' + T('امسح الإشعار', 'Delete notification') + '">×</button>'
+    + '</div>';
+}
+function notifPageHtml() {
+  const a = notifLoad();
+  let h = '<div class="pg-top">'
+    + '<button type="button" class="pg-back" data-act="notif-close-page" aria-label="' + T('رجوع', 'Back') + '">→</button>'
+    + '<div class="pg-title">' + T('الإشعارات', 'Notifications') + '</div>'
+    + (a.length ? '<button type="button" class="mini txt" data-act="notif-clear">' + T('امسح الكل', 'Clear all') + '</button>' : '')
+    + '</div>';
+  h += a.length ? a.map(notifRowHtml).join('') : '<div class="nt-empty">' + T('مفيش إشعارات لسه', 'No notifications yet') + '</div>';
+  return h;
+}
+function notifStripHtml() {
+  const un = notifLoad().filter(function (x) { return !x.read; });
+  if (!un.length) return '';
+  const hi = un.filter(function (x) { return x.priority === 'high'; })[0] || null;
+  const rest = un.length - (hi ? 1 : 0);
+  let h = '';
+  if (hi) {
+    h += '<div class="ns-hi">'
+      + '<span class="ns-ic">' + notifIcon(hi.kind) + '</span>'
+      + '<span class="ns-txt"><span class="ns-title">' + esc(hi.title) + '</span>'
+      + (hi.body ? '<span class="ns-body">' + esc(hi.body) + '</span>' : '') + '</span>'
+      + notifDoneBtn(hi, 'ns-done')
+      + '<button type="button" class="ns-open" data-act="notif-row" data-id="' + esc(hi.id) + '">' + T('افتح', 'Open') + '</button>'
+      + '<button type="button" class="ns-x" data-act="notif-read" data-id="' + esc(hi.id) + '" aria-label="' + T('شيله من فوق', 'Dismiss') + '">×</button>'
+      + '</div>';
+  }
+  if (rest > 0) {
+    const label = LANG === 'en'
+      ? rest + (rest === 1 ? ' other notification' : ' other notifications')
+      : (rest === 1 ? 'إشعار تاني' : rest === 2 ? 'إشعارين تانيين' : rest + ' إشعارات تانية');
+    h += '<button type="button" class="ns-more" data-act="notif-open-page">' + esc(label) + ' ‹</button>';
+  }
+  return h;
+}
+function notifPaint() {
+  const badge = document.getElementById('notifBadge');
+  const n = notifUnreadCount();
+  if (badge) { badge.textContent = n > 9 ? '9+' : String(n); badge.hidden = !n; }
+  const strip = document.getElementById('notifStrip');
+  if (strip) {
+    const h = notifStripHtml();
+    strip.innerHTML = h;
+    strip.hidden = !h;
+    const tb = document.querySelector('.topbar');
+    if (h && tb) strip.style.top = (tb.offsetHeight - 1) + 'px';
+    if (h) trDom(strip);
+  }
+  const page = document.getElementById('notifPage');
+  if (page && !page.hidden) {
+    const list = document.getElementById('notifList');
+    if (list) { list.innerHTML = notifPageHtml(); trDom(list); }
+  }
+}
+function openNotifs() {
+  const page = document.getElementById('notifPage');
+  if (!page) return;
+  page.hidden = false;
+  notifPaint();
+  const list = document.getElementById('notifList');
+  if (list) list.scrollTop = 0;
+}
+function closeNotifs() { const page = document.getElementById('notifPage'); if (page) page.hidden = true; }
+function openNotifRow(id) {
+  const n = notifLoad().filter(function (x) { return String(x.id) === String(id); })[0];
+  if (!n) return;
+  notifMarkRead(id);
+  const t = n.target || null;
+  if (t && t.kind === 'item' && t.id) {
+    const there = (state.items || []).some(function (i) { return String(i.id) === String(t.id); });
+    if (there) { openSheet('form', String(t.id)); }
+    else { snack(T('الحاجة دي مبقاش موجودة', 'That item is gone'), null); }
+    return;
+  }
+  if (n.kind === 'message') {
+    openModal({ kind: 'notif-view', title: n.title, text: n.body, ts: n.ts });
+    return;
+  }
+  openNotifs();
+}
+let ringCtx = null;
+function ringOnce() {
+  try {
+    if (isAndroidApp()) return; /* أندرويد بيرن بصوته هو */
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!ringCtx) ringCtx = new AC();
+    const c = ringCtx;
+    if (c.state === 'suspended') { try { c.resume(); } catch (e) {} }
+    const t0 = c.currentTime;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.18, t0 + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.85);
+    g.connect(c.destination);
+    [880, 1320].forEach(function (f, i) {
+      const o = c.createOscillator();
+      o.type = 'sine'; o.frequency.value = f;
+      o.connect(g); o.start(t0 + i * 0.03); o.stop(t0 + 0.95);
+    });
+  } catch (e) {}
+}
+
+/* ---------- علامة «خلصت» من بره التطبيق (notify.json) ---------- */
+/* v187: رنة واحدة نضيفة، مفيش تكرار */
+function fireLoud(title, body) {
+  try {
+    if (isAndroidApp() && window.Mataloub && window.Mataloub.notify) window.Mataloub.notify(title, body);
+    else if ('Notification' in window && Notification.permission === 'granted') {
+      const nn = new Notification(title, { body: body, tag: 'matloub-notif', silent: true });
+      nn.onclick = function () { try { window.focus(); } catch (e) {} nn.close(); openNotifs(); };
+    }
+  } catch (e) {}
+  ringOnce();
+}
+function stopLoud() {}
 async function checkNotifyMark() {
   try {
     const r = await fetch('./notify.json?t=' + Date.now(), { cache: 'no-store' });
@@ -2975,6 +3140,12 @@ async function checkNotifyMark() {
     try { seen = localStorage.getItem('matloub.notifyMark') || ''; } catch (e) {}
     if (id === seen) return;
     try { localStorage.setItem('matloub.notifyMark', id); } catch (e) {}
+    pushNotif({
+      id: 'msg-' + id, ts: Date.now(),
+      title: j.title || 'خلصنا', body: j.body || 'الشغل اللي طلبته خلص',
+      kind: 'message', priority: j.priority === 'high' ? 'high' : 'normal',
+      target: j.target || null
+    });
     fireLoud(j.title || 'خلصنا', j.body || 'الشغل اللي طلبته خلص');
   } catch (e) {}
 }
@@ -5063,6 +5234,8 @@ function notifyStudyDone(title) {
     if (isAndroidApp() && window.Mataloub && window.Mataloub.notify) window.Mataloub.notify('مذاكرة', body);
     else if ('Notification' in window && Notification.permission === 'granted') new Notification('مذاكرة', { body: body });
   } catch (e) {}
+  const d = new Date(); const dk = d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate();
+  pushNotif({ id: 'study-' + dk, ts: Date.now(), title: 'مذاكرة', body: body, kind: 'info' });
   snack(body, null);
 }
 function studyTickStop() {
@@ -6952,6 +7125,7 @@ function render(animate) {
     if (storageCache) paintStorage();
     else storageScan().then(function () { if (ui.tab === 'settings') paintStorage(); });
   }
+  notifPaint();
   if (LANG === 'en') trDom(document.getElementById('app') || document.body);
   saveNav();
 }
@@ -7721,6 +7895,28 @@ document.addEventListener('click', function (event) {
   const id = btn.getAttribute('data-id');
   if (suppressClick && act === 'open') { suppressClick = false; return; }
 
+  if (act === 'notif-open-page') { openNotifs(); return; }
+  if (act === 'notif-close-page') { closeNotifs(); return; }
+  if (act === 'notif-row') { openNotifRow(id); return; }
+  if (act === 'notif-del') { notifDel(id); return; }
+  if (act === 'notif-read') { notifMarkRead(id); return; }
+  if (act === 'notif-done') {
+    const iid = btn.getAttribute('data-iid');
+    const nid = btn.getAttribute('data-nid');
+    const cur = find(iid);
+    if (!cur) { snack(T('الحاجة دي مبقاش موجودة', 'That item is gone'), null); return; }
+    setDone(iid, !(cur && cur.done), true);
+    if (nid) notifMarkRead(nid);
+    return;
+  }
+  if (act === 'notif-clear') {
+    askConfirm({
+      title: T('مسح كل الإشعارات', 'Clear all notifications'),
+      text: T('هتمسح كل الإشعارات من السجل. مفيش رجوع.', 'This removes every notification from the list. It cannot be undone.'),
+      yes: T('امسح الكل', 'Clear all'), op: 'notif-clear'
+    });
+    return;
+  }
   if (act === 'session-toggle') { toggleSession(btn.getAttribute('data-subject')); return; }
   if (act === 'undo-chunk') { undoLastChunk(btn.getAttribute('data-subject')); return; }
   if (act === 'sheet-close') { closeSheet(); return; }
@@ -8292,6 +8488,11 @@ document.addEventListener('click', function (event) {
     const op0 = m0.op || '';
     const key0 = m0.key || '';
     closeModal();
+    if (op0 === 'notif-clear') {
+      notifClearAll();
+      snack(T('اتمسحوا كلهم', 'All cleared'), null);
+      return;
+    }
     if (op0 === 'do-note-merge' && key0) {
       const bits = key0.split('|');
       const sidM = bits[0], tidM = bits[1] || null, srcM = bits[2], dstM = bits[3];
