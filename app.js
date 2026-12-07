@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v207';
+const BUILD = 'v208';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -2799,7 +2799,15 @@ function restoreNavWhenReady(raw, tries) {
   navRestoring = true;
   let n = null;
   try { n = JSON.parse(raw || navStoreGet(NAV_KEY) || 'null'); } catch (e) { n = null; }
-  if (!n || (!n.saved && !n.subject)) { navRestoring = false; render(); saveNav(); return; }
+  if (!n || (!n.saved && !n.subject)) {
+    navRestoring = false;
+    /* v208: كان بيرجع للنهاردة دايمًا لو مفيش مادة مفتوحة — خليه يرجع لنفس التبويب */
+    const okTab = ['today', 'all', 'review', 'timetable', 'stats', 'settings'];
+    if (n && n.tab && okTab.indexOf(n.tab) !== -1) ui.tab = n.tab;
+    render();
+    saveNav();
+    return;
+  }
   if (tries >= 4) { try { document.documentElement.classList.remove('is-booting'); } catch (e) {} }
   if (!n.saved && n.subject && !reviewSubject(n.subject) && tries < 24) {
     setTimeout(function () { restoreNavWhenReady(raw, tries + 1); }, 250);
