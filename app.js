@@ -1510,7 +1510,7 @@ function subjectPct(s) {
     sum += p;
     if (p >= 100) done++;
   });
-  return { pct: Math.round(sum / leaves.length), done: done, total: leaves.length };
+  return { pct: Math.round((done / leaves.length) * 100), done: done, total: leaves.length, avg: Math.round(sum / leaves.length) };
 }
 
 function topicDone(s, t) {
@@ -2256,7 +2256,7 @@ function subjectCardHtml(s) {
       <div class="sc-days">${esc(days)}</div>
     </div>
     <div class="sc-prog"><div class="progress"><i style="width:${pct}%"></i></div><span class="pct">${pct}%</span></div>
-    <div class="sc-foot"><span>${done}/${total} عنصر · <span data-time-for="${esc(s.id)}">${fmtDur(subjectTimeMs(s))}</span>${s.startedAt ? ' · شغال' : ''}${(!s.startedAt && s.lastChunk && s.lastChunk.auto) ? (s.lastChunk.capped ? ' · جلسة اتقفلت بعد 4 ساعات' : ' · جلسة اتقفلت لوحدها') : ''} · تقديري ≈${fmtEst(subjectEstMin(s))}</span><span>${target ? 'هدف النهاردة: ' + target : 'مفيش مواضيع لسه'}</span></div>
+    <div class="sc-foot"><span>${done}/${total} عنصر · <span data-time-for="${esc(s.id)}">${fmtDur(subjectTimeMs(s))}</span>${s.startedAt ? ' · شغال' : ''}${(!s.startedAt && s.lastChunk && s.lastChunk.auto) ? (s.lastChunk.capped ? ' · جلسة اتقفلت بعد 4 ساعات' : ' · جلسة اتقفلت لوحدها') : ''}${subjectEstMin(s) > 0 ? ' · تقديري ≈' + fmtEst(subjectEstMin(s)) : ''}</span><span>${target ? 'هدف النهاردة: ' + target : 'مفيش مواضيع لسه'}</span></div>
     ${notesBlockHtml(s)}
   </article>`;
 }
@@ -2721,7 +2721,7 @@ function topicRowHtml(s, t, siblings, inner) {
       + '<div class="t-body">'
       + '<div class="ch-line">' + titleHtml + (siblings.length > 1 ? '<span class="ch-seq">' + (idx + 1) + ' من ' + siblings.length + '</span>' : '') + '</div>'
       + '<span class="ch-bar"><i style="width:' + pct + '%"></i></span>'
-      + '<div class="ch-meta"><b>' + pct + '%</b> · ' + doneKids + '/' + kids.length + ' عنصر · ≈ ' + fmtEst(topicEstMin(s, t)) + '</div>'
+      + '<div class="ch-meta"><b>' + pct + '%</b> · ' + doneKids + '/' + kids.length + ' عنصر' + (topicEstMin(s, t) > 0 ? ' · ≈ ' + fmtEst(topicEstMin(s, t)) : '') + '</div>'
       + '</div>'
       + '<button type="button" class="tr-more" data-act="topic-menu" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خيارات">⋯</button>'
       + '</div>'
@@ -2860,7 +2860,7 @@ function renderReviewSheet() {
     
     <div class="sc-prog sh-prog"><div class="progress"><i style="width:${sp.pct}%"></i></div><span class="pct">${sp.pct}%</span></div>
     <div class="sh-time"><span data-time-for="${esc(s.id)}">${fmtDur(subjectTimeMs(s))}</span><button type="button" class="mini sess${s.startedAt ? ' is-on' : ''}" data-act="session-toggle" data-subject="${esc(s.id)}">${s.startedAt ? 'اقفل الجلسة' : 'ابدأ جلسة'}</button></div>
-    <div class="sh-est-total">الوقت التقديري للمادة: <b>≈ ${fmtEst(subjectEstMin(s))}</b> <i>تقديري، من نوع الملف واسمه</i></div>
+    ${subjectEstMin(s) > 0 ? '<div class="sh-est-total">الوقت التقديري للمادة: <b>≈ ' + fmtEst(subjectEstMin(s)) + '</b> <i>تقديري، من نوع الملف واسمه</i></div>' : ''}
     ${(!s.startedAt && s.lastChunk && s.lastChunk.auto) ? '<div class="sh-note"><span>' + (s.lastChunk.capped ? 'الجلسة اللي فاتت اتقفلت لوحدها بعد 4 ساعات' : 'الجلسة اللي فاتت اتقفلت لوحدها') + ' · الوقت المسجل: ' + fmtDur(s.lastChunk.ms) + '</span><button type="button" class="mini" data-act="undo-chunk" data-subject="' + esc(s.id) + '">امسحها</button></div>' : ''}
     <div class="section-label" style="margin-top:16px">المواضيع<span class="count">${sp.done}/${sp.total}</span></div>
     ${rows}
@@ -5414,7 +5414,7 @@ function renderChapterPage(s, c) {
     </div>
     <div class="pg-bar"><i style="width:${st.pct}%"></i></div>
     <div class="pg-meta">
-      <span>الوقت التقديري ≈ <b>${fmtEst(topicEstMin(s, c))}</b></span>
+      ${topicEstMin(s, c) > 0 ? '<span>الوقت التقديري ≈ <b>' + fmtEst(topicEstMin(s, c)) + '</b></span>' : ''}
       ${saved ? '<span>' + saved + ' ملف على الجهاز</span>' : ''}
       ${allNotes ? '<span>ملاحظات: ' + allNotes + '</span>' : ''}
     </div>
