@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v155';
+const BUILD = 'v156';
 const APK_VERSION = '1.21';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -638,11 +638,6 @@ function cardHtml(it, index) {
   </div>`;
 }
 
-function groupHtml(label, rows) {
-  if (!rows.length) return '';
-  return `<div class="section-label">${esc(label)}<span class="count">${rows.length}</span></div>` +
-    rows.map(function (it, i) { return cardHtml(it, i); }).join('');
-}
 
 function toolbarHtml() {
   const courses = coursesInData();
@@ -846,50 +841,7 @@ function doneRows() {
     .sort(function (a, b) { return b.t - a.t; });
 }
 
-function doneViewHtml() {
-  const rows = doneRows();
-  let html = '<div class="done-bar"><span class="done-note">' + rows.length + ' حاجة خلصتها</span>'
-    + '<button type="button" class="mini" data-act="done-export">نزّل السجل</button></div>';
-  if (!rows.length) return html + emptyHtml('لسه مفيش حاجة خلصتها', 'أول ما تعلّم على حاجة خلص هتظهر هنا بتاريخها.');
-  const today = startOfDay(new Date());
-  const groups = [];
-  const map = {};
-  const undated = [];
-  rows.forEach(function (r) {
-    if (!r.t) { undated.push(r.it); return; }
-    const d = startOfDay(new Date(r.t));
-    const key = isoDate(d);
-    if (!map[key]) { map[key] = { key: key, d: d, rows: [] }; groups.push(map[key]); }
-    map[key].rows.push(r.it);
-  });
-  groups.sort(function (a, b) { return b.d - a.d; });
-  groups.forEach(function (g) {
-    const diff = Math.round((today - g.d) / 86400000);
-    const label = diff === 0 ? 'خلصتها النهاردة' : diff === 1 ? 'خلصتها امبارح' : 'خلصتها ' + fmtDay(g.d);
-    html += '<div class="section-label">' + esc(label) + '<span class="count">' + g.rows.length + '</span></div>'
-      + g.rows.map(function (it, i) { return cardHtml(it, i); }).join('');
-  });
-  if (undated.length) {
-    html += '<div class="section-label">من غير تاريخ<span class="count">' + undated.length + '</span></div>'
-      + undated.map(function (it, i) { return cardHtml(it, i); }).join('');
-  }
-  return html;
-}
 
-function exportDoneLog() {
-  doneLogEnsure();
-  const rows = store.doneLog.slice().sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
-  const payload = { app: 'المطلوب مني', kind: 'done-log', exportedAt: new Date().toISOString(), count: rows.length, entries: rows };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'done-log-' + isoDate(new Date()) + '.json';
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} a.remove(); }, 1500);
-  snack('السجل نزل كملف JSON', null);
-}
 
 /* ---------- تشجيع المذاكرة: هدف النهاردة والسلسلة ---------- */
 function dailyGoal() {
@@ -971,41 +923,6 @@ function viewAll() {
   return html;
 }
 
-function doneListHtml() {
-  const done = state.items.filter(function (i) { return i.done; });
-  if (!done.length) return '<div class="stat wide"><div class="u">لسه معلّمتش حاجة خلصت. أول ما تعلم على حاجة هتظهر هنا بالتاريخ.</div></div>';
-  const when = function (i) {
-    if (!i.doneAt) return 'من غير تاريخ';
-    const d = new Date(i.doneAt);
-    if (isNaN(d)) return 'من غير تاريخ';
-    const today = startOfDay(new Date());
-    const dd = startOfDay(d);
-    const diff = Math.round((today - dd) / 86400000);
-    if (diff === 0) return 'النهاردة';
-    if (diff === 1) return 'امبارح';
-    if (diff < 7) return 'قبل ' + diff + ' أيام';
-    return d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' });
-  };
-  const groups = {};
-  done.forEach(function (i) {
-    const k = i.course || 'من غير مادة';
-    (groups[k] = groups[k] || []).push(i);
-  });
-  const key = function (i) { const t = i.doneAt ? new Date(i.doneAt).getTime() : 0; return isNaN(t) ? 0 : t; };
-  return Object.keys(groups).sort(function (a, b) {
-    const ma = Math.max.apply(null, groups[a].map(key));
-    const mb = Math.max.apply(null, groups[b].map(key));
-    return mb - ma;
-  }).map(function (k) {
-    const rows = groups[k].sort(function (x, y) { return key(y) - key(x); });
-    return '<div class="stat wide"><div class="dn-head">' + esc(k) + '<span class="count">' + rows.length + '</span></div>'
-      + rows.map(function (i) {
-        return '<div class="dn-row"><button type="button" class="dn-undo" data-act="undo" data-id="' + esc(i.id) + '" aria-label="رجّعها">↺</button>'
-          + '<div class="dn-main"><div class="dn-t">' + esc(i.title) + '</div><div class="dn-d">' + esc(when(i)) + '</div></div></div>';
-      }).join('')
-      + '</div>';
-  }).join('');
-}
 
 /* ===== v145: تاب جدول الجامعة ===== */
 const TT_DAYS = [
@@ -1015,37 +932,33 @@ const TT_DAYS = [
 /* الجدول اللي عندي دلوقتي (مجموعة B3). اللي مش معروف سايبه فاضي عن قصد بدل ما أخمّنه. */
 const TT_GRID = {
   sat: [
-    { s: 'Introduction to Mechatronics', kind: 'سكشن', from: '11:00' },
-    { s: 'Introduction to Mechatronics', kind: 'لاب', from: '11:45' },
-    { s: 'Introduction to Mechatronics', kind: 'محاضرة', from: '12:45' }
+    { s: 'Introduction to Mechatronics', kind: 'سكشن', from: '11:00', to: '11:45', p: 'E422' },
+    { s: 'Introduction to Mechatronics', kind: 'لاب', from: '11:45', to: '12:30', p: 'E226' },
+    { s: 'Introduction to Mechatronics', kind: 'محاضرة', from: '12:45', to: '14:15', p: 'E412' }
   ],
   sun: [
-    { s: 'Mathematics 3', kind: 'محاضرة', from: '11:00', alt: 'على الكالندر فيه كمان محاضرة ماث 14:30–16:00 — مش متأكد أنهي واحدة الصح' },
-    { s: 'Electrical Circuits 1', kind: 'محاضرة', from: '12:30' }
+    { s: 'Mathematics 3', kind: 'محاضرة', from: '11:00', to: '12:30', p: 'E412' },
+    { s: 'Electrical Circuits 1', kind: 'محاضرة', from: '12:30', to: '13:30', p: 'E412' },
+    { s: 'Professional Ethics', kind: 'محاضرة', from: '19:00', to: '20:00', p: 'ENG-online-1' }
   ],
   mon: [
-    { s: 'Electrical Circuits 1', kind: 'سكشن', from: '09:30' },
-    { s: 'Electrical Circuits 1', kind: 'لاب', from: '10:15' }
+    { s: 'Electrical Circuits 1', kind: 'سكشن', from: '09:30', to: '10:15', p: 'E419' },
+    { s: 'Electrical Circuits 1', kind: 'لاب', from: '10:15', to: '11:00', p: 'E213' },
+    { s: 'Manufacturing Processes and Engineering Metrology', kind: 'محاضرة', from: '11:00', to: '12:30', p: 'E412' }
   ],
   tue: [
-    { s: 'Mathematics 3', kind: 'سكشن', from: '12:45' }
+    { s: 'Mathematics 3', kind: 'سكشن', from: '12:45', to: '14:15', p: 'E419' },
+    { s: 'Manufacturing Processes and Engineering Metrology', kind: 'سكشن', from: '14:15', to: '15:00', p: 'E419' },
+    { s: 'Manufacturing Processes and Engineering Metrology', kind: 'لاب', from: '15:00', to: '15:45', p: 'E122-B' }
   ],
   wed: [
     { s: 'Mechanical Drawing', kind: 'لاب', from: '09:30', to: '11:00', p: 'E425' },
     { s: 'Mechanical Drawing', kind: 'سكشن', from: '11:00', to: '12:30', p: 'E204' },
     { s: 'Mechanical Drawing', kind: 'محاضرة', from: '12:45', to: '13:45', p: 'E428' },
-    { s: 'German', kind: 'محاضرة', from: '15:00' }
+    { s: 'German', kind: 'محاضرة', from: '15:00', to: '16:00', p: 'E326' }
   ],
   thu: [],
   fri: []
-};
-const TT_GAPS = 'الجدول اللي عندي ناقص: الخميس مش موجود خالص، والاثنين والثلاثاء فيهم مواعيد ناقصة، ومعظم الأماكن مش معروفة. ابعت الجدول كامل وأنا أكمّله.';
-/* الأيام اللي فيها مواعيد ناقصة أو مش موجودة خالص — بتتعلم على الشيب وبيظهر كارت جوه اليوم */
-const TT_PARTIAL = {
-  mon: 'عندي سكشن ولاب الدوائر بس — باقي يوم الاثنين مش معروف.',
-  tue: 'عندي سكشن الماث بس — باقي يوم الثلاثاء مش معروف.',
-  thu: 'الخميس مش موجود عندي خالص — مفيش ولا موعد واحد.',
-  fri: 'الجمعة مفيش عندي ولا موعد — ممكن تكون فاضية فعلاً، وممكن تكون ناقصة معايا.'
 };
 const TT_EVENTS = [
   { d: '2026-12-07', from: '09:30', to: '10:30', s: 'امتحان معمل Electrical Circuits 1', kind: 'امتحان' },
@@ -1105,8 +1018,7 @@ function viewTimetable() {
   const ds = isoDate(dayDate);
   const evs = ttEventsOn(ds);
   const chips = TT_DAYS.map(function (d) {
-    const gap = !!TT_PARTIAL[d.k];
-    return '<button type="button" class="tt-chip' + (d.k === sel ? ' is-on' : '') + (d.k === todayK ? ' is-today' : '') + (gap ? ' is-gap' : '') + '" data-act="tt-day" data-day="' + d.k + '">' + d.n + (gap ? '<i class="tt-chip-dot" aria-hidden="true"></i>' : '') + '</button>';
+    return '<button type="button" class="tt-chip' + (d.k === sel ? ' is-on' : '') + (d.k === todayK ? ' is-today' : '') + '" data-act="tt-day" data-day="' + d.k + '">' + d.n + '</button>';
   }).join('');
   const cards = slots.map(function (sl, i) {
     const isNow = i === curIdx;
@@ -1115,12 +1027,9 @@ function viewTimetable() {
       + '<div class="tt-time"><b>' + esc(sl.from) + '</b>' + (sl.to ? '<i>' + esc(sl.to) + '</i>' : '') + '</div>'
       + '<div class="tt-main"><div class="tt-subj">' + esc(sl.s) + (isNow ? ' <span class="tt-now-tag">دلوقتي</span>' : '') + '</div>'
       + '<div class="tt-meta">' + esc(sl.kind) + ' · ' + esc(sl.p || 'المكان مش معروف') + '</div>'
-      + (sl.alt ? '<div class="tt-ev-inline">' + esc(sl.alt) + '</div>' : '')
       + (ev ? '<div class="tt-ev-inline">' + esc(ev.kind) + ': ' + esc(ev.s) + '</div>' : '')
       + '</div></div>';
-  }).join('') + (TT_PARTIAL[sel]
-    ? '<div class="tt-slot is-gap"><div class="tt-time"><b>؟</b></div><div class="tt-main"><div class="tt-subj">مواعيد ناقصة</div><div class="tt-meta">' + esc(TT_PARTIAL[sel]) + '</div></div></div>'
-    : '');
+  }).join('') + (slots.length ? '' : '<div class="tt-slot is-gap"><div class="tt-main"><div class="tt-subj">مفيش محاضرات في اليوم ده</div><div class="tt-meta">يوم فاضي.</div></div></div>');
   const evHtml = evs.length ? evs.map(function (e) {
     return '<div class="tt-ev"><b>' + esc(e.kind) + '</b><span>' + esc(e.s) + '</span><small>' + esc(e.all ? 'طول اليوم' : (e.from + (e.to ? ' – ' + e.to : '')) + (e.p ? ' · ' + e.p : '')) + '</small></div>';
   }).join('') : '';
@@ -1128,7 +1037,6 @@ function viewTimetable() {
   return '<div class="tt-wrap">'
     + '<div class="tt-head"><div class="tt-title">جدول الجامعة</div><div class="tt-sub">' + esc(fmtDay(dayDate)) + '</div></div>'
     + '<div class="tt-chips">' + chips + '</div>'
-    + '<div class="tt-gap">' + esc(TT_GAPS) + '</div>'
     + '<div class="tt-list">' + cards + '</div>'
     + (evHtml ? '<div class="tt-ev-box"><div class="tt-ev-head">مطلوب في اليوم ده</div>' + evHtml + '</div>' : '')
     + (nxt ? '<div class="tt-next"><span>الجاي:</span><b>' + esc(nxt.kind) + '</b> ' + esc(nxt.s) + ' <small>' + esc(fmtDay(new Date(nxt.d + 'T00:00:00'))) + (nxt.from ? ' · ' + esc(nxt.from) : '') + '</small></div>' : '')
@@ -1515,11 +1423,6 @@ function mergeReview(json, opts) {
   return res;
 }
 
-function reviewSync() {
-  const rev = reviewState();
-  if (!rev.sync || typeof rev.sync !== 'object') rev.sync = {};
-  return rev.sync;
-}
 
 function loadReview() {
   const rev = reviewState();
@@ -1636,7 +1539,6 @@ function noteByIdIn(list, id) {
   return null;
 }
 
-function noteById(s, id) { return noteByIdIn(notesOf(s), id); }
 
 function topicNotesOf(s, t) {
   const rev = reviewState();
@@ -1901,6 +1803,11 @@ function renderModal() {
     iePaint();
     return;
   }
+  if (m.kind === 'sync-what') {
+    el.modalTitle.textContent = 'اللي بيترفع فعلاً';
+    el.modalBody.innerHTML = syncWhatHtml();
+    return;
+  }
   if (m.kind === 'sync-info') {
     el.modalTitle.textContent = 'النسخ والمزامنة';
     const p = m.payload || syncPayload();
@@ -1921,6 +1828,7 @@ function renderModal() {
           return '<div class="sync-row"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>';
         }).join('') + '</div>'
       + '<div class="m-sub">الصور بتترفع لوحدها وبحجمها الكامل بعد كده (وتقدر تخليها على الواي فاي بس).</div>'
+      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="sync-what">شوف اللي بيترفع بالتفصيل</button></div>'
       + '<div class="m-sep"></div>'
       + '<div class="label">مفتاح الحماية</div>'
       + syncKeyUi()
@@ -2608,23 +2516,6 @@ function topicById(s, id) {
   return null;
 }
 
-function srcLineHtml(t) {
-  const src = Array.isArray(t.src) ? t.src.filter(Boolean) : [];
-  if (!src.length) return '';
-  const p = t.path ? String(t.path) : '';
-  let text;
-  if (src.length === 1) {
-    if (p && p.slice(-src[0].length) === src[0]) return '';
-    const base = src[0].replace(/\.[a-z0-9]{2,4}$/i, '');
-    if (normTitle(base) === normTitle(t.title)) return '';
-    text = 'من: ' + src[0];
-  } else if (src.length === 2) {
-    text = 'من ملفين: ' + src.join(' · ');
-  } else {
-    text = 'من ' + src.length + ' ملفات: ' + src.join(' · ');
-  }
-  return '<span class="t-src">' + esc(text) + '</span>';
-}
 
 function estMap() {
   const rev = reviewState();
@@ -2660,11 +2551,6 @@ function fmtEst(min) {
   return h + 'س' + (mm ? ' ' + mm + 'د' : '');
 }
 
-function pathLineHtml(t) {
-  const p = t && t.path ? String(t.path) : '';
-  if (!p) return '';
-  return '<span class="t-path" dir="auto">' + esc(p) + '</span>';
-}
 
 function shrinkImage(file, max) {
   return new Promise(function (resolve) {
@@ -2793,12 +2679,6 @@ function srcEmbedUrl(s, t) {
 }
 
 
-function folderOf(t) {
-  const p = String((t && t.path) || '');
-  if (!p) return '—';
-  if (/\.[a-z0-9]{2,5}$/i.test(p)) return p.replace(/\/[^/]+$/, '') || p;
-  return p;
-}
 
 function topicRowHtml(s, t, siblings, inner) {
   const idx = siblings.indexOf(t);
@@ -3664,9 +3544,6 @@ const pendingSeek = Object.create(null);
 
 function playbackMap() {
   try { return JSON.parse(localStorage.getItem('matloub.pos') || '{}'); } catch (e) { return {}; }
-}
-function savePlayback() {
-  try { localStorage.setItem('matloub.pos', JSON.stringify(playbackMap())); } catch (e) {}
 }
 function setPlayback(k, v) {
   if (!k) return;
@@ -4686,36 +4563,6 @@ async function snippetToNote() {
   openModal({ kind: 'note-new', sid: sid, tid: tid, pos: { page: page } });
 }
 
-async function saveCropNote() {
-  const cv = document.getElementById('cropCanvas');
-  if (!cv || !pendingCrop) return;
-  const s = reviewSubject(pendingCrop.sid);
-  if (!s) return;
-  const t = pendingCrop.tid ? topicById(s, pendingCrop.tid) : null;
-  const list = t ? topicNotesAdd(s, t) : notesOf(s);
-  const note = {
-    id: 'nt' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
-    text: 'مقتطف · صفحة ' + pendingCrop.page,
-    detail: '',
-    images: [],
-    pos: { page: pendingCrop.page },
-    createdAt: new Date().toISOString(),
-    done: false,
-    doneAt: ''
-  };
-  try {
-    const blob = await new Promise(function (res) { cv.toBlob(function (b) { res(b); }, 'image/png'); });
-    if (!blob) throw new Error('noblob');
-    const key = 'note:' + note.id + ':0';
-    await filePut(key, blob);
-    note.images.push(key);
-    list.push(note);
-    notesChanged(s.id, null);
-    closeModal();
-    snack('اتحفظ المقتطف في ملاحظات الملف', null);
-  mtNotify('المقتطف اتحفظ', 'اتضاف في ملاحظات الملف');
-  } catch (e) { snack('مقدرتش أحفظ المقتطف', null); }
-}
 
 /* ترتيب ملاحظات الصفحة بالسحب من المقبض */
 let noteOrderWire = null;
@@ -5970,6 +5817,116 @@ function syncLastLine() {
   try { when = ampm(new Date(t.at)); } catch (e) { when = ''; }
   const kb = t.size ? (Math.round(t.size / 102.4) / 10) + ' كيلو' : '';
   return (t.ok ? 'آخر رفع نجح' : 'آخر رفع فشل') + (kb ? ' · ' + kb : '') + (when ? ' · ' + when : '') + (t.ok ? '' : (t.msg ? ' · ' + t.msg : ''));
+}
+/* ===== سجل آخر رفع: بنسجّل بصمة كل ملاحظة وكل صفحة عليها رسم، عشان نعرف المرفوع من المستني ===== */
+const SYNC_SNAP_KEY = 'mataloub.syncsnap';
+function syncSnapGet() { try { return JSON.parse(localStorage.getItem(SYNC_SNAP_KEY) || 'null'); } catch (e) { return null; } }
+function syncSnapSet(o) { try { if (o) localStorage.setItem(SYNC_SNAP_KEY, JSON.stringify(o)); else localStorage.removeItem(SYNC_SNAP_KEY); } catch (e) {} }
+function syncHash(str) {
+  let h = 2166136261;
+  const t = String(str || '');
+  for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36);
+}
+function noteHash(n) {
+  if (!n) return '';
+  return syncHash([n.text || '', n.detail || '', n.imp ? 1 : 0, n.done ? 1 : 0, n.doneAt || '',
+    (n.pos ? ((n.pos.page || '') + '/' + (n.pos.t || '')) : ''), (Array.isArray(n.images) ? n.images.join('|') : '')].join('\u0001'));
+}
+function syncSnapBuild() {
+  const p = syncPayload();
+  const notes = {}, ink = {};
+  (p.notes || []).forEach(function (n) { if (n && n.id) notes[n.id] = noteHash(n); });
+  Object.keys(p.ink || {}).forEach(function (k) { ink[k] = syncHash(JSON.stringify(p.ink[k])); });
+  return { at: Date.now(), notes: notes, ink: ink };
+}
+function syncTopicLabels(p) {
+  const lbl = {};
+  (p.subjects || []).forEach(function (s) {
+    (s.topics || []).forEach(function (t) {
+      if (!t || !t.srcKey) return;
+      lbl[t.srcKey] = (t.title || s.title || '');
+    });
+  });
+  return lbl;
+}
+function swState(st) {
+  if (st === 'up') return '<span class="sw-st up">مرفوع ✓</span>';
+  if (st === 'pend') return '<span class="sw-st pend">مستني الرفع</span>';
+  return '<span class="sw-st unk">مش متسجل</span>';
+}
+function swRows(rows) {
+  if (!rows.length) return '<div class="m-sub">مفيش حاجة هنا.</div>';
+  const cap = 300;
+  const shown = rows.slice(0, cap);
+  return '<div class="sw-box">' + shown.map(function (r) {
+    return '<div class="sw-row"><span class="sw-nm">' + esc(r.nm) + '</span>' + swState(r.st) + '</div>';
+  }).join('') + '</div>' + (rows.length > cap ? '<div class="m-sub">وفيه ' + (rows.length - cap) + ' كمان مش ظاهرين في اللستة.</div>' : '');
+}
+function syncWhatHtml() {
+  const p = syncPayload();
+  const snap = syncSnapGet();
+  const imap = syncImgMap();
+  const last = syncLastGet();
+  const lbl = syncTopicLabels(p);
+  const nRows = [], iRows = [], kRows = [];
+  let nUp = 0, nPend = 0, iUp = 0, iPend = 0, kUp = 0, kPend = 0;
+  (p.notes || []).forEach(function (n) {
+    let st = 'unk';
+    if (snap) {
+      if (snap.notes && snap.notes[n.id] === noteHash(n)) { st = 'up'; nUp++; } else { st = 'pend'; nPend++; }
+    }
+    const where = lbl[n.src] || '';
+    const tx = String(n.text || '').trim();
+    nRows.push({ nm: (where ? where + ' · ' : '') + (tx || 'ملاحظة من غير نص'), st: st });
+    (Array.isArray(n.images) ? n.images : []).forEach(function (key, i) {
+      const up = !!imap[key];
+      if (up) iUp++; else iPend++;
+      iRows.push({ nm: (tx ? tx.slice(0, 40) : 'لقطة') + ' · صورة ' + (i + 1), st: up ? 'up' : 'pend' });
+    });
+  });
+  Object.keys(p.ink || {}).forEach(function (key) {
+    const j = key.lastIndexOf('#');
+    const lk = j >= 0 ? key.slice(0, j) : key;
+    const pg = j >= 0 ? key.slice(j + 1) : '';
+    let st = 'unk';
+    if (snap) {
+      if (snap.ink && snap.ink[key] === syncHash(JSON.stringify(p.ink[key]))) { st = 'up'; kUp++; } else { st = 'pend'; kPend++; }
+    }
+    const cnt = Array.isArray(p.ink[key]) ? p.ink[key].length : 0;
+    kRows.push({ nm: (lbl[lk] || 'صفحة') + (pg ? ' · صفحة ' + pg : '') + ' · ' + cnt + ' خط/نص', st: st });
+  });
+  nRows.sort(function (a, b) { return (a.st === 'pend' ? 0 : 1) - (b.st === 'pend' ? 0 : 1); });
+  iRows.sort(function (a, b) { return (a.st === 'pend' ? 0 : 1) - (b.st === 'pend' ? 0 : 1); });
+  kRows.sort(function (a, b) { return (a.st === 'pend' ? 0 : 1) - (b.st === 'pend' ? 0 : 1); });
+  let head = 'لسه مرفعتش حاجة من الجهاز ده';
+  if (last && last.at) {
+    let when = '';
+    try { when = ampm(new Date(last.at)); } catch (e) { when = ''; }
+    const kb = last.size ? (Math.round(last.size / 102.4) / 10) + ' كيلو · ' : '';
+    head = (last.ok ? 'آخر رفع ناجح' : 'آخر رفع فشل') + (when ? ' · ' + when : '') + (kb ? ' · ' + kb : '');
+  }
+  return '<div class="m-sub">' + esc(head) + '</div>'
+    + (snap ? '' : '<div class="m-sub">مفيش سجل تفصيلي لرفع سابق على الجهاز ده، فمش معروف كل عنصر اترفع ولا لأ. أول رفع بعد التحديث ده هيسجّل التفاصيل عنصر عنصر.</div>')
+    + '<div class="sw-chips">'
+    + '<span class="sw-chip">ملاحظات مرفوعة ' + nUp + ' · مستنية ' + nPend + '</span>'
+    + '<span class="sw-chip">صور مرفوعة ' + iUp + ' · مستنية ' + iPend + '</span>'
+    + '<span class="sw-chip">صفحات مرفوعة ' + kUp + ' · مستنية ' + kPend + '</span>'
+    + '</div>'
+    + '<div class="sw-h">الملاحظات (' + (p.notes || []).length + ')</div>'
+    + swRows(nRows)
+    + '<div class="sw-h">صور الملاحظات (' + (iUp + iPend) + ')</div>'
+    + swRows(iRows)
+    + '<div class="sw-h">الرسم والتظليل والنص على الصفحات (' + (kUp + kPend) + ')</div>'
+    + swRows(kRows)
+    + '<div class="sw-h">مش بيترفع خالص</div>'
+    + '<div class="sw-box">'
+    + '<div class="sw-row"><span class="sw-nm">ملفات PDF والفيديو نفسها (بتتفتح من تيمز)</span><span class="sw-st unk">على الجهاز</span></div>'
+    + '<div class="sw-row"><span class="sw-nm">النسخ اللي بتنزل على الجهاز للقراءة من غير نت</span><span class="sw-st unk">على الجهاز</span></div>'
+    + '<div class="sw-row"><span class="sw-nm">المهام والجدول (بيانات التطبيق اليومية)</span><span class="sw-st unk">على الجهاز</span></div>'
+    + '<div class="sw-row"><span class="sw-nm">رابط النسخ ومفتاح الحماية</span><span class="sw-st unk">على الجهاز</span></div>'
+    + '</div>'
+    + '<div class="m-actions"><button type="button" class="btn ghost" data-act="modal-close">تمام</button></div>';
 }
 async function syncUpload() {
   const u = syncUrlGet();
@@ -7953,6 +7910,7 @@ document.addEventListener('click', function (event) {
   if (act === 'sub-close') { closePageNow(true); return; }
   if (act === 'tt-day') { ui.ttDay = btn.getAttribute('data-day') || ''; render(); return; }
   if (act === 'sync-open') { openModal({ kind: 'sync-info', payload: syncPayload() }); return; }
+  if (act === 'sync-what') { openModal({ kind: 'sync-what' }); return; }
   if (act === 'sync-key-gen') {
     const k = syncKeyGen();
     syncKeySet(k);
@@ -8008,6 +7966,7 @@ document.addEventListener('click', function (event) {
         snack('الرفع فشل', null);
         return;
       }
+      try { syncSnapSet(syncSnapBuild()); } catch (e) {}
       const m2U = document.getElementById('syncUpMsg');
       if (m2U) m2U.textContent = 'البيانات اترفعت ✓ — برفع الصور…';
       return syncImagesUpload(function (i, n) {
