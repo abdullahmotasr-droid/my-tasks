@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v233';
+const BUILD = 'v234';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -6760,6 +6760,8 @@ async function driveAutoSync() {
       if (j && j.id) driveSaveCfg({ stateId: j.id });
     }
     driveSaveCfg({ lastAt: Date.now() });
+    const md0 = driveMode();
+    if (md0 === '15' || md0 === '60') scheduleAutoBackup();
     if (ui.tab === 'settings') render();
   } catch (e) {}
 }
@@ -6897,11 +6899,22 @@ async function drvUploadFiles(list) {
   st.msg = lastMsg;
   if (ui.drivePage) render();
 }
+const DRIVE_MODES = [['auto', 'فوري'], ['15', 'كل ١٥ دقيقة'], ['60', 'كل ساعة'], ['manual', 'يدوي']];
+function driveModeLabel(m) {
+  for (let i = 0; i < DRIVE_MODES.length; i++) if (DRIVE_MODES[i][0] === m) return DRIVE_MODES[i][1];
+  return 'فوري';
+}
+function driveModeBlockHtml() {
+  const m = driveMode();
+  const when = m === 'auto' ? 'بعد ١٥ ثانية من أي تغيير' : m === '60' ? 'كل ساعة' : m === '15' ? 'كل ١٥ دقيقة' : 'يدوي — انت اللي تبدأ النسخ';
+  return '<div class="set-card"><div class="set-row"><div><div class="label">إمتى ينسخ لوحده</div><div class="sub">' + when + '</div></div>'
+    + '<button type="button" class="mini txt" data-act="drive-mode-cycle">' + driveModeLabel(m) + '</button></div></div>';
+}
 function drivePageHtml() {
   const st = drvState();
   const u = syncUrlGet();
   if (!u || !syncKeyGet()) {
-    return '<div class="set-card"><div class="set-row"><div><div class="label">درايف من السكربت</div><div class="sub">'
+    return driveModeBlockHtml() + '<div class="set-card"><div class="set-row"><div><div class="label">درايف من السكربت</div><div class="sub">'
       + (u ? 'المفتاح مش متولد لسه' : 'رابط النسخ مش متسجل') + ' — ظبّط الاتنين من «النسخ والمزامنة» وبعدها الصفحة دي هتشتغل.</div></div></div></div>'
       + '<div class="set-actions"><button type="button" class="btn primary" data-act="sync-open">افتح النسخ والمزامنة</button></div>';
   }
@@ -6923,7 +6936,7 @@ function drivePageHtml() {
         + '<button type="button" class="mini txt" data-act="drv-dl" data-id="' + esc(f.id) + '" data-name="' + esc(f.name) + '">نزّل</button></div>';
     }).join('') + (items.length ? '' : '<div class="m-sub">مفيش حاجة هنا.</div>');
   }
-  return '<div class="set-card">'
+  return driveModeBlockHtml() + '<div class="set-card">'
     + '<div class="set-row"><div><div class="label">' + esc(cur ? cur.name : 'درايفي') + '</div><div class="sub">' + (cur ? 'جوه مجلد' : 'جوه درايفك') + '</div></div>'
     + (cur ? '<button type="button" class="mini txt" data-act="drv-up">للفوق</button>' : '') + '</div>'
     + '</div>'
@@ -9068,7 +9081,17 @@ document.addEventListener('click', function (event) {
     render();
     return;
   }
-  if (act === 'drive-mode') { driveSaveCfg({ mode: btn.getAttribute('data-val') || 'auto' }); render(); return; }
+  if (act === 'drive-mode') { driveSaveCfg({ mode: btn.getAttribute('data-val') || 'auto' }); scheduleAutoBackup(); render(); return; }
+  if (act === 'drive-mode-cycle') {
+    const order = ['auto', '15', '60', 'manual'];
+    const i0 = order.indexOf(driveMode());
+    const next = order[(i0 + 1) % order.length];
+    driveSaveCfg({ mode: next });
+    scheduleAutoBackup();
+    render();
+    snack('النسخ التلقائي: ' + driveModeLabel(next), null);
+    return;
+  }
   if (act === 'settings-close') {
     ui.tab = (ui.lastTab && ui.lastTab !== 'settings') ? ui.lastTab : 'today';
     ui.lastTab = null;
