@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v214';
+const BUILD = 'v215';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -173,9 +173,18 @@ let doneMapCache = {};
 
 /* v209: حماية من الضغطة الوهمية بعد السكرول (لمسة على صف أثناء النزول كانت بتقفل المادة) */
 let lastMoveAt = 0;
+/* v215: بنقيس الحركة نفسها (مسافة) مش الوقت — الضغطة الحقيقية بعد السكرول لازم تفتح */
+let tapStartY = 0, tapStartScroll = 0, tapStartAt = 0, tapMoved = false;
 try {
   window.addEventListener('scroll', function () { lastMoveAt = Date.now(); }, { passive: true });
-  document.addEventListener('touchmove', function () { lastMoveAt = Date.now(); }, { passive: true });
+  document.addEventListener('touchstart', function (e) {
+    if (!e.touches || !e.touches[0]) return;
+    tapStartY = e.touches[0].clientY; tapStartScroll = window.scrollY || 0; tapStartAt = Date.now(); tapMoved = false;
+  }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    if (!e.touches || !e.touches[0]) return;
+    if (Math.abs(e.touches[0].clientY - tapStartY) > 10) tapMoved = true;
+  }, { passive: true });
   document.addEventListener('pointermove', function (e) { if (e.buttons) lastMoveAt = Date.now(); }, { passive: true });
 } catch (e) {}
 const NOGHOST_ACTS = { 'mng-toggle': 1, 'mng-chap-toggle': 1, 'subject-open': 1, 'storage-toggle': 1, 'st-open': 1 };
@@ -2835,37 +2844,23 @@ function saveNav() {
   navStoreSet(NAV_KEY, JSON.stringify(navSnapshot()));
 }
 function restoreNavWhenReady(raw, tries) {
-  tries = tries || 0;
   navRestoring = true;
   let n = null;
   try { n = JSON.parse(raw || navStoreGet(NAV_KEY) || 'null'); } catch (e) { n = null; }
-  if (!n || (!n.saved && !n.subject)) {
-    navRestoring = false;
-    /* v208: كان بيرجع للنهاردة دايمًا لو مفيش مادة مفتوحة — خليه يرجع لنفس التبويب */
-    const okTab = ['today', 'all', 'review', 'timetable', 'stats', 'settings'];
-    if (n && n.tab && okTab.indexOf(n.tab) !== -1) ui.tab = n.tab;
-    render();
-    saveNav();
-    return;
-  }
-  if (tries >= 4) { try { document.documentElement.classList.remove('is-booting'); } catch (e) {} }
-  if (!n.saved && n.subject && !reviewSubject(n.subject) && tries < 24) {
-    setTimeout(function () { restoreNavWhenReady(raw, tries + 1); }, 250);
-    return;
-  }
+  /* v215: بنرجع للتبويب اللي كان فيه بس — الشيتات بتقفل مع كل فتح أو تحديث */
+  const okTab = ['today', 'all', 'review', 'timetable', 'stats', 'settings'];
+  if (n && n.tab && okTab.indexOf(n.tab) !== -1) ui.tab = n.tab;
+  ui.sheet = null;
+  ui.reviewSubject = null;
+  ui.reviewChapter = null;
+  ui.reviewItem = null;
+  ui.savedPage = false;
   navRestoring = false;
-  const before = ui.sheet;
-  restoreNav(raw);
-  if (ui.sheet === before && !ui.savedPage) { /* الرجوع فشل: اعرض الرئيسية بدل شاشة فاضية */
-    ui.sheet = null;
-    ui.reviewSubject = null;
-    ui.reviewChapter = null;
-    ui.reviewItem = null;
-  }
   render();
-  try { document.documentElement.classList.remove('is-booting'); } catch (e) {}
   saveNav();
+  try { document.documentElement.classList.remove('is-booting'); } catch (e) {}
 }
+
 function restoreNav(raw) {
   let n = null;
   try { n = JSON.parse(raw || navStoreGet(NAV_KEY) || 'null'); } catch (e) { return; }
@@ -7233,7 +7228,7 @@ function hideSplash() {
 }
 
 /* v211: أي عنصر بيتضاف بيكبر من مكانه — scale(0) → scale(1)، والاتجاه من أقرب ركن لطرفه */
-const GROW_SEL = '.card, .t-item, .sp-item, .st-row, .sf-row, .subject-card, .tt-card, .idle-main, .section-label, .chip, .npage-item, .st-chip, .m-item, .tr-row, .mng-row';
+const GROW_SEL = '.card, .t-item, .sp-item, .st-row, .sf-row, .subject-card, .tt-card, .idle-main, .section-label, .count, [class*="tag"], [class*="chip"]:not(.chip-grid), .npage-item, .st-chip, .m-item, .tr-row, .mng-row';
 function growOrigin(el) {
   let r;
   try { r = el.getBoundingClientRect(); } catch (e) { return; }
@@ -7256,7 +7251,7 @@ function growIn(el) {
 let growQueue = [], growPending = false;
 function queueGrow(el) {
   if (!el || !el.matches || !el.matches(GROW_SEL)) return;
-  if (growQueue.length > 40) return;
+  if (growQueue.length > 70) return;
   growQueue.push(el);
   if (growPending) return;
   growPending = true;
@@ -7264,11 +7259,13 @@ function queueGrow(el) {
     growPending = false;
     const list = growQueue;
     growQueue = [];
-    list.slice(0, 14).forEach(function (e, i) {
+    /* v215: كل عنصر بيبدأ في وقته لوحده — مفيش مجموعة بتكبر مع بعض */
+    list.forEach(function (e, i) {
       if (!e.isConnected) return;
-      e.style.animationDelay = (i * 14) + 'ms';
+      const d = Math.min(i * 55, 440);
+      e.style.animationDelay = d + 'ms';
       growIn(e);
-      setTimeout(function () { e.style.animationDelay = ''; }, 400 + i * 14);
+      setTimeout(function () { e.style.animationDelay = ''; }, d + 420);
     });
   });
 }
@@ -7282,7 +7279,7 @@ try {
         queueGrow(n);
         if (n.querySelectorAll) {
           const kids = n.querySelectorAll(GROW_SEL);
-          for (let k = 0; k < kids.length && k < 14; k++) queueGrow(kids[k]);
+          for (let k = 0; k < kids.length && k < 26; k++) queueGrow(kids[k]);
         }
       }
     }
@@ -8249,7 +8246,11 @@ document.addEventListener('click', function (event) {
   const act = btn.getAttribute('data-act');
   const id = btn.getAttribute('data-id');
   if (suppressClick && act === 'open') { suppressClick = false; return; }
-  if (NOGHOST_ACTS[act] && Date.now() - lastMoveAt < 350) return;
+  if (NOGHOST_ACTS[act] && tapStartAt && Date.now() - tapStartAt < 1500) {
+    const moved = tapMoved || Math.abs((window.scrollY || 0) - tapStartScroll) > 12;
+    tapMoved = false;
+    if (moved) { tapStartAt = 0; return; }
+  }
 
   if (act === 'notif-open-page') { openNotifs(); return; }
   if (act === 'watch-ask') {
