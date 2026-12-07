@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v224';
+const BUILD = 'v225';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7232,7 +7232,7 @@ function hideSplash() {
    قاعدة واحدة: أي عنصر بيترسم بيدخل بحركة تكبير، الحاوية الأول وبعدها اللي جواها،
    بترتيب الـDOM (اللي هو ترتيب RTL البصري). الحالة النهائية ظاهرة دايماً:
    لو الحركة ما اشتغلتش أو اتقطعت، العنصر بيبان عادي. مفيش عنصر بيعتمد على حدث انتهاء أنيميشن. */
-const GROW_MAX = 500;
+const GROW_MAX = 1400;
 const GROW_GAP = 40;      /* المسافة الثابتة: بين العنصر وأول ابنه، وبين الأبناء نفسهم */
 const GROW_CAP = 800;     /* أقصى تأخير لجذر واحد، عشان الشاشة ما تتطوّلش */
 const GROW_DUR = 170;
@@ -7275,7 +7275,7 @@ function growApply(el, delay) {
 
 function growRoots() {
   const out = [];
-  const ids = ['view', 'settingsPage', 'sheet', 'modalBody', 'driveScroll', 'snackbar'];
+  const ids = ['topbar', 'view', 'settingsPage', 'sheet', 'modalBody', 'driveScroll', 'snackbar'];
   for (let i = 0; i < ids.length; i++) {
     const e = document.getElementById(ids[i]);
     if (!e || e.hidden) continue;
@@ -7327,6 +7327,33 @@ function growSweep() {
   }
 }
 
+/* v225: الشاشة اللي بتترجع تاني لازم تاخد الحركة من أول وجديد.
+   الـWeakSet كان بيمنع أي عنصر اتقص عليه مرة إنه يتحرك تاني، فالإعدادات (اللي بتترسم مرة واحدة)
+   كانت بتتحرك أول مرة بس. بنمسح العلامة عن جذر الشاشة اللي ظهرت، والسويتش بيلقطها قبل أول رسم. */
+function growReset(root) {
+  if (!root || !grownOnce || root.nodeType !== 1) return;
+  try {
+    grownOnce.delete(root);
+    const all = root.querySelectorAll('*');
+    for (let i = 0; i < all.length; i++) grownOnce.delete(all[i]);
+  } catch (e) {}
+}
+
+let lastGrowTab = '';
+function growResetForTab() {
+  try {
+    if (lastGrowTab === ui.tab) return;
+    lastGrowTab = ui.tab;
+    growReset(document.getElementById('topbar'));
+    growReset(el.view);
+    growReset(document.getElementById('settingsPage'));
+    growReset(document.getElementById('storagePage'));
+    growReset(document.getElementById('subPage'));
+    growReset(document.getElementById('drivePage'));
+    growReset(document.getElementById('aboutPage'));
+  } catch (e) {}
+}
+
 function growSchedule() {
   if (growTimer) return;
   growTimer = setTimeout(function () { growTimer = null; growSweep(); }, 90);
@@ -7337,6 +7364,7 @@ try {
 } catch (e) {}
 
 function render(animate) {
+  try { growResetForTab(); } catch (e) {}
   try { schedulePushReminders(); } catch (e) {}
   renderHeader();
   renderTabs();
