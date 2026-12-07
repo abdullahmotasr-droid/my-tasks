@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v230';
+const BUILD = 'v231';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7544,7 +7544,25 @@ function animateStatsBars() {
   });
 }
 
+/* v230: كل شاشة بتفتكر مكانها — الرجوع لشاشة بيرجعك لنفس النقطة مش لأولها */
+const __scrollMem = {};
+let __lastScreenKey = '';
+function scrKey() {
+  return (ui.tab || 'today') + '|' + (ui.sub || '') + '|' + (ui.drivePage ? 'd' : '') + (ui.aboutPage ? 'a' : '') + (ui.storagePage ? 's' : '');
+}
+function scrSaveKey(k) {
+  if (!k) return;
+  try { __scrollMem[k] = { y: window.scrollY || 0, v: (el.view && el.view.scrollTop) || 0 }; } catch (e) {}
+}
+function scrRestoreKey(k) {
+  const m = __scrollMem[k];
+  if (!m) return;
+  try { window.scrollTo(0, m.y || 0); } catch (e) {}
+  try { if (el.view) el.view.scrollTop = m.v || 0; } catch (e) {}
+}
+
 function render(animate) {
+  try { if (__lastScreenKey) scrSaveKey(__lastScreenKey); } catch (e) {}
   try { growResetForTab(); } catch (e) {}
   try { schedulePushReminders(); } catch (e) {}
   renderHeader();
@@ -7552,6 +7570,13 @@ function render(animate) {
   renderView(animate);
   try { if (ui.tab === 'stats' && !statsAnimated) { statsAnimated = true; animateStatsBars(); } } catch (e) {}
   hideSplash();
+  try {
+    const __k = scrKey();
+    if (__k !== __lastScreenKey) {
+      __lastScreenKey = __k;
+      requestAnimationFrame(function () { try { scrRestoreKey(__k); } catch (e) {} });
+    }
+  } catch (e) {}
   try {
     if (!ringShown && ringPending && ringPending.hasData && !ringPending.t) {
       ringPending.t = setTimeout(function () { try { setRing(ringPending.pct, true); } catch (e) {} }, 300);
@@ -10473,17 +10498,16 @@ el.tabbar.addEventListener('click', function (event) {
   }
   const prevTab = ui.tab;
   ui.lastTab = prevTab;
-  if (navTopKind() !== 'tab') {
-    navPushLayer('tab', function () {
-      ui.tab = prevTab;
-      ui.lastTab = 'today';
-      render(true);
-      saveNav();
-    });
-  }
+  navPushLayer('tab', function () {
+    ui.tab = prevTab;
+    ui.lastTab = prevTab;
+    render(true);
+    saveNav();
+  });
   ui.tab = tab;
   ui.confirmReset = false;
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  const __nk = scrKey();
+  if (!__scrollMem[__nk]) window.scrollTo({ top: 0, behavior: 'smooth' });
   render(true);
 });
 
