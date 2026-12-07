@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v178';
+const BUILD = 'v179';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -9772,6 +9772,21 @@ if (window.matchMedia) {
 
 /* v173: قاموس نصوص الإعدادات — بالظبط زي ما هي مكتوبة، وأي حاجة مش في القاموس تفضل زي ما هي */
 const EN_MAP = {
+  /* v179: كلمات أساسية بتتكرر في كل الشاشات */
+  'النهاردة': 'Today', 'بكرة': 'Tomorrow', 'امسح': 'Delete', 'متأكد؟': 'Sure?', 'أيوه': 'Yes',
+  'تأكيد': 'Confirm', 'إلغاء': 'Cancel', 'خيارات': 'Options', 'ملاحظة': 'Note', 'ملاحظات': 'Notes',
+  'ملف': 'File', 'الملف': 'File', 'ملفات': 'Files', 'الملفات': 'Files', 'محاضرة': 'Lecture', 'محاضرات': 'Lectures',
+  'سكشن': 'Section', 'سكشنات': 'Sections', 'لاب': 'Lab', 'كويز': 'Quiz', 'كويزات': 'Quizzes',
+  'مهمة': 'Task', 'مهام': 'Tasks', 'فاينل': 'Final', 'المادة': 'Subject', 'المواد': 'Subjects', 'مادة': 'Subject',
+  'خلص': 'Done', 'اتحفظ': 'Saved', 'اتمسح': 'Deleted', 'مقفولة': 'Off', 'شغّلها': 'Turn on',
+  'فصل جديد': 'New chapter', 'تغيير الاسم': 'Rename', 'المطلوب مني': 'My tasks',
+  'الأحد': 'Sunday', 'الاثنين': 'Monday', 'الثلاثاء': 'Tuesday', 'الأربعاء': 'Wednesday',
+  'الخميس': 'Thursday', 'الجمعة': 'Friday', 'السبت': 'Saturday',
+  'يناير': 'January', 'فبراير': 'February', 'مارس': 'March', 'أبريل': 'April', 'مايو': 'May', 'يونيو': 'June',
+  'يوليو': 'July', 'أغسطس': 'August', 'سبتمبر': 'September', 'أكتوبر': 'October', 'نوفمبر': 'November', 'ديسمبر': 'December',
+  'من غير مادة': 'No subject', 'من غير ميعاد': 'No time', 'امتحان': 'Exam', 'متأخر': 'Late',
+  'مفيش رابط متسجل': 'No link saved', 'الملف ده مش مربوط بمسار في شيربوينت': 'This file has no SharePoint path',
+  'لسه مرفعتش حاجة من الجهاز ده': 'Nothing uploaded from this device yet',
   'التنبيهات': 'Alerts', 'تنبيهات من التطبيق': 'App notifications', 'لسه متفعّلتش': 'Not enabled yet',
   'فعّل': 'Enable', 'تنبيه قبل اليوم': 'Reminder the day before', 'تنبيه يوم التسليم': 'Reminder on the due day',
   'إيه اللي ينبهك': 'What to remind me about', 'مواعيد': 'Classes', 'تسليمات': 'Deadlines', 'امتحانات': 'Exams',
