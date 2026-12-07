@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v175';
+const BUILD = 'v176';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -2878,10 +2878,11 @@ function renderReviewSheet() {
 /* ---------- local copies (bytes kept on the device) ---------- */
 function fmtBytes(n) {
   n = Number(n) || 0;
-  if (n < 1024) return n + ' بايت';
-  if (n < 1024 * 1024) return Math.round(n / 1024) + ' كيلو';
-  if (n < 1024 * 1024 * 1024) return (Math.round((n / (1024 * 1024)) * 10) / 10) + ' ميجا';
-  return (Math.round((n / (1024 * 1024 * 1024)) * 10) / 10) + ' جيجا';
+  const en = (typeof LANG !== 'undefined' && LANG === 'en');
+  if (n < 1024) return n + (en ? ' B' : ' بايت');
+  if (n < 1024 * 1024) return Math.round(n / 1024) + (en ? ' KB' : ' كيلو');
+  if (n < 1024 * 1024 * 1024) return (Math.round((n / (1024 * 1024)) * 10) / 10) + (en ? ' MB' : ' ميجا');
+  return (Math.round((n / (1024 * 1024 * 1024)) * 10) / 10) + (en ? ' GB' : ' جيجا');
 }
 function localFilesMap() {
   if (!store) return {};
