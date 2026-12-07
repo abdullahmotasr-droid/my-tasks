@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v187';
+const BUILD = 'v188';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -10052,30 +10052,110 @@ const EN_MAP = {
   'ثبّت التطبيق': 'Install the app', 'أيقونة على الشاشة الرئيسية': 'An icon on your home screen', 'ثبّت': 'Install',
   'افتح اللينك في كروم مش المتصفح اللي جوه واتساب، وبعدين من القائمة اختار «إضافة إلى الشاشة الرئيسية».': 'Open the link in Chrome, not the browser inside WhatsApp, then choose «Add to Home screen» from the menu.',
   'حساب الجامعة (تيمز)': 'University account (Teams)', 'مش محفوظ': 'Not saved', 'احفظ الحساب': 'Save the account',
+  /* v188: مراجعة + الجدول + شيت الحاجة الجديدة + الفلتر + أدوات الصور */
+  'اسحب للتحديث': 'Pull to refresh', 'الأقرب أولاً': 'Nearest first', 'اقتراحات مني': 'From me',
+  'رجّع': 'Undo', 'مقتطف': 'Excerpt', 'شارك': 'Share', 'نزّل': 'Download',
+  'قلم': 'Pen', 'تظليل': 'Highlight', 'نص': 'Text', 'ممحاة': 'Eraser', 'تراجع': 'Undo',
+  'امسح الصفحة': 'Clear page', 'إدارة': 'Manage', 'اللي خلص': 'Done',
+  'تحديث المواضيع': 'Update topics', 'لسه مبدأناش': 'Not started yet',
+  'اختار مادة تبدأ بيها، والباقي بيفضل هنا لحد ما تجيله.': 'Pick a subject to start with. The rest stays here until you get to it.',
+  'ابدأ': 'Start', 'جدول الجامعة': 'University timetable', 'مطلوب في اليوم ده': 'Due that day',
+  'ميعاد الفاينل': 'Final date', 'الساعة': 'Time', 'ابدأ المادة': 'Start subject',
+  'ابدأ جلسة': 'Start session', 'المواضيع': 'Topics', 'المواد العامة': 'General subjects',
+  'ملاحظات': 'Notes', '+ أضف ملاحظة': 'Add note', 'مفيش ملاحظات لسه': 'No notes yet',
+  'حاجة جديدة': 'New item', 'الحاجة': 'Item', 'المادة': 'Subject', 'التاريخ': 'Date',
+  'الأولوية': 'Priority', 'مكان أو ملاحظة': 'Place or note', 'أضف': 'Add', 'إلغاء': 'Cancel',
+  'النوع': 'Type', 'موضوع +': 'Topic +', 'امتحان:': 'Exam:', 'كويز:': 'Quiz:', 'تسليم:': 'Submission:', 'مهمة:': 'Task:', 'امسح الفلتر': 'Clear filter', 'امتحان': 'Exam', 'كويز': 'Quiz', 'مهمة': 'Task',
+  'حدّث القائمة من النت': 'Refresh the list from the internet', 'الإشعارات': 'Notifications',
+  'بحث': 'Search', 'فلتر': 'Filter', 'مسح البحث': 'Clear search', 'قفل': 'Lock',
+  'علّم خلص': 'Mark done', 'خلص': 'Done', 'شيل الاقتراح': 'Remove suggestion',
+  'أضف حاجة': 'Add item', 'اقفل': 'Close', 'أحمر': 'Red', 'أسود': 'Black', 'أزرق': 'Blue',
+  'رجوع': 'Back', 'شيل التعليم': 'Remove mark', 'خيارات': 'Options',
+  'دوّر على حاجة…': 'Search for something…',
+  'اكتب النص وبعدين المس مكانه في الصفحة': 'Type the text, then tap where it goes on the page',
+  'مثال: تسليم شيت 7': 'Example: submit sheet 7',
+  'قاعة، أو ملاحظة قصيرة': 'Room, or a short note',
   'افتح تسجيل الدخول': 'Open sign-in',
   'تسجيل الدخول بيحصل عند مايكروسوفت في المتصفح، والتطبيق مابيشوفش باسوردك. ربط الجلسة جوه التطبيق محتاج تسجيل تطبيق في Azure من حساب الجامعة، وده الخطوة الجاية.': 'Sign-in happens at Microsoft in the browser; the app never sees your password. Signing in inside the app needs an Azure app registration on your university account, which is the next step.'
 };
+const EN_PAT = [
+  [/^شابتر (\d+)$/, 'Chapter $1'],
+  [/^(\d+) من (\d+)$/, '$1 of $2'],
+  [/^فاضل (\d+) يوم$/, '$1 days left'],
+  [/^فاضل (\d+) أيام$/, '$1 days left'],
+  [/^فاضل (\d+) ساعة$/, '$1 hours left'],
+  [/^(\d+) دقيقة$/, '$1 min'],
+  [/^(· )?(\d+)\/(\d+) عنصر$/, '$1$2/$3 items'],
+  [/^امتحان: (.+)$/, 'Exam: $1'],
+  [/^كويز: (.+)$/, 'Quiz: $1'],
+  [/^تسليم: (.+)$/, 'Submission: $1'],
+  [/^سكشن · (.+)$/, 'Section · $1'],
+  [/^لاب · (.+)$/, 'Lab · $1'],
+  [/^محاضرة · (.+)$/, 'Lecture · $1'],
+  [/^آخر تحديث للمواضيع: (.+?) · (\d+) عنصر من الملف$/, 'Topics last updated: $1 · $2 items from the file'],
+  [/^آخر تحديث للمواضيع: (.+)$/, 'Topics last updated: $1'],
+  [/^النهاردة · (.+)$/, 'Today · $1'],
+  [/^بكرة · (.+)$/, 'Tomorrow · $1'],
+  [/^امبارح · (.+)$/, 'Yesterday · $1'],
+  [/^بعد بكرة · (.+)$/, 'In two days · $1'],
+  [/^الجاي:$/, 'Next:'],
+  [/^(\d+) عنصر$/, '$1 items']
+];
+function trText(k) {
+  if (!k) return null;
+  if (EN_MAP[k]) return EN_MAP[k];
+  for (let i = 0; i < EN_PAT.length; i++) if (EN_PAT[i][0].test(k)) return k.replace(EN_PAT[i][0], EN_PAT[i][1]);
+  return null;
+}
+function trNode(n) {
+  if (!n || n.nodeType !== 3) return;
+  const raw = n.nodeValue || '';
+  const k = raw.trim();
+  const tr = trText(k);
+  if (tr) {
+    const at = raw.indexOf(k);
+    n.nodeValue = raw.slice(0, at) + tr + raw.slice(at + k.length);
+  }
+}
+let trObs = null;
+function startTrObs() {
+  if (LANG !== 'en' || trObs || !window.MutationObserver) return;
+  try {
+    trObs = new MutationObserver(function (muts) {
+      for (let i = 0; i < muts.length; i++) {
+        const m = muts[i];
+        if (m.type === 'characterData') trNode(m.target);
+        else if (m.type === 'childList') {
+          for (let j = 0; j < m.addedNodes.length; j++) {
+            const nd = m.addedNodes[j];
+            if (nd.nodeType === 1) trDom(nd);
+            else if (nd.nodeType === 3) trNode(nd);
+          }
+        }
+      }
+    });
+    trObs.observe(document.body, { childList: true, subtree: true, characterData: true });
+  } catch (e) { trObs = null; }
+}
+function stopTrObs() { if (trObs) { try { trObs.disconnect(); } catch (e) {} trObs = null; } }
 function trDom(root) {
   if (LANG !== 'en' || !root) return;
   try {
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
     const nodes = [];
     while (walk.nextNode()) nodes.push(walk.currentNode);
-    nodes.forEach(function (n) {
-      const raw = n.nodeValue || '';
-      const k = raw.trim();
-      if (k && EN_MAP[k]) {
-        const at = raw.indexOf(k);
-        n.nodeValue = raw.slice(0, at) + EN_MAP[k] + raw.slice(at + k.length);
-      }
-    });
-    Array.prototype.forEach.call(root.querySelectorAll('[placeholder]'), function (el) {
-      const k = String(el.getAttribute('placeholder') || '').trim();
-      if (EN_MAP[k]) el.setAttribute('placeholder', EN_MAP[k]);
+    nodes.forEach(trNode);
+    Array.prototype.forEach.call(root.querySelectorAll('[placeholder],[aria-label],[title]'), function (el) {
+      ['placeholder', 'aria-label', 'title'].forEach(function (a) {
+        const k = String(el.getAttribute(a) || '').trim();
+        const tr = trText(k);
+        if (tr) el.setAttribute(a, tr);
+      });
     });
   } catch (e) {}
 }
 function applyLangToPage() {
+  if (LANG === 'en') startTrObs(); else stopTrObs();
   try {
     document.documentElement.lang = LANG === 'en' ? 'en' : 'ar';
     document.documentElement.dir = LANG === 'en' ? 'ltr' : 'rtl';
