@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v176';
+const BUILD = 'v177';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -5557,7 +5557,7 @@ function storageInner() {
     return '<div class="set-row"><div><div class="label">إدارة الملفات والصور</div><div class="sub">' + esc(fmtBytes(total)) + T(' على الجهاز', ' on this device') + ' · ' + c.files.length + T(' ملف', ' files') + ' · ' + c.noteCount + T(' صورة', ' images') + '</div></div>'
       + '<button type="button" class="mini txt" data-act="storage-open-page">' + T('افتح', 'Open') + '</button></div>';
   }
-  return '<div class="set-row"><div style="flex:1"><div class="label">المكتبة على الموبايل</div><div class="sub">' + esc(fmtBytes(total)) + (c.quota ? ' من أصل ' + esc(fmtBytes(c.quota)) : '') + ' · ' + c.files.length + ' ملف · ' + c.noteCount + ' صورة</div></div>'
+  return '<div class="set-row"><div style="flex:1"><div class="label">' + T('المكتبة على الموبايل', 'Library on this phone') + '</div><div class="sub">' + esc(fmtBytes(total)) + (c.quota ? T(' من أصل ', ' of ') + esc(fmtBytes(c.quota)) : '') + ' · ' + c.files.length + T(' ملف', ' files') + ' · ' + c.noteCount + T(' صورة', ' images') + '</div></div>'
     + (ui.storagePage ? '' : '<button type="button" class="mini txt" data-act="storage-toggle">' + (ui.storageOpen ? 'اقفل' : 'اعرض') + '</button>') + '</div>'
     + (pct >= 1 ? '<div class="st-bar"><i style="width:' + pct + '%"></i></div>' : '')
     + (bad.length ? '<div class="st-warn">' + bad.length + ' ملف محفوظ مش سليم (غالبًا صفحة تسجيل دخول). امسحه ونزّله تاني بعد ما تسجّل دخول.</div>' : '')
