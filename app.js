@@ -2750,6 +2750,10 @@ function topicRowHtml(s, t, siblings, inner) {
 }
 
 const NAV_KEY = 'matloub.nav';
+/* v165: الشاشة المفتوحة بتتحفظ للجلسة بس — قفل التطبيق وفتحه من جديد يبدأ من الرئيسية */
+function navStore() { try { return window.sessionStorage; } catch (e) { try { return window.localStorage; } catch (e2) { return null; } } }
+function navStoreGet(k) { try { const s = navStore(); return s ? s.getItem(k) : null; } catch (e) { return null; } }
+function navStoreSet(k, v) { try { const s = navStore(); if (s) s.setItem(k, v); } catch (e) {} }
 function navSnapshot() {
   return {
     tab: ui.tab,
@@ -2763,13 +2767,13 @@ function navSnapshot() {
 let navRestoring = false;
 function saveNav() {
   if (navRestoring) return;
-  try { localStorage.setItem(NAV_KEY, JSON.stringify(navSnapshot())); } catch (e) {}
+  navStoreSet(NAV_KEY, JSON.stringify(navSnapshot()));
 }
 function restoreNavWhenReady(raw, tries) {
   tries = tries || 0;
   navRestoring = true;
   let n = null;
-  try { n = JSON.parse(raw || localStorage.getItem(NAV_KEY) || 'null'); } catch (e) { n = null; }
+  try { n = JSON.parse(raw || navStoreGet(NAV_KEY) || 'null'); } catch (e) { n = null; }
   if (!n || (!n.saved && !n.subject)) { navRestoring = false; render(); saveNav(); return; }
   if (tries >= 4) { try { document.documentElement.classList.remove('is-booting'); } catch (e) {} }
   if (!n.saved && n.subject && !reviewSubject(n.subject) && tries < 24) {
@@ -2791,7 +2795,7 @@ function restoreNavWhenReady(raw, tries) {
 }
 function restoreNav(raw) {
   let n = null;
-  try { n = JSON.parse(raw || localStorage.getItem(NAV_KEY) || 'null'); } catch (e) { return; }
+  try { n = JSON.parse(raw || navStoreGet(NAV_KEY) || 'null'); } catch (e) { return; }
   if (!n) return;
   if (n.tab) ui.tab = n.tab;
   if (n.saved) { ui.savedPage = true; ui.sheet = 'subject'; }
@@ -9743,7 +9747,8 @@ async function boot() {
   } catch (e) {}
   if (!store) store = emptyStore();
   if (store && store.base.length) state.items = mergeItems(store.base);
-  const navRaw = localStorage.getItem(NAV_KEY);
+  try { localStorage.removeItem(NAV_KEY); } catch (e) {}
+  const navRaw = navStoreGet(NAV_KEY);
   const hasNav = !!navRaw;
   /* لو كان واقف على شاشة معينة، منرسمش الرئيسية الأول عشان ما تلمعش في وشه. */
   if (!hasNav) render();
