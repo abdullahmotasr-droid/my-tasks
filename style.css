@@ -1446,3 +1446,8 @@ html.is-apk .pull-ind span:last-child { display: none; }
 }
 button.set-row, .set-row { text-align: start; }
 .set-row > div:first-child { min-width: 0; }
+
+/* ---------- v199: صفوف الإعدادات تبدأ من أول السطر في اللغتين ---------- */
+.sp-item { text-align: start; }
+.sp-two { flex: 1 1 auto; min-width: 0; text-align: start; }
+.sp-two > span { display: block; }
