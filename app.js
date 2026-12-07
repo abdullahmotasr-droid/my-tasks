@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v226';
+const BUILD = 'v227';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -649,13 +649,56 @@ const el = {
   importFile: document.getElementById('importFile')
 };
 
+/* v227: حلقة النسبة بتطلع من صفر لأول مرة، وبعد كده بتتحرك بالتدرج لما الرقم يتغير */
+const RING_C = 125.66;
+let ringShown = false;
+function countUpTo(node, to, ms, suffix) {
+  if (!node) return;
+  const now = function () { return (window.performance && performance.now) ? performance.now() : Date.now(); };
+  const t0 = now();
+  const step = function () {
+    const k = Math.min(1, (now() - t0) / ms);
+    node.textContent = Math.round(to * k) + (suffix || '');
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+let ringAnimUntil = 0;
+function setRing(pct, hasData) {
+  if (!el.ringFg || !el.ringPct) return;
+  if (!hasData) { el.ringFg.style.strokeDashoffset = String(RING_C); el.ringPct.textContent = '0%'; return; }
+  /* الرسم ممكن ينده علينا تاني والعجلة لسه بتطلع — منقطعش حركتها في نصها */
+  if (Date.now() < ringAnimUntil) return;
+  const off = RING_C * (1 - pct / 100);
+  if (ringShown) {
+    el.ringFg.style.strokeDashoffset = String(off);
+    el.ringPct.textContent = pct + '%';
+    return;
+  }
+  ringShown = true;
+  ringAnimUntil = Date.now() + 900;
+  try {
+    el.ringFg.style.transition = 'none';
+    el.ringFg.style.strokeDashoffset = String(RING_C);
+    el.ringPct.textContent = '0%';
+    void el.ringFg.getBoundingClientRect();
+    el.ringFg.style.transition = '';
+    requestAnimationFrame(function () {
+      el.ringFg.style.strokeDashoffset = String(off);
+      countUpTo(el.ringPct, pct, 750, '%');
+    });
+  } catch (e) {
+    el.ringFg.style.strokeDashoffset = String(off);
+    el.ringPct.textContent = pct + '%';
+  }
+}
+
 function renderHeader() {
   el.tbDate.textContent = fmtFull(new Date());
   const total = state.items.length;
   const done = state.items.filter(function (i) { return i.done; }).length;
   const pct = total ? Math.round((done / total) * 100) : 0;
-  el.ringFg.style.strokeDashoffset = String(125.66 * (1 - pct / 100));
-  el.ringPct.textContent = pct + '%';
+  setRing(pct, total > 0);
   updateRefreshLabel();
   el.btnFilter.classList.toggle('is-on', activeFilterCount() > 0);
 }
@@ -7235,7 +7278,8 @@ function hideSplash() {
 const GROW_MAX = 1400;
 const GROW_GAP = 90;      /* المسافة الثابتة: بين العنصر وأول ابنه، وبين الأبناء نفسهم */
 const GROW_MAX_DELAY = 930; /* آخر عنصر يبدأ قبل كده، فالشوط كله تحت ~1.1 ثانية */
-const GROW_DUR = 170;
+const GROW_BASE_CAP = 450;  /* سقف لبداية الحاوية الواحدة: الأخوات ما بيتزاحموش أبداً، اللي بيتقفل هو الأساس */
+const GROW_DUR = 150;
 const grownOnce = (typeof WeakSet === 'function') ? new WeakSet() : null;
 
 /* v224: كل عنصر بيكبر من مركزه — مفيش أصل في ركن ومفيش إزاحة لجهة */
@@ -7288,6 +7332,40 @@ function growRoots() {
   return out;
 }
 
+/* v227: الاتجاه من أقرب [dir] فوق العنصر — قراءة خصائص عادية، مفيش حساب ستايل */
+function growDirOf(el) {
+  let n = el;
+  while (n && n.nodeType === 1) {
+    const d = n.getAttribute && n.getAttribute('dir');
+    if (d === 'rtl' || d === 'ltr') return d;
+    n = n.parentElement;
+  }
+  return (document.documentElement.getAttribute('dir') === 'ltr') ? 'ltr' : 'rtl';
+}
+
+/* v227: اللي بره الشاشة مايتحركش دلوقتي — بيتسجل، وأول ما يدخل الشاشة بالسكرول بياخد حركته.
+   كده الشاشة الكبيرة (٥٦٦ عنصر) مش بتشغّل ٥٦٦ حركة على جهاز قديم. */
+let growIO = null;
+function growQueue(el, delay) {
+  if (typeof IntersectionObserver !== 'function') { growOriginFrom(el, growDirOf(el)); growApply(el, delay); return; }
+  if (!growIO) {
+    growIO = new IntersectionObserver(function (entries) {
+      for (let i = 0; i < entries.length; i++) {
+        const en = entries[i];
+        if (!en.isIntersecting) continue;
+        const el = en.target;
+        try { growIO.unobserve(el); } catch (e) {}
+        const d = el.__gd || 0;
+        el.__gd = 0;
+        growOriginFrom(el, growDirOf(el));
+        growApply(el, d);
+      }
+    }, { rootMargin: '90px 0px 90px 0px' });
+  }
+  el.__gd = delay;
+  try { growIO.observe(el); } catch (e) {}
+}
+
 let growTimer = null;
 function growSweep() {
   if (document.documentElement.classList.contains('noanim')) return;
@@ -7298,42 +7376,76 @@ function growSweep() {
   const plan = [];
   /* كل عنصر عنده أبناء هو خطوة لوحده: بيبدأ، وبعد فاصل ثابت يبدأ أول ابن،
      وبعده أخواته بفاصل برضه، وكل ابن بيكرر نفس الحكاية مع أبنائه لحد آخر ورقة. */
-  const visit = function (parent, parentRect, startAt, depth) {
+  /* v227: الطبقات اللي بتفتح فوق الشاشة (الشيت والمودال والسنيكبار) بتتزح من تحت،
+     فساعتها العناصر بتبقى كلها "بره الشاشة" ومكانتش بتاخد ترتيبها — كانت كلها بتقع على 90/180/270.
+     الطبقات دي بتتعدى بالكامل، والسكرول بس هو اللي بيستنى. */
+  const overlayRoots = {};
+  for (let oi = 0; oi < roots.length; oi++) {
+    const rid = roots[oi].id;
+    if (rid === 'sheet' || rid === 'modalBody' || rid === 'snackbar') overlayRoots[rid] = 1;
+  }
+  const visit = function (parent, parentRect, depth, ov) {
+    /* جوه الأيقونة (svg) مفيش عناصر بتتحرك لوحدها: الأيقونة كلها بتكبر مرة واحدة */
+    if (parent.namespaceURI && parent.namespaceURI.indexOf('svg') >= 0) return;
     const kids = parent.children;
-    let i = 0;
     for (let k = 0; k < kids.length; k++) {
       const c = kids[k];
       if (skip[c.tagName]) continue;
+      /* حلقة النسبة ليها حركتها هي (بتتملى من صفر)، وممنوع أي حركة تلمس transform-origin بتاعها */
+      if (c.id === 'ring') continue;
       if (grownOnce && grownOnce.has(c)) continue;
-      i++;
-      const d = startAt + i * GROW_GAP;
       let r = null;
       try { r = c.getBoundingClientRect(); } catch (e) {}
-      let dir = 'rtl';
-      try { dir = getComputedStyle(c).direction || 'rtl'; } catch (e) {}
       if (r && r.width > 1 && r.height > 1 && plan.length < GROW_MAX) {
-        plan.push({ el: c, delay: d, dir: dir, r: r, pr: parentRect });
+        plan.push({ el: c, parent: parent, idx: k, r: r, delay: 0, vis: false, ov: ov });
       }
-      visit(c, (r && r.width) ? r : parentRect, d, depth + 1);
+      visit(c, (r && r.width) ? r : parentRect, depth + 1, ov);
     }
   };
   for (let ri = 0; ri < roots.length; ri++) {
     let rr = null;
     try { rr = roots[ri].getBoundingClientRect(); } catch (e) {}
-    visit(roots[ri], rr, 0, 1);
+    visit(roots[ri], rr, 1, !!overlayRoots[roots[ri].id]);
   }
   /* المقاسات بتتقرأ كلها الأول وبعدين الحالة الابتدائية بتتكتب — قراءة تخطيط واحدة،
      وكل عنصر بياخد حالته الصغيرة قبل أول رسم، فمفيش إطار بحجم كامل ثم تصغير */
-  /* v226: لو الجدول الطبيعي عدّى الميزانية، بنضغطه كله بنفس النسبة —
-     الترتيب والمسافات النسبية بتفضل زي ما هي، ومفيش عناصر بتتكدس على نفس التوقيت. */
-  let maxD = 0;
-  for (let m = 0; m < plan.length; m++) if (plan[m].delay > maxD) maxD = plan[m].delay;
-  const fit = (maxD > GROW_MAX_DELAY) ? (GROW_MAX_DELAY / maxD) : 1;
-  try { window.__growStats = { n: plan.length, rawMax: Math.round(maxD), fit: +fit.toFixed(4), gap: Math.round(GROW_GAP * fit) }; } catch (e) {}
+  const vh = window.innerHeight || 800;
+  let visN = 0;
+  for (let m = 0; m < plan.length; m++) {
+    const it = plan[m];
+    it.vis = it.ov || (it.r.bottom > -90 && it.r.top < vh + 90);
+    if (it.vis) visN++;
+  }
+  /* v227: الفاصل 90ms حقيقي بين كل عنصر وأخيه — مفيش ضغط للمسافة.
+     الترتيب بيتحسب على العناصر اللي في الشاشة بس، فالكارت التاسع بيبدأ عند 810ms
+     مش عند 2700ms، وكل حاوية بتسلّم دورها لأول ابن فيها وبعده أخواته بفاصل 90ms.
+     اللي تحت الشاشة بيستنى لحد ما يدخل الشاشة بالسكرول. */
+  const rank = new Map();
+  const delayOf = new Map();
+  let maxD = 0, clamped = 0;
   for (let j = 0; j < plan.length; j++) {
     const it = plan[j];
-    growOriginFrom(it.el, it.dir);
-    growApply(it.el, Math.round(it.delay * fit));
+    if (!it.vis) continue;
+    const base = delayOf.get(it.parent) || 0;
+    const n = (rank.get(it.parent) || 0) + 1;
+    rank.set(it.parent, n);
+    const cap = it.ov ? 180 : GROW_BASE_CAP;
+    /* الأساس بيتقفل عند GROW_BASE_CAP، لكن خطوة الأخوات 90ms بتفضل كاملة دايماً،
+       فمفيش عنصرين أخوات بيبدأوا في نفس اللحظة — اللي بيتقصر هو أول الشاشة بس. */
+    it.delay = Math.min(base, cap) + n * GROW_GAP;
+    if (it.delay > GROW_MAX_DELAY) clamped++;
+    delayOf.set(it.el, it.delay);
+    if (it.delay > maxD) maxD = it.delay;
+  }
+  try { window.__growStats = { n: plan.length, visible: visN, maxStart: Math.round(maxD), over1100: clamped, gap: GROW_GAP }; } catch (e) {}
+  for (let j = 0; j < plan.length; j++) {
+    const it = plan[j];
+    if (it.vis) {
+      growOriginFrom(it.el, growDirOf(it.el));
+      growApply(it.el, it.delay);
+    } else {
+      growQueue(it.el, Math.min((it.idx + 1) * GROW_GAP, 3 * GROW_GAP));
+    }
   }
 }
 
@@ -7354,6 +7466,7 @@ function growResetForTab() {
   try {
     if (lastGrowTab === ui.tab) return;
     lastGrowTab = ui.tab;
+    statsAnimated = false;
     growReset(document.getElementById('topbar'));
     growReset(el.view);
     growReset(document.getElementById('settingsPage'));
@@ -7373,12 +7486,29 @@ try {
     .observe(document.documentElement, { childList: true, subtree: true });
 } catch (e) {}
 
+/* v227: أشرطة المواد في الإحصائيات بتتملى من صفر لما الشاشة تفتح */
+let statsAnimated = false;
+function animateStatsBars() {
+  const v = el.view;
+  if (!v) return;
+  const bars = Array.prototype.slice.call(v.querySelectorAll('.bar > i'));
+  if (!bars.length) return;
+  const targets = bars.map(function (b) { return { el: b, w: b.style.width || '0%' }; });
+  targets.forEach(function (t) { t.el.style.transition = 'none'; t.el.style.width = '0%'; });
+  void v.offsetWidth;
+  targets.forEach(function (t, i) {
+    t.el.style.transition = 'width 700ms cubic-bezier(.2,.9,.25,1) ' + (i * 60) + 'ms';
+    t.el.style.width = t.w;
+  });
+}
+
 function render(animate) {
   try { growResetForTab(); } catch (e) {}
   try { schedulePushReminders(); } catch (e) {}
   renderHeader();
   renderTabs();
   renderView(animate);
+  try { if (ui.tab === 'stats' && !statsAnimated) { statsAnimated = true; animateStatsBars(); } } catch (e) {}
   hideSplash();
   if (!window.__notifyPoll) { window.__notifyPoll = setInterval(checkNotifyMark, 30000); checkNotifyMark(); }
   const dpEl = document.getElementById('drivePage');

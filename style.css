@@ -92,10 +92,10 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 }
 .topbar.is-scrolled { border-bottom-color: var(--line); }
 .tb-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.tb-text { min-width: 0; }
+.tb-text { min-width: 0; flex: 1 1 auto; }
 .tb-end { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
 .tb-text h1 { margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -.2px; }
-.tb-date { color: var(--ink-2); font-size: .85rem; margin-top: 2px; }
+.tb-date { color: var(--ink-2); font-size: .85rem; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tb-sub { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; }
 .tb-last { color: var(--ink-3); font-size: .75rem; display: inline-flex; align-items: center; gap: 6px; background: transparent; border: 0; padding: 4px 0; font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .tb-last .spin { display: none; }
@@ -117,10 +117,10 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .icon-btn:active { transform: scale(.94); }
 .icon-btn.is-on { background: var(--accent-soft); color: var(--accent); }
 
-.ring { position: relative; width: 52px; height: 52px; flex: 0 0 auto; }
-.ring svg { width: 52px; height: 52px; transform: rotate(-90deg); }
-.ring circle { fill: none; stroke-width: 4.5; }
-.ring-bg { stroke: var(--bg-soft); }
+.ring { position: relative; width: 40px; height: 40px; flex: 0 0 auto; }
+.ring svg { display: block; width: 40px; height: 40px; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 4.2; }
+.ring-bg { stroke: var(--line); }
 .ring-fg {
   stroke: var(--accent);
   stroke-linecap: round;
@@ -130,7 +130,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 }
 .ring span {
   position: absolute; inset: 0; display: grid; place-items: center;
-  font-size: 12.5px; font-weight: 600; color: var(--ink-2);
+  font-size: 11.5px; font-weight: 700; color: var(--ink-2);
 }
 
 .searchbar {
@@ -1529,11 +1529,12 @@ html[lang="en"] .label, html[lang="en"] .card-title, html[lang="en"] .t-title { 
 /* v224: حركة دخول واحدة لكل العناصر — تكبير من المركز بس، مفيش أي إزاحة أفقية أو رأسية.
    البداية .9 مش .6: العناصر جوه بعض بتضرب في بعض (0.9 × 0.9 = 0.81 لعنصر جوه عنصر)،
    فقيمة واحدة كلها تكبير واضح من غير ما العناصر الداخلية تنكمش لنقطة. */
-@keyframes growIn { from { transform: scale(.9); } to { transform: scale(1); } }
-/* backwards مش both: الحالة الطبيعية هي الظهور الكامل، فلو الحركة ما اشتغلتش العنصر بيبان. */
-.grow-in { animation: growIn 170ms cubic-bezier(.22,.61,.36,1) backwards; }
+@keyframes growIn { from { transform: scale(0); } to { transform: scale(1); } }
+/* v227: من صفر لـواحد في 150ms بمنحنى سريع الأول وهادي في الآخر — التكبير باين ومش بوب.
+   backwards مش both: الحالة الطبيعية هي الظهور الكامل، فلو الحركة ما اشتغلتش العنصر بيبان. */
+.grow-in { animation: growIn 150ms cubic-bezier(.2,.9,.25,1) backwards; }
 /* الاسم القديم بيفضل كاسم تاني لنفس الحركة، عشان أي كلاس قديم ما يعملش إزاحة */
-.slide-in { animation: growIn 170ms cubic-bezier(.22,.61,.36,1) backwards; }
+.slide-in { animation: growIn 150ms cubic-bezier(.2,.9,.25,1) backwards; }
 /* v207's stagger is replaced by grow-in for items inside the view */
 @media (prefers-reduced-motion: reduce) { .grow-in, .slide-in { animation: none !important; } }
 
