@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v204';
+const BUILD = 'v205';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -5991,6 +5991,8 @@ function diagRowHtml() {
       + line(T('المنبّه متجدول', 'Alarm scheduled'), yes(d.armed), !d.armed)
       + line(T('منبّه دقيق', 'Exact alarm allowed'), yes(d.exact), !d.exact)
       + line(T('آخر فحص', 'Last check'), when(d.lastCheck), !d.lastCheck)
+      + line(T('الفحص الجاي بعد', 'Next check in'), d.gap ? T(Math.round(d.gap / 60000) + ' دقيقة', Math.round(d.gap / 60000) + ' min') : '—')
+      + line(T('الشاشة شغالة دلوقتي', 'Screen on now'), yes(d.screen))
       + line(T('آخر إشعار اتبعت', 'Last notification posted'), d.lastFire ? when(d.lastFire) : T('لسه ما اتبعتش', 'None yet'))
       + line(T('الإشعار اللي بعته', 'Notification id it posted'), d.mark || '—')
       + line(T('آخر إشعار في الملف', 'Newest id in the feed'), d.lastSeenId || '—')
