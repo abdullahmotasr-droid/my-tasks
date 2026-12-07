@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v195';
+const BUILD = 'v196';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -381,6 +381,19 @@ function checkUpdate(manual) {
       if (manual) snack('مش قادر أتأكد من التحديث دلوقتي', null);
       return '';
     });
+}
+
+function autoUpdKey() { return 'autoUpd'; }
+function maybeAutoUpdate() {
+  const u = updState();
+  if (!u.avail) return false;
+  let seen = '';
+  try { seen = sessionStorage.getItem(autoUpdKey()) || ''; } catch (e) {}
+  if (seen === u.avail) return false;
+  try { sessionStorage.setItem(autoUpdKey(), u.avail); } catch (e) {}
+  try { if (ui.sheet || ui.draft) return false; } catch (e) {}
+  setTimeout(function () { applyUpdate(); }, 600);
+  return true;
 }
 
 function paintUpdateBar() {
@@ -10219,6 +10232,8 @@ function setLang(l) {
   try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {}
   applyLangToPage();
   render(true);
+  /* كل حاجة تترسم من جديد باللغة الجديدة — من غير ما يفضل نص مترجم من اللغة التانية */
+  try { setTimeout(function () { location.reload(); }, 60); } catch (e) {}
 }
 function applyUrlParams() {
   try {
@@ -10266,7 +10281,7 @@ async function boot() {
       if (hasNav) restoreNavWhenReady(navRaw, 0);
       else render();
       try { document.documentElement.classList.remove('is-booting'); } catch (e) {}
-      checkUpdate(false);
+      checkUpdate(false).then(function (av) { if (av) maybeAutoUpdate(); });
     });
   });
   setTimeout(function () {
@@ -10288,7 +10303,7 @@ document.addEventListener('visibilitychange', function () {
       if (ui.sheet === 'subject') renderReviewSheet();
     }
     startTicker();
-    if (Date.now() - updState().checkedAt > 60000) checkUpdate(false);
+    if (Date.now() - updState().checkedAt > 60000) checkUpdate(false).then(function (av) { if (av) maybeAutoUpdate(); });
   } catch (e) {}
 });
 window.addEventListener('pagehide', function () {
