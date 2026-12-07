@@ -1553,8 +1553,10 @@ html[lang="en"] .label, html[lang="en"] .card-title, html[lang="en"] .t-title { 
 .sf-note { font-size: .8rem; color: var(--ink-3); padding: 4px 2px 8px; }
 
 /* ================= v211: scale-in from each element's own corner ================= */
-@keyframes growIn { from { transform: scale(0); opacity: 0; } 60% { opacity: 1; } to { transform: scale(1); opacity: 1; } }
-.grow-in { animation: growIn 240ms var(--tap) both; }
+@keyframes growIn { from { transform: scale(.6); } to { transform: scale(1); } }
+/* backwards مش both: الحالة الطبيعية هي الظهور الكامل، فلو الحركة ما اشتغلتش العنصر بيبان.
+   والبداية مش شفافة تماماً — عشان الشاشة ما تبقاش فاضية أثناء التدرّج */
+.grow-in { animation: growIn 170ms cubic-bezier(.22,.61,.36,1) backwards; }
 /* v207's stagger is replaced by grow-in for items inside the view */
 #view.enter .t-item, #view.enter .card, #view.enter .tt-card, #view.enter .st-row { animation: none; }
 @media (prefers-reduced-motion: reduce) { .grow-in { animation: none !important; } }

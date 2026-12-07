@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v218';
+const BUILD = 'v221';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7228,67 +7228,104 @@ function hideSplash() {
 }
 
 /* v211: أي عنصر بيتضاف بيكبر من مكانه — scale(0) → scale(1)، والاتجاه من أقرب ركن لطرفه */
-const GROW_SEL = '.card, .t-item, .sp-item, .st-row, .sf-row, .subject-card, .tt-card, .idle-main, .section-label, .count, [class*="tag"], [class*="chip"]:not(.chip-grid), .npage-item, .st-chip, .m-item, .tr-row, .mng-row, .day-head-row, .tags, .t-tags, .card-body, .subj-body, .sheet-body, .set-card, .set-row, .seg, .seg-item, .pill, .field, .note-box, .set-actions, .m-input, .sw-row, .sheet-actions, .btn, .mini, .tab';
+/* ================= v221: بدائية دخول واحدة لكل الشاشات =================
+   قاعدة واحدة: أي عنصر بيترسم بيدخل بحركة تكبير، الحاوية الأول وبعدها اللي جواها،
+   بترتيب الـDOM (اللي هو ترتيب RTL البصري). الحالة النهائية ظاهرة دايماً:
+   لو الحركة ما اشتغلتش أو اتقطعت، العنصر بيبان عادي. مفيش عنصر بيعتمد على حدث انتهاء أنيميشن. */
+const GROW_MAX = 42;
+const GROW_STEP_MAX = 20;
+const GROW_TOTAL_MAX = 300;
+const GROW_DUR = 170;
+const grownOnce = (typeof WeakSet === 'function') ? new WeakSet() : null;
+
 function growOrigin(el) {
   let r;
   try { r = el.getBoundingClientRect(); } catch (e) { return; }
   if (!r || !r.width) return;
-  /* v216: الزاوية بتتحسب بالنسبة للحاوية اللي هو جواها، مش زاوية الشاشة */
   let pr = r;
   try { if (el.parentElement) { const q = el.parentElement.getBoundingClientRect(); if (q && q.width) pr = q; } } catch (e) {}
   const cx = r.left + r.width / 2;
   const cy = r.top + r.height / 2;
   const px = pr.left + pr.width / 2;
   const py = pr.top + pr.height / 2;
-  const ox = cx < px ? '0%' : '100%';
-  const oy = cy < py ? '0%' : '100%';
-  el.style.transformOrigin = ox + ' ' + oy;
+  /* إحداثيات فيزيائية من يسار/فوق الشاشة — مفيش خصائص منطقية بتتقلب مع dir */
+  el.style.transformOrigin = (cx < px ? '0%' : '100%') + ' ' + (cy < py ? '0%' : '100%');
 }
-function growIn(el) {
+
+function growApply(el, delay) {
   if (!el || el.nodeType !== 1) return;
+  try {
+    el.style.animationDelay = delay + 'ms';
+    el.classList.remove('grow-in');
+    void el.offsetWidth;
+    el.classList.add('grow-in');
+    if (grownOnce) grownOnce.add(el);
+    clearTimeout(el.__growT);
+    /* شبكة أمان: الكلاس بيتشال بمؤقت مهما حصل، فمفيش عنصر بيفضل مخفي */
+    el.__growT = setTimeout(function () {
+      try { el.classList.remove('grow-in'); el.style.animationDelay = ''; } catch (e) {}
+    }, delay + GROW_DUR + 80);
+  } catch (e) {}
+}
+
+function growRoots() {
+  const out = [];
+  const ids = ['view', 'settingsPage', 'sheet', 'modalBody', 'driveScroll', 'snackbar'];
+  for (let i = 0; i < ids.length; i++) {
+    const e = document.getElementById(ids[i]);
+    if (!e || e.hidden) continue;
+    let r = null;
+    try { r = e.getBoundingClientRect(); } catch (err) {}
+    if (r && r.height > 24 && r.width > 24) out.push(e);
+  }
+  return out;
+}
+
+let growTimer = null;
+function growSweep() {
   if (document.documentElement.classList.contains('noanim')) return;
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  if (el.classList.contains('grow-in')) return;
-  growOrigin(el);
-  el.classList.add('grow-in');
-  el.addEventListener('animationend', function () { el.classList.remove('grow-in'); }, { once: true });
-}
-let growQueue = [], growPending = false;
-function queueGrow(el) {
-  if (!el || !el.matches || !el.matches(GROW_SEL)) return;
-  if (growQueue.length > 70) return;
-  growQueue.push(el);
-  if (growPending) return;
-  growPending = true;
-  requestAnimationFrame(function () {
-    growPending = false;
-    const list = growQueue;
-    growQueue = [];
-    /* v215: كل عنصر بيبدأ في وقته لوحده — مفيش مجموعة بتكبر مع بعض */
-    list.forEach(function (e, i) {
-      if (!e.isConnected) return;
-      const d = Math.min(i * 40, 460);
-      e.style.animationDelay = d + 'ms';
-      growIn(e);
-      setTimeout(function () { e.style.animationDelay = ''; }, d + 420);
-    });
-  });
-}
-try {
-  new MutationObserver(function (muts) {
-    for (let i = 0; i < muts.length; i++) {
-      const added = muts[i].addedNodes;
-      for (let j = 0; j < added.length; j++) {
-        const n = added[j];
-        if (n.nodeType !== 1) continue;
-        queueGrow(n);
-        if (n.querySelectorAll) {
-          const kids = n.querySelectorAll(GROW_SEL);
-          for (let k = 0; k < kids.length && k < 26; k++) queueGrow(kids[k]);
-        }
+  const roots = growRoots();
+  if (!roots.length) return;
+  const picked = [];
+  for (let ri = 0; ri < roots.length && picked.length < GROW_MAX; ri++) {
+    const q = [roots[ri]];
+    let guard = 0;
+    while (q.length && picked.length < GROW_MAX && guard < 1500) {
+      const n = q.shift();
+      guard++;
+      const kids = n.children;
+      for (let i = 0; i < kids.length; i++) {
+        const c = kids[i];
+        const t = c.tagName;
+        if (t === 'SCRIPT' || t === 'STYLE' || t === 'PATH' || t === 'DEFS' || t === 'TEMPLATE') continue;
+        if (grownOnce && grownOnce.has(c)) continue;
+        q.push(c);
+        let r = null;
+        try { r = c.getBoundingClientRect(); } catch (e) {}
+        if (!r || r.width < 3 || r.height < 3) continue;
+        picked.push(c);
+        if (picked.length >= GROW_MAX) break;
       }
     }
-  }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+  if (!picked.length) return;
+  const step = Math.min(GROW_STEP_MAX, GROW_TOTAL_MAX / Math.max(1, picked.length - 1));
+  for (let i = 0; i < picked.length; i++) {
+    const el = picked[i];
+    if (!el.isConnected) continue;
+    growOrigin(el);
+    growApply(el, Math.round(i * step));
+  }
+}
+
+function growSchedule() {
+  if (growTimer) return;
+  growTimer = setTimeout(function () { growTimer = null; growSweep(); }, 90);
+}
+try {
+  new MutationObserver(function () { growSchedule(); })
+    .observe(document.documentElement, { childList: true, subtree: true });
 } catch (e) {}
 
 function render(animate) {
