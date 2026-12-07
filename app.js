@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v225';
+const BUILD = 'v226';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7233,16 +7233,18 @@ function hideSplash() {
    بترتيب الـDOM (اللي هو ترتيب RTL البصري). الحالة النهائية ظاهرة دايماً:
    لو الحركة ما اشتغلتش أو اتقطعت، العنصر بيبان عادي. مفيش عنصر بيعتمد على حدث انتهاء أنيميشن. */
 const GROW_MAX = 1400;
-const GROW_GAP = 40;      /* المسافة الثابتة: بين العنصر وأول ابنه، وبين الأبناء نفسهم */
-const GROW_CAP = 800;     /* أقصى تأخير لجذر واحد، عشان الشاشة ما تتطوّلش */
+const GROW_GAP = 90;      /* المسافة الثابتة: بين العنصر وأول ابنه، وبين الأبناء نفسهم */
+const GROW_MAX_DELAY = 930; /* آخر عنصر يبدأ قبل كده، فالشوط كله تحت ~1.1 ثانية */
 const GROW_DUR = 170;
 const grownOnce = (typeof WeakSet === 'function') ? new WeakSet() : null;
 
 /* v224: كل عنصر بيكبر من مركزه — مفيش أصل في ركن ومفيش إزاحة لجهة */
-function growOriginFrom(el) {
+function growOriginFrom(el, dir) {
   if (!el) return;
   try {
-    el.style.transformOrigin = '50% 50%';
+    /* v226: من الركن اللي الكلام بيبدأ منه فوق — يمين في العربي، شمال في الإنجليزي.
+       الاتجاه بيتقرا لكل عنصر لوحده، فاللي جوّاه نص إنجليزي (dir=auto) بيكبر من الشمال. */
+    el.style.transformOrigin = (dir === 'ltr' ? '0% 0' : '100% 0');
     el.style.removeProperty('--sx');
     el.style.removeProperty('--sy');
   } catch (e) {}
@@ -7304,11 +7306,13 @@ function growSweep() {
       if (skip[c.tagName]) continue;
       if (grownOnce && grownOnce.has(c)) continue;
       i++;
-      const d = Math.min(startAt + i * GROW_GAP, GROW_CAP);
+      const d = startAt + i * GROW_GAP;
       let r = null;
       try { r = c.getBoundingClientRect(); } catch (e) {}
+      let dir = 'rtl';
+      try { dir = getComputedStyle(c).direction || 'rtl'; } catch (e) {}
       if (r && r.width > 1 && r.height > 1 && plan.length < GROW_MAX) {
-        plan.push({ el: c, delay: Math.round(d), deep: depth >= 2, r: r, pr: parentRect });
+        plan.push({ el: c, delay: d, dir: dir, r: r, pr: parentRect });
       }
       visit(c, (r && r.width) ? r : parentRect, d, depth + 1);
     }
@@ -7320,10 +7324,16 @@ function growSweep() {
   }
   /* المقاسات بتتقرأ كلها الأول وبعدين الحالة الابتدائية بتتكتب — قراءة تخطيط واحدة،
      وكل عنصر بياخد حالته الصغيرة قبل أول رسم، فمفيش إطار بحجم كامل ثم تصغير */
+  /* v226: لو الجدول الطبيعي عدّى الميزانية، بنضغطه كله بنفس النسبة —
+     الترتيب والمسافات النسبية بتفضل زي ما هي، ومفيش عناصر بتتكدس على نفس التوقيت. */
+  let maxD = 0;
+  for (let m = 0; m < plan.length; m++) if (plan[m].delay > maxD) maxD = plan[m].delay;
+  const fit = (maxD > GROW_MAX_DELAY) ? (GROW_MAX_DELAY / maxD) : 1;
+  try { window.__growStats = { n: plan.length, rawMax: Math.round(maxD), fit: +fit.toFixed(4), gap: Math.round(GROW_GAP * fit) }; } catch (e) {}
   for (let j = 0; j < plan.length; j++) {
     const it = plan[j];
-    growOriginFrom(it.el);
-    growApply(it.el, it.delay);
+    growOriginFrom(it.el, it.dir);
+    growApply(it.el, Math.round(it.delay * fit));
   }
 }
 
