@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v174';
+const BUILD = 'v175';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -5517,7 +5517,7 @@ function stChips(c) {
 }
 function storageInner() {
   const c = storageCache;
-  if (!c) return '<div class="set-row"><div class="sub">بيتحسب…</div></div>';
+  if (!c) return '<div class="set-row"><div class="sub">' + T('بيتحسب…', 'Calculating…') + '</div></div>';
   const libBytes = c.files.reduce(function (a, f) { return a + f.size; }, 0);
   const total = libBytes + c.noteBytes;
   const pct = c.quota ? Math.min(100, Math.round((c.used / c.quota) * 100)) : 0;
@@ -5553,8 +5553,8 @@ function storageInner() {
       + '<button type="button" class="mini txt' + (ui.confirmSelDel ? ' danger-btn' : '') + '" data-act="storage-delsel">' + (ui.confirmSelDel ? 'متأكد؟ امسح' : 'امسح المحدد') + '</button></div>'
     : '';
   if (!ui.storagePage) {
-    return '<div class="set-row"><div><div class="label">إدارة الملفات والصور</div><div class="sub">' + esc(fmtBytes(total)) + ' على الجهاز · ' + c.files.length + ' ملف · ' + c.noteCount + ' صورة</div></div>'
-      + '<button type="button" class="mini txt" data-act="storage-open-page">افتح</button></div>';
+    return '<div class="set-row"><div><div class="label">إدارة الملفات والصور</div><div class="sub">' + esc(fmtBytes(total)) + T(' على الجهاز', ' on this device') + ' · ' + c.files.length + T(' ملف', ' files') + ' · ' + c.noteCount + T(' صورة', ' images') + '</div></div>'
+      + '<button type="button" class="mini txt" data-act="storage-open-page">' + T('افتح', 'Open') + '</button></div>';
   }
   return '<div class="set-row"><div style="flex:1"><div class="label">المكتبة على الموبايل</div><div class="sub">' + esc(fmtBytes(total)) + (c.quota ? ' من أصل ' + esc(fmtBytes(c.quota)) : '') + ' · ' + c.files.length + ' ملف · ' + c.noteCount + ' صورة</div></div>'
     + (ui.storagePage ? '' : '<button type="button" class="mini txt" data-act="storage-toggle">' + (ui.storageOpen ? 'اقفل' : 'اعرض') + '</button>') + '</div>'
