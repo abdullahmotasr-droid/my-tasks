@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v157';
+const BUILD = 'v158';
 const APK_VERSION = '1.21';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -1671,8 +1671,29 @@ function notesChanged(sid) {
 /* ---------- modal windows ----------
    Anything that used to open a panel under the thing he tapped opens here instead:
    one window with a title and its own body, never a strip of controls under the row. */
-let modalPushed = false;
-let modalBackPending = false;
+/* ===== v158: مكدس تنقل واحد — كل طبقة مفتوحة (مودال/شيت/صفحة/فيور/عنصر) ليها طبقة واحدة، والرجوع بيقفلها بالترتيب ===== */
+const navStack = [];
+let navBackPending = 0;
+function navPushLayer(kind, closeFn) {
+  navStack.push({ k: kind, c: closeFn });
+  try { history.pushState({ nav: navStack.length, k: kind }, ''); } catch (e) {}
+}
+function navTopKind() { return navStack.length ? navStack[navStack.length - 1].k : ''; }
+function navHas(kind) { for (let i = 0; i < navStack.length; i++) if (navStack[i].k === kind) return true; return false; }
+function navPop(kind) {
+  let guard = 0;
+  while (navStack.length && guard++ < 24) {
+    const top = navStack[navStack.length - 1];
+    const isTarget = !kind || top.k === kind;
+    navStack.pop();
+    try { top.c(); } catch (e) {}
+    navBackPending++;
+    try { history.back(); } catch (e) { navBackPending--; }
+    if (isTarget) return true;
+    if (!navHas(kind)) return true;
+  }
+  return false;
+}
 
 const __hideTimers = new WeakMap();
 function showAnimated(wrap) {
@@ -1696,30 +1717,26 @@ function hideAnimated(wrap, ms) {
   __hideTimers.set(wrap, id);
 }
 
-function openModal(m) {
-  ui.modal = m;
-  renderModal();
-  showAnimated(el.modalWrap);
-  if (!modalPushed) {
-    try { history.pushState({ instModal: 1 }, ''); modalPushed = true; } catch (e) {}
-  }
-}
-
-function closeModalNow() {
+function hideModalVisual() {
   ui.modal = null;
   hideAnimated(el.modalWrap, 150);
   el.modalBody.innerHTML = '';
   el.modalTitle.textContent = '';
 }
 
-function closeModal() {
-  closeModalNow();
-  if (modalPushed) {
-    modalPushed = false;
-    modalBackPending = true;
-    try { history.back(); } catch (e) { modalBackPending = false; }
-  }
+function openModal(m) {
+  ui.modal = m;
+  renderModal();
+  showAnimated(el.modalWrap);
+  if (navTopKind() !== 'modal') navPushLayer('modal', hideModalVisual);
 }
+
+function closeModalNow() {
+  hideModalVisual();
+  if (navHas('modal')) navPop('modal');
+}
+
+function closeModal() { closeModalNow(); }
 
 function modalWhere(s, t) {
   if (!t) return s ? ('على ' + s.title) : '';
@@ -2785,10 +2802,9 @@ function restoreNav(raw) {
   renderReviewSheet();
   showAnimated(el.sheetWrap);
   try {
-    history.pushState({ instSheet: 'subject' }, '');
-    sheetPushed = true;
-    if (ui.reviewChapter) { history.pushState({ instSheet: 'chapter' }, ''); chapterPushed = true; }
-    if (ui.reviewItem) { history.pushState({ instItem: 1 }, ''); }
+    navPushLayer('sheet', closeSheetNow);
+    if (ui.reviewChapter) navPushLayer('chapter', function () { ui.reviewChapter = null; renderReviewSheet(); saveNav(); });
+    if (ui.reviewItem) navPushLayer('item', function () { ui.reviewItem = null; renderReviewSheet(); saveNav(); });
   } catch (e) {}
 }
 
@@ -3592,7 +3608,6 @@ function renderVideoShots() {
       }).join('') + '</div>';
 }
 
-let viewerPushed = false;
 let pdfScrollHandler = null;
 let viewerDraw = false, viewerCut = false, viewerPen = '#e11d48';
 let viewerInkTool = 'pen';   /* pen | mark | text */
@@ -3699,9 +3714,7 @@ function showViewer(t, blob, s) {
   const cutB = document.getElementById('viewerCut'); if (cutB) cutB.hidden = !isPdf0;
   setViewerMode('read');
   wrap.hidden = false;
-  if (!viewerPushed) {
-    try { history.pushState({ instViewer: 1 }, ''); viewerPushed = true; } catch (e) {}
-  }
+  if (navTopKind() !== 'viewer') navPushLayer('viewer', closeViewer);
 }
 
 function showEmbed(s, t, src) {
@@ -3716,9 +3729,7 @@ function showEmbed(s, t, src) {
   body.innerHTML = '<iframe class="vw-embed" src="' + esc(src) + '" title="' + esc(t.title || '') + '" loading="lazy" referrerpolicy="no-referrer"></iframe>'
     + (direct ? '<div class="vw-embed-bar"><a class="mini" href="' + esc(direct) + '" target="_blank" rel="noopener noreferrer">افتح في تاب جديد</a><span class="vw-embed-note">بيفتح بحساب الجامعة</span></div>' : '');
   wrap.hidden = false;
-  if (!viewerPushed) {
-    try { history.pushState({ instViewer: 1 }, ''); viewerPushed = true; } catch (e) {}
-  }
+  if (navTopKind() !== 'viewer') navPushLayer('viewer', closeViewer);
 }
 
 function closeViewer() {
@@ -5674,20 +5685,23 @@ function paintStorage() {
 
 /* ================= v93: الإعدادات قايمة أزرار، وكل واحد صفحته ================= */
 
-let pagePushed = false, pageBackPending = false;
+function closeAnyPage() {
+  ui.storagePage = false; ui.drivePage = false; ui.aboutPage = false; ui.sub = null;
+  render();
+  saveNav();
+}
 function pushPageHistory() {
-  if (pagePushed) return;
-  try { history.pushState({ instPage: 1 }, ''); pagePushed = true; } catch (e) {}
+  const snap = { drive: !!ui.drivePage, storage: !!ui.storagePage, about: !!ui.aboutPage, sub: ui.sub || null };
+  navPushLayer('page', function () {
+    ui.drivePage = snap.drive; ui.storagePage = snap.storage; ui.aboutPage = snap.about; ui.sub = snap.sub;
+    render();
+    saveNav();
+  });
 }
 function closePageNow(back) {
   const had = ui.storagePage || ui.drivePage || ui.aboutPage || !!ui.sub;
-  ui.storagePage = false; ui.drivePage = false; ui.aboutPage = false; ui.sub = null;
-  render();
-  if (back && pagePushed) {
-    pagePushed = false;
-    pageBackPending = true;
-    try { history.back(); } catch (e) { pageBackPending = false; }
-  }
+  if (navHas('page')) { navPop('page'); return had; }
+  closeAnyPage();
   return had;
 }
 function settingsParts() {
@@ -5714,8 +5728,6 @@ function settingsListHtml() {
   }).join('');
   return '<div class="section-label">الإعدادات</div>'
     + '<div class="set-card sp-list">' + items
-    + '<button type="button" class="sp-item" data-act="sync-open"><span class="sp-two"><span>النسخ والمزامنة</span>'
-    + '<span class="sp-sub">اللي هيترفع من الجهاز ده</span></span><span class="sp-arrow">&#8249;</span></button>'
     + '<button type="button" class="sp-item" data-act="drive-open-page"><span>درايف</span><span class="sp-arrow">&#8249;</span></button>'
     + '<button type="button" class="sp-item" data-act="about-open"><span class="sp-two"><span>الإصدار والتحديث</span>'
     + '<span class="sp-sub">' + esc(BUILD) + (isAndroidApp() && apkVersion() ? ' · التطبيق ' + esc(apkVersion()) : '') + (updState().avail ? ' · في تحديث ' + esc(updState().avail) : '') + '</span></span>'
@@ -6486,7 +6498,6 @@ function viewSettings() {
   const safety = safetyInfo && safetyInfo.savedAt
     ? fmtDay(new Date(safetyInfo.savedAt)) + ' · ' + ampm(new Date(safetyInfo.savedAt))
     : null;
-
   const standalone = isStandalone();
   const perm = notifSupport();
   const np = notifPrefs();
@@ -6496,7 +6507,6 @@ function viewSettings() {
   const permText = isAndroidApp()
     ? 'التنبيهات بتطلع من التطبيق نفسه'
     : perm === 'granted' ? 'شغالة على الجهاز ده' : perm === 'denied' ? 'مقفولة من إعدادات المتصفح' : perm === 'unsupported' ? 'المتصفح ده مش بيدعمها' : 'لسه متفعّلتش';
-
   const appCard = isAndroidApp()
     ? '<div class="section-label">التطبيق</div><div class="set-card"><div class="set-row"><div><div class="label">تطبيق أندرويد</div><div class="sub">متثبت على الموبايل وبيتحدث لوحده</div></div></div></div>'
     : '';
@@ -6512,7 +6522,19 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
     </div>
 
 `}
-<div class="section-label">التنبيهات</div>
+    <div class="section-label">النسخ والمزامنة</div>
+    <div class="set-card">
+      <div class="set-row">
+        <div><div class="label">النسخ على جوجل درايف</div><div class="sub">${esc(syncLastLine())}</div></div>
+        <button type="button" class="mini txt" data-act="sync-open">افتح</button>
+      </div>
+      <div class="set-row">
+        <div><div class="label">اللي بيترفع فعلاً</div><div class="sub">كل ملاحظة وصورة وصفحة: مرفوعة ولا مستنية الرفع</div></div>
+        <button type="button" class="mini txt" data-act="sync-what">شوف</button>
+      </div>
+    </div>
+
+    <div class="section-label">التنبيهات</div>
     <div class="set-card">
       <div class="set-row">
         <div><div class="label">تنبيهات من التطبيق</div><div class="sub">${permText}</div></div>
@@ -6542,10 +6564,7 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
       <div class="set-row"><div class="sub">${isAndroidApp() ? 'التنبيهات جوه التطبيق بتوصل حتى لو التطبيق مقفول، وبتتظبط على نفس المواعيد اللي فوق.' : 'أندرويد بيشغّلها في الخلفية كل فترة مش في وقت محدد، والآيفون مش بيدعمها من غير سيرفر. وبتتأكد كمان كل مرة تفتح التطبيق. واتساب تفضل الأساس.'}</div></div>
     </div>
 
-
-        ${msSectionHtml()}
-        ${driveSectionHtml()}
-        <div class="section-label">الشكل</div>
+    <div class="section-label">الشكل</div>
     <div class="set-card">
       <div class="set-row">
         <div><div class="label">الثيم</div><div class="sub">بيتبع النظام إلا لو اخترت بنفسك</div></div>
@@ -6577,7 +6596,7 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
       </div>
     </div>
 
-    <div class="section-label">إدارة</div>
+    <div class="section-label">إدارة التخزين</div>
     <div class="set-card" id="storageBox">${storageInner()}</div>
 
     <div class="section-label">النسخ الاحتياطي</div>
@@ -6598,6 +6617,8 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
       </div>
     </div>
 
+    ${msSectionHtml()}
+
     <div class="section-label">البيانات</div>
     <div class="set-card">
       <div class="set-row">
@@ -6608,7 +6629,7 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
       </div>
     </div>
 
-        <div class="note-box"><b>التطبيق ده نسخة من القائمة</b>الحاجات الجديدة بتنزل لوحدها من القائمة الأساسية. تعليمك وتعديلاتك بتفضل على الجهاز ده، وبتتقفل في أي وقت بنسخة احتياطية.</div>`;
+    <div class="note-box"><b>التطبيق ده نسخة من القائمة</b>الحاجات الجديدة بتنزل لوحدها من القائمة الأساسية. تعليمك وتعديلاتك بتفضل على الجهاز ده، وبتتقفل في أي وقت بنسخة احتياطية.</div>`;
 }
 
 /* ================= backup / restore ================= */
@@ -6745,6 +6766,7 @@ function renderView(animate) {
   else if (ui.tab === 'stats') html = viewStats();
   else html = '';
   /* نفس الشكل بالحرف؟ مفيش داعي نمسح ونعيد بناء الصفحة — ده اللي كان بيعمل رفة. */
+  const tabChanged = lastViewTab !== ui.tab;
   if (html === lastViewHtml && lastViewTab === ui.tab && el.view.innerHTML.length) return;
   const keepY = window.scrollY || document.documentElement.scrollTop || 0;
   const sheetEl = document.getElementById('sheet');
@@ -6756,7 +6778,7 @@ function renderView(animate) {
   if (ui.tab === 'timetable') setTimeout(ttScrollToNow, 60);
   if (keepY) { try { window.scrollTo(0, keepY); } catch (e) {} }
   if (keepSheet >= 0 && sheetEl) sheetEl.scrollTop = keepSheet;
-  if (animate) {
+  if (animate || tabChanged) {
     el.view.classList.remove('enter');
     void el.view.offsetWidth;
     el.view.classList.add('enter');
@@ -6885,16 +6907,14 @@ function isStandalone() {
 /* زر الرجوع في الأندرويد: بنقفل اللي مفتوح الأول، وبعدين نرجّع من الإعدادات، وبعد كده نسيب النظام */
 window.mtBack = function () {
   try {
-    if (ui.modal) { closeModal(); return '1'; }
-    if (ui.storagePage || ui.drivePage || ui.aboutPage || ui.sub) { closePageNow(false); return '1'; }
-    if (el.sheetWrap && !el.sheetWrap.hidden) { closeSheet(); return '1'; }
-    if (ui.tab === 'settings') {
-      ui.tab = (ui.lastTab && ui.lastTab !== 'settings') ? ui.lastTab : 'today';
+    if (navStack.length) { navPop(); return '1'; }
+    if (ui.savedPage) { ui.savedPage = false; render(); return '1'; }
+    if (ui.tab && ui.tab !== 'today') {
+      ui.tab = 'today';
       ui.lastTab = null;
       render(true);
       return '1';
     }
-    if (ui.savedPage) { ui.savedPage = false; render(); return '1'; }
   } catch (e) {}
   return '0';
 };
@@ -7215,25 +7235,17 @@ function draftFrom(it) {
   };
 }
 
-let sheetPushed = false;
-let chapterPushed = false;
-
 function openChapterPage(id) {
   ui.reviewChapter = id;
-  if (!chapterPushed) {
-    try { history.pushState({ instSheet: 'chapter' }, ''); chapterPushed = true; } catch (e) {}
-  }
   renderReviewSheet();
   el.sheetWrap.hidden = false;
   el.sheet.scrollTop = 0;
   saveNav();
+  if (navTopKind() !== 'chapter') navPushLayer('chapter', function () { ui.reviewChapter = null; renderReviewSheet(); saveNav(); });
 }
 
 function closeChapterPage() {
-  if (chapterPushed) {
-    try { history.back(); } catch (e) { chapterPushed = false; ui.reviewChapter = null; renderReviewSheet(); }
-    return;
-  }
+  if (navHas('chapter')) { navPop('chapter'); return; }
   ui.reviewChapter = null;
   renderReviewSheet();
 }
@@ -7251,11 +7263,7 @@ function openSheet(kind, id) {
 }
 
 function pushSheetHistory() {
-  if (sheetPushed) return;
-  try {
-    history.pushState({ instSheet: ui.sheet || 'sheet' }, '');
-    sheetPushed = true;
-  } catch (e) {}
+  if (navTopKind() !== 'sheet') navPushLayer('sheet', closeSheetNow);
 }
 
 function closeSheetNow() {
@@ -7269,13 +7277,8 @@ function closeSheetNow() {
 }
 
 function closeSheet() {
-  const steps = (sheetPushed ? 1 : 0) + (chapterPushed ? 1 : 0);
-  sheetPushed = false;
-  chapterPushed = false;
+  if (navHas('sheet')) { navPop('sheet'); return; }
   closeSheetNow();
-  if (steps) {
-    try { history.go(-steps); } catch (e) {}
-  }
 }
 
 document.addEventListener('click', function (event) {
@@ -7396,53 +7399,16 @@ document.addEventListener('click', function (event) {
   }
   const x = event.target && event.target.closest && event.target.closest('#viewerClose');
   if (!x) return;
-  if (viewerPushed) { try { history.back(); return; } catch (e) {} }
-  viewerPushed = false;
+  if (navHas('viewer')) { navPop('viewer'); return; }
   closeViewer();
 });
 
 window.addEventListener('popstate', function () {
-  if (pageBackPending) { pageBackPending = false; return; }
-  if (pagePushed) {
-    pagePushed = false;
-    ui.storagePage = false; ui.drivePage = false; ui.sub = null;
-    render();
-    return;
-  }
-  if (modalBackPending) { modalBackPending = false; return; }
-  if (ui.modal) {
-    modalPushed = false;
-    closeModalNow();
-    return;
-  }
-  if (viewerPushed) {
-    viewerPushed = false;
-    closeViewer();
-    return;
-  }
-  if (ui.savedPage) {
-    ui.savedPage = false;
-    renderReviewSheet();
-    el.sheetWrap.hidden = true;
-    render();
-    return;
-  }
-  if (ui.reviewItem) {
-    ui.reviewItem = null;
-    renderReviewSheet();
-    saveNav();
-    return;
-  }
-  if (chapterPushed) {
-    chapterPushed = false;
-    ui.reviewChapter = null;
-      if (ui.sheet) renderReviewSheet();
-    return;
-  }
-  if (!ui.sheet) { sheetPushed = false; return; }
-  sheetPushed = false;
-  closeSheetNow();
-  render();
+  if (navBackPending > 0) { navBackPending--; return; }
+  const top = navStack.pop();
+  if (top) { try { top.c(); } catch (e) {} return; }
+  if (ui.tab && ui.tab !== 'today') { ui.tab = 'today'; render(); saveNav(); return; }
+  /* مفيش حاجة مفتوحة وإحنا في الرئيسية: سيب النظام يتصرف */
 });
 
 function renderSheet() {
@@ -7734,7 +7700,7 @@ document.addEventListener('click', function (event) {
   if (act === 'install') { doInstall(); return; }
   if (act === 'install-hide') { ui.installBannerHidden = true; savePrefs({ hideInstall: true }); render(); return; }
   if (act === 'refresh-now') { refreshNow(true); return; }
-  if (act === 'about-open') { ui.aboutPage = true; render(); pushPageHistory(); return; }
+  if (act === 'about-open') { pushPageHistory(); ui.aboutPage = true; render(); return; }
   if (act === 'about-close') { closePageNow(true); return; }
   if (act === 'apk-download') {
     const url = new URL('./app/Mataloub.apk', location.href).href;
@@ -7910,7 +7876,7 @@ document.addEventListener('click', function (event) {
     });
     return;
   }
-  if (act === 'sub-open') { ui.sub = btn.getAttribute('data-id'); render(); pushPageHistory(); return; }
+  if (act === 'sub-open') { pushPageHistory(); ui.sub = btn.getAttribute('data-id'); render(); return; }
   if (act === 'sub-close') { closePageNow(true); return; }
   if (act === 'tt-day') { ui.ttDay = btn.getAttribute('data-day') || ''; render(); return; }
   if (act === 'sync-open') { openModal({ kind: 'sync-info', payload: syncPayload() }); return; }
@@ -8004,7 +7970,7 @@ document.addEventListener('click', function (event) {
     });
     return;
   }
-  if (act === 'drive-open-page') { ui.drivePage = true; render(); pushPageHistory(); if (driveTokenLive() && !ui.driveFiles) driveRefresh(); return; }
+  if (act === 'drive-open-page') { pushPageHistory(); ui.drivePage = true; render(); if (driveTokenLive() && !ui.driveFiles) driveRefresh(); return; }
   if (act === 'drive-close') { ui.driveRenameId = null; closePageNow(true); return; }
   if (act === 'drive-subj-rule') {
     driveRuleSet(btn.getAttribute('data-subject'), btn.getAttribute('data-val'));
@@ -8071,7 +8037,7 @@ document.addEventListener('click', function (event) {
   }
   if (act === 'ms-login') { window.open('https://login.microsoftonline.com/', '_blank'); return; }
   if (act === 'ms-switch') { store.meta = store.meta || {}; store.meta.msAccount = ''; saveStore(); render(); return; }
-  if (act === 'storage-open-page') { ui.storagePage = true; render(); pushPageHistory(); if (!storageCache) storageScan().then(function () { if (ui.storagePage) render(); }); return; }
+  if (act === 'storage-open-page') { pushPageHistory(); ui.storagePage = true; render(); if (!storageCache) storageScan().then(function () { if (ui.storagePage) render(); }); return; }
   if (act === 'storage-close') { closePageNow(true); return; }
   if (act === 'mark-open') {
     if (btn.dataset && btn.dataset.dragged === '1') { delete btn.dataset.dragged; return; }
@@ -8396,11 +8362,11 @@ document.addEventListener('click', function (event) {
   if (act === 'day-done') { const k = btn.getAttribute('data-key'); ui.doneDay[k] = !ui.doneDay[k]; render(); return; }
   if (act === 'item-open') {
     ui.reviewItem = btn.getAttribute('data-topic');
-    try { history.pushState({ instItem: 1 }, ''); } catch (e) {}
     renderReviewSheet();
     el.sheetWrap.hidden = false;
     el.sheet.scrollTop = 0;
     saveNav();
+    if (navTopKind() !== 'item') navPushLayer('item', function () { ui.reviewItem = null; renderReviewSheet(); saveNav(); });
     return;
   }
   if (act === 'item-close') { ui.reviewItem = null; renderReviewSheet(); return; }
@@ -8712,9 +8678,11 @@ document.addEventListener('click', function (event) {
     renderReviewSheet();
     el.sheetWrap.hidden = false;
     el.sheet.scrollTop = 0;
+    if (navTopKind() !== 'saved') navPushLayer('saved', function () { ui.savedPage = false; renderReviewSheet(); el.sheetWrap.hidden = true; render(); });
     return;
   }
   if (act === 'saved-close') {
+    if (navHas('saved')) { navPop('saved'); return; }
     ui.savedPage = false;
     renderReviewSheet();
     el.sheetWrap.hidden = true;

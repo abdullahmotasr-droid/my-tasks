@@ -1297,3 +1297,18 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .sw-st.up { color: #1a7f37; border-color: #1a7f37; }
 .sw-st.pend { color: #b26a00; border-color: #b26a00; }
 .sw-st.unk { color: var(--muted); }
+
+/* ===== v158: حركة موحّدة وسريعة على كل حاجة ===== */
+.settings-page:not([hidden]) { animation: pageIn .18s var(--ease) both; }
+@keyframes pageIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.btn, .mini, .chip, .seg button, .sp-item, .tt-chip, .st-check, .danger-btn, .sw-st {
+  transition: transform .1s var(--ease), background-color .15s ease, color .15s ease, border-color .15s ease, opacity .15s ease;
+}
+.btn:active, .mini:active, .chip:active, .seg button:active, .sp-item:active, .tt-chip:active, .st-check:active, .danger-btn:active {
+  transform: scale(.96);
+}
+.set-row, .m-item, .sw-row, .sync-row { transition: background-color .15s ease; }
+.set-row:active { background-color: rgba(127, 127, 127, .08); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
