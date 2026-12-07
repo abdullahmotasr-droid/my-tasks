@@ -1585,3 +1585,18 @@ html[lang="en"] .label, html[lang="en"] .card-title, html[lang="en"] .t-title { 
 .set-row.tap-row { cursor: pointer; }
 .set-row.tap-row:active { background: var(--accent-soft); }
 .row-chev { flex: 0 0 auto; font-size: 1.15rem; color: var(--ink-3); line-height: 1; }
+
+/* ================= v218: ضغطة الزرار ================= */
+button, .btn, .mini, .chip, .tab, .set-row.tap-row, .idle-main { position: relative; overflow: hidden; }
+.rip {
+  position: absolute; border-radius: 50%; pointer-events: none;
+  background: currentColor; opacity: .16;
+  transform: translate(-50%, -50%) scale(0);
+  animation: ripOut 420ms cubic-bezier(.22,.61,.36,1) forwards;
+}
+@keyframes ripOut { 60% { opacity: .12; } to { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+button:active:not([disabled]), .btn:active, .mini:active, .chip:active { transform: scale(.96); }
+@media (prefers-reduced-motion: reduce) {
+  .rip { display: none; }
+  button:active:not([disabled]), .btn:active, .mini:active, .chip:active { transform: none; }
+}

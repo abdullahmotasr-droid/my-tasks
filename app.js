@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v217';
+const BUILD = 'v218';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7228,7 +7228,7 @@ function hideSplash() {
 }
 
 /* v211: أي عنصر بيتضاف بيكبر من مكانه — scale(0) → scale(1)، والاتجاه من أقرب ركن لطرفه */
-const GROW_SEL = '.card, .t-item, .sp-item, .st-row, .sf-row, .subject-card, .tt-card, .idle-main, .section-label, .count, [class*="tag"], [class*="chip"]:not(.chip-grid), .npage-item, .st-chip, .m-item, .tr-row, .mng-row, .day-head-row, .tags, .t-tags, .card-body, .subj-body, .sheet-body';
+const GROW_SEL = '.card, .t-item, .sp-item, .st-row, .sf-row, .subject-card, .tt-card, .idle-main, .section-label, .count, [class*="tag"], [class*="chip"]:not(.chip-grid), .npage-item, .st-chip, .m-item, .tr-row, .mng-row, .day-head-row, .tags, .t-tags, .card-body, .subj-body, .sheet-body, .set-card, .set-row, .seg, .seg-item, .pill, .field, .note-box, .set-actions, .m-input, .sw-row, .sheet-actions, .btn, .mini, .tab';
 function growOrigin(el) {
   let r;
   try { r = el.getBoundingClientRect(); } catch (e) { return; }
@@ -7935,6 +7935,28 @@ function taskFilesHtml(courseTitle) {
       + '<span class="sf-go">' + T('افتح', 'Open') + '</span></button>';
   }).join('') + (tops.length > 8 ? '<div class="sf-note">' + T('و', 'and ') + (tops.length - 8) + T(' كمان في تبويب المراجعة', ' more in the Review tab') + '</div>' : '');
 }
+/* ================= v218: ضغطة الزرار — دايرة لون بتتوسع من مكان اللمس ================= */
+try {
+  document.addEventListener('pointerdown', function (e) {
+    try {
+      const b = e.target && e.target.closest ? e.target.closest('button, .btn, .mini, .chip, .tab, .set-row.tap-row, .idle-main') : null;
+      if (!b || b.disabled) return;
+      if (document.documentElement.classList.contains('noanim')) return;
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const r = b.getBoundingClientRect();
+      const size = Math.round(Math.max(r.width, r.height) * 2.2);
+      const d = document.createElement('span');
+      d.className = 'rip';
+      d.style.width = size + 'px';
+      d.style.height = size + 'px';
+      d.style.left = Math.round(e.clientX - r.left) + 'px';
+      d.style.top = Math.round(e.clientY - r.top) + 'px';
+      b.appendChild(d);
+      setTimeout(function () { try { if (d.parentNode) d.parentNode.removeChild(d); } catch (err) {} }, 470);
+    } catch (err) {}
+  }, { passive: true });
+} catch (e) {}
+
 /* ================= v213: تسجيل صوتي جوه التطبيق ================= */
 const VN_KEY = 'matloub.voicenotes';
 /* الإرسال مقفول لحد ما مسار التوصيل يتأكد — النص بيتحفظ على الجهاز على طول */
