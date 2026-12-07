@@ -1580,3 +1580,8 @@ html[lang="en"] .label, html[lang="en"] .card-title, html[lang="en"] .t-title { 
 /* v214: أيقونة المايك بدل الإيموجي */
 .vn-mic, .vn-open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .vn-ic { width: 20px; height: 20px; flex: 0 0 auto; }
+
+/* v217: الصف اللي بيتفتح بالضغط عليه — من غير زرار «افتح» زيادة */
+.set-row.tap-row { cursor: pointer; }
+.set-row.tap-row:active { background: var(--accent-soft); }
+.row-chev { flex: 0 0 auto; font-size: 1.15rem; color: var(--ink-3); line-height: 1; }

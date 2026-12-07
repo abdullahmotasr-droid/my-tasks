@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v216';
+const BUILD = 'v217';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -6819,8 +6819,8 @@ function driveSectionHtml() {
     + '<div class="set-card">'
     + '<div class="set-row"><div><div class="label">جوجل درايف</div><div class="sub">' + state + ' · آخر نسخة: ' + last + '</div></div>'
     + '<button type="button" class="mini txt" data-act="drive-connect">' + (live ? 'جدّد' : 'اربط درايف') + '</button></div>'
-    + '<div class="set-row"><div><div class="label">إدارة درايف</div><div class="sub">الملفات اللي اترفعت، الأسماء، وإمتى ينسخ</div></div>'
-    + '<button type="button" class="mini txt" data-act="drive-open-page">افتح</button></div>'
+    + '<div class="set-row tap-row" data-act="drive-open-page"><div><div class="label">إدارة درايف</div><div class="sub">الملفات اللي اترفعت، الأسماء، وإمتى ينسخ</div></div>'
+    + '<span class="row-chev">‹</span></div>'
     + (cfg.clientId ? ''
       : '<div class="set-row"><div><div class="label">معرّف التطبيق من جوجل</div><div class="sub">تجيبه مرة واحدة من Google Cloud Console (نوع Web application و origin الموقع). الصقه هنا.</div></div></div>'
         + '<div class="st-filter"><input type="text" id="driveClientId" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off"></div>'
@@ -6952,9 +6952,9 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
 `}
     <div class="section-label">النسخ والمزامنة</div>
     <div class="set-card">
-      <div class="set-row">
+      <div class="set-row tap-row" data-act="sync-open">
         <div><div class="label">النسخ على جوجل درايف</div><div class="sub">${esc(syncLastLine())}</div></div>
-        <button type="button" class="mini txt" data-act="sync-open">افتح</button>
+        <span class="row-chev">‹</span>
       </div>
       <div class="set-row">
         <div><div class="label">حالة الرفع</div><div class="sub">كل ملاحظة وصورة: اترفعت ولا لسه</div></div>
@@ -7018,9 +7018,9 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
 
     <div class="section-label">المواد والملفات</div>
     <div class="set-card">
-      <div class="set-row">
+      <div class="set-row tap-row" data-act="mng-open">
         <div><div class="label">المواد والملفات</div><div class="sub">${mngSubjects().length} مادة · تضيف مادة، تعدّل الاسم، أو تمسح</div></div>
-        <button type="button" class="mini txt" data-act="mng-open">افتح</button>
+        <span class="row-chev">‹</span>
       </div>
     </div>
 
