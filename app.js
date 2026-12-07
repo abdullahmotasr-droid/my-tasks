@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v172';
+const BUILD = 'v173';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -6923,6 +6923,7 @@ function render(animate) {
       if (sb) {
         const keep = sb.scrollTop;
         sb.innerHTML = grp ? groupPageHtml(grp) : (part ? ((part.title.indexOf('المواد') !== -1) ? mngPageHtml() : part.html) : '');
+        trDom(sb);
         if (keep) sb.scrollTop = keep;
       }
       subEl.hidden = false;
@@ -6937,6 +6938,7 @@ function render(animate) {
       if (body) {
         const keepS = body.scrollTop;
         body.innerHTML = settingsListHtml();
+        trDom(body);
         if (keepS) body.scrollTop = keepS;
       }
       spEl.hidden = false;
@@ -9765,6 +9767,63 @@ if (window.matchMedia) {
 
 /* ================= boot ================= */
 
+/* v173: قاموس نصوص الإعدادات — بالظبط زي ما هي مكتوبة، وأي حاجة مش في القاموس تفضل زي ما هي */
+const EN_MAP = {
+  'التنبيهات': 'Alerts', 'تنبيهات من التطبيق': 'App notifications', 'لسه متفعّلتش': 'Not enabled yet',
+  'فعّل': 'Enable', 'تنبيه قبل اليوم': 'Reminder the day before', 'تنبيه يوم التسليم': 'Reminder on the due day',
+  'إيه اللي ينبهك': 'What to remind me about', 'مواعيد': 'Classes', 'تسليمات': 'Deadlines', 'امتحانات': 'Exams',
+  'مراجعة': 'Review', 'تنبيه مراجعة يومي': 'Daily review reminder', 'مقفول': 'Off', 'شغّله': 'Turn on',
+  'ساعات الهدوء': 'Quiet hours', 'مقفولة': 'Off', 'شغّلها': 'Turn on', 'جرّب تنبيه': 'Test a notification',
+  'الشكل': 'Appearance', 'الثيم': 'Theme', 'بيتبع النظام إلا لو اخترت بنفسك': 'Follows the system unless you pick',
+  'النظام': 'System', 'فاتح': 'Light', 'غامق': 'Dark', 'حجم الخط': 'Text size', 'على الجهاز ده': 'On this device',
+  'صغير': 'Small', 'عادي': 'Normal', 'كبير': 'Large',
+  'التخطيط': 'Planning', 'بداية الأسبوع': 'Week starts on', 'بتحدد حساب «الأسبوع ده» في الإحصائيات': 'Used for "this week" in stats',
+  'السبت': 'Saturday', 'الأحد': 'Sunday', 'الاثنين': 'Monday', 'التأجيل الافتراضي': 'Default snooze',
+  'لما تسحب السطر ناحية الشمال': 'When you swipe a row to the left', 'يوم': 'A day', 'يومين': 'Two days', 'أسبوع': 'A week',
+  'أضف مادة': 'Add subject', 'عنصر': 'items',
+  'النسخ والمزامنة': 'Sync', 'النسخ على جوجل درايف': 'Sync to Google Drive',
+  'لسه مرفعتش حاجة من الجهاز ده': 'Nothing uploaded from this device yet', 'افتح': 'Open', 'شوف': 'View',
+  'حالة الرفع': 'Upload status', 'كل ملاحظة وصورة: اترفعت ولا لسه': 'Every note and image: uploaded or still waiting',
+  'درايف': 'Drive', 'ملفاتك على درايف': 'Your files on Drive',
+  'تشوف وتنزّل وترفع، والنسخ بيتم من هنا': 'Browse, download and upload; sync happens from here',
+  'إدارة التخزين': 'Storage', 'المكتبة على الموبايل': 'Library on this phone',
+  'النسخ الاحتياطي': 'Backup', 'آخر نسخة': 'Last backup', 'لسه معمولتش نسخة': 'No backup yet',
+  'نزّل نسخة (JSON)': 'Download a copy (JSON)', 'نزّل جدول (CSV)': 'Download a table (CSV)',
+  'استرجع من ملف': 'Restore from a file', 'نسخة أمان تلقائية': 'Automatic safety copy',
+  'بتتعمل لوحدها قبل أي استرجاع': 'Made by itself before any restore',
+  'البيانات': 'Data', 'مسح بيانات الجهاز': 'Erase device data',
+  'التطبيق': 'App', 'الحساب الجامعي': 'University account', 'الإصدار': 'Version', 'الإصدار والتحديث': 'Version & update',
+  'كاش التطبيق': 'App cache', 'امسح': 'Clear', 'متأكد؟': 'Sure?',
+  'الإعدادات': 'Settings', 'إدارة الملفات والصور': 'Files & images', 'بيتحسب…': 'Calculating…',
+  'لسه معملتش نسخة': 'No backup yet', 'التعليم والتعديلات اللي عملتها هنا': 'Your marks and edits on this device',
+  'التطبيق ده نسخة من القائمة': 'This app runs from your list',
+  'الحاجات الجديدة بتنزل لوحدها من القائمة الأساسية. تعليمك وتعديلاتك بتفضل على الجهاز ده، وبتتقفل في أي وقت بنسخة احتياطية.': 'New items come down on their own from the main list. Your marks and edits stay on this device, and can be backed up any time.',
+  'ثبّت التطبيق': 'Install the app', 'أيقونة على الشاشة الرئيسية': 'An icon on your home screen', 'ثبّت': 'Install',
+  'افتح اللينك في كروم مش المتصفح اللي جوه واتساب، وبعدين من القائمة اختار «إضافة إلى الشاشة الرئيسية».': 'Open the link in Chrome, not the browser inside WhatsApp, then choose «Add to Home screen» from the menu.',
+  'حساب الجامعة (تيمز)': 'University account (Teams)', 'مش محفوظ': 'Not saved', 'احفظ الحساب': 'Save the account',
+  'افتح تسجيل الدخول': 'Open sign-in',
+  'تسجيل الدخول بيحصل عند مايكروسوفت في المتصفح، والتطبيق مابيشوفش باسوردك. ربط الجلسة جوه التطبيق محتاج تسجيل تطبيق في Azure من حساب الجامعة، وده الخطوة الجاية.': 'Sign-in happens at Microsoft in the browser; the app never sees your password. Signing in inside the app needs an Azure app registration on your university account, which is the next step.'
+};
+function trDom(root) {
+  if (LANG !== 'en' || !root) return;
+  try {
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    const nodes = [];
+    while (walk.nextNode()) nodes.push(walk.currentNode);
+    nodes.forEach(function (n) {
+      const raw = n.nodeValue || '';
+      const k = raw.trim();
+      if (k && EN_MAP[k]) {
+        const at = raw.indexOf(k);
+        n.nodeValue = raw.slice(0, at) + EN_MAP[k] + raw.slice(at + k.length);
+      }
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('[placeholder]'), function (el) {
+      const k = String(el.getAttribute('placeholder') || '').trim();
+      if (EN_MAP[k]) el.setAttribute('placeholder', EN_MAP[k]);
+    });
+  } catch (e) {}
+}
 function applyLangToPage() {
   try {
     document.documentElement.lang = LANG === 'en' ? 'en' : 'ar';
