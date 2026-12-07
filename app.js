@@ -354,7 +354,9 @@ function checkUpdate(manual) {
       u.checkedAt = Date.now();
       u.busy = false;
       u.failAt = 0;
-      u.avail = b && b !== BUILD ? b : '';
+      const bNum = parseInt(String(b).replace(/[^0-9]/g, ''), 10) || 0;
+      const curNum = parseInt(String(BUILD).replace(/[^0-9]/g, ''), 10) || 0;
+      u.avail = b && bNum > curNum ? b : '';
       if (!u.avail) u.dismissed = '';
       paintUpdateBar();
       paintUpdSub();
