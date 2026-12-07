@@ -1,4 +1,4 @@
-const CACHE = 'matloub-v212';
+const CACHE = 'matloub-v214';
 const ASSETS = [
   './',
   './index.html',
@@ -22,7 +22,7 @@ const ASSETS = [
   './apple-touch-icon.png'
 ];
 
-const SHELL_TIMEOUT = 3000;
+const SHELL_TIMEOUT = 6000;
 
 // محرّك عرض الـPDF مش بيتغير مع كل نسخة، فبيتخزن في كاش لوحده ومش بيتمسح مع التحديث:
 // كده مش بينزل تاني ٣ ميجا كل مرة على نت ضعيف.

@@ -1558,3 +1558,25 @@ html[lang="en"] .label, html[lang="en"] .card-title, html[lang="en"] .t-title { 
 /* v207's stagger is replaced by grow-in for items inside the view */
 #view.enter .t-item, #view.enter .card, #view.enter .tt-card, #view.enter .st-row { animation: none; }
 @media (prefers-reduced-motion: reduce) { .grow-in { animation: none !important; } }
+
+/* ================= v213: تسجيل صوتي جوه التطبيق ================= */
+.field textarea {
+  width: 100%; min-height: 84px; padding: 11px 12px;
+  background: var(--bg-soft); border: 1px solid transparent; border-radius: 12px;
+  font-family: inherit; font-size: .94rem; line-height: 1.7; color: inherit; outline: 0;
+  resize: vertical;
+}
+.field textarea:focus { border-color: var(--accent); background: var(--card); }
+.vn-mic { width: 100%; margin: 2px 0 10px; min-height: 54px; font-size: .98rem; }
+.vn-mic.is-rec { background: #b3402a; animation: vnPulse 1.1s ease-in-out infinite; }
+@keyframes vnPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.015); } }
+@media (prefers-reduced-motion: reduce) { .vn-mic.is-rec { animation: none; } }
+.vn-err {
+  margin: 4px 2px 12px; padding: 10px 12px; border-radius: 14px;
+  background: #fdece6; color: #8a2f1c; font-size: .84rem; line-height: 1.65;
+}
+.vn-open { width: 100%; margin: 0 0 12px; }
+
+/* v214: أيقونة المايك بدل الإيموجي */
+.vn-mic, .vn-open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.vn-ic { width: 20px; height: 20px; flex: 0 0 auto; }

@@ -3,10 +3,41 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v212';
+const BUILD = 'v214';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
+/* ================= v214: التطبيق يصلّح نفسه لو الصفحة أو الملفات من نسخة قديمة في الكاش ================= */
+function healStaleBuild() {
+  try {
+    if (Date.now() - Number(sessionStorage.getItem('matloub.heal') || 0) < 90000) return;
+    sessionStorage.setItem('matloub.heal', String(Date.now()));
+  } catch (e) {}
+  try { if (window.caches && caches.keys) caches.keys().then(function (ks) { ks.forEach(function (k) { try { caches.delete(k); } catch (e) {} }); }); } catch (e) {}
+  try {
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+      navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { try { r.unregister(); } catch (e) {} }); });
+    }
+  } catch (e) {}
+  setTimeout(function () {
+    try { location.replace(location.pathname + '?fresh=' + Date.now()); } catch (e) { try { location.reload(); } catch (e2) {} }
+  }, 250);
+}
+(function checkBuild() {
+  try {
+    const m = document.querySelector('meta[name="build"]');
+    const stamp = m ? String(m.getAttribute('content') || '') : '';
+    if (stamp && stamp !== BUILD) { healStaleBuild(); return; }
+  } catch (e) {}
+  try {
+    if (!navigator.onLine) return;
+    fetch('./version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+      const live = j && j.build ? String(j.build) : '';
+      if (live && live !== BUILD) healStaleBuild();
+    }).catch(function () {});
+  } catch (e) {}
+})();
+
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -7902,8 +7933,111 @@ function taskFilesHtml(courseTitle) {
       + '<span class="sf-go">' + T('افتح', 'Open') + '</span></button>';
   }).join('') + (tops.length > 8 ? '<div class="sf-note">' + T('و', 'and ') + (tops.length - 8) + T(' كمان في تبويب المراجعة', ' more in the Review tab') + '</div>' : '');
 }
+/* ================= v213: تسجيل صوتي جوه التطبيق ================= */
+const VN_KEY = 'matloub.voicenotes';
+/* الإرسال مقفول لحد ما مسار التوصيل يتأكد — النص بيتحفظ على الجهاز على طول */
+const VN_SEND_ON = false;
+function vnAll() { try { const a = JSON.parse(localStorage.getItem(VN_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function vnSave(a) { try { localStorage.setItem(VN_KEY, JSON.stringify((a || []).slice(0, 200))); } catch (e) {} }
+function vnAdd(text) {
+  const a = vnAll();
+  const id = 'vn-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+  a.unshift({ id: id, text: text, at: new Date().toISOString(), sent: false });
+  vnSave(a);
+  return id;
+}
+function vnErrMsg(code) {
+  const c = String(code || '');
+  if (c === 'perm') return 'محتاج إذن المايك عشان أسجل. من إعدادات الموبايل: التطبيقات ← التطبيق ← الأذونات ← الميكروفون ← السماح.';
+  if (c === 'empty') return 'مسعتش كلام. قرّب الموبايل من بقك وجرّب تاني.';
+  if (c === '7') return 'مسعتش الكلام بوضوح. جرّب تاني في مكان أهدى.';
+  if (c === '6') return 'مفيش كلام اتسجل. اضغط ابدأ التسجيل واتكلم على طول.';
+  if (c === '12' || c === '13' || c === '15') return 'التحويل بالعربي مش متاح على الجهاز. نزّل حزمة العربي من إعدادات جوجل (الإدخال الصوتي ← تنزيل اللغات) أو وصّل نت وجرّب تاني.';
+  if (c === '1' || c === '2' || c === '3') return 'التحويل محتاج نت، أو حزمة العربي أوفلاين مش منزّلة على الجهاز. نزّلها من إعدادات جوجل (الإدخال الصوتي ← تنزيل اللغات) أو وصّل نت.';
+  if (c === '9') return 'المايك مرفوض من النظام. فعّل إذن الميكروفون للتطبيق من إعدادات الموبايل.';
+  if (c === 'start') return 'التعرف على الكلام مش شغال على الجهاز. اتأكد إن تطبيق جوجل متحدّث، أو جرّب والنت موصول.';
+  return 'التسجيل وقف. جرّب تاني.';
+}
+function vnUi(state, text, err) {
+  ui.voiceState = state || 'idle';
+  if (typeof text === 'string') ui.voiceText = text;
+  if (typeof err !== 'undefined') ui.voiceErr = err || '';
+  try { if (ui.sheet === 'voice') renderSheet(); } catch (e) {}
+}
+window.__mtVoice = function (text, err) {
+  if (err) { vnUi('err', '', vnErrMsg(err)); return; }
+  const t = String(text || '').trim();
+  if (!t) { vnUi('err', '', vnErrMsg('empty')); return; }
+  vnUi('done', t, '');
+};
+function vnStart() {
+  ui.voiceErr = '';
+  ui.voiceState = 'rec';
+  renderSheet();
+  try { if (window.Mataloub && window.Mataloub.startVoice) { window.Mataloub.startVoice(); return; } } catch (e) {}
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { vnUi('err', '', 'التسجيل شغال جوه تطبيق الأندرويد. المتصفح ده مفيهوش تعرف على الكلام.'); return; }
+  try {
+    const r = new SR();
+    r.lang = 'ar-EG'; r.interimResults = false; r.maxAlternatives = 1; r.continuous = false;
+    r.onresult = function (ev) {
+      let t = '';
+      try { t = ev.results[0][0].transcript || ''; } catch (e) {}
+      window.__mtVoice(t, t ? '' : 'empty');
+    };
+    r.onerror = function (ev) {
+      const e = (ev && ev.error) || '';
+      window.__mtVoice('', e === 'no-speech' ? '6' : (e === 'not-allowed' ? '9' : '2'));
+    };
+    r.start();
+  } catch (e) { vnUi('err', '', vnErrMsg('start')); }
+}
+async function vnFlush() {
+  if (!VN_SEND_ON) return;
+  const u = syncUrlGet();
+  if (!u) return;
+  let dev = '';
+  try { dev = ((syncPayload() || {}).device || {}).id || ''; } catch (e) {}
+  const a = vnAll();
+  let changed = false;
+  for (let i = a.length - 1; i >= 0; i--) {
+    const n = a[i];
+    if (!n || n.sent) continue;
+    try {
+      const res = await fetch(u, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'note', key: syncKeyGet(), device: dev, id: n.id, text: n.text, at: n.at })
+      });
+      const txt = await res.text();
+      let j = null;
+      try { j = JSON.parse(txt); } catch (e) {}
+      if (res.ok && j && j.ok) { n.sent = true; changed = true; }
+    } catch (e) { break; }
+  }
+  if (changed) vnSave(a);
+}
+window.addEventListener('online', function () { vnFlush(); });
+
 function renderSheet() {
   if (!ui.sheet) return;
+  if (ui.sheet === 'voice') {
+    const st = ui.voiceState || 'idle';
+    const rec = st === 'rec';
+    const txt = ui.voiceText || '';
+    el.sheet.innerHTML = `
+      <div class="sheet-grab"></div>
+      <h2>سجّل وأنا أضيفها</h2>
+      <div class="note-box"><b>اتكلم عادي</b>الكلام بيتحول لنص على جهازك، مفيش صوت بيطلع من الموبايل. راجع النص قبل ما تبعته وأنا أضيفه بالتفاصيل في القائمة.</div>
+      <button type="button" class="btn primary vn-mic${rec ? ' is-rec' : ''}" data-act="voice-start"><svg viewBox="0 0 24 24" aria-hidden="true" class="vn-ic"><path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3z" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>${rec ? 'بسمعك… اتكلم' : 'ابدأ التسجيل'}</span></button>
+      ${ui.voiceErr ? `<div class="vn-err">${esc(ui.voiceErr)}</div>` : ''}
+      <label class="field"><span>النص</span><textarea id="vn-text" rows="3" placeholder="هيظهر هنا اللي هتقوله…">${esc(txt)}</textarea></label>
+      <div class="sheet-actions">
+        <button type="button" class="btn primary" data-act="voice-send"${txt.trim() ? '' : ' disabled'}>ابعت</button>
+        <button type="button" class="btn ghost" data-act="sheet-close">إلغاء</button>
+      </div>`;
+    return;
+  }
   if (ui.sheet === 'form') {
     const d = ui.draft;
     const it = ui.editingId ? find(ui.editingId) : null;
@@ -7912,6 +8046,7 @@ function renderSheet() {
     el.sheet.innerHTML = `
       <div class="sheet-grab"></div>
       <h2>${it ? 'تعديل' : 'حاجة جديدة'}</h2>
+      <button type="button" class="btn ghost vn-open" data-act="voice-open"><svg viewBox="0 0 24 24" aria-hidden="true" class="vn-ic"><path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3z" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>سجّل بالصوت بدل ما تكتب</span></button>
       <label class="field"><span>الحاجة</span><input id="f-title" value="${esc(d.title)}" placeholder="مثال: تسليم شيت 7" autocomplete="off"></label>
       <label class="field"><span>المادة</span><select id="f-course">
         ${courses.map(function (c) { return `<option value="${esc(c)}"${d.course === c ? ' selected' : ''}>${esc(c)}</option>`; }).join('')}
@@ -10011,6 +10146,19 @@ document.addEventListener('click', function (event) {
     setDone(id, !(cur && cur.done), true); return;
   }
   if (act === 'open') { openSheet('form', id); return; }
+  if (act === 'voice-open') { ui.voiceState = 'idle'; ui.voiceText = ''; ui.voiceErr = ''; openSheet('voice'); return; }
+  if (act === 'voice-start') { vnStart(); return; }
+  if (act === 'voice-send') {
+    const ta = document.getElementById('vn-text');
+    const t = ((ta ? ta.value : ui.voiceText) || '').trim();
+    if (!t) return;
+    vnAdd(t);
+    ui.voiceState = 'idle'; ui.voiceText = ''; ui.voiceErr = '';
+    closeSheet();
+    snack(VN_SEND_ON ? 'اتحفظت، وبتتبعت دلوقتي.' : 'اتحفظت على جهازك.');
+    vnFlush();
+    return;
+  }
   if (act === 'task-file') {
     const sidF = btn.getAttribute('data-subject');
     const tidF = btn.getAttribute('data-topic');
@@ -10066,8 +10214,33 @@ el.searchClear.addEventListener('click', function () {
 });
 
 el.btnFilter.addEventListener('click', function () { openSheet('filters'); });
-el.fab.addEventListener('click', function () { openSheet('form'); });
+/* v213: ضغطة طويلة على + بتفتح التسجيل الصوتي، والضغطة العادية زي ما هي */
+let fabHold = null, fabHeld = false;
+el.fab.addEventListener('pointerdown', function () {
+  fabHeld = false;
+  clearTimeout(fabHold);
+  fabHold = setTimeout(function () {
+    fabHeld = true;
+    try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
+    ui.voiceState = 'idle'; ui.voiceText = ''; ui.voiceErr = '';
+    openSheet('voice');
+  }, 450);
+});
+['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) {
+  el.fab.addEventListener(ev, function () { clearTimeout(fabHold); });
+});
+el.fab.addEventListener('click', function (e) {
+  if (fabHeld) { fabHeld = false; e.preventDefault(); e.stopPropagation(); return; }
+  openSheet('form');
+});
 
+el.sheet.addEventListener('input', function (event) {
+  const t = event.target;
+  if (!t || t.id !== 'vn-text') return;
+  ui.voiceText = t.value;
+  const b = el.sheet.querySelector('[data-act="voice-send"]');
+  if (b) b.disabled = !String(t.value || '').trim();
+});
 el.sheet.addEventListener('change', function (event) {
   const t = event.target;
   const s = reviewSubject(ui.reviewSubject);
