@@ -1350,3 +1350,10 @@ html.is-apk .pull-ind span:last-child { display: none; }
 
 /* v164: مفيش حاجة تحت شريط النظام في الصفحات الكاملة */
 .sheet.is-page { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 34px); }
+
+/* v166: الشيت بيمشي مع الصباع — حركة الدخول مش بتقفل الـtransform بعدها */
+.sheet { animation: sheetUp .34s var(--ease); }
+.sheet.is-page { animation: pageIn .26s var(--ease); }
+.modal { animation: mIn .2s var(--ease); }
+.pick-card { animation: sheetUp .24s var(--ease); }
+.sheet, .modal { touch-action: pan-y; }

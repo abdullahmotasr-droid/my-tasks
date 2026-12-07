@@ -9938,21 +9938,24 @@ document.addEventListener('click', function (e) {
       dragging = false; card = null; scroller = null;
       return false;
     }
-    card.style.transform = 'translateY(' + dy + 'px)';
+    /* فوق السقف: مقاومة بسيطة بدل ما الشيت يطلع لفوق */
+    const shift = dy < 0 ? Math.max(-26, dy * 0.25) : dy;
+    card.style.transform = 'translateY(' + shift + 'px)';
     const bd = backdropOf(card);
-    if (bd) bd.style.opacity = String(Math.max(0, 1 - dy / 340));
-    return true;
+    if (bd) bd.style.opacity = String(Math.max(0, 1 - Math.max(0, dy) / 320));
+    return dy > 0;
   }
 
   function end() {
     if (!dragging || !card) { dragging = false; card = null; return; }
     const c = card, bd = backdropOf(c);
-    const fast = (Date.now() - t0) < 320;
-    const shut = dy > 96 || (fast && dy > 42);
+    const ms = Math.max(1, Date.now() - t0);
+    const vel = dy / ms;
+    const shut = dy > 110 || (vel > 0.55 && dy > 34);
     const isSheet = c.classList.contains('sheet');
     dragging = false; card = null; scroller = null;
     if (shut) {
-      c.style.transition = 'transform .17s ease, opacity .17s ease';
+      c.style.transition = 'transform .2s cubic-bezier(.3,.8,.4,1), opacity .18s ease';
       c.style.transform = 'translateY(110%)';
       if (bd) bd.style.opacity = '0';
       setTimeout(function () {
@@ -9961,7 +9964,7 @@ document.addEventListener('click', function (e) {
         try { if (isSheet) closeSheet(); else closeModal(); } catch (e) {}
       }, 165);
     } else {
-      c.style.transition = 'transform .18s ease';
+      c.style.transition = 'transform .24s cubic-bezier(.2,1.25,.35,1)';
       c.style.transform = '';
       if (bd) bd.style.opacity = '';
       setTimeout(function () { c.style.transition = ''; }, 200);
