@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v156';
+const BUILD = 'v157';
 const APK_VERSION = '1.21';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 const KEY = 'matloub.v2';
@@ -7814,7 +7814,11 @@ document.addEventListener('click', function (event) {
     return;
   }
   if (act === 'notif-test') {
-    if (isAndroidApp() && window.Mataloub.notify) { window.Mataloub.notify('تنبيه تجريبي', 'التنبيهات شغالة من التطبيق'); return; }
+    if (isAndroidApp() && window.Mataloub.notify) {
+      try { window.Mataloub.notify('تنبيه تجريبي', 'التنبيهات شغالة من التطبيق'); snack('اتبعت تنبيه تجريبي — استنى ثانية', null); }
+      catch (e) { snack('التطبيق مش قادر يبعت التنبيه', null); }
+      return;
+    }
     testNotification();
     return;
   }
