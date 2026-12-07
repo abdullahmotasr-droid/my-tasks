@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v223';
+const BUILD = 'v224';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7238,18 +7238,13 @@ const GROW_CAP = 800;     /* أقصى تأخير لجذر واحد، عشان ا
 const GROW_DUR = 170;
 const grownOnce = (typeof WeakSet === 'function') ? new WeakSet() : null;
 
-function growOriginFrom(el, r, pr) {
-  if (!el || !r || !r.width) return;
-  const p = (pr && pr.width) ? pr : r;
-  const cx = r.left + r.width / 2;
-  const cy = r.top + r.height / 2;
-  const px = p.left + p.width / 2;
-  const py = p.top + p.height / 2;
-  /* إحداثيات فيزيائية من يسار/فوق الشاشة — مفيش خصائص منطقية بتتقلب مع dir */
+/* v224: كل عنصر بيكبر من مركزه — مفيش أصل في ركن ومفيش إزاحة لجهة */
+function growOriginFrom(el) {
+  if (!el) return;
   try {
-    el.style.transformOrigin = (cx < px ? '0%' : '100%') + ' ' + (cy < py ? '0%' : '100%');
-    el.style.setProperty('--sx', (cx < px ? -12 : 12) + 'px');
-    el.style.setProperty('--sy', (cy < py ? -12 : 12) + 'px');
+    el.style.transformOrigin = '50% 50%';
+    el.style.removeProperty('--sx');
+    el.style.removeProperty('--sy');
   } catch (e) {}
 }
 
@@ -7260,9 +7255,9 @@ function growOrigin(el) {
   growOriginFrom(el, r, pr);
 }
 
-function growApply(el, delay, deep) {
+function growApply(el, delay) {
   if (!el || el.nodeType !== 1) return;
-  const cls = deep ? 'slide-in' : 'grow-in';
+  const cls = 'grow-in';
   try {
     el.style.animationDelay = delay + 'ms';
     el.classList.remove('grow-in');
@@ -7327,8 +7322,8 @@ function growSweep() {
      وكل عنصر بياخد حالته الصغيرة قبل أول رسم، فمفيش إطار بحجم كامل ثم تصغير */
   for (let j = 0; j < plan.length; j++) {
     const it = plan[j];
-    growOriginFrom(it.el, it.r, it.pr);
-    growApply(it.el, it.delay, it.deep);
+    growOriginFrom(it.el);
+    growApply(it.el, it.delay);
   }
 }
 

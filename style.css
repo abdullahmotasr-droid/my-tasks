@@ -697,7 +697,7 @@ html, body { overscroll-behavior-y: contain; }
   padding-top: calc(env(safe-area-inset-top) + 6px);
   animation: pageIn .26s var(--ease) both;
 }
-@keyframes pageIn { from { transform: translateX(14px); } to { transform: none; } }
+/* v224: اتشال — كان نسخة تانية من pageIn بإزاحة أفقية، واللي كان بيفوز هو التانية */
 .chp-top { display: flex; align-items: flex-start; gap: 10px; margin: 2px 0 12px; }
 .chp-back {
   flex: 0 0 auto; width: 38px; height: 38px; border-radius: 12px;
@@ -1526,13 +1526,14 @@ html[lang="en"] .label, html[lang="en"] .card-title, html[lang="en"] .t-title { 
 .sf-note { font-size: .8rem; color: var(--ink-3); padding: 4px 2px 8px; }
 
 /* ================= v211: scale-in from each element's own corner ================= */
-@keyframes growIn { from { transform: scale(.6); } to { transform: scale(1); } }
-/* backwards مش both: الحالة الطبيعية هي الظهور الكامل، فلو الحركة ما اشتغلتش العنصر بيبان.
-   والبداية مش شفافة تماماً — عشان الشاشة ما تبقاش فاضية أثناء التدرّج */
+/* v224: حركة دخول واحدة لكل العناصر — تكبير من المركز بس، مفيش أي إزاحة أفقية أو رأسية.
+   البداية .9 مش .6: العناصر جوه بعض بتضرب في بعض (0.9 × 0.9 = 0.81 لعنصر جوه عنصر)،
+   فقيمة واحدة كلها تكبير واضح من غير ما العناصر الداخلية تنكمش لنقطة. */
+@keyframes growIn { from { transform: scale(.9); } to { transform: scale(1); } }
+/* backwards مش both: الحالة الطبيعية هي الظهور الكامل، فلو الحركة ما اشتغلتش العنصر بيبان. */
 .grow-in { animation: growIn 170ms cubic-bezier(.22,.61,.36,1) backwards; }
-/* الأبناء الأعمق: انزلاق صغير من جهتهم، من غير تكبير متراكم */
-@keyframes slideIn { from { transform: translate(var(--sx, 0px), var(--sy, 0px)); } to { transform: none; } }
-.slide-in { animation: slideIn 170ms cubic-bezier(.22,.61,.36,1) backwards; }
+/* الاسم القديم بيفضل كاسم تاني لنفس الحركة، عشان أي كلاس قديم ما يعملش إزاحة */
+.slide-in { animation: growIn 170ms cubic-bezier(.22,.61,.36,1) backwards; }
 /* v207's stagger is replaced by grow-in for items inside the view */
 @media (prefers-reduced-motion: reduce) { .grow-in, .slide-in { animation: none !important; } }
 
