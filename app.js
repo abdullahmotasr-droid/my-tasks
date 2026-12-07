@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v190';
+const BUILD = 'v191';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -5953,7 +5953,7 @@ function langRowHtml() {
 function groupPageHtml(g) {
   const parts = settingsParts();
   let html = '';
-  if (g.id === 'grp-look' && (LANG === 'en' || window.__langSwitchLive)) html += langRowHtml();
+  if (g.id === 'grp-look') html += langRowHtml();
   g.parts.forEach(function (pid) {
     const p = parts.filter(function (x) { return x.id === pid; })[0];
     if (!p) return;
@@ -10082,6 +10082,19 @@ const EN_MAP = {
   'ملاحظات': 'Notes', '+ أضف ملاحظة': 'Add note', 'مفيش ملاحظات لسه': 'No notes yet',
   'حاجة جديدة': 'New item', 'الحاجة': 'Item', 'المادة': 'Subject', 'التاريخ': 'Date',
   'الأولوية': 'Priority', 'مكان أو ملاحظة': 'Place or note', 'أضف': 'Add', 'إلغاء': 'Cancel',
+  /* v191: صفحة الفصل وصفحة العنصر */
+  'حفظ ملفات الفصل': 'Save chapter files', 'اللي جوه الفصل': 'Inside this chapter',
+  'ملاحظات الفصل': 'Chapter notes', '+ أضف ملاحظة على الفصل': '+ Add a note on this chapter',
+  'مفيش ملاحظات على الفصل ده لسه': 'No notes on this chapter yet',
+  'اضغط على أي عنصر يفتح صفحته، ومن هناك تحفظ الملف في مكتبة التطبيق مرة واحدة ويفتح بعدها من غير نت.': 'Tap any item to open its page. There you save the file into the app library once, and it opens offline after that.',
+  'رجوع للفصول': 'Back to chapters', 'افتح الملف جوه التطبيق': 'Open the file inside the app',
+  'محاضرة': 'Lecture', 'تسجيل': 'Recording', 'تيمز': 'Teams',
+  'افتح الملف': 'Open file', 'بيفتح جوه التطبيق بعد ما تحفظه مرة': 'Opens in the app once you save it',
+  'افتح الأصل في شيربوينت': 'Open the original in SharePoint', 'عشان تتأكد إن الملف اتغير': 'To check the file has changed',
+  'التقدم في الملف': 'File progress', 'مؤقت مذاكرة': 'Study timer', '25 دقيقة مركزة': '25 focused minutes',
+  'ابدأ 25 دقيقة': 'Start 25 minutes', 'ملاحظات على الملف ده': 'Notes on this file',
+  'مفيش ملاحظات على الملف ده لسه': 'No notes on this file yet',
+  'الملفات اللي بتحفظها بتتخزن في مكتبة التطبيق على تليفونه، وبتفتح بعد كده من غير نت ومن غير تسجيل دخول. والباقي بيفتح في تاب بحساب الجامعة عشان مايسألكش كل مرة.': 'Files you save go into the app library on your phone and open offline afterwards, with no sign-in. Everything else opens in a tab with your university account so it does not ask every time.',
   'وقت المراجعة': 'Review time', 'من': 'From', 'لـ': 'To', 'تعديل': 'Edit', 'احفظ': 'Save',
   'اسم مادة جديدة': 'New subject name',
   'أندرويد بيشغّلها في الخلفية كل فترة مش في وقت محدد، والآيفون مش بيدعمها من غير سيرفر. وبتتأكد كمان كل مرة تفتح التطبيق. واتساب تفضل الأساس.': 'Android runs them in the background every so often, not at a fixed time, and iPhone does not support them without a server. They also check every time you open the app. WhatsApp stays the main channel.',
@@ -10100,6 +10113,17 @@ const EN_MAP = {
   'تسجيل الدخول بيحصل عند مايكروسوفت في المتصفح، والتطبيق مابيشوفش باسوردك. ربط الجلسة جوه التطبيق محتاج تسجيل تطبيق في Azure من حساب الجامعة، وده الخطوة الجاية.': 'Sign-in happens at Microsoft in the browser; the app never sees your password. Signing in inside the app needs an Azure app registration on your university account, which is the next step.'
 };
 const EN_PAT = [
+  [/^(.+) · محاضرة$/, '$1 · Lecture'],
+  [/^(.+) · تسجيل$/, '$1 · Recording'],
+  [/^(.+) · شيت$/, '$1 · Sheet'],
+  [/^(.+) · مهمة$/, '$1 · Task'],
+  [/^شابتر (\d+) من (\d+) · (.+)$/, 'Chapter $1 of $2 · $3'],
+  [/^تسجيل المحاضرة (\d+)$/, 'Recording $1'],
+  [/^المحاضرة (\d+)$/, 'Lecture $1'],
+  [/^حل شيت (\d+)$/, 'Sheet $1 answers'],
+  [/^شيت (\d+)$/, 'Sheet $1'],
+  [/^ابدأ (\d+) دقيقة$/, 'Start $1 minutes'],
+  [/^(\d+) دقيقة مركزة$/, '$1 focused minutes'],
   [/^شابتر (\d+)$/, 'Chapter $1'],
   [/^(\d+) من (\d+)$/, '$1 of $2'],
   [/^فاضل (\d+) يوم$/, '$1 days left'],
