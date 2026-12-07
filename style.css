@@ -1403,8 +1403,8 @@ html.is-apk .pull-ind span:last-child { display: none; }
   .st-chips, .tt-chips { flex-wrap: wrap; overflow-x: visible; }
 
   .tabbar {
-    inset-inline-start: 0; inset-inline-end: auto; left: auto; right: auto;
-    top: 0; bottom: 0; transform: none;
+    left: auto; right: auto; top: 0; bottom: 0; transform: none;
+    inset-inline-start: 0; inset-inline-end: auto;
     width: var(--sidebar); max-width: none; height: 100dvh;
     grid-template-columns: 1fr; grid-auto-rows: 50px; align-content: start;
     gap: 4px; padding: 22px 14px;
