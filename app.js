@@ -4,8 +4,9 @@
 
 const APP_VERSION = '3.0';
 const BUILD = 'v159';
-const APK_VERSION = '1.21';
+const APK_VERSION = '1.22';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
+try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
@@ -10257,4 +10258,16 @@ boot();
   const go = function () { try { ensurePdfjs().catch(function () {}); } catch (e) {} };
   if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 6000 });
   else setTimeout(go, 3500);
+})();
+
+/* v162: من غير قوائم المتصفح ولا تحديد نص ولا سحب ملفات */
+(function () {
+  const isField = function (t) {
+    try { return !!(t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]')); } catch (e) { return false; }
+  };
+  document.addEventListener('contextmenu', function (e) { if (!isField(e.target)) e.preventDefault(); }, true);
+  document.addEventListener('selectstart', function (e) { if (!isField(e.target)) e.preventDefault(); });
+  document.addEventListener('dragstart', function (e) { e.preventDefault(); });
+  document.addEventListener('dragover', function (e) { e.preventDefault(); });
+  document.addEventListener('drop', function (e) { e.preventDefault(); });
 })();

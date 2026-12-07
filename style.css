@@ -1320,3 +1320,30 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 /* v161: صف المجلد في صفحة درايف */
 .drv-folder { width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 8px 0; margin: 0; background: none; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; font-family: inherit; text-align: start; color: inherit; -webkit-tap-highlight-color: transparent; }
 .drv-folder .st-row-main { flex: 1; min-width: 0; }
+
+/* ===== v162: إحساس تطبيق، مش صفحة ويب ===== */
+:root { --ease: cubic-bezier(.22, 1.06, .3, 1); }
+html, body { overscroll-behavior: none; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+img, svg, video { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
+::-webkit-scrollbar { width: 0 !important; height: 0 !important; display: none !important; }
+body, .view, .modal-body, .st-chips, .toolbar, .mng-list, .sheet, .settings-page, .sp-body, .viewer-body { scrollbar-width: none; -ms-overflow-style: none; }
+::selection { background: transparent; }
+html.is-apk .pull-ind span:last-child { display: none; }
+
+/* حركة أسرع وأحيا */
+.view.enter > * { animation: rise .34s var(--ease) both; }
+.view.enter > *:nth-child(2) { animation-delay: .035s; }
+.view.enter > *:nth-child(3) { animation-delay: .07s; }
+.view.enter > *:nth-child(4) { animation-delay: .105s; }
+.view.enter > *:nth-child(5) { animation-delay: .14s; }
+.view.enter > *:nth-child(n+6) { animation-delay: .17s; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes sheetUp { from { transform: translateY(42px) scale(.98); opacity: .45; } to { transform: none; opacity: 1; } }
+@keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(.96); background: var(--ok-soft); } 70% { transform: scale(1.015); } 100% { transform: scale(1); } }
+@keyframes snackIn { from { opacity: 0; transform: translate(-50%, 14px) scale(.98); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+@keyframes tabPop { 0% { transform: scale(1); } 45% { transform: scale(.88); } 100% { transform: scale(1); } }
+.sheet { animation: sheetUp .34s var(--ease) both; }
+.tabbar .tab.is-on svg { animation: tabPop .32s var(--ease); }
+.btn, .mini, .sp-item, .chip { transition: transform .12s var(--ease), background .16s var(--ease), color .16s var(--ease), border-color .16s var(--ease), opacity .16s var(--ease); }
+.btn:active, .mini:active, .sp-item:active, .chip:active { transform: scale(.965); }
