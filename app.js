@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v229';
+const BUILD = 'v230';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -3244,6 +3244,7 @@ function ringOnce() {
 /* ---------- علامة «خلصت» من بره التطبيق (notify.json) ---------- */
 /* v187: رنة واحدة نضيفة، مفيش تكرار */
 function fireLoud(title, body) {
+  try { localStorage.setItem('matloub.lastFire', String(Date.now())); } catch (e) {}
   try {
     if (isAndroidApp() && window.Mataloub && window.Mataloub.notify) window.Mataloub.notify(title, body);
     else if ('Notification' in window && Notification.permission === 'granted') {
@@ -3259,6 +3260,7 @@ async function checkNotifyMark() {
     const r = await fetch('./notify.json?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) return;
     const j = await r.json();
+    try { localStorage.setItem('matloub.lastCheck', String(Date.now())); } catch (e) {}
     const id = String(j.id || j.at || '');
     if (!id) return;
     /* لو التطبيق نفسه بعت الإشعار ده وهو مقفول، مانرنّش تاني */
@@ -6070,10 +6072,25 @@ function driveRowHtml() {
 function diagRowHtml() {
   var head = '<div class="section-label">' + T('تشخيص المتابعة', 'Background check diagnostics') + '</div>';
   if (!isAndroidApp()) {
-    return head + '<div class="set-card"><div class="set-row"><div style="flex:1">'
-      + '<div class="label">' + T('التشخيص بيبان جوه التطبيق', 'Diagnostics show inside the app') + '</div>'
-      + '<div class="sub">' + T('افتح التطبيق المتسطب على الموبايل، الإعدادات ← التطبيق.', 'Open the installed app, Settings → App.') + '</div>'
-      + '</div></div></div>';
+    /* v230: نفس السطور بتبان في المتصفح كمان، من غير جسر التطبيق */
+    function wLine(k, v, bad2) {
+      return '<div class="set-row"><div style="flex:1"><div class="label">' + esc(k) + '</div></div>'
+        + '<div class="sub" style="margin:0;text-align:end;max-width:55%;overflow-wrap:anywhere' + (bad2 ? ';color:var(--danger)' : '') + '">' + esc(v) + '</div></div>';
+    }
+    var perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+    var permTxt = perm === 'granted' ? T('مسموح', 'Allowed')
+      : (perm === 'denied' ? T('مرفوض من المتصفح', 'Blocked by the browser')
+        : (perm === 'default' ? T('لسه ما اتسألش', 'Not asked yet') : T('المتصفح مش بيدعم', 'Not supported')));
+    var lc = '', lf = '';
+    try { lc = localStorage.getItem('matloub.lastCheck') || ''; } catch (e) {}
+    try { lf = localStorage.getItem('matloub.lastFire') || ''; } catch (e) {}
+    return head + '<div class="set-card">'
+      + wLine(T('إصدار التطبيق', 'App version'), BUILD + ' · ' + T('نسخة الويب', 'web'))
+      + wLine(T('إذن الإشعارات', 'Notification permission'), permTxt, perm !== 'granted')
+      + wLine(T('استثناء البطارية', 'Battery exemption'), T('جوه التطبيق المتسطب بس', 'Only inside the installed app'))
+      + wLine(T('آخر فحص', 'Last check'), lc ? notifWhen(+lc) : T('لسه ما حصلش', 'Never yet'), !lc)
+      + wLine(T('آخر إشعار', 'Last notification'), lf ? notifWhen(+lf) : T('لسه ما اتبعتش', 'None yet'), !lf)
+      + '</div>';
   }
   var d = null, fail = '';
   try {
@@ -6164,7 +6181,8 @@ function groupPageHtml(g) {
     html += (pid === 'sec5') ? mngPageHtml() : p.html;
     if (pid === 'sec1') html += driveRowHtml();
   });
-  if (g.id === 'grp-app') { html += watchRowHtml(); html += diagRowHtml(); html += aboutRowHtml(); }
+  /* v230: التشخيص أول حاجة في باب التطبيق — مش مدفون تحت الحساب */
+  if (g.id === 'grp-app') { html = diagRowHtml() + html; html += watchRowHtml(); html += aboutRowHtml(); }
   return html;
 }
 function settingsListHtml() {
