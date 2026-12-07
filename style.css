@@ -1451,3 +1451,8 @@ button.set-row, .set-row { text-align: start; }
 .sp-item { text-align: start; }
 .sp-two { flex: 1 1 auto; min-width: 0; text-align: start; }
 .sp-two > span { display: block; }
+
+/* ---------- v200: سطر العنوان الصغير في رأس الصفحة مايطلعش بره الشاشة ---------- */
+.pg-kicker { overflow-wrap: anywhere; word-break: break-word; unicode-bidi: plaintext; }
+.pg-head { min-width: 0; }
+.pg-top .pg-title { overflow-wrap: anywhere; }
