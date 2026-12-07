@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v185';
+const BUILD = 'v186';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -1142,7 +1142,7 @@ function viewStats() {
     <div class="section-label">نظرة سريعة</div>
     <div class="stat-grid">
       <div class="stat"><div class="k">خلصت الأسبوع ده</div><div class="v">${doneWeek} <span class="u">حاجة</span></div></div>
-      <div class="stat"><div class="k">أيام ورا بعض</div><div class="v">${streak} <span class="u">يوم</span></div></div>
+      <div class="stat"><div class="k">أيام ورا بعض</div><div class="v">${streak} <span class="u">${T('يوم', 'days')}</span></div></div>
       <div class="stat"><div class="k">مفتوح</div><div class="v">${openCount} <span class="u">حاجة</span></div></div>
       <div class="stat"><div class="k">متأخر</div><div class="v" style="color:${lateCount ? 'var(--danger)' : 'inherit'}">${lateCount}</div></div>
     </div>
@@ -9829,7 +9829,7 @@ const EN_MAP = {
   'صغير': 'Small', 'عادي': 'Normal', 'كبير': 'Large',
   'التخطيط': 'Planning', 'بداية الأسبوع': 'Week starts on', 'بتحدد حساب «الأسبوع ده» في الإحصائيات': 'Used for "this week" in stats',
   'السبت': 'Saturday', 'الأحد': 'Sunday', 'الاثنين': 'Monday', 'التأجيل الافتراضي': 'Default snooze',
-  'لما تسحب السطر ناحية الشمال': 'When you swipe a row to the left', 'يوم': 'A day', 'يومين': 'Two days', 'أسبوع': 'A week',
+  'لما تسحب السطر ناحية الشمال': 'When you swipe a row to the left', 'يوم': '1 day', 'يومين': '2 days', 'أسبوع': '1 week',
   'أضف مادة': 'Add subject', 'عنصر': 'items',
   'النسخ والمزامنة': 'Sync', 'النسخ على جوجل درايف': 'Sync to Google Drive',
   'لسه مرفعتش حاجة من الجهاز ده': 'Nothing uploaded from this device yet', 'افتح': 'Open', 'شوف': 'View',
