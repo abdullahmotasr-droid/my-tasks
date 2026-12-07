@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v183';
+const BUILD = 'v184';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -9774,6 +9774,18 @@ if (window.matchMedia) {
 const EN_MAP = {
   /* v179: كلمات أساسية بتتكرر في كل الشاشات */
   /* v182: لافتة التثبيت + شيبس المساحة + الأولويات */
+  /* v184: شاشة كل المهام والحالات الفاضية */
+  'مفيش نتايج': 'No results',
+  'جرّب تشيل الفلتر أو تغيّر كلمة البحث.': 'Try clearing the filter or changing the search.',
+  'لسه مفيش حاجات': 'Nothing here yet',
+  'اضغط + وابدأ ضيف اللي عليك.': 'Tap + and start adding what you have to do.',
+  'خلصت': 'Done',
+  'مفيش حاجة مستحقة النهاردة': 'Nothing due today',
+  'مفيش حاجة ميعادها النهاردة. الاقتراحات تحت لو حبيت تبدأ بحاجة.': 'Nothing is due today. The suggestions below are there if you want to start something.',
+  'جرّب تاني': 'Try again', 'مقدرتش أجهز الصفحة': 'Could not prepare the page',
+  'بجيب الملفات…': 'Fetching files…', 'مفيش رابط متسجل': 'No link saved',
+  'شلت الاقتراح': 'Suggestion removed',
+  'شيل الاقتراح': 'Remove suggestion',
   'ثبّت التطبيق على الشاشة': 'Add the app to your screen',
   'افتح اللينك في كروم مش المتصفح اللي جوه واتساب، وبعدين اختار «إضافة إلى الشاشة الرئيسية».': 'Open the link in Chrome, not the browser inside WhatsApp, then choose «Add to Home screen».',
   'عالية': 'High', 'عادية': 'Normal', 'منخفضة': 'Low',
