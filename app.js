@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v215';
+const BUILD = 'v216';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7228,15 +7228,20 @@ function hideSplash() {
 }
 
 /* v211: أي عنصر بيتضاف بيكبر من مكانه — scale(0) → scale(1)، والاتجاه من أقرب ركن لطرفه */
-const GROW_SEL = '.card, .t-item, .sp-item, .st-row, .sf-row, .subject-card, .tt-card, .idle-main, .section-label, .count, [class*="tag"], [class*="chip"]:not(.chip-grid), .npage-item, .st-chip, .m-item, .tr-row, .mng-row';
+const GROW_SEL = '.card, .t-item, .sp-item, .st-row, .sf-row, .subject-card, .tt-card, .idle-main, .section-label, .count, [class*="tag"], [class*="chip"]:not(.chip-grid), .npage-item, .st-chip, .m-item, .tr-row, .mng-row, .day-head-row, .tags, .t-tags, .card-body, .subj-body, .sheet-body';
 function growOrigin(el) {
   let r;
   try { r = el.getBoundingClientRect(); } catch (e) { return; }
   if (!r || !r.width) return;
+  /* v216: الزاوية بتتحسب بالنسبة للحاوية اللي هو جواها، مش زاوية الشاشة */
+  let pr = r;
+  try { if (el.parentElement) { const q = el.parentElement.getBoundingClientRect(); if (q && q.width) pr = q; } } catch (e) {}
   const cx = r.left + r.width / 2;
   const cy = r.top + r.height / 2;
-  const ox = cx < window.innerWidth / 2 ? '0%' : '100%';
-  const oy = cy < window.innerHeight / 2 ? '0%' : '100%';
+  const px = pr.left + pr.width / 2;
+  const py = pr.top + pr.height / 2;
+  const ox = cx < px ? '0%' : '100%';
+  const oy = cy < py ? '0%' : '100%';
   el.style.transformOrigin = ox + ' ' + oy;
 }
 function growIn(el) {
@@ -7262,7 +7267,7 @@ function queueGrow(el) {
     /* v215: كل عنصر بيبدأ في وقته لوحده — مفيش مجموعة بتكبر مع بعض */
     list.forEach(function (e, i) {
       if (!e.isConnected) return;
-      const d = Math.min(i * 55, 440);
+      const d = Math.min(i * 40, 460);
       e.style.animationDelay = d + 'ms';
       growIn(e);
       setTimeout(function () { e.style.animationDelay = ''; }, d + 420);
