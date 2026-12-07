@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v201';
+const BUILD = 'v202';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -3157,6 +3157,13 @@ async function checkNotifyMark() {
     const j = await r.json();
     const id = String(j.id || j.at || '');
     if (!id) return;
+    /* لو التطبيق نفسه بعت الإشعار ده وهو مقفول، مانرنّش تاني */
+    try {
+      if (window.Mataloub && window.Mataloub.notifyMark && window.Mataloub.notifyMark() === id) {
+        try { localStorage.setItem('matloub.notifyMark', id); } catch (e) {}
+        return;
+      }
+    } catch (e) {}
     let seen = '';
     try { seen = localStorage.getItem('matloub.notifyMark') || ''; } catch (e) {}
     if (id === seen) return;
