@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v177';
+const BUILD = 'v178';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -6952,6 +6952,7 @@ function render(animate) {
     if (storageCache) paintStorage();
     else storageScan().then(function () { if (ui.tab === 'settings') paintStorage(); });
   }
+  if (LANG === 'en') trDom(document.getElementById('app') || document.body);
   saveNav();
 }
 
