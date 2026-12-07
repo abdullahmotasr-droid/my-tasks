@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v234';
+const BUILD = 'v235';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -6759,6 +6759,19 @@ async function driveAutoSync() {
       const j = await driveUploadBlob(snap, 'mataloub-state.json', folderId, tok);
       if (j && j.id) driveSaveCfg({ stateId: j.id });
     }
+    try {
+      const dev0 = deviceInfo();
+      const stamp = new Blob([JSON.stringify({ id: dev0.id, label: dev0.label, at: Date.now() })], { type: 'application/json' });
+      if (cfg.deviceId) {
+        await fetch('https://www.googleapis.com/upload/drive/v3/files/' + cfg.deviceId + '?uploadType=media', {
+          method: 'PATCH', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: stamp
+        });
+      } else {
+        const jd = await driveUploadBlob(stamp, 'mataloub-device-' + dev0.id + '.json', folderId, tok);
+        if (jd && jd.id) driveSaveCfg({ deviceId: jd.id });
+      }
+      deviceStampSave(Date.now());
+    } catch (e) {}
     driveSaveCfg({ lastAt: Date.now() });
     const md0 = driveMode();
     if (md0 === '15' || md0 === '60') scheduleAutoBackup();
@@ -6899,6 +6912,30 @@ async function drvUploadFiles(list) {
   st.msg = lastMsg;
   if (ui.drivePage) render();
 }
+/* v235: تمييز الأجهزة — كل جهاز بياخد هوية ثابتة وبيسيب بصمة صغيرة في فولدر النسخة */
+function deviceInfo() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem('matloub.device') || 'null'); } catch (e) { d = null; }
+  if (!d || !d.id) {
+    const ua = navigator.userAgent || '';
+    const plat = /Android/i.test(ua) ? 'أندرويد' : /iPhone|iPad/i.test(ua) ? 'آيفون' : /Windows/i.test(ua) ? 'ويندوز' : /Mac/i.test(ua) ? 'ماك' : 'جهاز';
+    const br = /Chrome/i.test(ua) ? 'كروم' : /Safari/i.test(ua) ? 'سفاري' : /Firefox/i.test(ua) ? 'فايرفوكس' : 'متصفح';
+    d = { id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), label: plat + ' · ' + br, at: 0 };
+    try { localStorage.setItem('matloub.device', JSON.stringify(d)); } catch (e) {}
+  }
+  return d;
+}
+function deviceStampSave(at) {
+  const d = deviceInfo();
+  d.at = at || Date.now();
+  try { localStorage.setItem('matloub.device', JSON.stringify(d)); } catch (e) {}
+}
+function driveDeviceRowHtml() {
+  const d = deviceInfo();
+  const when = d.at ? (fmtDay(new Date(d.at)) + ' · ' + ampm(new Date(d.at))) : 'لسه مرفعتش من هنا';
+  return '<div class="set-card"><div class="set-row"><div><div class="label">الجهاز ده: ' + esc(d.label) + '</div>'
+    + '<div class="sub">آخر رفع من هنا: ' + when + '</div></div></div></div>';
+}
 const DRIVE_MODES = [['auto', 'فوري'], ['15', 'كل ١٥ دقيقة'], ['60', 'كل ساعة'], ['manual', 'يدوي']];
 function driveModeLabel(m) {
   for (let i = 0; i < DRIVE_MODES.length; i++) if (DRIVE_MODES[i][0] === m) return DRIVE_MODES[i][1];
@@ -6914,7 +6951,7 @@ function drivePageHtml() {
   const st = drvState();
   const u = syncUrlGet();
   if (!u || !syncKeyGet()) {
-    return driveModeBlockHtml() + '<div class="set-card"><div class="set-row"><div><div class="label">درايف من السكربت</div><div class="sub">'
+    return driveDeviceRowHtml() + driveModeBlockHtml() + '<div class="set-card"><div class="set-row"><div><div class="label">درايف من السكربت</div><div class="sub">'
       + (u ? 'المفتاح مش متولد لسه' : 'رابط النسخ مش متسجل') + ' — ظبّط الاتنين من «النسخ والمزامنة» وبعدها الصفحة دي هتشتغل.</div></div></div></div>'
       + '<div class="set-actions"><button type="button" class="btn primary" data-act="sync-open">افتح النسخ والمزامنة</button></div>';
   }
@@ -6936,7 +6973,7 @@ function drivePageHtml() {
         + '<button type="button" class="mini txt" data-act="drv-dl" data-id="' + esc(f.id) + '" data-name="' + esc(f.name) + '">نزّل</button></div>';
     }).join('') + (items.length ? '' : '<div class="m-sub">مفيش حاجة هنا.</div>');
   }
-  return driveModeBlockHtml() + '<div class="set-card">'
+  return driveDeviceRowHtml() + driveModeBlockHtml() + '<div class="set-card">'
     + '<div class="set-row"><div><div class="label">' + esc(cur ? cur.name : 'درايفي') + '</div><div class="sub">' + (cur ? 'جوه مجلد' : 'جوه درايفك') + '</div></div>'
     + (cur ? '<button type="button" class="mini txt" data-act="drv-up">للفوق</button>' : '') + '</div>'
     + '</div>'
