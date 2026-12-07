@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v222';
+const BUILD = 'v223';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7438,9 +7438,10 @@ function render(animate) {
     if (!dragging) return;
     dragging = false;
     sh.style.transition = 'transform .22s ease';
-    const fast = (Date.now() - t0) < 420 && dy > 70;
+    /* v223: الشيت ما يقفلش بحركة صغيرة — لازم سحبة واضحة، عشان ما يقفلش وهو بيسكرول */
+    const fast = (Date.now() - t0) < 260 && dy > 150;
     sh.style.transform = '';
-    if (dy > 130 || fast) { try { closeSheet(); } catch (er) {} }
+    if (dy > 230 || fast) { try { closeSheet(); } catch (er) {} }
   };
   sh.addEventListener('pointerup', end);
   sh.addEventListener('pointercancel', end);
