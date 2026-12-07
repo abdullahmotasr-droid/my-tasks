@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v180';
+const BUILD = 'v181';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -453,7 +453,7 @@ function hhmm(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 function ampm(d) {
   const h = d.getHours();
   const t = (h % 12 === 0 ? 12 : h % 12) + ':' + pad(d.getMinutes());
-  return t + ' ' + (h < 12 ? 'ص' : 'م');
+  return t + ' ' + (h < 12 ? T('ص', 'AM') : T('م', 'PM'));
 }
 function wdName(d) { return (LANG === 'en' ? WEEKDAYS_EN : WEEKDAYS)[d.getDay()]; }
 function moName(m) { return (LANG === 'en' ? MONTHS_EN : MONTHS)[m]; }
