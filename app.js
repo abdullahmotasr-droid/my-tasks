@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v188';
+const BUILD = 'v189';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -3074,8 +3074,16 @@ function openNotifs() {
   notifPaint();
   const list = document.getElementById('notifList');
   if (list) list.scrollTop = 0;
+  if (navTopKind() !== 'notifs') navPushLayer('notifs', closeNotifsNow);
 }
-function closeNotifs() { const page = document.getElementById('notifPage'); if (page) page.hidden = true; }
+function closeNotifsNow() {
+  const page = document.getElementById('notifPage');
+  if (page) page.hidden = true;
+}
+function closeNotifs() {
+  if (navHas('notifs')) { navPop('notifs'); return; }
+  closeNotifsNow();
+}
 function openNotifRow(id) {
   const n = notifLoad().filter(function (x) { return String(x.id) === String(id); })[0];
   if (!n) return;
@@ -9769,7 +9777,16 @@ el.tabbar.addEventListener('click', function (event) {
     el.view.scrollIntoView({ block: 'start', behavior: 'smooth' });
     return;
   }
-  ui.lastTab = ui.tab;
+  const prevTab = ui.tab;
+  ui.lastTab = prevTab;
+  if (navTopKind() !== 'tab') {
+    navPushLayer('tab', function () {
+      ui.tab = prevTab;
+      ui.lastTab = 'today';
+      render(true);
+      saveNav();
+    });
+  }
   ui.tab = tab;
   ui.confirmReset = false;
   window.scrollTo({ top: 0, behavior: 'smooth' });
