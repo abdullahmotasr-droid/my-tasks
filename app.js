@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v228';
+const BUILD = 'v229';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -665,31 +665,42 @@ function countUpTo(node, to, ms, suffix) {
 }
 let ringAnimUntil = 0;
 let ringPending = null;
+/* v229: القوس البني ليه حركته هو، مكتوبة بإيدينا (مش transition) عشان تبان على أي جهاز،
+   وبمدة ومنحنى مختلفين عن عدّ الرقم — فبيتحركوا حركتين منفصلين */
+function animRingTo(toPct, ms, fromOff) {
+  const now = function () { return (window.performance && performance.now) ? performance.now() : Date.now(); };
+  const from = (fromOff == null) ? RING_C : fromOff;
+  const to = RING_C * (1 - toPct / 100);
+  const t0 = now();
+  const step = function () {
+    const k = Math.min(1, (now() - t0) / ms);
+    const e = 1 - Math.pow(1 - k, 2.6);
+    el.ringFg.style.strokeDashoffset = String((from + (to - from) * e).toFixed(2));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
 function setRing(pct, hasData) {
   if (!el.ringFg || !el.ringPct) return;
   if (!hasData) { el.ringFg.style.strokeDashoffset = String(RING_C); el.ringPct.textContent = '0%'; return; }
-  /* الرسم ممكن ينده علينا تاني والعجلة لسه بتطلع — منقطعش حركتها في نصها */
   if (Date.now() < ringAnimUntil) return;
-  const off = RING_C * (1 - pct / 100);
   if (ringShown) {
-    el.ringFg.style.strokeDashoffset = String(off);
+    animRingTo(pct, 450, parseFloat(el.ringFg.style.strokeDashoffset) || 0);
     el.ringPct.textContent = pct + '%';
     return;
   }
   ringShown = true;
-  ringAnimUntil = Date.now() + 900;
+  ringAnimUntil = Date.now() + 1000;
   try {
     el.ringFg.style.transition = 'none';
     el.ringFg.style.strokeDashoffset = String(RING_C);
     el.ringPct.textContent = '0%';
-    void el.ringFg.getBoundingClientRect();
-    el.ringFg.style.transition = '';
     requestAnimationFrame(function () {
-      el.ringFg.style.strokeDashoffset = String(off);
-      countUpTo(el.ringPct, pct, 750, '%');
+      animRingTo(pct, 850, RING_C);
+      countUpTo(el.ringPct, pct, 700, '%');
     });
   } catch (e) {
-    el.ringFg.style.strokeDashoffset = String(off);
+    el.ringFg.style.strokeDashoffset = String(RING_C * (1 - pct / 100));
     el.ringPct.textContent = pct + '%';
   }
 }
@@ -7283,10 +7294,10 @@ function hideSplash() {
    بترتيب الـDOM (اللي هو ترتيب RTL البصري). الحالة النهائية ظاهرة دايماً:
    لو الحركة ما اشتغلتش أو اتقطعت، العنصر بيبان عادي. مفيش عنصر بيعتمد على حدث انتهاء أنيميشن. */
 const GROW_MAX = 1400;
-const GROW_GAP = 90;      /* المسافة الثابتة: بين العنصر وأول ابنه، وبين الأبناء نفسهم */
+const GROW_GAP = 120;      /* المسافة الثابتة: بين العنصر وأول ابنه، وبين الأبناء نفسهم */
 const GROW_MAX_DELAY = 930; /* آخر عنصر يبدأ قبل كده، فالشوط كله تحت ~1.1 ثانية */
-const GROW_BASE_CAP = 450;  /* سقف لبداية الحاوية الواحدة: الأخوات ما بيتزاحموش أبداً، اللي بيتقفل هو الأساس */
-const GROW_DUR = 150;
+const GROW_BUDGET = 1800;  /* سقف آخر بداية في الشاشة، لو عدّاه بنقصر الجدول كله بنفس النسبة */  /* سقف لبداية الحاوية الواحدة: الأخوات ما بيتزاحموش أبداً، اللي بيتقفل هو الأساس */
+const GROW_DUR = 170;
 const grownOnce = (typeof WeakSet === 'function') ? new WeakSet() : null;
 
 /* v224: كل عنصر بيكبر من مركزه — مفيش أصل في ركن ومفيش إزاحة لجهة */
@@ -7367,7 +7378,7 @@ function growQueue(el, delay) {
         growOriginFrom(el, growDirOf(el));
         growApply(el, d);
       }
-    }, { rootMargin: '90px 0px 90px 0px' });
+    }, { rootMargin: '260px 0px 260px 0px' });
   }
   el.__gd = delay;
   try { growIO.observe(el); } catch (e) {}
@@ -7398,6 +7409,8 @@ function growSweep() {
     for (let k = 0; k < kids.length; k++) {
       const c = kids[k];
       if (skip[c.tagName]) continue;
+      /* v229: الهيدر ثابت — أي حاجة متعلّمة no-anim مش بتاخد حركة دخول */
+      if (c.classList && (c.classList.contains('no-anim') || c.classList.contains('tt-chips'))) continue;
       /* حلقة النسبة ليها حركتها هي (بتتملى من صفر)، وممنوع أي حركة تلمس transform-origin بتاعها */
       if (c.id === 'ring') continue;
       if (grownOnce && grownOnce.has(c)) continue;
@@ -7416,11 +7429,13 @@ function growSweep() {
   }
   /* المقاسات بتتقرأ كلها الأول وبعدين الحالة الابتدائية بتتكتب — قراءة تخطيط واحدة،
      وكل عنصر بياخد حالته الصغيرة قبل أول رسم، فمفيش إطار بحجم كامل ثم تصغير */
-  const vh = window.innerHeight || 800;
+  /* v229: ارتفاع الشاشة الحقيقي اللي بيشوفه، مش رقم مفترض */
+  const vh = (window.visualViewport && window.visualViewport.height) ? window.visualViewport.height : (window.innerHeight || 800);
+  const V_MARGIN = 260;
   let visN = 0;
   for (let m = 0; m < plan.length; m++) {
     const it = plan[m];
-    it.vis = it.ov || (it.r.bottom > -90 && it.r.top < vh + 90);
+    it.vis = it.ov || (it.r.bottom > -V_MARGIN && it.r.top < vh + V_MARGIN);
     if (it.vis) visN++;
   }
   /* v227: الفاصل 90ms حقيقي بين كل عنصر وأخيه — مفيش ضغط للمسافة.
@@ -7436,15 +7451,17 @@ function growSweep() {
     const base = delayOf.get(it.parent) || 0;
     const n = (rank.get(it.parent) || 0) + 1;
     rank.set(it.parent, n);
-    const cap = it.ov ? 180 : GROW_BASE_CAP;
-    /* الأساس بيتقفل عند GROW_BASE_CAP، لكن خطوة الأخوات 90ms بتفضل كاملة دايماً،
-       فمفيش عنصرين أخوات بيبدأوا في نفس اللحظة — اللي بيتقصر هو أول الشاشة بس. */
-    it.delay = Math.min(base, cap) + n * GROW_GAP;
+    /* v229: كل عنصر بيبدأ بعد أبوه بخطوة، والأخوات بيسحبوا من بعض.
+       الكارت الجديد بياخد تأخيره من الكارت اللي قبله هو، مش من تاريخه وزراره. */
+    it.delay = base + n * GROW_GAP;
     if (it.delay > GROW_MAX_DELAY) clamped++;
     delayOf.set(it.el, it.delay);
     if (it.delay > maxD) maxD = it.delay;
   }
-  try { window.__growStats = { n: plan.length, visible: visN, maxStart: Math.round(maxD), over1100: clamped, gap: GROW_GAP }; } catch (e) {}
+  /* لو آخر بداية عدّت الميزانية، بنقصر الجدول كله بنفس النسبة — الترتيب والفاصل النسبي بيفضلوا زي ما هم */
+  const k = maxD > GROW_BUDGET ? (GROW_BUDGET / maxD) : 1;
+  if (k < 1) { for (let q = 0; q < plan.length; q++) { if (plan[q].vis) plan[q].delay = Math.round(plan[q].delay * k); } }
+  try { window.__growStats = { n: plan.length, visible: visN, rawMax: Math.round(maxD), maxStart: Math.round(maxD * k), k: +k.toFixed(3), gap: Math.round(GROW_GAP * k) }; } catch (e) {}
   for (let j = 0; j < plan.length; j++) {
     const it = plan[j];
     if (it.vis) {

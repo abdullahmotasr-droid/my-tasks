@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="v228">
+<meta name="build" content="v229">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>المطلوب مني</title>
 <meta name="theme-color" content="#f6f1ec" media="(prefers-color-scheme: light)">
@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preload" href="./fonts/plex-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="./fonts.css?v=88">
-<link rel="stylesheet" href="./style.css?v=228">
+<link rel="stylesheet" href="./style.css?v=229">
 </head>
 <body>
 <div class="splash" id="splash" aria-hidden="true">
@@ -28,8 +28,8 @@
 
   <div class="pull-ind" id="pullInd" aria-hidden="true"><span class="spin"></span><span>اسحب للتحديث</span></div>
 
-  <header class="topbar" id="topbar">
-    <div class="tb-row">
+  <header class="topbar no-anim" id="topbar">
+    <div class="tb-row no-anim">
       <div class="ring" id="ring" role="img" aria-label="نسبة اللي خلص من القايمة">
         <svg viewBox="0 0 48 48">
           <circle class="ring-bg" cx="24" cy="24" r="20"></circle>
@@ -48,7 +48,7 @@
         </button>
       </div>
     </div>
-    <div class="tb-sub">
+    <div class="tb-sub no-anim">
       <button type="button" class="tb-last" id="tbLast" data-act="refresh-now" aria-label="حدّث القائمة من النت"><span class="spin" aria-hidden="true"></span><span class="tb-last-text" id="tbLastText">بيحمّل…</span></button>
       <div class="tb-actions">
         <button type="button" class="icon-btn" id="btnSearch" aria-label="بحث">
@@ -202,7 +202,7 @@
   </div>
   <div class="sp-body" id="settingsScroll"></div>
 </div>
-<script src="./app.js?v=228"></script>
+<script src="./app.js?v=229"></script>
 <script>
 if ('serviceWorker' in navigator) {
   var hadController = !!navigator.serviceWorker.controller;
