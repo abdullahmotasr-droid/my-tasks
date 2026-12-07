@@ -1357,3 +1357,6 @@ html.is-apk .pull-ind span:last-child { display: none; }
 .modal { animation: mIn .2s var(--ease); }
 .pick-card { animation: sheetUp .24s var(--ease); }
 .sheet, .modal { touch-action: pan-y; }
+
+/* v170: فلاتر التخزين بتلف على سطرين بدل ما تتقطع */
+.st-chips { flex-wrap: wrap; overflow-x: visible; }

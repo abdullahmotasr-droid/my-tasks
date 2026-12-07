@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v169';
+const BUILD = 'v170';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -1829,31 +1829,24 @@ function renderModal() {
     return;
   }
   if (m.kind === 'sync-info') {
-    el.modalTitle.textContent = 'النسخ والمزامنة';
+    el.modalTitle.textContent = 'النسخ على درايف';
     const p = m.payload || syncPayload();
     const kb = Math.max(1, Math.round(JSON.stringify(p).length / 1024));
     const d = p.device;
-    const rows = [
-      ['الجهاز', deviceLabel(d)],
-      ['معرّف الجهاز', d.id],
-      ['المواد', String(p.counts.subjects)],
-      ['العناصر (ملفات/فصول)', String(p.counts.topics)],
-      ['الملاحظات', String(p.counts.notes)],
-      ['صور الملاحظات', String(p.counts.images)],
-      ['صفحات عليها رسم', String(p.counts.inkPages) + (p.counts.inkItems ? ' · ' + p.counts.inkItems + ' خط/نص' : '')],
-      ['حجم البيانات', kb + ' كيلو']
-    ];
-    el.modalBody.innerHTML = '<div class="m-sub">ده اللي بيترفع من الجهاز ده: الرسم والتظليل والنص اللي على الصفحات، والملاحظات بنصوصها وتفاصيلها ونجومها ومكانها، ومعرّف الجهاز ونوعه. الملفات نفسها (PDF والفيديو) مش بتترفع — أصلها موجود على تيمز.</div>'
-      + '<div class="sync-rows">' + rows.map(function (r) {
-          return '<div class="sync-row"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>';
-        }).join('') + '</div>'
+    const sumLine = p.counts.subjects + ' مادة · ' + p.counts.topics + ' ملف وفصل · ' + p.counts.notes + ' ملاحظة · ' + p.counts.images + ' صورة · ' + kb + ' كيلو';
+    el.modalBody.innerHTML = '<div class="m-sub">اللي بيترفع من الموبايل: ملاحظاتك والرسم والنص اللي على الصفحات. ملفات الـPDF والفيديو نفسها مش بتترفع — أصلها على تيمز.</div>'
+      /* الحالة وبعدها الزرار: ده اللي بيعمله كل يوم */
+      + '<div class="label">آخر رفع</div>'
+      + '<div class="sub" id="syncLastState">' + esc(syncLastLine()) + '</div>'
+      + (syncUrlGet() ? '<div class="m-actions"><button type="button" class="btn primary" data-act="sync-upload">ارفع دلوقتي</button></div>' : '')
+      + '<div class="m-sub" id="syncUpMsg"></div>'
+      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="sync-what">شوف إيه اللي اترفع وإيه اللي لسه</button></div>'
+      + '<div class="m-sep"></div>'
+      + '<div class="label">اللي هيتحفظ من الجهاز ده</div>'
+      + '<div class="sync-rows"><div class="sync-row"><span>المجموع</span><b>' + esc(sumLine) + '</b></div></div>'
       + '<div class="m-sub">الصور بتترفع لوحدها وبحجمها الكامل بعد كده (وتقدر تخليها على الواي فاي بس).</div>'
-      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="sync-what">شوف اللي بيترفع بالتفصيل</button></div>'
       + '<div class="m-sep"></div>'
-      + '<div class="label">مفتاح الحماية</div>'
-      + syncKeyUi()
-      + '<div class="m-sep"></div>'
-      + '<div class="label">رابط النسخ (Apps Script)</div>'
+      + '<div class="label">الإعداد — مرة واحدة</div>'
       + '<div class="sub" id="syncUrlState">' + (syncUrlGet() ? 'الرابط متسجل ✓ · ' + esc(syncTestLine()) : 'مفيش رابط متسجل — الصق الرابط اللي هيطلع لك من Apps Script') + '</div>'
       + '<input class="m-input" id="syncUrl" type="password" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">'
       + '<div class="m-actions">'
@@ -1862,11 +1855,14 @@ function renderModal() {
       + '</div>'
       + (syncUrlGet() ? '<div class="m-actions"><button type="button" class="btn ghost danger" data-act="sync-url-del">امسح الرابط من الجهاز</button></div>' : '')
       + '<div class="m-sub" id="syncUrlMsg"></div>'
+      + '<div class="label">مفتاح الحماية</div>'
+      + syncKeyUi()
       + '<div class="m-sep"></div>'
-      + '<div class="label">الرفع</div>'
-      + '<div class="sub" id="syncLastState">' + esc(syncLastLine()) + '</div>'
-      + (syncUrlGet() ? '<div class="m-actions"><button type="button" class="btn primary" data-act="sync-upload">ارفع دلوقتي</button></div>' : '')
-      + '<div class="m-sub" id="syncUpMsg"></div>'
+      + '<div class="label">تفاصيل الجهاز</div>'
+      + '<div class="sync-rows">'
+      + '<div class="sync-row"><span>الجهاز</span><b>' + esc(deviceLabel(d)) + '</b></div>'
+      + '<div class="sync-row"><span>رقم الجهاز</span><b>' + esc(d.id) + '</b></div>'
+      + '</div>'
       + '<div class="m-actions"><button type="button" class="btn ghost" data-act="modal-close">تمام</button></div>';
     return;
   }
@@ -2875,7 +2871,8 @@ function fmtBytes(n) {
   n = Number(n) || 0;
   if (n < 1024) return n + ' بايت';
   if (n < 1024 * 1024) return Math.round(n / 1024) + ' كيلو';
-  return (Math.round((n / (1024 * 1024)) * 10) / 10) + ' ميجا';
+  if (n < 1024 * 1024 * 1024) return (Math.round((n / (1024 * 1024)) * 10) / 10) + ' ميجا';
+  return (Math.round((n / (1024 * 1024 * 1024)) * 10) / 10) + ' جيجا';
 }
 function localFilesMap() {
   if (!store) return {};
@@ -5550,11 +5547,10 @@ function storageInner() {
     return '<div class="set-row"><div><div class="label">إدارة الملفات والصور</div><div class="sub">' + esc(fmtBytes(total)) + ' على الجهاز · ' + c.files.length + ' ملف · ' + c.noteCount + ' صورة</div></div>'
       + '<button type="button" class="mini txt" data-act="storage-open-page">افتح</button></div>';
   }
-  return '<div class="set-row"><div style="flex:1"><div class="label">المكتبة</div><div class="sub">' + esc(fmtBytes(total)) + ' على الجهاز' + (c.quota ? ' · من أصل ' + esc(fmtBytes(c.quota)) + ' متاحة' : '') + '</div></div></div>'
+  return '<div class="set-row"><div style="flex:1"><div class="label">المكتبة على الموبايل</div><div class="sub">' + esc(fmtBytes(total)) + (c.quota ? ' من أصل ' + esc(fmtBytes(c.quota)) : '') + ' · ' + c.files.length + ' ملف · ' + c.noteCount + ' صورة</div></div>'
+    + (ui.storagePage ? '' : '<button type="button" class="mini txt" data-act="storage-toggle">' + (ui.storageOpen ? 'اقفل' : 'اعرض') + '</button>') + '</div>'
     + (pct >= 1 ? '<div class="st-bar"><i style="width:' + pct + '%"></i></div>' : '')
     + (bad.length ? '<div class="st-warn">' + bad.length + ' ملف محفوظ مش سليم (غالبًا صفحة تسجيل دخول). امسحه ونزّله تاني بعد ما تسجّل دخول.</div>' : '')
-    + '<div class="set-row"><div><div class="label">إدارة</div><div class="sub">' + c.files.length + ' ملف · ' + c.noteCount + ' صورة</div></div>'
-    + (ui.storagePage ? '' : '<button type="button" class="mini txt" data-act="storage-toggle">' + (ui.storageOpen ? 'اقفل' : 'اعرض') + '</button>') + '</div>'
     + ((ui.storageOpen || ui.storagePage)
       ? '<div class="st-filter"><input type="search" id="stFilter" placeholder="دوّر على مادة أو ملف…" value="' + esc(q) + '" autocomplete="off"></div>'
         + stChips(c)
@@ -5600,8 +5596,9 @@ function mngPageHtml() {
   const openSet = mngOpenSet();
   if (!ui.mngChap || typeof ui.mngChap !== 'object') ui.mngChap = {};
   const chapOpen = ui.mngChap;
-  const addSub = '<div class="tree-add"><input class="m-input" id="mngNewSub" type="text" placeholder="اسم المادة الجديدة" autocomplete="off">'
-    + '<button type="button" class="tr-addbtn" data-act="mng-sub-add">+ مادة</button></div>';
+  const addSub = '<div class="m-sub">موادك، وتحت كل مادة الفصول والملفات اللي فيها. «+» تضيف فصل، و«⋯» تغيّر الاسم أو تمسح.</div>'
+    + '<div class="tree-add"><input class="m-input" id="mngNewSub" type="text" placeholder="اسم مادة جديدة" autocomplete="off">'
+    + '<button type="button" class="tr-addbtn" data-act="mng-sub-add">أضف مادة</button></div>';
   if (!subs.length) return addSub + '<div class="st-empty">مفيش مواد لسه. اكتب اسم مادة فوق واضغط «+ مادة».</div>';
 
   return addSub + '<div class="tree">' + subs.map(function (s) {
