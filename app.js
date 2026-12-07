@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v202';
+const BUILD = 'v203';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -5951,6 +5951,33 @@ function driveRowHtml() {
     + '<span class="sp-two"><span>ملفاتك على درايف</span><span class="sp-sub">تشوف وتنزّل وترفع، والنسخ بيتم من هنا</span></span>'
     + '<span class="sp-arrow">&#8249;</span></button></div>';
 }
+function diagRowHtml() {
+  if (!isAndroidApp()) return '';
+  var d = null;
+  try { d = JSON.parse(window.Mataloub.diag()); } catch (e) { d = null; }
+  if (!d) return '';
+  function yes(b) { return b ? T('أيوه', 'Yes') : T('لأ', 'No'); }
+  function when(ts) { return ts ? notifWhen(ts) : T('لسه ما حصلش', 'Never yet'); }
+  function line(k, v, cls) {
+    return '<div class="set-row"><div style="flex:1"><div class="label">' + esc(k) + '</div></div>'
+      + '<div class="sub" style="margin:0;text-align:end;max-width:55%;overflow-wrap:anywhere' + (cls ? ';color:' + cls : '') + '">' + esc(v) + '</div></div>';
+  }
+  var bad = 'var(--danger)';
+  var h = '<div class="section-label">' + T('تشخيص المتابعة', 'Background check diagnostics') + '</div>'
+    + '<div class="set-card">'
+    + line(T('إصدار التطبيق', 'App version'), (d.v || '?') + ' · ' + T('أندرويد', 'Android') + ' ' + (d.code || '?'))
+    + line(T('إذن الإشعارات', 'Notification permission'), yes(d.notif), d.notif ? '' : bad)
+    + line(T('استثناء البطارية', 'Battery exemption'), yes(d.batt), d.batt ? '' : bad)
+    + line(T('المنبّه متجدول', 'Alarm scheduled'), yes(d.armed), d.armed ? '' : bad)
+    + line(T('منبّه دقيق', 'Exact alarm allowed'), yes(d.exact), d.exact ? '' : bad)
+    + line(T('آخر فحص', 'Last check'), when(d.lastCheck), d.lastCheck ? '' : bad)
+    + line(T('آخر إشعار اتبعت', 'Last notification posted'), d.lastFire ? when(d.lastFire) : T('لسه ما اتبعتش', 'None yet'))
+    + line(T('الإشعار اللي بعته', 'Notification id it posted'), d.mark || '—')
+    + line(T('آخر إشعار في الملف', 'Newest id in the feed'), d.lastSeenId || '—')
+    + (d.err ? line(T('آخر خطأ', 'Last error'), d.err, bad) : '')
+    + '</div>';
+  return h;
+}
 function watchRowHtml() {
   if (!isAndroidApp()) return '';
   var okN = true, okB = true;
@@ -5996,7 +6023,7 @@ function groupPageHtml(g) {
     html += (pid === 'sec5') ? mngPageHtml() : p.html;
     if (pid === 'sec1') html += driveRowHtml();
   });
-  if (g.id === 'grp-app') { html += watchRowHtml(); html += aboutRowHtml(); }
+  if (g.id === 'grp-app') { html += watchRowHtml(); html += diagRowHtml(); html += aboutRowHtml(); }
   return html;
 }
 function settingsListHtml() {
