@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v171';
+const BUILD = 'v172';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -457,12 +457,12 @@ function ampm(d) {
 }
 function wdName(d) { return (LANG === 'en' ? WEEKDAYS_EN : WEEKDAYS)[d.getDay()]; }
 function moName(m) { return (LANG === 'en' ? MONTHS_EN : MONTHS)[m]; }
-function fmtDay(d) { return LANG === 'en' ? (WEEKDAYS_EN[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS_EN[d.getMonth()]) : (WEEKDAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()]); }
-function fmtFull(d) { return WEEKDAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(); }
+function fmtDay(d) { return wdName(d) + ' ' + d.getDate() + ' ' + moName(d.getMonth()); }
+function fmtFull(d) { return wdName(d) + ' ' + d.getDate() + ' ' + moName(d.getMonth()) + ' ' + d.getFullYear(); }
 function listDateText(v) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v == null ? '' : v));
   if (!m) return String(v == null ? '' : v) || '—';
-  return Number(m[3]) + ' ' + MONTHS[Number(m[2]) - 1] + ' ' + m[1];
+  return Number(m[3]) + ' ' + moName(Number(m[2]) - 1) + ' ' + m[1];
 }
 function isoDate(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
 function isoDue(d, withTime) { return withTime ? isoDate(d) + 'T' + hhmm(d) : isoDate(d); }
