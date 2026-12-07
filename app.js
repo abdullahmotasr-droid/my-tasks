@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v227';
+const BUILD = 'v228';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -664,6 +664,7 @@ function countUpTo(node, to, ms, suffix) {
   requestAnimationFrame(step);
 }
 let ringAnimUntil = 0;
+let ringPending = null;
 function setRing(pct, hasData) {
   if (!el.ringFg || !el.ringPct) return;
   if (!hasData) { el.ringFg.style.strokeDashoffset = String(RING_C); el.ringPct.textContent = '0%'; return; }
@@ -698,7 +699,13 @@ function renderHeader() {
   const total = state.items.length;
   const done = state.items.filter(function (i) { return i.done; }).length;
   const pct = total ? Math.round((done / total) * 100) : 0;
-  setRing(pct, total > 0);
+  /* v228: الحركة بتستنى السبلاش يختفي، وإلا العجلة بتتملى وراه وما بيشوفهاش */
+  if (!ringShown) {
+    ringPending = { pct: pct, hasData: total > 0 };
+    if (total > 0) { el.ringFg.style.strokeDashoffset = String(RING_C); el.ringPct.textContent = '0%'; }
+  } else {
+    setRing(pct, total > 0);
+  }
   updateRefreshLabel();
   el.btnFilter.classList.toggle('is-on', activeFilterCount() > 0);
 }
@@ -7510,6 +7517,11 @@ function render(animate) {
   renderView(animate);
   try { if (ui.tab === 'stats' && !statsAnimated) { statsAnimated = true; animateStatsBars(); } } catch (e) {}
   hideSplash();
+  try {
+    if (!ringShown && ringPending && ringPending.hasData && !ringPending.t) {
+      ringPending.t = setTimeout(function () { try { setRing(ringPending.pct, true); } catch (e) {} }, 300);
+    }
+  } catch (e) {}
   if (!window.__notifyPoll) { window.__notifyPoll = setInterval(checkNotifyMark, 30000); checkNotifyMark(); }
   const dpEl = document.getElementById('drivePage');
   if (dpEl) {
