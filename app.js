@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v173';
+const BUILD = 'v174';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -5690,7 +5690,7 @@ async function addPhotosToNote(s, tid, note, files) {
 
 function paintStorage() {
   const box = document.getElementById('storageBox');
-  if (box) box.innerHTML = storageInner();
+  if (box) { box.innerHTML = storageInner(); trDom(box); }
 }
 
 
@@ -6567,6 +6567,7 @@ function paintAboutPage() {
   if (!b || !ui.aboutPage) return;
   const k = b.scrollTop;
   b.innerHTML = aboutPageHtml();
+  trDom(b);
   if (k) b.scrollTop = k;
 }
 function viewSettings() {
