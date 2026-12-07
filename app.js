@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v200';
+const BUILD = 'v201';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -5944,6 +5944,22 @@ function driveRowHtml() {
     + '<span class="sp-two"><span>ملفاتك على درايف</span><span class="sp-sub">تشوف وتنزّل وترفع، والنسخ بيتم من هنا</span></span>'
     + '<span class="sp-arrow">&#8249;</span></button></div>';
 }
+function watchRowHtml() {
+  if (!isAndroidApp()) return '';
+  var okN = true, okB = true;
+  try { okN = !window.Mataloub.notifOk || window.Mataloub.notifOk(); } catch (e) {}
+  try { okB = !window.Mataloub.batteryOk || window.Mataloub.batteryOk(); } catch (e) {}
+  var all = okN && okB;
+  return '<div class="section-label">' + T('إشعارات والتطبيق مقفول', 'Alerts while closed') + '</div>'
+    + '<div class="set-card"><div class="set-row"><div><div class="label">'
+    + (all ? T('المتابعة شغالة', 'Background alerts are on') : T('محتاج إذنين عشان يشتغل', 'Needs two permissions'))
+    + '</div><div class="sub">'
+    + T('التطبيق بيسأل كل ٥ دقايق لو فيه جديد. عشان يوصل والتطبيق مقفول محتاج إذن الإشعارات، ويبقى مش متقيّد من البطارية.',
+        'The app checks every 5 minutes. To reach you while closed it needs notification permission and no battery restriction.')
+    + '</div></div>'
+    + '<button type="button" class="btn small ' + (all ? 'ghost' : 'primary') + '" data-act="watch-ask">'
+    + (all ? T('تمام', 'Done') : T('شغّلها', 'Enable')) + '</button></div></div>';
+}
 function aboutRowHtml() {
   return '<div class="section-label">الإصدار</div>'
     + '<div class="set-card"><button type="button" class="sp-item" data-act="about-open">'
@@ -5973,7 +5989,7 @@ function groupPageHtml(g) {
     html += (pid === 'sec5') ? mngPageHtml() : p.html;
     if (pid === 'sec1') html += driveRowHtml();
   });
-  if (g.id === 'grp-app') html += aboutRowHtml();
+  if (g.id === 'grp-app') { html += watchRowHtml(); html += aboutRowHtml(); }
   return html;
 }
 function settingsListHtml() {
@@ -7917,6 +7933,13 @@ document.addEventListener('click', function (event) {
   if (suppressClick && act === 'open') { suppressClick = false; return; }
 
   if (act === 'notif-open-page') { openNotifs(); return; }
+  if (act === 'watch-ask') {
+    try {
+      if (window.Mataloub && window.Mataloub.askNotifications) window.Mataloub.askNotifications();
+      setTimeout(function () { try { if (window.Mataloub && window.Mataloub.askBattery) window.Mataloub.askBattery(); } catch (e) {} }, 900);
+    } catch (e) {}
+    return;
+  }
   if (act === 'notif-close-page') { closeNotifs(); return; }
   if (act === 'notif-row') { openNotifRow(id); return; }
   if (act === 'notif-del') { notifDel(id); return; }
