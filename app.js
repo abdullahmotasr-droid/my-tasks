@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v189';
+const BUILD = 'v190';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -10061,7 +10061,7 @@ const EN_MAP = {
   'بتتعمل لوحدها قبل أي استرجاع': 'Made by itself before any restore',
   'البيانات': 'Data', 'مسح بيانات الجهاز': 'Erase device data',
   'التطبيق': 'App', 'الحساب الجامعي': 'University account', 'الإصدار': 'Version', 'الإصدار والتحديث': 'Version & update',
-  'كاش التطبيق': 'App cache', 'امسح': 'Clear', 'متأكد؟': 'Sure?',
+  'كاش التطبيق': 'App cache', 'متأكد؟': 'Sure?',
   'الإعدادات': 'Settings', 'إدارة الملفات والصور': 'Files & images', 'بيتحسب…': 'Calculating…',
   'لسه معملتش نسخة': 'No backup yet', 'التعليم والتعديلات اللي عملتها هنا': 'Your marks and edits on this device',
   'التطبيق ده نسخة من القائمة': 'This app runs from your list',
@@ -10082,6 +10082,10 @@ const EN_MAP = {
   'ملاحظات': 'Notes', '+ أضف ملاحظة': 'Add note', 'مفيش ملاحظات لسه': 'No notes yet',
   'حاجة جديدة': 'New item', 'الحاجة': 'Item', 'المادة': 'Subject', 'التاريخ': 'Date',
   'الأولوية': 'Priority', 'مكان أو ملاحظة': 'Place or note', 'أضف': 'Add', 'إلغاء': 'Cancel',
+  'وقت المراجعة': 'Review time', 'من': 'From', 'لـ': 'To', 'تعديل': 'Edit', 'احفظ': 'Save',
+  'اسم مادة جديدة': 'New subject name',
+  'أندرويد بيشغّلها في الخلفية كل فترة مش في وقت محدد، والآيفون مش بيدعمها من غير سيرفر. وبتتأكد كمان كل مرة تفتح التطبيق. واتساب تفضل الأساس.': 'Android runs them in the background every so often, not at a fixed time, and iPhone does not support them without a server. They also check every time you open the app. WhatsApp stays the main channel.',
+  'موادك، وتحت كل مادة الفصول والملفات اللي فيها. «+» تضيف فصل، و«⋯» تغيّر الاسم أو تمسح.': 'Your subjects, and under each subject its chapters and files. «+» adds a chapter, and «⋯» renames or deletes.',
   'النوع': 'Type', 'موضوع +': 'Topic +', 'امتحان:': 'Exam:', 'كويز:': 'Quiz:', 'تسليم:': 'Submission:', 'مهمة:': 'Task:', 'امسح الفلتر': 'Clear filter', 'امتحان': 'Exam', 'كويز': 'Quiz', 'مهمة': 'Task',
   'حدّث القائمة من النت': 'Refresh the list from the internet', 'الإشعارات': 'Notifications',
   'بحث': 'Search', 'فلتر': 'Filter', 'مسح البحث': 'Clear search', 'قفل': 'Lock',
