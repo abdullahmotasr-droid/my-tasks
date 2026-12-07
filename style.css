@@ -1536,3 +1536,18 @@ html[lang="en"] .label, html[lang="en"] .card-title, html[lang="en"] .t-title { 
   }
   .t-item:active, .card:active, .btn:active, .mini:active, .tab:active, .sp-item:active, .check:active, .fab:active { transform: none; }
 }
+
+/* ================= v209: files inside the task edit sheet ================= */
+.sheet-files { margin: 4px 0 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.sheet-files h3 { margin: 0 0 8px; font-size: .82rem; color: var(--ink-2); font-weight: 600; }
+.sf-row {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  min-height: 44px; padding: 10px 12px; margin-bottom: 6px;
+  background: var(--bg-soft); border: 0; border-radius: 12px;
+  font-family: inherit; font-size: .88rem; color: var(--ink); text-align: start; cursor: pointer;
+  transition: background var(--t2) var(--ease), transform var(--t1) var(--tap);
+}
+.sf-row:active { transform: scale(.98); background: var(--accent-soft); }
+.sf-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sf-go { flex: 0 0 auto; font-size: .78rem; color: var(--accent); font-weight: 600; }
+.sf-note { font-size: .8rem; color: var(--ink-3); padding: 4px 2px 8px; }

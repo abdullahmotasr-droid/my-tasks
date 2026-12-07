@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v208';
+const BUILD = 'v209';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -139,6 +139,15 @@ function saveStore() {
 let freshIds = {};
 let state = { items: [] };
 let doneMapCache = {};
+
+/* v209: حماية من الضغطة الوهمية بعد السكرول (لمسة على صف أثناء النزول كانت بتقفل المادة) */
+let lastMoveAt = 0;
+try {
+  window.addEventListener('scroll', function () { lastMoveAt = Date.now(); }, { passive: true });
+  document.addEventListener('touchmove', function () { lastMoveAt = Date.now(); }, { passive: true });
+  document.addEventListener('pointermove', function (e) { if (e.buttons) lastMoveAt = Date.now(); }, { passive: true });
+} catch (e) {}
+const NOGHOST_ACTS = { 'mng-toggle': 1, 'mng-chap-toggle': 1, 'subject-open': 1, 'storage-toggle': 1, 'st-open': 1 };
 
 let ui = {
   reviewChapter: null,
@@ -5788,6 +5797,17 @@ function mngSubjects() {
 }
 
 function mngOpenSet() { if (!ui.mngOpen || typeof ui.mngOpen !== 'object') ui.mngOpen = {}; return ui.mngOpen; }
+/* v209: الشجرة كانت بتقفل كلها لو الصفحة اتعادت — الحالة بتتحفظ وترجع */
+function mngPersist() {
+  try { localStorage.setItem('matloub.mngopen', JSON.stringify({ s: mngOpenSet(), c: ui.mngChap || {} })); } catch (e) {}
+}
+function mngRestore() {
+  try {
+    const j = JSON.parse(localStorage.getItem('matloub.mngopen') || 'null');
+    if (j && j.s && typeof j.s === 'object') ui.mngOpen = j.s;
+    if (j && j.c && typeof j.c === 'object') ui.mngChap = j.c;
+  } catch (e) {}
+}
 const MNG_ICO_FOLDER = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
 const MNG_ICO_FILE = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 3h7l4 4v14H7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 3v4h4" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>';
 const MNG_ICO_CHEV = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -5811,6 +5831,7 @@ function mngRow(o) {
 }
 
 function mngPageHtml() {
+  if (!ui.__mngRestored) { ui.__mngRestored = true; mngRestore(); }
   const subs = mngSubjects();
   const openSet = mngOpenSet();
   if (!ui.mngChap || typeof ui.mngChap !== 'object') ui.mngChap = {};
@@ -7807,6 +7828,23 @@ window.addEventListener('popstate', function () {
   /* مفيش حاجة مفتوحة وإحنا في الرئيسية: سيب النظام يتصرف */
 });
 
+/* v209: ملفات الحاجة جوه نفس شاشة التعديل */
+function taskFilesHtml(courseTitle) {
+  const subs = mngSubjects();
+  const want = String(courseTitle || '').trim();
+  const parts = want.split(/[\/·,،]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+  let sub = subs.filter(function (s) { return String(s.title || '').trim() === want; })[0];
+  if (!sub) sub = subs.filter(function (s) { const t = String(s.title || '').trim(); return t && parts.some(function (p) { return p && t.indexOf(p) >= 0; }); })[0];
+  if (!sub) sub = subs.filter(function (s) { const t = String(s.title || '').trim(); return t && want.indexOf(t) >= 0; })[0];
+  if (!sub) return '<div class="sf-note">' + T('مفيش مادة مربوطة بالحاجة دي، فمفيش ملفات.', 'No subject is linked to this task, so there are no files.') + '</div>';
+  const tops = (sub.topics || []).filter(function (t) { return t && (t.path || (t.kids || []).length); });
+  if (!tops.length) return '<div class="sf-note">' + T('المادة دي لسه ملهاش ملفات.', 'This subject has no files yet.') + '</div>';
+  return tops.slice(0, 8).map(function (t) {
+    return '<button type="button" class="sf-row" data-act="task-file" data-subject="' + esc(sub.id) + '" data-topic="' + esc(t.id) + '">'
+      + '<span class="sf-name" dir="auto">' + esc(t.title || baseName(t.path) || 'ملف') + '</span>'
+      + '<span class="sf-go">' + T('افتح', 'Open') + '</span></button>';
+  }).join('') + (tops.length > 8 ? '<div class="sf-note">' + T('و', 'and ') + (tops.length - 8) + T(' كمان في تبويب المراجعة', ' more in the Review tab') + '</div>' : '');
+}
 function renderSheet() {
   if (!ui.sheet) return;
   if (ui.sheet === 'form') {
@@ -7831,6 +7869,7 @@ function renderSheet() {
         }).join('')}</div>
       </div>
       <label class="field"><span>مكان أو ملاحظة</span><input id="f-note" value="${esc(d.note)}" placeholder="قاعة، أو ملاحظة قصيرة" autocomplete="off"></label>
+      ${it ? '<div class="sheet-files"><h3>' + T('ملفاتها', 'Its files') + '</h3>' + taskFilesHtml(d.course) + '</div>' : ''}
       <div class="sheet-actions">
         <button type="button" class="btn primary" data-act="save"${d.title.trim() ? '' : ' disabled'}>${it ? 'احفظ' : 'أضف'}</button>
         <button type="button" class="btn ghost" data-act="sheet-close">إلغاء</button>
@@ -8018,6 +8057,7 @@ document.addEventListener('click', function (event) {
   const act = btn.getAttribute('data-act');
   const id = btn.getAttribute('data-id');
   if (suppressClick && act === 'open') { suppressClick = false; return; }
+  if (NOGHOST_ACTS[act] && Date.now() - lastMoveAt < 350) return;
 
   if (act === 'notif-open-page') { openNotifs(); return; }
   if (act === 'watch-ask') {
@@ -9183,6 +9223,7 @@ document.addEventListener('click', function (event) {
     const idC = btn.getAttribute('data-topic');
     if (!ui.mngChap) ui.mngChap = {};
     ui.mngChap[idC] = !ui.mngChap[idC];
+    mngPersist();
     render();
     return;
   }
@@ -9238,6 +9279,7 @@ document.addEventListener('click', function (event) {
     const sidT = btn.getAttribute('data-subject');
     const setT = mngOpenSet();
     setT[sidT] = !setT[sidT];
+    mngPersist();
     render();
     return;
   }
@@ -9912,6 +9954,14 @@ document.addEventListener('click', function (event) {
     setDone(id, !(cur && cur.done), true); return;
   }
   if (act === 'open') { openSheet('form', id); return; }
+  if (act === 'task-file') {
+    const sidF = btn.getAttribute('data-subject');
+    const tidF = btn.getAttribute('data-topic');
+    ui.sheet = null;
+    try { hideAnimated(el.sheetWrap, 120); } catch (e) {}
+    openFileFlow(sidF, tidF);
+    return;
+  }
 });
 
 el.tabbar.addEventListener('click', function (event) {
