@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v197';
+const BUILD = 'v198';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -10235,6 +10235,14 @@ function setLang(l) {
   /* كل حاجة تترسم من جديد باللغة الجديدة — من غير ما يفضل نص مترجم من اللغة التانية */
   try { setTimeout(function () { location.reload(); }, 60); } catch (e) {}
 }
+function u2del(name) {
+  try {
+    const u = new URL(location.href);
+    if (!u.searchParams.has(name)) return;
+    u.searchParams.delete(name);
+    history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
+  } catch (e) {}
+}
 function applyUrlParams() {
   try {
     const p = new URLSearchParams(location.search);
@@ -10243,7 +10251,12 @@ function applyUrlParams() {
     const f = p.get('fs');
     if (f === 'sm' || f === 'md' || f === 'lg') prefs.fs = f;
     const lg = p.get('lang');
-    if (lg === 'en' || lg === 'ar') LANG = lg;
+    if (lg === 'en' || lg === 'ar') {
+      LANG = lg;
+      /* الرابط يحدد اللغة مرة واحدة وبتتخزن — بعد كده اختياره من الإعدادات هو اللي يمشي */
+      try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {}
+      u2del('lang');
+    }
     const tab = p.get('tab');
     if (['today', 'all', 'review', 'timetable', 'stats', 'settings'].indexOf(tab) >= 0) ui.tab = tab;
     if (p.get('noanim') === '1') document.documentElement.classList.add('noanim');
