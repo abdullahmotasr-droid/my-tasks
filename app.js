@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v218';
+const BUILD = 'v219';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7274,18 +7274,51 @@ function queueGrow(el) {
     });
   });
 }
+/* v219: قاعدة عامة — كل عنصر في الـDOM بيدخل بأنيميشن، الحاوية الأول وبعدها اللي جواها،
+   والترتيب ترتيب الـDOM. مفيش قايمة استثناءات تاني. */
+let growSweeping = false;
+function growSweep(root) {
+  if (!root || root.nodeType !== 1) return;
+  if (document.documentElement.classList.contains('noanim')) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (growSweeping) return;
+  growSweeping = true;
+  requestAnimationFrame(function () {
+    growSweeping = false;
+    const queue = [root];
+    const picked = [];
+    let guard = 0;
+    while (queue.length && guard < 4000 && picked.length < 90) {
+      const n = queue.shift();
+      guard++;
+      for (let c = n.firstElementChild; c; c = c.nextElementSibling) {
+        if (c.nodeType !== 1) continue;
+        const t = c.tagName;
+        if (t === 'SCRIPT' || t === 'STYLE' || t === 'PATH' || t === 'DEFS' || t === 'TEMPLATE') continue;
+        queue.push(c);
+      }
+      if (n === root) continue;
+      let r = null;
+      try { r = n.getBoundingClientRect(); } catch (e) {}
+      if (!r || r.width < 3 || r.height < 3) continue;
+      picked.push(n);
+    }
+    picked.forEach(function (el, i) {
+      if (!el.isConnected) return;
+      const d = Math.min(i * 11, 520);
+      el.style.animationDelay = d + 'ms';
+      growIn(el);
+      setTimeout(function () { try { el.style.animationDelay = ''; } catch (e) {} }, d + 400);
+    });
+  });
+}
 try {
   new MutationObserver(function (muts) {
     for (let i = 0; i < muts.length; i++) {
       const added = muts[i].addedNodes;
       for (let j = 0; j < added.length; j++) {
         const n = added[j];
-        if (n.nodeType !== 1) continue;
-        queueGrow(n);
-        if (n.querySelectorAll) {
-          const kids = n.querySelectorAll(GROW_SEL);
-          for (let k = 0; k < kids.length && k < 26; k++) queueGrow(kids[k]);
-        }
+        if (n.nodeType === 1) growSweep(n);
       }
     }
   }).observe(document.documentElement, { childList: true, subtree: true });
