@@ -1438,3 +1438,11 @@ html.is-apk .pull-ind span:last-child { display: none; }
   .card-wrap:hover { box-shadow: var(--shadow-2); }
   .pg-back:hover, .mini:hover { background: var(--bg-soft); }
 }
+
+/* ---------- v197: النصوص المختلطة (عربي جوه واجهة إنجليزي) ---------- */
+.card-title, .chip, .nt-title, .nt-body, .ns-title, .ns-body,
+.pg-title, .sug-title, .t-name, .subj-name, .card-meta, .tt-cell, .note-txt {
+  unicode-bidi: plaintext;
+}
+button.set-row, .set-row { text-align: start; }
+.set-row > div:first-child { min-width: 0; }
