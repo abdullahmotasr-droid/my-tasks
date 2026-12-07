@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v170';
+const BUILD = 'v171';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -13,6 +13,13 @@ const KEY_THEME = 'matloub.theme';
 const TASKS_URL = './tasks.json';
 const FIELDS = ['title', 'course', 'due', 'end', 'place', 'note', 'kind', 'priority', 'done', 'doneAt'];
 
+/* v171: اللغة — العربي هو الأساس، والإنجليزي بيقلب الاتجاه والنصوص اللي في الإطار */
+const LANG_KEY = 'matloub.lang';
+let LANG = 'ar';
+try { const l = localStorage.getItem(LANG_KEY); if (l === 'en' || l === 'ar') LANG = l; } catch (e) {}
+function T(ar, en) { return LANG === 'en' ? en : ar; }
+const WEEKDAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEKDAYS = ['الأحد', 'الاثنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const SUBJECTS = [
@@ -448,7 +455,9 @@ function ampm(d) {
   const t = (h % 12 === 0 ? 12 : h % 12) + ':' + pad(d.getMinutes());
   return t + ' ' + (h < 12 ? 'ص' : 'م');
 }
-function fmtDay(d) { return WEEKDAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
+function wdName(d) { return (LANG === 'en' ? WEEKDAYS_EN : WEEKDAYS)[d.getDay()]; }
+function moName(m) { return (LANG === 'en' ? MONTHS_EN : MONTHS)[m]; }
+function fmtDay(d) { return LANG === 'en' ? (WEEKDAYS_EN[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS_EN[d.getMonth()]) : (WEEKDAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()]); }
 function fmtFull(d) { return WEEKDAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(); }
 function listDateText(v) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v == null ? '' : v));
@@ -5722,15 +5731,17 @@ function settingsParts() {
   return out;
 }
 /* v169: الإعدادات بقت خمس أبواب بدل ١٢ باب، وكل باب فيه كل حاجة تخصه */
-const SETTINGS_GROUPS = [
-  { id: 'grp-look', title: 'الشكل والتنبيهات', sub: 'الألوان وحجم الخط والتنبيهات', parts: ['sec2', 'sec3'] },
-  { id: 'grp-plan', title: 'خطة اليوم', sub: 'هدف النهاردة وترتيب المهام', parts: ['sec4'] },
-  { id: 'grp-files', title: 'المواد والملفات', sub: 'المواد والفصول والملفات المربوطة بيها', parts: ['sec5'] },
-  { id: 'grp-data', title: 'بياناتك', sub: 'درايف والمزامنة والمساحة والنسخ الاحتياطي', parts: ['sec1', 'sec6', 'sec7', 'sec9'] },
-  { id: 'grp-app', title: 'التطبيق', sub: 'الحساب الجامعي والإصدار والتحديث', parts: ['sec0', 'sec8'] }
-];
+function settingsGroups() {
+  return [
+    { id: 'grp-look', title: T('الشكل والتنبيهات', 'Look & alerts'), sub: T('الألوان وحجم الخط والتنبيهات', 'Colors, text size and alerts'), parts: ['sec2', 'sec3'] },
+    { id: 'grp-plan', title: T('خطة اليوم', "Today's plan"), sub: T('هدف الناردة وترتيب المهام', 'Daily goal and task order'), parts: ['sec4'] },
+    { id: 'grp-files', title: T('المواد والملفات', 'Subjects & files'), sub: T('المواد والفصول والملفات المربوطة بيها', 'Subjects, chapters and their files'), parts: ['sec5'] },
+    { id: 'grp-data', title: T('بياناتك', 'Your data'), sub: T('درايف والمزامنة والمساحة والنسخ الاحتياطي', 'Drive, sync, storage and backup'), parts: ['sec1', 'sec6', 'sec7', 'sec9'] },
+    { id: 'grp-app', title: T('التطبيق', 'App'), sub: T('الحساب الجامعي والإصدار والتحديث', 'University account, version and update'), parts: ['sec0', 'sec8'] }
+  ];
+}
 function settingsGroup(id) {
-  return SETTINGS_GROUPS.filter(function (g) { return g.id === id; })[0] || null;
+  return settingsGroups().filter(function (g) { return g.id === id; })[0] || null;
 }
 function driveRowHtml() {
   return '<div class="section-label">درايف</div>'
@@ -5746,9 +5757,21 @@ function aboutRowHtml() {
     + (updState().avail ? ' · في تحديث ' + esc(updState().avail) : '') + '</span></span>'
     + '<span class="sp-arrow">&#8249;</span></button></div>';
 }
+function langRowHtml() {
+  return '<div class="section-label">' + T('اللغة', 'Language') + '</div>'
+    + '<div class="set-card">'
+    + '<div class="set-row"><div><div class="label">' + T('لغة التطبيق', 'App language') + '</div><div class="sub">'
+    + T('العربي هو الأساس، وتقدر ترجع له في أي وقت. بياناتك وملاحظاتك زي ما هي.', 'Arabic stays the default; you can switch back any time. Your notes and data are untouched.')
+    + '</div></div></div>'
+    + '<div class="set-actions">'
+    + '<button type="button" class="btn small ' + (LANG === 'ar' ? 'primary' : 'ghost') + '" data-act="lang-set" data-lang="ar">العربية</button>'
+    + '<button type="button" class="btn small ' + (LANG === 'en' ? 'primary' : 'ghost') + '" data-act="lang-set" data-lang="en">English</button>'
+    + '</div></div>';
+}
 function groupPageHtml(g) {
   const parts = settingsParts();
   let html = '';
+  if (g.id === 'grp-look' && (LANG === 'en' || window.__langSwitchLive)) html += langRowHtml();
   g.parts.forEach(function (pid) {
     const p = parts.filter(function (x) { return x.id === pid; })[0];
     if (!p) return;
@@ -5759,7 +5782,7 @@ function groupPageHtml(g) {
   return html;
 }
 function settingsListHtml() {
-  const items = SETTINGS_GROUPS.map(function (g) {
+  const items = settingsGroups().map(function (g) {
     return '<button type="button" class="sp-item" data-act="sub-open" data-id="' + esc(g.id) + '">'
       + '<span class="sp-two"><span>' + esc(g.title) + '</span><span class="sp-sub">' + esc(g.sub) + '</span></span>'
       + '<span class="sp-arrow">&#8249;</span></button>';
@@ -7947,6 +7970,7 @@ document.addEventListener('click', function (event) {
     return;
   }
   if (act === 'sub-open') { pushPageHistory(); ui.sub = btn.getAttribute('data-id'); render(); return; }
+  if (act === 'lang-set') { setLang(btn.getAttribute('data-lang')); return; }
   if (act === 'sub-close') { closePageNow(true); return; }
   if (act === 'tt-day') { ui.ttDay = btn.getAttribute('data-day') || ''; render(); return; }
   if (act === 'sync-open') { openModal({ kind: 'sync-info', payload: syncPayload() }); return; }
@@ -9741,6 +9765,26 @@ if (window.matchMedia) {
 
 /* ================= boot ================= */
 
+function applyLangToPage() {
+  try {
+    document.documentElement.lang = LANG === 'en' ? 'en' : 'ar';
+    document.documentElement.dir = LANG === 'en' ? 'ltr' : 'rtl';
+  } catch (e) {}
+  const labels = {
+    today: ['النهاردة', 'Today'], all: ['كله', 'All'], review: ['مراجعة', 'Review'],
+    timetable: ['الجدول', 'Timetable'], stats: ['إحصائيات', 'Stats'], settings: ['إعدادات', 'Settings']
+  };
+  Object.keys(labels).forEach(function (k) {
+    const b = document.querySelector('.tab[data-tab="' + k + '"] span');
+    if (b) b.textContent = LANG === 'en' ? labels[k][1] : labels[k][0];
+  });
+}
+function setLang(l) {
+  LANG = (l === 'en') ? 'en' : 'ar';
+  try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {}
+  applyLangToPage();
+  render(true);
+}
 function applyUrlParams() {
   try {
     const p = new URLSearchParams(location.search);
@@ -9748,6 +9792,8 @@ function applyUrlParams() {
     if (t === 'light' || t === 'dark' || t === 'system') prefs.theme = t;
     const f = p.get('fs');
     if (f === 'sm' || f === 'md' || f === 'lg') prefs.fs = f;
+    const lg = p.get('lang');
+    if (lg === 'en' || lg === 'ar') LANG = lg;
     const tab = p.get('tab');
     if (['today', 'all', 'review', 'timetable', 'stats', 'settings'].indexOf(tab) >= 0) ui.tab = tab;
     if (p.get('noanim') === '1') document.documentElement.classList.add('noanim');
@@ -9759,6 +9805,7 @@ async function boot() {
   loadPrefsFast();
   applyUrlParams();
   applyPrefs();
+  applyLangToPage();
   try { db = await openDB(); } catch (e) { db = null; }
   let saved = null;
   try { saved = await idbGet(DB_KEY); } catch (e) {}
