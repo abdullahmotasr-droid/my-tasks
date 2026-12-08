@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v250';
+const BUILD = 'v251';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7536,8 +7536,11 @@ function growOriginSide(el, rect) {
     const wide = w >= vw * 0.8;
     let inOverlay = false;
     try { inOverlay = !!(el.closest && el.closest('.sheet-wrap, .modal-wrap, .pick-wrap, #sheet, #modal, #pickWrap')); } catch (e) {}
+    let inSettings = false;
+    try { inSettings = !!(el.closest && el.closest('#settingsPage, #subPage, #storagePage, #drivePage, #aboutPage')); } catch (e) {}
     const keepSide = (ui.tab === 'today' || ui.tab === 'all');
-    if (!keepSide && (wide || inOverlay)) { el.style.transformOrigin = '50% 50%'; return; }
+    /* v251: كل اللي جوه الإعدادات بيفتح من النص — صفوف ونوافذ زي بعض */
+    if (!keepSide && (wide || inOverlay || inSettings)) { el.style.transformOrigin = '50% 50%'; return; }
   } catch (e) {}
   growOriginFrom(el, growDirOf(el));
 }
