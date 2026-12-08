@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v265';
+const BUILD = 'v266';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -1135,6 +1135,7 @@ const TT_GRID = {
 const TT_EVENTS = [
   { d: '2026-12-07', from: '09:30', to: '10:30', s: 'امتحان معمل Electrical Circuits 1', kind: 'امتحان' },
   { d: '2026-12-08', from: '12:45', to: '14:15', s: 'كويز ماث 2 (B3)', kind: 'كويز' },
+  { d: '2026-12-09', from: '09:30', to: '11:00', s: 'امتحان عملي: SolidWorks', kind: 'امتحان', p: 'E425' },
   { d: '2026-12-09', from: '11:00', to: '12:30', s: 'تسليم مشروع SolidWorks (Mechanical Drawing Assembly and CAD)', kind: 'تسليم', p: 'E204' },
   { d: '2026-12-09', from: '11:00', to: '12:30', s: 'كويز رسم (التفاوتات)', kind: 'كويز', p: 'E204' },
   { d: '2026-12-10', all: true, s: 'إعادة ميد الرسم (الوقت والمكان لسه)', kind: 'امتحان' },
@@ -1185,7 +1186,10 @@ function ttNextEvent() {
 function viewTimetable() {
   const todayK = ttDayKey(new Date());
   const sel = ui.ttDay || todayK;
-  const allSlots = TT_GRID[sel] || [];
+  const extraList = (prefs.extraClasses || []).filter(function (x) { return x.day === sel; }).map(function (x) {
+    return { s: x.s, kind: x.grp ? ('إضافي · ' + x.grp) : 'حصة إضافية', from: x.from, to: x.to, p: x.p, extra: true, xid: x.id };
+  });
+  const allSlots = (TT_GRID[sel] || []).concat(extraList).sort(function (a, b) { return ttMinutes(a.from) - ttMinutes(b.from); });
   const hasExtra = allSlots.some(function (x) { return !!x.extra; });
   const hideExtra = !!prefs.hideExtra;
   const slots = hideExtra ? allSlots.filter(function (x) { return !x.extra; }) : allSlots;
@@ -1204,7 +1208,7 @@ function viewTimetable() {
       + '<div class="tt-main"><div class="tt-subj">' + esc(sl.s) + (isNow ? ' <span class="tt-now-tag">دلوقتي</span>' : '') + (sl.extra ? ' <span class="tt-extra-tag">مجموعة تانية</span>' : '') + '</div>'
       + '<div class="tt-meta">' + esc(sl.kind) + ' · ' + esc(sl.p || 'المكان مش معروف') + '</div>'
       + (ev ? '<div class="tt-ev-inline">' + esc(ev.kind) + ': ' + esc(ev.s) + '</div>' : '')
-      + '</div></div>';
+      + '</div>' + (sl.xid ? '<button type="button" class="tt-x" data-act="extra-del" data-id="' + esc(sl.xid) + '" aria-label="امسح">×</button>' : '') + '</div>';
   }).join('') + (slots.length ? '' : '<div class="tt-slot is-gap"><div class="tt-main"><div class="tt-subj">مفيش محاضرات في اليوم ده</div><div class="tt-meta">يوم فاضي.</div></div></div>');
   const evHtml = evs.length ? evs.map(function (e) {
     return '<div class="tt-ev"><b>' + esc(e.kind) + '</b><span>' + esc(e.s) + '</span><small>' + esc(e.all ? 'طول اليوم' : (e.from + (e.to ? ' – ' + e.to : '')) + (e.p ? ' · ' + e.p : '')) + '</small></div>';
@@ -1213,6 +1217,7 @@ function viewTimetable() {
   return '<div class="tt-wrap">'
     + '<div class="tt-head"><div class="tt-title">جدول الجامعة</div><div class="tt-sub">' + esc(fmtDay(dayDate)) + '</div></div>'
     + '<div class="tt-chips">' + chips + '</div>'
+    + '<button type="button" class="tt-extra-toggle" data-act="extra-add-open">+ أضف حصة إضافية</button>'
     + (hasExtra ? '<button type="button" class="tt-extra-toggle' + (hideExtra ? ' is-off' : '') + '" data-act="tt-extra">' + (hideExtra ? 'وريني السكاشن الإضافية' : 'اخفي السكاشن الإضافية') + '</button>' : '')
     + '<div class="tt-list">' + cards + '</div>'
     + (evHtml ? '<div class="tt-ev-box"><div class="tt-ev-head">مطلوب في اليوم ده</div>' + evHtml + '</div>' : '')
@@ -2068,6 +2073,18 @@ function renderModal() {
       + '<div class="sync-row"><span>رقم الجهاز</span><b>' + esc(d.id) + '</b></div>'
       + '</div>'
       + '<div class="m-actions"><button type="button" class="btn ghost" data-act="modal-close">تمام</button></div>';
+    return;
+  }
+  if (m.kind === 'extra-add') {
+    const d = ui.extraDraft || (ui.extraDraft = { day: ui.ttDay || ttDayKey(new Date()), from: '', to: '', s: '', p: '', grp: '' });
+    el.modalBody.innerHTML = '<div class="m-sub">حصة بتحضرها مع مجموعة تانية. هتظهر بلون مميز وخط فوقها وتحتها، وتحت توجل «اخفي السكاشن الإضافية».</div>'
+      + '<div class="tt-chips" style="padding:0 0 8px">' + TT_DAYS.map(function (x) { return '<button type="button" class="tt-chip' + (x.k === d.day ? ' is-on' : '') + '" data-act="extra-day" data-day="' + x.k + '">' + x.n + '</button>'; }).join('') + '</div>'
+      + '<input class="m-input" data-x="s" type="text" placeholder="اسم الحصة" autocomplete="off" value="' + esc(d.s || '') + '">'
+      + '<div style="display:flex;gap:8px"><input class="m-input" data-x="from" type="time" value="' + esc(d.from || '') + '"><input class="m-input" data-x="to" type="time" value="' + esc(d.to || '') + '"></div>'
+      + '<input class="m-input" data-x="p" type="text" placeholder="القاعة" autocomplete="off" value="' + esc(d.p || '') + '">'
+      + '<input class="m-input" data-x="grp" type="text" placeholder="اسم المجموعة (اختياري)" autocomplete="off" value="' + esc(d.grp || '') + '">'
+      + '<div class="m-actions"><button type="button" class="btn primary" data-act="extra-save">احفظ الحصة</button></div>';
+    el.modalTitle.textContent = 'حصة إضافية';
     return;
   }
   const s = reviewSubject(m.sid);
@@ -9769,6 +9786,35 @@ document.addEventListener('click', function (event) {
     return;
   }
   if (act === 'tt-extra') { savePrefs({ hideExtra: !prefs.hideExtra }); render(); return; }
+  if (act === 'extra-add-open') {
+    ui.extraDraft = { day: ui.ttDay || ttDayKey(new Date()), from: '', to: '', s: '', p: '', grp: '' };
+    openModal({ kind: 'extra-add' });
+    return;
+  }
+  if (act === 'extra-day') { if (ui.extraDraft) { ui.extraDraft.day = btn.getAttribute('data-day'); renderModal(); } return; }
+  if (act === 'extra-save') {
+    const gv = function (k) { const n = el.modalBody.querySelector('[data-x="' + k + '"]'); return n ? String(n.value || '').trim() : ''; };
+    const nm = gv('s'), fr = gv('from'), to2 = gv('to'), pl = gv('p'), gp = gv('grp');
+    if (!nm) { snack('اكتب اسم الحصة', null); return; }
+    if (!fr) { snack('حدد وقت البداية', null); return; }
+    const arr = (prefs.extraClasses || []).slice();
+    const daySel = (ui.extraDraft && ui.extraDraft.day) || ttDayKey(new Date());
+    arr.push({ id: 'x' + Date.now().toString(36), day: daySel, from: fr, to: to2, s: nm, p: pl, grp: gp });
+    savePrefs({ extraClasses: arr });
+    ui.ttDay = daySel;
+    ui.extraDraft = null;
+    closeModal();
+    render();
+    snack('اتضافت الحصة الإضافية', null);
+    return;
+  }
+  if (act === 'extra-del') {
+    const xid = btn.getAttribute('data-id');
+    savePrefs({ extraClasses: (prefs.extraClasses || []).filter(function (x) { return x.id !== xid; }) });
+    render();
+    snack('اتمسحت الحصة الإضافية', null);
+    return;
+  }
   if (act === 'day-toggle') {
     const key = btn.getAttribute('data-key');
     ui.openDays[key] = !ui.openDays[key];
