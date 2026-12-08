@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v254';
+const BUILD = 'v255';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -4607,7 +4607,11 @@ function attachPdfTracking(t, body) {
     if (!body.clientHeight || (wr && wr.hidden)) return;
     if (!canvases[0] || !canvases[0].isConnected) return;
     let idx = 1;
-    for (let i = 0; i < canvases.length; i++) {
+    /* آخر صفحة في مستند قصير ممكن ما توصلش لأول الشاشة خالص،
+       فلو إحنا في آخر التمرير بنعتبرها الصفحة الحالية. */
+    const atEnd = body.scrollTop >= (body.scrollHeight - body.clientHeight) - 6;
+    if (atEnd) idx = canvases.length;
+    else for (let i = 0; i < canvases.length; i++) {
       if (topOf(canvases[i]) - 60 <= body.scrollTop) idx = i + 1; else break;
     }
     currentViewerPage = idx;
