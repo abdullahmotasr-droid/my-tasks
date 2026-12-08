@@ -1227,9 +1227,11 @@ function viewTimetable() {
   return '<div class="tt-wrap">'
     + '<div class="tt-head"><div class="tt-title">جدول الجامعة</div><div class="tt-sub">' + esc(fmtDay(dayDate)) + '</div></div>'
     + '<div class="tt-chips">' + chips + '</div>'
-    + '<button type="button" class="tt-extra-toggle" data-act="extra-add-open">+ أضف حصة إضافية</button>'
+    + '<div class="tt-extra-bar' + (hasExtra ? '' : ' is-solo') + '">'
+    + (hasExtra ? '<button type="button" class="tt-switch' + (hideExtra ? '' : ' is-on') + '" data-act="tt-extra" role="switch" aria-checked="' + (hideExtra ? 'false' : 'true') + '"><span class="tt-switch-track"><i></i></span><span class="tt-switch-label">الحصص الإضافية</span><span class="tt-switch-n">' + extraList.length + '</span></button>' : '')
+    + '<button type="button" class="tt-add-btn" data-act="extra-add-open">+ حصة إضافية</button>'
+    + '</div>'
     + ((prefs.extraHidden && prefs.extraHidden.length) ? '<button type="button" class="tt-extra-toggle" data-act="extra-restore">رجّع الحصص المحذوفة</button>' : '')
-    + (hasExtra ? '<button type="button" class="tt-extra-toggle' + (hideExtra ? ' is-off' : '') + '" data-act="tt-extra">' + (hideExtra ? 'وريني الحصص الإضافية' : 'اخفي الحصص الإضافية') + ' (' + extraList.length + ')</button>' : '')
     + '<div class="tt-list">' + cards + '</div>'
     + (evHtml ? '<div class="tt-ev-box"><div class="tt-ev-head">مطلوب في اليوم ده</div>' + evHtml + '</div>' : '')
     + (nxt ? '<div class="tt-next"><span>الجاي:</span><b>' + esc(nxt.kind) + '</b> ' + esc(nxt.s) + ' <small>' + esc(fmtDay(new Date(nxt.d + 'T00:00:00'))) + (nxt.from ? ' · ' + esc(nxt.from) : '') + '</small></div>' : '')

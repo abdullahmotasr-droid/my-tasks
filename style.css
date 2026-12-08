@@ -1688,3 +1688,36 @@ button:active:not([disabled]), .btn:active, .mini:active, .chip:active { transfo
 
 .modal-wrap.is-pop .modal-x { background: transparent; color: var(--ink-3); }
 .idle-sub .btn.small.primary { background: var(--accent-soft); color: var(--accent); border: 1px solid transparent; }
+
+/* ---------- v283: سويتش الحصص الإضافية — كبسولة + عدّاد، جنب زرار الإضافة ---------- */
+.tt-extra-bar { display: flex; align-items: center; gap: 8px; margin: 2px 0 12px; }
+.tt-switch {
+  flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 8px;
+  height: 38px; padding: 0 12px 0 8px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--card); color: var(--ink-2); font-family: inherit; font-size: .78rem;
+  transition: border-color .18s var(--ease), color .18s var(--ease);
+}
+.tt-switch.is-on { color: var(--ink); }
+.tt-switch-track {
+  position: relative; flex: 0 0 auto; width: 38px; height: 22px; border-radius: 999px;
+  background: var(--bg-soft); border: 1px solid var(--line);
+  transition: background .2s var(--ease), border-color .2s var(--ease);
+}
+.tt-switch-track > i {
+  position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(20, 14, 10, .28);
+  transition: transform .22s var(--ease);
+}
+.tt-switch.is-on .tt-switch-track { background: var(--accent); border-color: transparent; }
+.tt-switch.is-on .tt-switch-track > i { transform: translateX(16px); }
+.tt-switch-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.tt-switch-n { flex: 0 0 auto; min-width: 22px; text-align: center; font-size: .7rem; font-weight: 700; color: var(--ink-3); background: var(--bg-soft); border-radius: 999px; padding: 1px 7px; }
+.tt-switch.is-on .tt-switch-n { color: var(--accent); background: var(--accent-soft); }
+.tt-add-btn {
+  flex: 0 0 auto; height: 38px; padding: 0 14px; border-radius: 999px;
+  border: 1px dashed var(--line); background: transparent; color: var(--ink-2);
+  font-family: inherit; font-size: .78rem; white-space: nowrap;
+}
+.tt-add-btn:active { background: var(--bg-soft); }
+.tt-extra-bar.is-solo .tt-add-btn { flex: 1 1 auto; }
+.tt-extra-toggle { display: inline-flex; width: auto; margin: 0 0 10px; padding: 6px 12px; border-radius: 999px; font-size: .74rem; }
