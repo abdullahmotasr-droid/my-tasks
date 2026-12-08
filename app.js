@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v273';
+const BUILD = 'v274';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -466,6 +466,8 @@ function maybeAutoUpdate() {
     sessionStorage.setItem('mataloub.autoUpdAt', String(Date.now()));
   } catch (e) {}
   autoUpdPending = false;
+  /* v274: لو لسه بدّل اللغة وبيتم ريلود، ما نعملش ريلود تاني ورا بعضه */
+  try { if (Date.now() - Number(sessionStorage.getItem('matloub.langReloadAt') || 0) < 8000) return false; } catch (e) {}
   setTimeout(function () {
     /* ريلود مباشر بعد حفظ المخزن — أبسط وأضمن من مسار «حدّث» اليدوي */
     try { if (store) idbSet(DB_KEY, store); } catch (e) {}
@@ -11407,9 +11409,10 @@ function setLang(l) {
   LANG = (l === 'en') ? 'en' : 'ar';
   try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {}
   applyLangToPage();
-  render(true);
-  /* كل حاجة تترسم من جديد باللغة الجديدة — من غير ما يفضل نص مترجم من اللغة التانية */
-  try { setTimeout(function () { location.reload(); }, 60); } catch (e) {}
+  /* v274: من غير render قبل الريلود — الريلود لوحده بيرسم كل حاجة باللغة الجديدة،
+     والرندر اللي كان قبله كان بيخلي حركة الدخول تتلعب مرتين */
+  try { sessionStorage.setItem('matloub.langReloadAt', String(Date.now())); } catch (e) {}
+  try { setTimeout(function () { location.reload(); }, 40); } catch (e) {}
 }
 function u2del(name) {
   try {
