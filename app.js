@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v235';
+const BUILD = 'v236';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7395,6 +7395,8 @@ let splashDone = false;
 function hideSplash() {
   if (splashDone) return;
   splashDone = true;
+  /* v236: أول ما الـsplash يختفي، الدخول يبدأ فورًا — مفيش انتظار لمُشغّل تاني */
+  try { splashWait = 0; growRetry = 0; growSchedule(); } catch (e) {}
   const sp = document.getElementById('splash');
   if (!sp) return;
   setTimeout(function () {
@@ -7409,7 +7411,7 @@ function hideSplash() {
    بترتيب الـDOM (اللي هو ترتيب RTL البصري). الحالة النهائية ظاهرة دايماً:
    لو الحركة ما اشتغلتش أو اتقطعت، العنصر بيبان عادي. مفيش عنصر بيعتمد على حدث انتهاء أنيميشن. */
 const GROW_MAX = 1400;
-const GROW_GAP = 120;      /* المسافة الثابتة: بين العنصر وأول ابنه، وبين الأبناء نفسهم */
+const GROW_GAP = 50;      /* المسافة الثابتة: بين العنصر وأول ابنه، وبين الأبناء نفسهم */
 const GROW_MAX_DELAY = 930; /* آخر عنصر يبدأ قبل كده، فالشوط كله تحت ~1.1 ثانية */
 const GROW_BUDGET = 1800;  /* سقف آخر بداية في الشاشة، لو عدّاه بنقصر الجدول كله بنفس النسبة */  /* سقف لبداية الحاوية الواحدة: الأخوات ما بيتزاحموش أبداً، اللي بيتقفل هو الأساس */
 const GROW_DUR = 170;
@@ -7431,23 +7433,27 @@ function growOrigin(el) {
   let r = null, pr = null;
   try { r = el.getBoundingClientRect(); } catch (e) { return; }
   try { if (el.parentElement) pr = el.parentElement.getBoundingClientRect(); } catch (e) {}
-  growOriginFrom(el, r, pr);
+  /* v236: كان بيتبعت الـrect مكان الاتجاه، فأصل الحركة كان دايمًا 100% 0 حتى في الإنجليزي */
+  growOriginFrom(el, growDirOf(el));
 }
 
 function growApply(el, delay) {
   if (!el || el.nodeType !== 1) return;
-  const cls = 'grow-in';
+  /* v236: الكروت بوب صغير (0 → 1.1 → 1)، وباقي العناصر تكبير عادي لـ1 */
+  const isCard = !!(el.classList && (el.classList.contains('card') || el.classList.contains('subject-card') || el.classList.contains('stat-card')));
+  const cls = isCard ? 'grow-in-pop' : 'grow-in';
   try {
     el.style.animationDelay = delay + 'ms';
     el.classList.remove('grow-in');
     el.classList.remove('slide-in');
+    el.classList.remove('grow-in-pop');
     void el.offsetWidth;
     el.classList.add(cls);
     if (grownOnce) grownOnce.add(el);
     clearTimeout(el.__growT);
     /* شبكة أمان: الكلاس بيتشال بمؤقت مهما حصل، فمفيش عنصر بيفضل مخفي */
     el.__growT = setTimeout(function () {
-      try { el.classList.remove('grow-in'); el.classList.remove('slide-in'); el.style.animationDelay = ''; } catch (e) {}
+      try { el.classList.remove('grow-in'); el.classList.remove('slide-in'); el.classList.remove('grow-in-pop'); el.style.animationDelay = ''; } catch (e) {}
     }, delay + GROW_DUR + 80);
   } catch (e) {}
 }
@@ -7500,8 +7506,25 @@ function growQueue(el, delay) {
 }
 
 let growTimer = null;
+let growRetry = 0;
+let splashWait = 0;
 function growSweep() {
   if (document.documentElement.classList.contains('noanim')) return;
+  /* v236: مفيش جدولة والـsplash لسه على الشاشة — الحركة كانت بتخلص وراه وهو مش شايفها */
+  try {
+    const sp0 = document.getElementById('splash');
+    if (sp0 && !sp0.hidden) {
+      const cs = getComputedStyle(sp0);
+      const op = parseFloat(cs.opacity || '1');
+      if (cs.display !== 'none' && op > 0.05 && splashWait < 60) {
+        splashWait++;
+        clearTimeout(growTimer);
+        growTimer = setTimeout(function () { growTimer = null; growSweep(); }, 120);
+        return;
+      }
+      if (cs.display === 'none' || op <= 0.05) splashWait = 0;
+    }
+  } catch (e) {}
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const roots = growRoots();
   if (!roots.length) return;
@@ -7529,6 +7552,9 @@ function growSweep() {
       /* حلقة النسبة ليها حركتها هي (بتتملى من صفر)، وممنوع أي حركة تلمس transform-origin بتاعها */
       if (c.id === 'ring') continue;
       if (grownOnce && grownOnce.has(c)) continue;
+      /* v236: عنصر لسه بياخد حركته (كلاس grow-in شغال أو مستني تأخيره) ميتقاسش تاني —
+         وقتها مقاسه صفر، والسويتش كان بيحسبه بره الشاشة ويعيد جدولته. */
+      if (c.classList && (c.classList.contains('grow-in') || c.classList.contains('grow-in-pop'))) continue;
       let r = null;
       try { r = c.getBoundingClientRect(); } catch (e) {}
       if (r && r.width > 1 && r.height > 1 && plan.length < GROW_MAX) {
@@ -7553,37 +7579,84 @@ function growSweep() {
     it.vis = it.ov || (it.r.bottom > -V_MARGIN && it.r.top < vh + V_MARGIN);
     if (it.vis) visN++;
   }
+  /* v236: في التحميل البارد التخطيط ممكن يكون لسه مش جاهز، فكل المقاسات صفر ومفيش حركة خالص.
+     لو ده حصل بنعيد المحاولة كام مرة بدل ما الشاشة تفتح من غير دخول. */
+  if (!visN && plan.length) {
+    if (growRetry < 4) {
+      growRetry++;
+      setTimeout(function () { try { growSweep(); } catch (e) {} }, 160);
+    }
+    /* مفيش حاجة ظاهرة = مفيش حاجة نعملها. مش بنأجّل الكل عشان مايتحركوش كلهم مرة واحدة بعدين. */
+    return;
+  }
+  if (visN) growRetry = 0;
   /* v227: الفاصل 90ms حقيقي بين كل عنصر وأخيه — مفيش ضغط للمسافة.
      الترتيب بيتحسب على العناصر اللي في الشاشة بس، فالكارت التاسع بيبدأ عند 810ms
      مش عند 2700ms، وكل حاوية بتسلّم دورها لأول ابن فيها وبعده أخواته بفاصل 90ms.
      اللي تحت الشاشة بيستنى لحد ما يدخل الشاشة بالسكرول. */
-  const rank = new Map();
-  const delayOf = new Map();
-  let maxD = 0, clamped = 0;
+  /* v236: ترتيب صارم — الابن مايبدأش قبل أبوه، والأخ مايبدأش قبل ما اللي قبله يخلّص شلاله كله.
+     الجدول بيتحسب بالخطوة الحقيقية، ولو طال أكتر من الميزانية بنقصر الخطوة نفسها (مش المدد)
+     عشان الشلال يفضل مرتّب ومفيش تداخل. */
+  const inPlan = new Set();
+  for (let j = 0; j < plan.length; j++) { if (plan[j].vis) inPlan.add(plan[j].el); }
+  const kidsOf = new Map();
+  const rootGroups = new Map();
   for (let j = 0; j < plan.length; j++) {
     const it = plan[j];
     if (!it.vis) continue;
-    const base = delayOf.get(it.parent) || 0;
-    const n = (rank.get(it.parent) || 0) + 1;
-    rank.set(it.parent, n);
-    /* v229: كل عنصر بيبدأ بعد أبوه بخطوة، والأخوات بيسحبوا من بعض.
-       الكارت الجديد بياخد تأخيره من الكارت اللي قبله هو، مش من تاريخه وزراره. */
-    it.delay = base + n * GROW_GAP;
-    if (it.delay > GROW_MAX_DELAY) clamped++;
-    delayOf.set(it.el, it.delay);
-    if (it.delay > maxD) maxD = it.delay;
+    if (!inPlan.has(it.parent)) {
+      if (!rootGroups.has(it.parent)) rootGroups.set(it.parent, []);
+      rootGroups.get(it.parent).push(it);
+    } else {
+      if (!kidsOf.has(it.parent)) kidsOf.set(it.parent, []);
+      kidsOf.get(it.parent).push(it);
+    }
   }
-  /* لو آخر بداية عدّت الميزانية، بنقصر الجدول كله بنفس النسبة — الترتيب والفاصل النسبي بيفضلوا زي ما هم */
-  const k = maxD > GROW_BUDGET ? (GROW_BUDGET / maxD) : 1;
-  if (k < 1) { for (let q = 0; q < plan.length; q++) { if (plan[q].vis) plan[q].delay = Math.round(plan[q].delay * k); } }
-  try { window.__growStats = { n: plan.length, visible: visN, rawMax: Math.round(maxD), maxStart: Math.round(maxD * k), k: +k.toFixed(3), gap: Math.round(GROW_GAP * k) }; } catch (e) {}
+  const startOf = new Map();
+  /* place: الابن الأول بعد أبوه بخطوة، وكل أخ بيبدأ بعد ما اللي قبله يخلّص شلاله كله + خطوة.
+     endOf = وقت ما آخر حركة جوه العنصر تخلص. */
+  /* spanOfNode: العنصر بياخد وقته من بدايته لحد ما أبنائه كلهم يبدأوا ويخلصوا.
+     ابن من غير أبناء = خطوة. ابن عنده أبناء = عدد أبنائه × الخطوة + مدة حركته. */
+  const spanOfNode = function (el) {
+    const n = (kidsOf.get(el) || []).length;
+    return n > 0 ? (n * GROW_GAP + GROW_DUR) : GROW_GAP;
+  };
+  const place = function (node, start, gap) {
+    startOf.set(node.el, start);
+    const kids = kidsOf.get(node.el) || [];
+    let t = start + gap;
+    for (let i = 0; i < kids.length; i++) {
+      place(kids[i], t, gap);
+      t = t + spanOfNode(kids[i].el);
+    }
+  };
+  rootGroups.forEach(function (kids) {
+    let t = 0;
+    for (let i = 0; i < kids.length; i++) {
+      place(kids[i], t, GROW_GAP);
+      t = t + spanOfNode(kids[i].el);
+    }
+  });
+  /* الموجة الأولى بس هي اللي بتتحرك على طول (في حدود الميزانية) — الباقي بيستنى دوره
+     وبياخد حركته بالترتيب، فمفيش عنصر تحت بيسبق اللي فوقه. */
+  let maxD = 0, queuedN = 0;
+  for (let j = 0; j < plan.length; j++) {
+    const it = plan[j];
+    if (!it.vis) continue;
+    const d0 = startOf.get(it.el) || 0;
+    if (d0 > GROW_BUDGET) { it.vis = false; it.qDelay = d0 - GROW_BUDGET; queuedN++; continue; }
+    it.delay = d0;
+    if (d0 > maxD) maxD = d0;
+  }
+  try { window.__growStats = { n: plan.length, visible: visN, wave: visN - queuedN, queued: queuedN, rawMax: Math.round(maxD), maxStart: Math.round(maxD), gap: GROW_GAP }; } catch (e) {}
+  try { window.__growStats = { n: plan.length, visible: visN, rawMax: Math.round(rawMax), maxStart: Math.round(maxD), k: +k.toFixed(3), gap: gapEff }; } catch (e) {}
   for (let j = 0; j < plan.length; j++) {
     const it = plan[j];
     if (it.vis) {
       growOriginFrom(it.el, growDirOf(it.el));
       growApply(it.el, it.delay);
     } else {
-      growQueue(it.el, Math.min((it.idx + 1) * GROW_GAP, 3 * GROW_GAP));
+      growQueue(it.el, (typeof it.qDelay === 'number') ? it.qDelay : Math.min((it.idx + 1) * GROW_GAP, 3 * GROW_GAP));
     }
   }
 }
