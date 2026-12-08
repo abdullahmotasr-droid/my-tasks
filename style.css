@@ -348,7 +348,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .fab:active { transform: scale(.92); }
 
 /* ---------- sheet ---------- */
-.sheet-wrap { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; }
+.sheet-wrap { position: fixed; inset: 0; z-index: 120; display: flex; align-items: flex-end; justify-content: center; }
 .sheet-backdrop { position: absolute; inset: 0; background: rgba(20, 14, 10, .42); animation: fade .2s var(--ease) both; }
 .sheet {
   position: relative;
@@ -1364,7 +1364,7 @@ html.is-apk .pull-ind span:last-child { display: none; }
 .ns-ans.is-yes.is-on, .nt-ans.is-yes.is-on { border-color: var(--ok); color: var(--ok); background: var(--ok-soft); }
 .ns-ans.is-no.is-on, .nt-ans.is-no.is-on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .ns-more { display: block; width: 100%; text-align: start; border: 1px dashed var(--line); background: var(--card-2); color: var(--ink-2); font: inherit; font-size: 12.5px; padding: 8px 11px; border-radius: var(--r-md); margin: 0 0 6px; }
-.npage { position: fixed; inset: 0; z-index: 45; background: var(--bg); display: flex; flex-direction: column; }
+.npage { position: fixed; inset: 0; z-index: 89; background: var(--bg); display: flex; flex-direction: column; }
 .npage-in { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 14px 28px; max-width: var(--max); margin: 0 auto; width: 100%; }
 .nt-row { display: flex; align-items: stretch; gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); margin: 8px 0; box-shadow: var(--shadow-1); overflow: hidden; }
 .nt-row.is-unread { border-color: var(--accent); }
@@ -1622,3 +1622,10 @@ button:active:not([disabled]), .btn:active, .mini:active, .chip:active { transfo
 .pick-ap button { height: 44px; font-size: 1rem; }
 .pick-actions { margin-top: 12px; }
 .pick-actions .btn { height: 48px; font-size: .98rem; }
+
+/* v247: تم / لم يتم جوه تفاصيل الإشعار */
+.nv-ask { font-size: 13px; font-weight: 700; color: var(--ink); margin: 12px 0 8px; }
+.nv-ans-row { display: flex; gap: 8px; }
+.nv-ans-row .nv-ans { flex: 1 1 0%; }
+.nv-ans.is-yes.is-on { border-color: var(--ok); color: var(--ok); background: var(--ok-soft); }
+.nv-ans.is-no.is-on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }

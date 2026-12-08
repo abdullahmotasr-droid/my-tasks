@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v246';
+const BUILD = 'v247';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -433,16 +433,53 @@ function checkUpdate(manual) {
 }
 
 function autoUpdKey() { return 'autoUpd'; }
+/* v247: التحديث بيشتغل لوحده — عند الرجوع للتطبيق وكل دقيقة وهو مفتوح.
+   لو في شيت أو كتابة في نصها، بيتأجل لحد ما تتقفل، وبعدها بيكمّل لوحده. */
+let autoUpdPending = false;
+function autoUpdBusy() {
+  try {
+    const sh = document.querySelector('.sheet-wrap');
+    if (sh && !sh.hidden) return true;
+    const md = document.querySelector('.modal-wrap');
+    if (md && !md.hidden) return true;
+    const a = document.activeElement;
+    if (a && a.tagName) {
+      const t = String(a.tagName).toUpperCase();
+      /* عنصر مش ظاهر (الشيت اتقفل وسايب الفوكس جواه) مش كتابة جارية */
+      const shown = (a.offsetParent !== null) || a === document.body;
+      if (shown && (t === 'INPUT' || t === 'TEXTAREA' || a.isContentEditable)) return true;
+    }
+  } catch (e) {}
+  try { if (ui.sheet || ui.draft) return true; } catch (e) {}
+  return false;
+}
 function maybeAutoUpdate() {
   const u = updState();
   if (!u.avail) return false;
-  let seen = '';
-  try { seen = sessionStorage.getItem(autoUpdKey()) || ''; } catch (e) {}
-  if (seen === u.avail) return false;
-  try { sessionStorage.setItem(autoUpdKey(), u.avail); } catch (e) {}
-  try { if (ui.sheet || ui.draft) return false; } catch (e) {}
-  setTimeout(function () { applyUpdate(); }, 600);
+  if (autoUpdBusy()) { autoUpdPending = true; return false; }
+  let lastAt = 0, lastB = '';
+  try { lastAt = Number(sessionStorage.getItem('mataloub.autoUpdAt') || 0); lastB = sessionStorage.getItem(autoUpdKey()) || ''; } catch (e) {}
+  /* نفس النسخة واتجربت من أقل من ٩٠ ثانية — مانلفّش في حلقة، لكن بعد ٩٠ ثانية بنحاول تاني */
+  if (lastB === u.avail && Date.now() - lastAt < 90000) return false;
+  try {
+    sessionStorage.setItem(autoUpdKey(), u.avail);
+    sessionStorage.setItem('mataloub.autoUpdAt', String(Date.now()));
+  } catch (e) {}
+  autoUpdPending = false;
+  setTimeout(function () {
+    /* ريلود مباشر بعد حفظ المخزن — أبسط وأضمن من مسار «حدّث» اليدوي */
+    try { if (store) idbSet(DB_KEY, store); } catch (e) {}
+    try { location.replace(location.origin + location.pathname + '?v=' + Date.now()); }
+    catch (e) { try { location.reload(); } catch (e2) {} }
+  }, 600);
   return true;
+}
+function autoUpdTick(force) {
+  try {
+    if (document.visibilityState === 'hidden') return;
+    if (!force && Date.now() - updState().checkedAt < 45000) return;
+    checkUpdate(false).then(function (av) { if (av) maybeAutoUpdate(); }).catch(function () {});
+  } catch (e) {}
 }
 
 function paintUpdateBar() {
@@ -1900,6 +1937,22 @@ function renderModal() {
       + '<div class="m-actions"><button type="button" class="btn primary" data-act="modal-close">' + T('تم', 'Done') + '</button></div>';
     return;
   }
+  if (m.kind === 'notif-ask') {
+    const it0 = find(m.iid) || {};
+    const isDone0 = !!it0.done;
+    const isNo0 = !isDone0 && !!it0.answerNoAt;
+    el.modalTitle.textContent = m.title || T('إشعار', 'Notification');
+    el.modalBody.innerHTML = '<div class="m-sub">' + esc(m.text || '') + '</div>'
+      + (m.ts ? '<div class="nv-when">' + esc(notifWhen(m.ts)) + '</div>' : '')
+      + '<div class="nv-ask">' + T('الحاجة دي اتعملت؟', 'Was this done?') + '</div>'
+      + '<div class="nv-ans-row">'
+      + '<button type="button" class="btn primary nv-ans is-yes' + (isDone0 ? ' is-on' : '') + '" data-act="notif-answer" data-ans="done" data-iid="' + esc(m.iid) + '" data-nid="' + esc(m.nid || '') + '">' + T('تم', 'Done') + '</button>'
+      + '<button type="button" class="btn ghost nv-ans is-no' + (isNo0 ? ' is-on' : '') + '" data-act="notif-answer" data-ans="open" data-iid="' + esc(m.iid) + '" data-nid="' + esc(m.nid || '') + '">' + T('لم يتم', 'Not done') + '</button>'
+      + '</div>'
+      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="notif-open-item" data-iid="' + esc(m.iid) + '">' + T('افتح الحاجة', 'Open the task') + '</button></div>'
+      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="modal-close">' + T('إغلاق', 'Close') + '</button></div>';
+    return;
+  }
   if (m.kind === 'mng-name') {
     el.modalTitle.textContent = m.label || 'تغيير الاسم';
     el.modalBody.innerHTML = '<div class="m-sub">' + esc(m.where || '') + '</div>'
@@ -3169,7 +3222,8 @@ function notifPageHtml() {
 function notifStripHtml() {
   const un = notifLoad().filter(function (x) { return !x.read; });
   if (!un.length) return '';
-  const hi = un.filter(function (x) { return x.priority === 'high'; })[0] || null;
+  /* v247: الطابور بيمشي لوحده — اللي بعده بياخد مكان اللي خلص، مش رسالة «في إشعارات تانية» معلقة */
+  const hi = un.filter(function (x) { return x.priority === 'high'; })[0] || un[0] || null;
   const rest = un.length - (hi ? 1 : 0);
   let h = '';
   if (hi) {
@@ -3240,7 +3294,10 @@ function openNotifRow(id) {
   const t = n.target || null;
   if (t && t.kind === 'item' && t.id) {
     const there = (state.items || []).some(function (i) { return String(i.id) === String(t.id); });
-    if (there) { openSheet('form', String(t.id)); }
+    if (there) {
+      /* v247: تفاصيل الإشعار فيها نفس «تم / لم يتم»، والاتنين بيسجلوا على نفس الحاجة */
+      openModal({ kind: 'notif-ask', title: n.title, text: n.body, ts: n.ts, iid: String(t.id), nid: String(n.id) });
+    }
     else { snack(T('الحاجة دي مبقاش موجودة', 'That item is gone'), null); }
     return;
   }
@@ -8825,6 +8882,13 @@ document.addEventListener('click', function (event) {
       try { render(); } catch (e) {}
     }
     if (nid2) notifMarkRead(nid2);
+    try { if (ui.modal && ui.modal.kind === 'notif-ask') closeModalNow(); } catch (e) {}
+    return;
+  }
+  if (act === 'notif-open-item') {
+    const iid3 = btn.getAttribute('data-iid');
+    closeModalNow();
+    setTimeout(function () { if (find(iid3)) openSheet('form', String(iid3)); }, 220);
     return;
   }
   if (act === 'notif-done') {
@@ -11297,6 +11361,31 @@ async function boot() {
   try { sessionStorage.removeItem('swAuto'); } catch (e) {}
   setTimeout(function () { checkReminders(false); }, 2500);
 }
+
+/* v247: فحص النسخة على حدة، مش جوه try واحدة مع باقي الشغل — لو أي حاجة وقعت هناك
+   كان الفحص نفسه بيتبلع ومابيحصلش */
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState !== 'visible') return;
+  autoUpdTick();
+});
+window.addEventListener('focus', function () { autoUpdTick(); });
+window.addEventListener('pageshow', function () { setTimeout(autoUpdTick, 1500); });
+setTimeout(function () {
+  autoUpdTick();
+  setInterval(autoUpdTick, 60000);
+}, 20000);
+/* أول ما الشيت أو المودال يتقفل، ولو كان في تحديث مستني، نكمّل */
+try {
+  const watchClose = function () {
+    if (!autoUpdPending) return;
+    setTimeout(function () { if (!autoUpdBusy()) autoUpdTick(true); }, 800);
+  };
+  ['.sheet-wrap', '.modal-wrap'].forEach(function (sel) {
+    const n = document.querySelector(sel);
+    if (!n) return;
+    new MutationObserver(watchClose).observe(n, { attributes: true, attributeFilter: ['hidden'] });
+  });
+} catch (e) {}
 
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState === 'hidden') {
