@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v262';
+const BUILD = 'v263';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7518,6 +7518,9 @@ function renderView(animate) {
   lastViewHtml = html;
   lastViewTab = ui.tab;
   el.view.innerHTML = html;
+  /* v263: نفس التاب ودي مش أول رجة؟ يبقى ده تحديث حالة، مش دخول شاشة —
+     العناصر الجديدة بتظهر على طول من غير موجة دخول كاملة. */
+  if (!tabChanged && !bootFirstView && !animate) { try { growMarkSettled(el.view); } catch (e) {} }
   if (ui.tab === 'timetable') setTimeout(ttScrollToNow, 60);
   if (tabChanged && !bootFirstView) {
     try { window.scrollTo(0, 0); } catch (e) {}
@@ -7856,6 +7859,18 @@ function growReset(root) {
     grownOnce.delete(root);
     const all = root.querySelectorAll('*');
     for (let i = 0; i < all.length; i++) grownOnce.delete(all[i]);
+  } catch (e) {}
+}
+
+/* v263: تغيير حالة جوه نفس التاب (تعليم مهمة خلصت، «اللي خلص»، فلتر، ترتيب)
+   مبيعملش موجة دخول تانية. العناصر اللي اتقفلت قبل كده بتفضل مقفولة،
+   فالصفحة بتتحدث في مكانها من غير ما الكروت تختفي وتظهر تاني. */
+function growMarkSettled(root) {
+  if (!root || !grownOnce || root.nodeType !== 1) return;
+  try {
+    grownOnce.add(root);
+    const all = root.querySelectorAll('*');
+    for (let i = 0; i < all.length; i++) grownOnce.add(all[i]);
   } catch (e) {}
 }
 
@@ -9090,15 +9105,15 @@ document.addEventListener('click', function (event) {
   if (act === 'sort') {
     const i = SORTS.findIndex(function (s) { return s.id === ui.sort; });
     ui.sort = SORTS[(i + 1) % SORTS.length].id;
-    render(true);
+    render();
     return;
   }
-  if (act === 'course-all') { ui.filters.courses = []; render(true); return; }
+  if (act === 'course-all') { ui.filters.courses = []; render(); return; }
   if (act === 'course') {
     const c = btn.getAttribute('data-course');
     const at = ui.filters.courses.indexOf(c);
     if (at >= 0) ui.filters.courses.splice(at, 1); else ui.filters.courses.push(c);
-    render(true);
+    render();
     return;
   }
   if (act === 'filter') {
