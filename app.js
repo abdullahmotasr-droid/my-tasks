@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v263';
+const BUILD = 'v264';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -2393,7 +2393,8 @@ function reviewTopicHtml(subject, topic, compact) {
   const color = subjectColor(subject.course);
   const kind = TOPIC_KINDS[topic.kind] || '';
   const meta = [kind, topic.again ? 'محتاج إعادة' : ''].filter(Boolean).join(' · ');
-  return `<div class="rev-topic" style="--sc:${color}" data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}">
+  const isDone = leafPct(topic) >= 100;
+  return `<div class="rev-topic${isDone ? ' is-done' : ''}" style="--sc:${color}" data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}">
     <span class="dot"></span>
     <div class="t"><b>${esc(topic.title)}</b><span>${esc(meta)}</span></div>
     <div class="rev-actions">
@@ -7520,7 +7521,7 @@ function renderView(animate) {
   el.view.innerHTML = html;
   /* v263: نفس التاب ودي مش أول رجة؟ يبقى ده تحديث حالة، مش دخول شاشة —
      العناصر الجديدة بتظهر على طول من غير موجة دخول كاملة. */
-  if (!tabChanged && !bootFirstView && !animate) { try { growMarkSettled(el.view); } catch (e) {} }
+  if (!tabChanged && !bootFirstView) { try { growMarkSettled(el.view); } catch (e) {} }
   if (ui.tab === 'timetable') setTimeout(ttScrollToNow, 60);
   if (tabChanged && !bootFirstView) {
     try { window.scrollTo(0, 0); } catch (e) {}
@@ -7528,7 +7529,7 @@ function renderView(animate) {
     try { for (const k in __scrollMem) { delete __scrollMem[k]; } } catch (e) {}
   } else if (keepY) { try { window.scrollTo(0, keepY); } catch (e) {} }
   if (keepSheet >= 0 && sheetEl) sheetEl.scrollTop = keepSheet;
-  if (animate || tabChanged) {
+  if (tabChanged || bootFirstView) {
     el.view.classList.remove('enter');
     void el.view.offsetWidth;
     el.view.classList.add('enter');

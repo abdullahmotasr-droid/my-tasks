@@ -455,6 +455,10 @@ html.noanim *, html.noanim *::before, html.noanim *::after { animation: none !im
 .rev-topic .t { flex: 1; min-width: 0; }
 .rev-topic .t b { display: block; font-size: .92rem; font-weight: 600; overflow-wrap: anywhere; }
 .rev-topic .t span { font-size: .74rem; color: var(--ink-3); }
+/* v264: العنصر اللي خلص لازم يبان من الشكل مش من الرسالة بس */
+.rev-topic.is-done { background: var(--bg-soft); }
+.rev-topic.is-done .t b { text-decoration: line-through; color: var(--ink-3); }
+.rev-topic.is-done .mini.ok { background: var(--ok); color: #fff; }
 .rev-actions { display: flex; gap: 6px; }
 .mini {
   width: 34px; height: 34px; border-radius: 10px;
