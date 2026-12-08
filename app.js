@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v243';
+const BUILD = 'v244';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -3191,11 +3191,15 @@ function notifPaint() {
   const strip = document.getElementById('notifStrip');
   if (strip) {
     const h = notifStripHtml();
+    const stripChanged = (h !== strip.__lastHtml);
+    strip.__lastHtml = h;
     strip.innerHTML = h;
     strip.hidden = !h;
     const tb = document.querySelector('.topbar');
     if (h && tb) strip.style.top = (tb.offsetHeight - 1) + 'px';
     if (h) trDom(strip);
+    /* v244: إشعار جديد لسه ظاهر — الكارت بياخد حركة دخول في نفس اللحظة */
+    if (h && stripChanged) growForceFresh(strip);
   }
   const page = document.getElementById('notifPage');
   if (page && !page.hidden) {
@@ -3210,6 +3214,8 @@ function openNotifs() {
   notifPaint();
   const list = document.getElementById('notifList');
   if (list) list.scrollTop = 0;
+  /* v244: قائمة الإشعارات بتاخد حركة كل مرة تتفتح، مش أول مرة بس */
+  growForceFresh(page);
   if (navTopKind() !== 'notifs') navPushLayer('notifs', closeNotifsNow);
 }
 function closeNotifsNow() {
@@ -7465,7 +7471,7 @@ function growApply(el, delay) {
 function growRoots() {
   const out = [];
   /* v240: صفحات جوه الإعدادات كانت مش في القائمة فمكانش فيها أي دخول */
-  const ids = ['topbar', 'view', 'settingsPage', 'storagePage', 'subPage', 'drivePage', 'aboutPage', 'notifPage', 'viewerWrap', 'pickWrap', 'sheet', 'modal', 'modalBody', 'driveScroll', 'snackbar', 'fab'];
+  const ids = ['topbar', 'view', 'settingsPage', 'storagePage', 'subPage', 'drivePage', 'aboutPage', 'notifPage', 'notifStrip', 'viewerWrap', 'pickWrap', 'sheet', 'modal', 'modalBody', 'driveScroll', 'snackbar', 'fab'];
   for (let i = 0; i < ids.length; i++) {
     const e = document.getElementById(ids[i]);
     if (!e || e.hidden) continue;
@@ -7680,6 +7686,14 @@ function growResetForTab() {
     growReset(document.getElementById('drivePage'));
     growReset(document.getElementById('aboutPage'));
   } catch (e) {}
+}
+
+/* v244: عنصر جديد ظهر دلوقتي (كارت إشعار، سجل الإشعارات) لازم ياخد حركته في لحظته،
+   حتى لو كان لسه في نافذة الـ٢.٥ ثانية اللي بتمنع الموجة التانية بعد إعادة الرسم. */
+function growForceFresh(root) {
+  try { if (root) growReset(root); } catch (e) {}
+  try { growColdGuard = 0; } catch (e) {}
+  try { growSchedule(); } catch (e) {}
 }
 
 function growSchedule() {
