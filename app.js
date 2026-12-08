@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v270';
+const BUILD = 'v271';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -1237,7 +1237,7 @@ function viewTimetable() {
     + '<div class="tt-chips">' + chips + '</div>'
     + '<button type="button" class="tt-extra-toggle" data-act="extra-add-open">+ أضف حصة إضافية</button>'
     + ((prefs.extraHidden && prefs.extraHidden.length) ? '<button type="button" class="tt-extra-toggle" data-act="extra-restore">رجّع الحصص المحذوفة</button>' : '')
-    + (hasExtra ? '<button type="button" class="tt-extra-toggle' + (hideExtra ? ' is-off' : '') + '" data-act="tt-extra">' + (hideExtra ? 'وريني السكاشن الإضافية' : 'اخفي السكاشن الإضافية') + '</button>' : '')
+    + (hasExtra ? '<button type="button" class="tt-extra-toggle' + (hideExtra ? ' is-off' : '') + '" data-act="tt-extra">' + (hideExtra ? 'وريني الحصص الإضافية' : 'اخفي الحصص الإضافية') + ' (' + extraList.length + ')</button>' : '')
     + '<div class="tt-list">' + cards + '</div>'
     + (evHtml ? '<div class="tt-ev-box"><div class="tt-ev-head">مطلوب في اليوم ده</div>' + evHtml + '</div>' : '')
     + (nxt ? '<div class="tt-next"><span>الجاي:</span><b>' + esc(nxt.kind) + '</b> ' + esc(nxt.s) + ' <small>' + esc(fmtDay(new Date(nxt.d + 'T00:00:00'))) + (nxt.from ? ' · ' + esc(nxt.from) : '') + '</small></div>' : '')
@@ -2096,7 +2096,7 @@ function renderModal() {
   }
   if (m.kind === 'extra-add') {
     const d = ui.extraDraft || (ui.extraDraft = { day: ui.ttDay || ttDayKey(new Date()), from: '', to: '', s: '', p: '', grp: '' });
-    el.modalBody.innerHTML = '<div class="m-sub">حصة بتحضرها مع مجموعة تانية. هتظهر بلون مميز وخط فوقها وتحتها، وتحت توجل «اخفي السكاشن الإضافية».</div>'
+    el.modalBody.innerHTML = '<div class="m-sub">حصة بتحضرها مع مجموعة تانية. هتظهر بلون مميز وخط فوقها وتحتها، وتحت توجل «اخفي الحصص الإضافية».</div>'
       + '<div class="tt-chips" style="padding:0 0 8px">' + TT_DAYS.map(function (x) { return '<button type="button" class="tt-chip' + (x.k === d.day ? ' is-on' : '') + '" data-act="extra-day" data-day="' + x.k + '">' + x.n + '</button>'; }).join('') + '</div>'
       + '<input class="m-input" data-x="s" type="text" placeholder="اسم الحصة" autocomplete="off" value="' + esc(d.s || '') + '">'
       + '<div style="display:flex;gap:8px"><input class="m-input" data-x="from" type="time" value="' + esc(d.from || '') + '"><input class="m-input" data-x="to" type="time" value="' + esc(d.to || '') + '"></div>'
