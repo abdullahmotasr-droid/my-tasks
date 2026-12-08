@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v281';
+const BUILD = 'v282';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -1882,10 +1882,16 @@ function navPop(kind) {
     try { top.c(); } catch (e) {}
     navBackPending++;
     try { history.back(); } catch (e) { navBackPending--; }
+    navPendingSweep();
     if (isTarget) return true;
     if (!navHas(kind)) return true;
   }
   return false;
+}
+/* v282: لو history.back() ملقاش entry (أو ماجاش popstate) العدّاد كان بيفضل عالق،
+   فأول ضغطة رجوع من المستخدم كانت بتتبلع والتطبيق يقفل. دلوقتي العدّاد بيتنضف لوحده. */
+function navPendingSweep() {
+  setTimeout(function () { if (navBackPending > 0) navBackPending--; }, 600);
 }
 
 const __hideTimers = new WeakMap();
@@ -1921,6 +1927,7 @@ function openModal(m) {
   ui.modal = m;
   renderModal();
   showAnimated(el.modalWrap);
+  if (m.kind === 'topic-menu' && m.anchor) placePop(m.anchor);
   if (navTopKind() !== 'modal') navPushLayer('modal', hideModalVisual);
 }
 
@@ -1930,6 +1937,26 @@ function closeModalNow() {
 }
 
 function closeModal() { closeModalNow(); }
+
+/* v282: قايمة «⋯» بقت بوبوفر صغير جنب الزرار بدل نافذة في النص */
+function placePop(a) {
+  const wrap = el.modalWrap;
+  const box = wrap && wrap.querySelector('.modal');
+  if (!box || !a) return;
+  const W = window.innerWidth || 412, H = window.innerHeight || 915;
+  const pw = Math.min(216, W - 20);
+  box.style.width = pw + 'px';
+  box.style.maxHeight = Math.round(H - 24) + 'px';
+  let left = a.left + a.width / 2 - pw / 2;
+  left = Math.max(10, Math.min(left, W - pw - 10));
+  let top = a.bottom + 8;
+  box.style.left = Math.round(left) + 'px';
+  box.style.top = Math.round(top) + 'px';
+  const h = box.getBoundingClientRect().height;
+  if (top + h > H - 12) top = Math.max(12, a.top - h - 8);
+  box.style.top = Math.round(top) + 'px';
+  box.style.setProperty('--ax', Math.round(Math.max(14, Math.min(pw - 14, a.left + a.width / 2 - left))) + 'px');
+}
 
 function modalWhere(s, t) {
   if (!t) return s ? ('على ' + s.title) : '';
@@ -2377,6 +2404,12 @@ function renderModal() {
 
   el.modalTitle.textContent = title;
   el.modalBody.innerHTML = body;
+  const isPop = !!(m.kind === 'topic-menu' && m.anchor);
+  el.modalWrap.classList.toggle('is-pop', isPop);
+  if (!isPop) {
+    const bx = el.modalWrap.querySelector('.modal');
+    if (bx) { bx.style.left = ''; bx.style.top = ''; bx.style.width = ''; bx.style.maxHeight = ''; }
+  }
   if (noteOrderWire) { const w = noteOrderWire; noteOrderWire = null; wireNoteOrder(w); }
   hydrateNoteImages();
   const f = el.modalBody.querySelector('[data-focus]');
@@ -2929,7 +2962,8 @@ function srcEmbedUrl(s, t) {
 
 
 
-function topicRowHtml(s, t, siblings, inner) {
+function topicRowHtml(s, t, siblings, inner, opt) {
+  opt = opt || {};
   const idx = siblings.indexOf(t);
   const kids = childrenOf(s, t.id);
   const isParent = kids.length > 0;
@@ -2949,8 +2983,7 @@ function topicRowHtml(s, t, siblings, inner) {
       + '<button type="button" class="tr-tick' + (done ? ' ok' : '') + '" data-act="rsheet-done" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خلص">✓</button>'
       + '<div class="t-body">'
       + '<div class="ch-line">' + titleHtml + (siblings.length > 1 ? '<span class="ch-seq">' + (idx + 1) + ' من ' + siblings.length + '</span>' : '') + '</div>'
-      + '<span class="ch-bar"><i style="width:' + pct + '%"></i></span>'
-      + '<div class="ch-meta"><b>' + pct + '%</b> · ' + doneKids + '/' + kids.length + ' عنصر' + (topicEstMin(s, t) > 0 ? ' · ≈ ' + fmtEst(topicEstMin(s, t)) : '') + '</div>'
+      + '<div class="ch-meta"><b>' + pct + '%</b><span class="ch-dot">·</span><span>' + doneKids + '/' + kids.length + ' عنصر</span>' + (topicEstMin(s, t) > 0 ? '<span class="ch-dot">·</span><span>≈ ' + fmtEst(topicEstMin(s, t)) + '</span>' : '') + '<span class="ch-mini"><i style="width:' + pct + '%"></i></span></div>'
       + '</div>'
       + '<button type="button" class="tr-more" data-act="topic-menu" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خيارات">⋯</button>'
       + '</div>'
@@ -2970,7 +3003,7 @@ function topicRowHtml(s, t, siblings, inner) {
       ? '<button type="button" class="t-src is-local" data-act="open-local" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="افتح من الجهاز">▶</button>'
       : (srcUrl(s, t) ? '<button type="button" class="t-src" data-act="open-embed" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="افتح الملف جوه التطبيق">↗</button>' : ''))
     + '</div>'
-    + (t.path ? '<div class="t-meta"><span class="t-path" dir="ltr">' + esc(t.path) + '</span>' + (hasLocal(t) ? '<span class="t-local">على الجهاز · ' + fmtBytes((localMeta(t) || {}).size) + '</span>' : '') + '</div>' : '')
+    + (!opt.noPath && t.path ? '<div class="t-meta"><span class="t-path" dir="ltr">' + esc(t.path) + '</span>' + (hasLocal(t) ? '<span class="t-local">على الجهاز · ' + fmtBytes((localMeta(t) || {}).size) + '</span>' : '') + '</div>' : '')
     + '</div>'
     + '<span class="t-pct">' + ipct + '%</span>'
     + '<button type="button" class="tr-more" data-act="topic-menu" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خيارات">⋯</button>'
@@ -5883,7 +5916,7 @@ function renderChapterPage(s, c) {
       <button type="button" class="pg-pill" data-act="save-all" data-subject="${esc(s.id)}" data-topic="${esc(c.id)}">حفظ ملفات الفصل</button>
     </div>
     <div class="pg-sec">اللي جوه الفصل<span>${st.doneKids}/${st.kids.length}</span></div>
-    ${st.kids.length ? st.kids.map(function (k) { return topicRowHtml(s, k, st.kids); }).join('') : '<div class="nt-empty">مفيش عناصر في الفصل ده</div>'}
+    ${st.kids.length ? st.kids.map(function (k) { return topicRowHtml(s, k, st.kids, '', { noPath: true }); }).join('') : '<div class="nt-empty">مفيش عناصر في الفصل ده</div>'}
     <div class="pg-sec">ملاحظات الفصل<span>${allNotes}</span></div>
     <button type="button" class="nt-add" data-act="note-open" data-subject="${esc(s.id)}" data-topic="${esc(c.id)}">+ أضف ملاحظة على الفصل</button>
     ${chapterNotesFeedHtml(s, c)}
@@ -8062,6 +8095,9 @@ function isStandalone() {
 window.mtBack = function () {
   try {
     if (navStack.length) { navPop(); return '1'; }
+    /* v282: شباك أو صفحة مفتوحين من غير طبقة تنقل (حصل بعد الاسترجاع) — نقفلهم بدل ما التطبيق يقفل */
+    if (ui.sub) { closePageNow(true); return '1'; }
+    if (ui.sheet) { closeSheetNow(); return '1'; }
     if (ui.savedPage) { ui.savedPage = false; render(); return '1'; }
     if (ui.tab && ui.tab !== 'today') {
       ui.tab = 'today';
@@ -8583,6 +8619,9 @@ window.addEventListener('popstate', function () {
   if (navBackPending > 0) { navBackPending--; return; }
   const top = navStack.pop();
   if (top) { try { top.c(); } catch (e) {} return; }
+  /* v282: لو فيه شباك مفتوح من غير طبقة، نقفله بدل ما الرجوع يخرج من التطبيق */
+  if (ui.sheet) { closeSheetNow(); return; }
+  if (ui.sub) { closePageNow(true); return; }
   if (ui.tab && ui.tab !== 'today') { ui.tab = 'today'; render(); saveNav(); return; }
   /* مفيش حاجة مفتوحة وإحنا في الرئيسية: سيب النظام يتصرف */
 });
@@ -10044,7 +10083,9 @@ document.addEventListener('click', function (event) {
   if (act === 'rsheet-add') { return; }
   if (act === 'note-noop') { return; }
   if (act === 'topic-menu') {
-    openModal({ kind: 'topic-menu', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic') });
+    const ar = btn.getBoundingClientRect();
+    openModal({ kind: 'topic-menu', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic'),
+      anchor: { left: ar.left, top: ar.top, bottom: ar.bottom, width: ar.width, height: ar.height } });
     return;
   }
   if (act === 'rtopic-note') {
