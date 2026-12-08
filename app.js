@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v237';
+const BUILD = 'v238';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7507,6 +7507,8 @@ function growQueue(el, delay) {
 
 let growTimer = null;
 let growRetry = 0;
+let growColdGuard = 0;
+let growColdTab = '';
 let splashWait = 0;
 function growSweep() {
   if (document.documentElement.classList.contains('noanim')) return;
@@ -7526,6 +7528,10 @@ function growSweep() {
     }
   } catch (e) {}
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  /* v238: إعادة رسم الشاشة بعد الدخول (زي شريط الإشعار اللي بيوصل من الشبكة بعد ثانية)
+     كانت بتعمل موجة دخول تانية — الكروت تختفي وتظهر تاني. بنمنع الموجة التانية
+     لو لسه نفس التاب وخلال ٢.٥ ثانية من الموجة الأولى. */
+  if (growColdGuard && Date.now() < growColdGuard && growColdTab === ui.tab) return;
   const roots = growRoots();
   if (!roots.length) return;
   const skip = { SCRIPT: 1, STYLE: 1, PATH: 1, DEFS: 1, TEMPLATE: 1 };
@@ -7655,6 +7661,7 @@ function growSweep() {
   }
   try { window.__growStats = { n: plan.length, visible: visN, wave: visN - queuedN, queued: queuedN, rawMax: Math.round(maxD), maxStart: Math.round(maxD), gap: GROW_GAP }; } catch (e) {}
   try { window.__growStats = { n: plan.length, visible: visN, rawMax: Math.round(rawMax), maxStart: Math.round(maxD), k: +k.toFixed(3), gap: gapEff }; } catch (e) {}
+  if (!growColdGuard) { growColdGuard = Date.now() + 2500; growColdTab = ui.tab; }
   for (let j = 0; j < plan.length; j++) {
     const it = plan[j];
     if (it.vis) {
