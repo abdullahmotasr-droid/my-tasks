@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v253';
+const BUILD = 'v254';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -6148,6 +6148,11 @@ async function addPhotosToNote(s, tid, note, files) {
 function paintStorage() {
   const box = document.getElementById('storageBox');
   if (box) { box.innerHTML = storageInner(); trDom(box); }
+  /* v254: صفحة المكتبة المفتوحة كمان — الأرقام كانت بتفضل قديمة بعد المسح لحد ما تقفل وتفتح */
+  try {
+    const sbody = document.getElementById('storagePageScroll');
+    if (sbody && ui.storagePage) { sbody.innerHTML = storageInner(); trDom(sbody); }
+  } catch (e) {}
 }
 
 
