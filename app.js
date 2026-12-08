@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v271';
+const BUILD = 'v272';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -1000,20 +1000,6 @@ function suggestionsHtml() {
   html += '</div>';
   return html;
 }
-
-function doneRows() {
-  const base = filtered().filter(function (i) { return i.done; });
-  const at = function (i) {
-    if (i.doneAt) { const d = new Date(i.doneAt); if (!isNaN(d)) return d.getTime(); }
-    const r = (store && Array.isArray(store.doneLog) ? store.doneLog : []).filter(function (x) { return x.id === i.id; })[0];
-    if (r && r.at) { const d = new Date(r.at); if (!isNaN(d)) return d.getTime(); }
-    return 0;
-  };
-  return base.map(function (i) { return { it: i, t: at(i) }; })
-    .sort(function (a, b) { return b.t - a.t; });
-}
-
-
 
 /* ---------- تشجيع المذاكرة: هدف النهاردة والسلسلة ---------- */
 function dailyGoal() {
@@ -3024,28 +3010,6 @@ function restoreNavWhenReady(raw, tries) {
   try { document.documentElement.classList.remove('is-booting'); } catch (e) {}
 }
 
-function restoreNav(raw) {
-  let n = null;
-  try { n = JSON.parse(raw || navStoreGet(NAV_KEY) || 'null'); } catch (e) { return; }
-  if (!n) return;
-  if (n.tab) ui.tab = n.tab;
-  if (n.saved) { ui.savedPage = true; ui.sheet = 'subject'; }
-  else if (n.subject && reviewSubject(n.subject)) {
-    ui.reviewSubject = n.subject;
-    ui.sheet = 'subject';
-    const subj = reviewSubject(n.subject);
-    if (n.chapter && (subj.topics || []).some(function (x) { return x.id === n.chapter; })) ui.reviewChapter = n.chapter;
-    if (n.item && topicById(subj, n.item)) ui.reviewItem = n.item;
-  } else { return; }
-  renderReviewSheet();
-  showAnimated(el.sheetWrap);
-  try {
-    navPushLayer('sheet', closeSheetNow);
-    if (ui.reviewChapter) navPushLayer('chapter', function () { ui.reviewChapter = null; renderReviewSheet(); saveNav(); });
-    if (ui.reviewItem) navPushLayer('item', function () { ui.reviewItem = null; renderReviewSheet(); saveNav(); });
-  } catch (e) {}
-}
-
 function renderReviewSheet() {
   if (ui.savedPage) { renderSavedPage(); return; }
   const s = reviewSubject(ui.reviewSubject);
@@ -3132,7 +3096,6 @@ function fileGet(key) {
 let autoBkPending = {};
 try { autoBkPending = JSON.parse(localStorage.getItem('matloub.bkPending') || '{}') || {}; } catch (e) { autoBkPending = {}; }
 function bkPendingSave() { try { localStorage.setItem('matloub.bkPending', JSON.stringify(autoBkPending)); } catch (e) {} }
-function bkPendingDrop(k) { try { delete autoBkPending[k]; bkPendingSave(); } catch (e) {} }
 /* v233: الطابور كان في الذاكرة بس، فأي ملف اتحفظ قبل قفل التطبيق ماكانش بيترفع أبدًا.
    دلوقتي بيتخزن، وبنعيد بناءه من الملفات اللي على الجهاز اللي لسه مش مرفوعة. */
 async function driveSeedQueue() {
@@ -3234,28 +3197,8 @@ function notifIcon(kind) {
 }
 /* v245: سؤال «تم / لم يتم» جوه كارت الإشعار — الضغطة على الزرارين دول مابتفتحش الكارت،
    والإجابة بتتسجل على الحاجة نفسها وبتفضل محفوظة. */
-function notifAnswerBtns(n, cls) {
-  const t = n.target || null;
-  if (!t || t.kind !== 'item' || !t.id) return '';
-  const it = (state.items || []).filter(function (i) { return String(i.id) === String(t.id); })[0];
-  if (!it) return '';
-  const isDone = !!it.done;
-  const isNo = !isDone && !!it.answerNoAt;
-  return '<span class="na-wrap">'
-    + '<button type="button" class="' + cls + '-ans is-yes' + (isDone ? ' is-on' : '') + '" data-act="notif-answer" data-ans="done" data-iid="' + esc(t.id) + '" data-nid="' + esc(n.id) + '">' + T('تم', 'Done') + '</button>'
-    + '<button type="button" class="' + cls + '-ans is-no' + (isNo ? ' is-on' : '') + '" data-act="notif-answer" data-ans="open" data-iid="' + esc(t.id) + '" data-nid="' + esc(n.id) + '">' + T('لم يتم', 'Not done') + '</button>'
-    + '</span>';
-}
 /* إشعارات التحديثات: «تم» / «لم يتم» — رد على التعديل نفسه، مش تعليم مهمة */
 function isReleaseNote(n) { return !!n && String(n.id || '').indexOf('done-') >= 0; }
-function relNoteBtns(n, cls) {
-  if (!isReleaseNote(n)) return '';
-  const ans = n.relAns || '';
-  return '<span class="na-wrap">'
-    + '<button type="button" class="' + cls + '-ans is-yes' + (ans === 'ok' ? ' is-on' : '') + '" data-act="rel-ans" data-val="ok" data-nid="' + esc(n.id) + '">' + T('تم', 'Done') + '</button>'
-    + '<button type="button" class="' + cls + '-ans is-no' + (ans === 'no' ? ' is-on' : '') + '" data-act="rel-ans" data-val="no" data-nid="' + esc(n.id) + '">' + T('لم يتم', 'Not done') + '</button>'
-    + '</span>';
-}
 function relAnswersHtml() {
   const list = notifLoad().filter(isReleaseNote);
   const ans = list.filter(function (n) { return n.relAns; });
@@ -3406,29 +3349,6 @@ function ringOnce() {
 }
 
 /* ---------- v249: سجل التغييرات — مش إشعارات ---------- */
-const CHANGELOG_KEY = 'mataloub.changelog';
-function changelogLoad() {
-  try { const a = JSON.parse(localStorage.getItem(CHANGELOG_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
-}
-function changelogAdd(o) {
-  try {
-    const a = changelogLoad();
-    if (a.some(function (x) { return String(x.id) === String(o.id); })) return;
-    a.unshift({ id: String(o.id), title: String(o.title || ''), body: String(o.body || ''), at: o.at || Date.now() });
-    localStorage.setItem(CHANGELOG_KEY, JSON.stringify(a.slice(0, 60)));
-  } catch (e) {}
-}
-function changelogHtml() {
-  const a = changelogLoad();
-  if (!a.length) return '';
-  return '<div class="section-label">' + T('سجل التغييرات', 'What changed') + '</div>'
-    + '<div class="set-card">' + a.slice(0, 12).map(function (x) {
-      const d = new Date(x.at || 0);
-      const when = d.getDate() + ' ' + MONTHS[d.getMonth()] + (LANG === 'en' ? ' ' + d.getFullYear() : '');
-      return '<div class="set-row cl-row"><div><div class="label">' + esc(x.title) + '</div><div class="sub">' + esc(x.body) + '</div></div><div class="cl-when">' + esc(when) + '</div></div>';
-    }).join('') + '</div>';
-}
-
 /* ---------- علامة «خلصت» من بره التطبيق (notify.json) ---------- */
 /* v187: رنة واحدة نضيفة، مفيش تكرار */
 function fireLoud(title, body) {
@@ -7161,30 +7081,6 @@ function drivePageHtml() {
     + '<div class="m-sub" id="drvMsg">' + esc(st.msg || '') + '</div>'
     + '<div class="set-card">' + list + '</div>';
 }
-function driveSectionHtml() {
-  const cfg = driveCfg();
-  const live = !!driveTokenLive();
-  const selN = stSelKeys().length;
-  const last = cfg.lastAt ? (fmtDay(new Date(cfg.lastAt)) + ' · ' + ampm(new Date(cfg.lastAt))) : 'لسه محصلش نسخ';
-  const state = live ? 'مربوط' : (cfg.clientId ? 'المعرّف محفوظ · لسه محتاج تربط' : 'مش مربوط');
-  return '<div class="section-label">النسخ على درايف</div>'
-    + '<div class="set-card">'
-    + '<div class="set-row"><div><div class="label">جوجل درايف</div><div class="sub">' + state + ' · آخر نسخة: ' + last + '</div></div>'
-    + '<button type="button" class="mini txt" data-act="drive-connect">' + (live ? 'جدّد' : 'اربط درايف') + '</button></div>'
-    + '<div class="set-row tap-row" data-act="drive-open-page"><div><div class="label">إدارة درايف</div><div class="sub">الملفات اللي اترفعت، الأسماء، وإمتى ينسخ</div></div>'
-    + '<span class="row-chev">‹</span></div>'
-    + (cfg.clientId ? ''
-      : '<div class="set-row"><div><div class="label">معرّف التطبيق من جوجل</div><div class="sub">تجيبه مرة واحدة من Google Cloud Console (نوع Web application و origin الموقع). الصقه هنا.</div></div></div>'
-        + '<div class="st-filter"><input type="text" id="driveClientId" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off"></div>'
-        + '<div class="set-actions"><button type="button" class="btn small primary" data-act="drive-save-id">احفظ المعرّف</button></div>')
-    + '<div class="set-row"><div><div class="label">اللي هيترفع</div><div class="sub">' + (selN ? selN + ' حاجة محددة من إدارة التخزين' : 'كل الملفات والصور') + '</div></div>'
-    + '<button type="button" class="mini txt" data-act="drive-backup">ابدأ النسخ</button></div>'
-    + '<div class="set-row"><div><div class="label">النسخ التلقائي</div><div class="sub">' + (driveTokenLive() ? ((driveCfg().auto === false) ? 'مقفول' : 'شغال — كل تغيير بيترفع لوحده بعد ١٥ ثانية') : 'واقف لحد ما تربط درايف') + '</div></div>'
-    + (driveTokenLive() ? '<button type="button" class="mini txt" data-act="drive-auto">' + (driveCfg().auto === false ? 'شغّله' : 'اقفله') + '</button>' : '') + '</div>'
-    + (ui.driveBusy ? '<div class="set-row"><div class="sub">بيرفع ' + ui.driveBusy.done + ' من ' + ui.driveBusy.total + '…</div></div>' : '')
-    + '<div class="set-row"><div class="sub">المرفوع بيروح فولدر «المطلوب مني - نسخة احتياطية» في درايفك. التطبيق بيشوف اللي هو رفعه بس، مش باقي درايفك.</div></div>'
-    + '</div>';
-}
 /* v206: صف الحساب الشخصي منفصل عن حساب الجامعة (تيمز) */
 const ME_EMAIL_DEFAULT = 'abdullahmotasr@gmail.com';
 function meEmail() {
@@ -7630,14 +7526,6 @@ function growOriginSide(el, rect) {
     /* v251: كل اللي جوه الإعدادات بيفتح من النص — صفوف ونوافذ زي بعض */
     if (!keepSide && (wide || inOverlay || inSettings)) { el.style.transformOrigin = '50% 50%'; return; }
   } catch (e) {}
-  growOriginFrom(el, growDirOf(el));
-}
-
-function growOrigin(el) {
-  let r = null, pr = null;
-  try { r = el.getBoundingClientRect(); } catch (e) { return; }
-  try { if (el.parentElement) pr = el.parentElement.getBoundingClientRect(); } catch (e) {}
-  /* v236: كان بيتبعت الـrect مكان الاتجاه، فأصل الحركة كان دايمًا 100% 0 حتى في الإنجليزي */
   growOriginFrom(el, growDirOf(el));
 }
 
