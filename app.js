@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v266';
+const BUILD = 'v267';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -1135,7 +1135,7 @@ const TT_GRID = {
 const TT_EVENTS = [
   { d: '2026-12-07', from: '09:30', to: '10:30', s: 'امتحان معمل Electrical Circuits 1', kind: 'امتحان' },
   { d: '2026-12-08', from: '12:45', to: '14:15', s: 'كويز ماث 2 (B3)', kind: 'كويز' },
-  { d: '2026-12-09', from: '09:30', to: '11:00', s: 'امتحان عملي: SolidWorks', kind: 'امتحان', p: 'E425' },
+  { d: '2026-12-09', from: '09:30', to: '11:00', s: 'SolidWorks', kind: 'امتحان عملي', p: 'E425' },
   { d: '2026-12-09', from: '11:00', to: '12:30', s: 'تسليم مشروع SolidWorks (Mechanical Drawing Assembly and CAD)', kind: 'تسليم', p: 'E204' },
   { d: '2026-12-09', from: '11:00', to: '12:30', s: 'كويز رسم (التفاوتات)', kind: 'كويز', p: 'E204' },
   { d: '2026-12-10', all: true, s: 'إعادة ميد الرسم (الوقت والمكان لسه)', kind: 'امتحان' },
