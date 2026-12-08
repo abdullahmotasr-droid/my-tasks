@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v240';
+const BUILD = 'v241';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7461,7 +7461,7 @@ function growApply(el, delay) {
 function growRoots() {
   const out = [];
   /* v240: صفحات جوه الإعدادات كانت مش في القائمة فمكانش فيها أي دخول */
-  const ids = ['topbar', 'view', 'settingsPage', 'storagePage', 'subPage', 'drivePage', 'aboutPage', 'sheet', 'modalBody', 'driveScroll', 'snackbar', 'fab'];
+  const ids = ['topbar', 'view', 'settingsPage', 'storagePage', 'subPage', 'drivePage', 'aboutPage', 'notifPage', 'viewerWrap', 'pickWrap', 'sheet', 'modal', 'modalBody', 'driveScroll', 'snackbar', 'fab'];
   for (let i = 0; i < ids.length; i++) {
     const e = document.getElementById(ids[i]);
     if (!e || e.hidden) continue;
