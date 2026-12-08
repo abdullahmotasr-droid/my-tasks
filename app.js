@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v260';
+const BUILD = 'v261';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -1938,18 +1938,25 @@ function renderModal() {
     return;
   }
   if (m.kind === 'notif-ask') {
+    const relCur = m.rel ? ((notifLoad().filter(function (x) { return String(x.id) === String(m.nid); })[0] || {}).relAns || '') : '';
     const it0 = find(m.iid) || {};
     const isDone0 = !!it0.done;
     const isNo0 = !isDone0 && !!it0.answerNoAt;
     el.modalTitle.textContent = m.title || T('إشعار', 'Notification');
     el.modalBody.innerHTML = '<div class="m-sub">' + esc(m.text || '') + '</div>'
       + (m.ts ? '<div class="nv-when">' + esc(notifWhen(m.ts)) + '</div>' : '')
-      + '<div class="nv-ask">' + T('الحاجة دي اتعملت؟', 'Was this done?') + '</div>'
-      + '<div class="nv-ans-row">'
-      + '<button type="button" class="btn primary nv-ans is-yes' + (isDone0 ? ' is-on' : '') + '" data-act="notif-answer" data-ans="done" data-iid="' + esc(m.iid) + '" data-nid="' + esc(m.nid || '') + '">' + T('تم', 'Done') + '</button>'
-      + '<button type="button" class="btn ghost nv-ans is-no' + (isNo0 ? ' is-on' : '') + '" data-act="notif-answer" data-ans="open" data-iid="' + esc(m.iid) + '" data-nid="' + esc(m.nid || '') + '">' + T('لم يتم', 'Not done') + '</button>'
-      + '</div>'
-      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="notif-open-item" data-iid="' + esc(m.iid) + '">' + T('افتح الحاجة', 'Open the task') + '</button></div>'
+      + (m.rel
+        ? ('<div class="nv-ask">' + T('التعديل ده شغال عندك؟', 'Does this update work for you?') + '</div>'
+          + '<div class="nv-ans-row">'
+          + '<button type="button" class="btn primary nv-ans is-yes' + (relCur === 'ok' ? ' is-on' : '') + '" data-act="rel-ans" data-val="ok" data-nid="' + esc(m.nid || '') + '">' + T('تم', 'Done') + '</button>'
+          + '<button type="button" class="btn ghost nv-ans is-no' + (relCur === 'no' ? ' is-on' : '') + '" data-act="rel-ans" data-val="no" data-nid="' + esc(m.nid || '') + '">' + T('لم يتم', 'Not done') + '</button>'
+          + '</div>')
+        : ('<div class="nv-ask">' + T('الحاجة دي اتعملت؟', 'Was this done?') + '</div>'
+          + '<div class="nv-ans-row">'
+          + '<button type="button" class="btn primary nv-ans is-yes' + (isDone0 ? ' is-on' : '') + '" data-act="notif-answer" data-ans="done" data-iid="' + esc(m.iid) + '" data-nid="' + esc(m.nid || '') + '">' + T('تم', 'Done') + '</button>'
+          + '<button type="button" class="btn ghost nv-ans is-no' + (isNo0 ? ' is-on' : '') + '" data-act="notif-answer" data-ans="open" data-iid="' + esc(m.iid) + '" data-nid="' + esc(m.nid || '') + '">' + T('لم يتم', 'Not done') + '</button>'
+          + '</div>'))
+      + (m.rel ? '' : '<div class="m-actions"><button type="button" class="btn ghost" data-act="notif-open-item" data-iid="' + esc(m.iid) + '">' + T('افتح الحاجة', 'Open the task') + '</button></div>')
       + '<div class="m-actions"><button type="button" class="btn ghost" data-act="modal-close">' + T('إغلاق', 'Close') + '</button></div>';
     return;
   }
@@ -3228,8 +3235,6 @@ function notifRowHtml(n) {
     + (n.body ? '<span class="nt-body">' + esc(n.body) + '</span>' : '')
     + '<span class="nt-when">' + esc(notifWhen(n.ts)) + '</span></span>'
     + '</button>'
-    + notifAnswerBtns(n, 'nt')
-    + relNoteBtns(n, 'nt')
     + '<button type="button" class="nt-x" data-act="notif-del" data-id="' + esc(n.id) + '" aria-label="' + T('امسح الإشعار', 'Delete notification') + '">×</button>'
     + '</div>';
 }
@@ -3256,8 +3261,6 @@ function notifStripHtml() {
       + '<span class="ns-ic">' + notifIcon(hi.kind) + '</span>'
       + '<span class="ns-txt"><span class="ns-title">' + esc(hi.title) + '</span>'
       + (hi.body ? '<span class="ns-body">' + esc(hi.body) + '</span>' : '') + '</span>'
-      + notifAnswerBtns(hi, 'ns')
-      + relNoteBtns(hi, 'ns')
       + '<button type="button" class="ns-x" data-act="notif-read" data-id="' + esc(hi.id) + '" aria-label="' + T('شيله من فوق', 'Dismiss') + '">×</button>'
       + '</div>';
   }
@@ -3324,6 +3327,11 @@ function openNotifRow(id) {
       openModal({ kind: 'notif-ask', title: n.title, text: n.body, ts: n.ts, iid: String(t.id), nid: String(n.id) });
     }
     else { snack(T('الحاجة دي مبقاش موجودة', 'That item is gone'), null); }
+    return;
+  }
+  /* v261: إشعار التحديث بيفتح تفاصيله، وجوّه «تم / لم يتم» — مفيش أزرار على الكارت بره */
+  if (isReleaseNote(n)) {
+    openModal({ kind: 'notif-ask', rel: true, title: n.title, text: n.body, ts: n.ts, nid: String(n.id) });
     return;
   }
   if (n.kind === 'message') {
@@ -8983,6 +8991,7 @@ document.addEventListener('click', function (event) {
     snack(nR.relAns === 'ok' ? T('تمام، اتسجل إنه شغال', 'Logged: it works') : T('اتسجل إنه مش شغال — هيتصلح', 'Logged: not working'), null);
     try { if (ui.notifPage) paintNotifPage(); } catch (e) {}
     try { render(); } catch (e) {}
+    try { if (ui.modal && ui.modal.kind === 'notif-ask') closeModalNow(); } catch (e) {}
     return;
   }
   if (act === 'rel-share') {
