@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v264';
+const BUILD = 'v265';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -1135,7 +1135,8 @@ const TT_GRID = {
 const TT_EVENTS = [
   { d: '2026-12-07', from: '09:30', to: '10:30', s: 'امتحان معمل Electrical Circuits 1', kind: 'امتحان' },
   { d: '2026-12-08', from: '12:45', to: '14:15', s: 'كويز ماث 2 (B3)', kind: 'كويز' },
-  { d: '2026-12-09', from: '11:00', to: '12:30', s: 'كويز رسم (التفاوتات) + تسليم مشروع SolidWorks', kind: 'كويز', p: 'E204' },
+  { d: '2026-12-09', from: '11:00', to: '12:30', s: 'تسليم مشروع SolidWorks (Mechanical Drawing Assembly and CAD)', kind: 'تسليم', p: 'E204' },
+  { d: '2026-12-09', from: '11:00', to: '12:30', s: 'كويز رسم (التفاوتات)', kind: 'كويز', p: 'E204' },
   { d: '2026-12-10', all: true, s: 'إعادة ميد الرسم (الوقت والمكان لسه)', kind: 'امتحان' },
   { d: '2026-12-12', from: '11:00', to: '11:45', s: 'كويز 2 مؤجل — Introduction to Mechatronics', kind: 'كويز', p: 'E422' },
   { d: '2026-12-13', all: true, s: 'تسليم ومناقشة مشروع الدوائر (Brochure)', kind: 'تسليم' },
@@ -1184,7 +1185,10 @@ function ttNextEvent() {
 function viewTimetable() {
   const todayK = ttDayKey(new Date());
   const sel = ui.ttDay || todayK;
-  const slots = TT_GRID[sel] || [];
+  const allSlots = TT_GRID[sel] || [];
+  const hasExtra = allSlots.some(function (x) { return !!x.extra; });
+  const hideExtra = !!prefs.hideExtra;
+  const slots = hideExtra ? allSlots.filter(function (x) { return !x.extra; }) : allSlots;
   const curIdx = sel === todayK ? ttCurrentIdx(slots) : -1;
   const dayDate = ttDateForDayKey(sel);
   const ds = isoDate(dayDate);
@@ -1195,9 +1199,9 @@ function viewTimetable() {
   const cards = slots.map(function (sl, i) {
     const isNow = i === curIdx;
     const ev = evs.filter(function (e) { return e.from && ttMinutes(e.from) === ttMinutes(sl.from); })[0];
-    return '<div class="tt-slot' + (isNow ? ' is-now' : '') + '"' + (isNow ? ' id="ttNowCard"' : '') + '>'
+    return '<div class="tt-slot' + (isNow ? ' is-now' : '') + (sl.extra ? ' is-extra' : '') + '"' + (isNow ? ' id="ttNowCard"' : '') + '>'
       + '<div class="tt-time"><b>' + esc(sl.from) + '</b>' + (sl.to ? '<i>' + esc(sl.to) + '</i>' : '') + '</div>'
-      + '<div class="tt-main"><div class="tt-subj">' + esc(sl.s) + (isNow ? ' <span class="tt-now-tag">دلوقتي</span>' : '') + '</div>'
+      + '<div class="tt-main"><div class="tt-subj">' + esc(sl.s) + (isNow ? ' <span class="tt-now-tag">دلوقتي</span>' : '') + (sl.extra ? ' <span class="tt-extra-tag">مجموعة تانية</span>' : '') + '</div>'
       + '<div class="tt-meta">' + esc(sl.kind) + ' · ' + esc(sl.p || 'المكان مش معروف') + '</div>'
       + (ev ? '<div class="tt-ev-inline">' + esc(ev.kind) + ': ' + esc(ev.s) + '</div>' : '')
       + '</div></div>';
@@ -1209,6 +1213,7 @@ function viewTimetable() {
   return '<div class="tt-wrap">'
     + '<div class="tt-head"><div class="tt-title">جدول الجامعة</div><div class="tt-sub">' + esc(fmtDay(dayDate)) + '</div></div>'
     + '<div class="tt-chips">' + chips + '</div>'
+    + (hasExtra ? '<button type="button" class="tt-extra-toggle' + (hideExtra ? ' is-off' : '') + '" data-act="tt-extra">' + (hideExtra ? 'وريني السكاشن الإضافية' : 'اخفي السكاشن الإضافية') + '</button>' : '')
     + '<div class="tt-list">' + cards + '</div>'
     + (evHtml ? '<div class="tt-ev-box"><div class="tt-ev-head">مطلوب في اليوم ده</div>' + evHtml + '</div>' : '')
     + (nxt ? '<div class="tt-next"><span>الجاي:</span><b>' + esc(nxt.kind) + '</b> ' + esc(nxt.s) + ' <small>' + esc(fmtDay(new Date(nxt.d + 'T00:00:00'))) + (nxt.from ? ' · ' + esc(nxt.from) : '') + '</small></div>' : '')
@@ -9763,6 +9768,7 @@ document.addEventListener('click', function (event) {
     }
     return;
   }
+  if (act === 'tt-extra') { savePrefs({ hideExtra: !prefs.hideExtra }); render(); return; }
   if (act === 'day-toggle') {
     const key = btn.getAttribute('data-key');
     ui.openDays[key] = !ui.openDays[key];
