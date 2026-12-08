@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v236';
+const BUILD = 'v237';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7460,7 +7460,7 @@ function growApply(el, delay) {
 
 function growRoots() {
   const out = [];
-  const ids = ['topbar', 'view', 'settingsPage', 'sheet', 'modalBody', 'driveScroll', 'snackbar'];
+  const ids = ['topbar', 'view', 'settingsPage', 'sheet', 'modalBody', 'driveScroll', 'snackbar', 'fab'];
   for (let i = 0; i < ids.length; i++) {
     const e = document.getElementById(ids[i]);
     if (!e || e.hidden) continue;
@@ -7566,6 +7566,11 @@ function growSweep() {
   for (let ri = 0; ri < roots.length; ri++) {
     let rr = null;
     try { rr = roots[ri].getBoundingClientRect(); } catch (e) {}
+    /* v237: زرار "+" هو نفسه اللي بيتحرك، مش أبناؤه — جواه أيقونة svg بس،
+       وvisit بتعدّي محتوى svg، فكان بيفضل ثابت مهما ضفناه في الجذور. */
+    if (roots[ri].id === 'fab' && !(grownOnce && grownOnce.has(roots[ri])) && plan.length < GROW_MAX) {
+      plan.push({ el: roots[ri], parent: roots[ri].parentElement, idx: 9999, r: rr, delay: 0, vis: false, ov: true });
+    }
     visit(roots[ri], rr, 1, !!overlayRoots[roots[ri].id]);
   }
   /* المقاسات بتتقرأ كلها الأول وبعدين الحالة الابتدائية بتتكتب — قراءة تخطيط واحدة،
@@ -7654,7 +7659,16 @@ function growSweep() {
     const it = plan[j];
     if (it.vis) {
       growOriginFrom(it.el, growDirOf(it.el));
-      growApply(it.el, it.delay);
+      /* v237: شارة عدّاد اليوم في هيدر الشاشة بتتحرك أول حاجة بعد السبلاش،
+         مش في آخر الشلال. الشارة نفسها = .day-head-row > .section-label وعدّها .count */
+      let dUse = it.delay;
+      /* الزرار دايرة، فمركز الحركة لازم يكون نصّه */
+      if (it.el.id === 'fab') { try { it.el.style.transformOrigin = '50% 50%'; } catch (e) {} }
+      try {
+        if (it.el.matches && it.el.matches('.day-head-row > .section-label')) dUse = 0;
+        else if (it.el.parentElement && it.el.parentElement.matches && it.el.parentElement.matches('.day-head-row > .section-label')) dUse = 90;
+      } catch (e) {}
+      growApply(it.el, dUse);
     } else {
       growQueue(it.el, (typeof it.qDelay === 'number') ? it.qDelay : Math.min((it.idx + 1) * GROW_GAP, 3 * GROW_GAP));
     }
@@ -7748,8 +7762,19 @@ function render(animate) {
     }
   } catch (e) {}
   try {
+    /* v237: الحلقة بتبدأ تتفل من صفر في نفس اللحظة اللي السبلاش بيختفي فيها فعلاً
+       (display:none) — مش بعد ٣٠٠ مللي ولا وهي مستخبية ورا السبلاش */
     if (!ringShown && ringPending && ringPending.hasData && !ringPending.t) {
-      ringPending.t = setTimeout(function () { try { setRing(ringPending.pct, true); } catch (e) {} }, 300);
+      ringPending.t = true;
+      var ringTry = function () {
+        try {
+          var sp = document.getElementById('splash');
+          var still = sp && getComputedStyle(sp).display !== 'none';
+          if (still) { requestAnimationFrame(ringTry); return; }
+          setRing(ringPending.pct, true);
+        } catch (e) {}
+      };
+      requestAnimationFrame(ringTry);
     }
   } catch (e) {}
   if (!window.__notifyPoll) { window.__notifyPoll = setInterval(checkNotifyMark, 30000); checkNotifyMark(); }
