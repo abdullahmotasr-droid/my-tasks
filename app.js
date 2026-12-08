@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v278';
+const BUILD = 'v279';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7970,7 +7970,8 @@ function render(animate) {
         const keep = sb.scrollTop;
         const hSub = grp ? groupPageHtml(grp) : (part ? ((part.title.indexOf('المواد') !== -1) ? mngPageHtml() : part.html) : '');
         /* v277: نفس المحتوى مش بيتمسح ويترسم تاني — كانت الصفحة بتفضى لحظة وترجع */
-        if (sb.__lastHtml !== hSub) { sb.innerHTML = hSub; sb.__lastHtml = hSub; trDom(sb); }
+        /* v279: ممنوع نفضّي الصفحة — لو المحتوى لسه مش جاهز نسيب اللي موجود */
+        if (hSub && sb.__lastHtml !== hSub) { sb.innerHTML = hSub; sb.__lastHtml = hSub; trDom(sb); }
         if (keep) sb.scrollTop = keep;
       }
       const subWasHidden = subEl.hidden;
