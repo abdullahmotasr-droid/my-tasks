@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v251';
+const BUILD = 'v252';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7603,7 +7603,7 @@ function growDirOf(el) {
    كده الشاشة الكبيرة (٥٦٦ عنصر) مش بتشغّل ٥٦٦ حركة على جهاز قديم. */
 let growIO = null;
 function growQueue(el, delay) {
-  if (typeof IntersectionObserver !== 'function') { growOriginFrom(el, growDirOf(el)); growApply(el, delay); return; }
+  if (typeof IntersectionObserver !== 'function') { growOriginSide(el, el.getBoundingClientRect()); growApply(el, delay); return; }
   if (!growIO) {
     growIO = new IntersectionObserver(function (entries) {
       for (let i = 0; i < entries.length; i++) {
@@ -7613,7 +7613,8 @@ function growQueue(el, delay) {
         try { growIO.unobserve(el); } catch (e) {}
         const d = el.__gd || 0;
         el.__gd = 0;
-        growOriginFrom(el, growDirOf(el));
+        /* v252: نفس قاعدة الأصل زي العناصر الظاهرة — اللي جوه الإعدادات من النص */
+        growOriginSide(el, el.getBoundingClientRect());
         growApply(el, d);
       }
     }, { rootMargin: '260px 0px 260px 0px' });
