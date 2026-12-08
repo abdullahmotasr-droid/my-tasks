@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v242';
+const BUILD = 'v243';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -187,7 +187,7 @@ try {
   }, { passive: true });
   document.addEventListener('pointermove', function (e) { if (e.buttons) lastMoveAt = Date.now(); }, { passive: true });
 } catch (e) {}
-const NOGHOST_ACTS = { 'mng-toggle': 1, 'mng-chap-toggle': 1, 'subject-open': 1, 'storage-toggle': 1, 'st-open': 1 };
+const NOGHOST_ACTS = { 'mng-toggle': 1, 'mng-chap-toggle': 1, 'subject-open': 1, 'storage-toggle': 1, 'st-open': 1, 'notif-row': 1, 'storage-open-page': 1 };
 
 let ui = {
   reviewChapter: null,
@@ -3167,12 +3167,12 @@ function notifStripHtml() {
   const rest = un.length - (hi ? 1 : 0);
   let h = '';
   if (hi) {
-    h += '<div class="ns-hi">'
+    /* v243: الكارت كله بيفتح — مفيش زرار «افتح» لوحده، والزرار اللي جواه (تم/×) بياخد ضغطته لوحده */
+    h += '<div class="ns-hi" role="button" tabindex="0" data-act="notif-row" data-id="' + esc(hi.id) + '">'
       + '<span class="ns-ic">' + notifIcon(hi.kind) + '</span>'
       + '<span class="ns-txt"><span class="ns-title">' + esc(hi.title) + '</span>'
       + (hi.body ? '<span class="ns-body">' + esc(hi.body) + '</span>' : '') + '</span>'
       + notifDoneBtn(hi, 'ns-done')
-      + '<button type="button" class="ns-open" data-act="notif-row" data-id="' + esc(hi.id) + '">' + T('افتح', 'Open') + '</button>'
       + '<button type="button" class="ns-x" data-act="notif-read" data-id="' + esc(hi.id) + '" aria-label="' + T('شيله من فوق', 'Dismiss') + '">×</button>'
       + '</div>';
   }
@@ -5906,11 +5906,9 @@ function storageInner() {
       + '<button type="button" class="mini txt' + (ui.confirmSelDel ? ' danger-btn' : '') + '" data-act="storage-delsel">' + (ui.confirmSelDel ? 'متأكد؟ امسح' : 'امسح المحدد') + '</button></div>'
     : '';
   if (!ui.storagePage) {
-    return '<div class="set-row"><div><div class="label">إدارة الملفات والصور</div><div class="sub">' + esc(fmtBytes(total)) + T(' على الجهاز', ' on this device') + ' · ' + c.files.length + T(' ملف', ' files') + ' · ' + c.noteCount + T(' صورة', ' images') + '</div></div>'
-      + '<button type="button" class="mini txt" data-act="storage-open-page">' + T('افتح', 'Open') + '</button></div>';
+    return '<div class="set-row tap-row" role="button" tabindex="0" data-act="storage-open-page"><div><div class="label">إدارة الملفات والصور</div><div class="sub">' + esc(fmtBytes(total)) + T(' على الجهاز', ' on this device') + ' · ' + c.files.length + T(' ملف', ' files') + ' · ' + c.noteCount + T(' صورة', ' images') + '</div></div></div>';
   }
-  return '<div class="set-row"><div style="flex:1"><div class="label">' + T('المكتبة على الموبايل', 'Library on this phone') + '</div><div class="sub">' + esc(fmtBytes(total)) + (c.quota ? T(' من أصل ', ' of ') + esc(fmtBytes(c.quota)) : '') + ' · ' + c.files.length + T(' ملف', ' files') + ' · ' + c.noteCount + T(' صورة', ' images') + '</div></div>'
-    + (ui.storagePage ? '' : '<button type="button" class="mini txt" data-act="storage-toggle">' + (ui.storageOpen ? 'اقفل' : 'اعرض') + '</button>') + '</div>'
+  return '<div class="set-row' + (ui.storagePage ? '' : ' tap-row') + '"' + (ui.storagePage ? '' : ' role="button" tabindex="0" data-act="storage-toggle"') + '><div style="flex:1"><div class="label">' + T('المكتبة على الموبايل', 'Library on this phone') + '</div><div class="sub">' + esc(fmtBytes(total)) + (c.quota ? T(' من أصل ', ' of ') + esc(fmtBytes(c.quota)) : '') + ' · ' + c.files.length + T(' ملف', ' files') + ' · ' + c.noteCount + T(' صورة', ' images') + '</div></div></div>'
     + (pct >= 1 ? '<div class="st-bar"><i style="width:' + pct + '%"></i></div>' : '')
     + (bad.length ? '<div class="st-warn">' + bad.length + ' ملف محفوظ مش سليم (غالبًا صفحة تسجيل دخول). امسحه ونزّله تاني بعد ما تسجّل دخول.</div>' : '')
     + ((ui.storageOpen || ui.storagePage)
@@ -10775,6 +10773,16 @@ el.sheet.addEventListener('input', function (event) {
   else if (t.id === 'f-date') ui.draft.date = t.value;
   else if (t.id === 'f-time') ui.draft.time = t.value;
   else if (t.id === 'f-note') ui.draft.note = t.value;
+});
+
+/* v243: الكروت اللي بقت كلها قابلة للضغط بتفتح بالكيبورد كمان */
+document.addEventListener('keydown', function (event) {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  const t = event.target;
+  if (!t || !t.getAttribute) return;
+  if (t.getAttribute('role') !== 'button' || !t.hasAttribute('data-act')) return;
+  event.preventDefault();
+  t.click();
 });
 
 document.addEventListener('keydown', function (event) {

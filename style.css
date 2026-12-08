@@ -1350,13 +1350,13 @@ html.is-apk .pull-ind span:last-child { display: none; }
 #btnNotif { position: relative; }
 .nbadge { position: absolute; top: -1px; inset-inline-start: -1px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 10.5px; line-height: 17px; text-align: center; font-weight: 700; box-shadow: 0 0 0 2px var(--bg); }
 .nstrip { position: sticky; z-index: 4; padding: 0 14px 2px; width: 100%; max-width: var(--max); margin: 0 auto; background: var(--bg); box-sizing: border-box; }
-.ns-hi { box-sizing: border-box; max-width: 100%; display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--accent); border-radius: var(--r-md); padding: 9px 11px; margin: 6px 0 4px; box-shadow: var(--shadow-2); }
+.ns-hi { box-sizing: border-box; max-width: 100%; display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--accent); border-radius: var(--r-md); padding: 9px 11px; margin: 6px 0 4px; box-shadow: var(--shadow-2); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ns-hi:active { background: var(--accent-soft); }
 .ns-ic { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
 .ns-ic svg, .nt-ic svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .ns-txt { flex: 1 1 0%; min-width: 0; overflow: hidden; display: flex; flex-direction: column; gap: 1px; }
 .ns-title { font-size: 13.5px; font-weight: 700; color: var(--ink); }
 .ns-body { font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ns-open { flex: 0 0 auto; border: 0; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 12.5px; font-weight: 700; padding: 7px 12px; border-radius: 999px; }
 .ns-x { flex: 0 0 auto; border: 0; background: transparent; color: var(--ink-3); font-size: 18px; line-height: 1; padding: 4px 2px; }
 .ns-more { display: block; width: 100%; text-align: start; border: 1px dashed var(--line); background: var(--card-2); color: var(--ink-2); font: inherit; font-size: 12.5px; padding: 8px 11px; border-radius: var(--r-md); margin: 0 0 6px; }
 .npage { position: fixed; inset: 0; z-index: 45; background: var(--bg); display: flex; flex-direction: column; }
