@@ -1363,7 +1363,7 @@ html.is-apk .pull-ind span:last-child { display: none; }
 .ns-ans, .nt-ans { border: 1px solid var(--line); background: var(--card-2); color: var(--ink-2); font: inherit; font-size: 12px; font-weight: 700; padding: 7px 10px; min-width: 48px; border-radius: 999px; -webkit-tap-highlight-color: transparent; }
 .ns-ans.is-yes.is-on, .nt-ans.is-yes.is-on { border-color: var(--ok); color: var(--ok); background: var(--ok-soft); }
 .ns-ans.is-no.is-on, .nt-ans.is-no.is-on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
-.ns-more { display: block; width: 100%; text-align: start; border: 1px dashed var(--line); background: var(--card-2); color: var(--ink-2); font: inherit; font-size: 12.5px; padding: 8px 11px; border-radius: var(--r-md); margin: 0 0 6px; }
+.ns-more { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--card-2); color: var(--ink-2); font: inherit; font-size: 12.5px; padding: 5px 12px; border-radius: 999px; margin: 0 0 6px; }
 .npage { position: fixed; inset: 0; z-index: 89; background: var(--bg); display: flex; flex-direction: column; }
 .npage-in { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 14px 28px; max-width: var(--max); margin: 0 auto; width: 100%; }
 .nt-row { display: flex; align-items: stretch; gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); margin: 8px 0; box-shadow: var(--shadow-1); overflow: hidden; }
