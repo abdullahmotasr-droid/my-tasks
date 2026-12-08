@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v279';
+const BUILD = 'v280';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7619,6 +7619,14 @@ let growColdGuard = 0;
    كانت بتخلي الكروت تختفي وتظهر تاني. دلوقتي أول موجة بس هي اللي بتتحرك. */
 const GROW_BOOT_AT = Date.now();
 let growBootWaveDone = false;
+/* v280: مفتاح الصفحة الظاهرة — عشان الموجة تتنفذ مرة واحدة لكل صفحة */
+let growWaveKey = '';
+function growPageKey() {
+  try {
+    return [ui.tab || '', ui.sub || '', ui.storagePage ? 's' : '', ui.drivePage ? 'd' : '', ui.aboutPage ? 'a' : '',
+      ui.reviewSubject || '', ui.reviewChapter || '', ui.reviewItem || '', ui.sheet ? '1' : ''].join('|');
+  } catch (e) { return ''; }
+}
 let growColdTab = '';
 let splashWait = 0;
 /* v245: قاعدة عامة — أي صفحة أو طبقة بتظهر تاني بتاخد حركة دخول من أول وجديد.
@@ -7666,7 +7674,8 @@ function growSweep() {
      لو لسه نفس التاب وخلال ٢.٥ ثانية من الموجة الأولى. */
   /* v245: الصفحة اللي ظهرت دلوقتي لازم تاخد حركتها حتى لو كان في موجة لسه شغالة */
   try { growTrackVisibility(); } catch (e) {}
-  if (growBootWaveDone && (Date.now() - GROW_BOOT_AT) < 2400) {
+  const wkNow = growPageKey();
+  if (growBootWaveDone && wkNow === growWaveKey) {
     try {
       const rb = growRoots();
       for (let ib = 0; ib < rb.length; ib++) growMarkSettled(rb[ib]);
@@ -7803,6 +7812,7 @@ function growSweep() {
     }
   }
   growBootWaveDone = true;
+  try { growWaveKey = wkNow; } catch (e) {}
 }
 
 /* v225: الشاشة اللي بتترجع تاني لازم تاخد الحركة من أول وجديد.
