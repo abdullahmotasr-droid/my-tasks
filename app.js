@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v269';
+const BUILD = 'v270';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -1103,8 +1103,10 @@ const TT_DAYS = [
 ];
 /* الجدول اللي عندي دلوقتي (مجموعة B3). اللي مش معروف سايبه فاضي عن قصد بدل ما أخمّنه. */
 const TT_EXTRA = [
-  { id: 'bx-mon-prod-a4', day: 'mon', from: '14:00', to: '15:30', s: 'Manufacturing Processes & Engineering Metrology', p: 'A401 \u00b7 E122', grp: 'A4 \u00b7 \u0623\u062d\u0645\u062f \u0639\u064a\u062f', builtin: true },
-  { id: 'bx-tue-draw-a1', day: 'tue', from: '10:15', to: '11:00', s: 'Mechanical Drawing', p: 'E425', grp: 'A1 \u00b7 \u0623\u062d\u0645\u062f \u0639\u064a\u062f', builtin: true }
+  { id: 'bx-mon-prod-lab', day: 'mon', from: '13:30', to: '14:15', s: 'Manufacturing Processes & Engineering Metrology', p: 'E122', grp: 'A4 \u00b7 \u0623\u062d\u0645\u062f \u0639\u064a\u062f \u00b7 \u0644\u0627\u0628', builtin: true },
+  { id: 'bx-mon-prod-sec', day: 'mon', from: '14:15', to: '15:00', s: 'Manufacturing Processes & Engineering Metrology', p: 'A401', grp: 'A4 \u00b7 \u0623\u062d\u0645\u062f \u0639\u064a\u062f \u00b7 \u0633\u0643\u0634\u0646', builtin: true },
+  { id: 'bx-tue-draw-lab', day: 'tue', from: '09:30', to: '11:00', s: 'Mechanical Drawing', p: 'E415', grp: 'A1 \u00b7 \u0623\u062d\u0645\u062f \u0639\u064a\u062f \u00b7 \u0644\u0627\u0628', builtin: true },
+  { id: 'bx-tue-draw-sec', day: 'tue', from: '11:00', to: '12:30', s: 'Mechanical Drawing', p: 'E429', grp: 'A1 \u00b7 \u0623\u062d\u0645\u062f \u0639\u064a\u062f \u00b7 \u0633\u0643\u0634\u0646', builtin: true }
 ];
 function ttAllExtras() {
   const hid = prefs.extraHidden || [];
