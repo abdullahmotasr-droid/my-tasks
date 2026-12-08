@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v277';
+const BUILD = 'v278';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7973,8 +7973,11 @@ function render(animate) {
         if (sb.__lastHtml !== hSub) { sb.innerHTML = hSub; sb.__lastHtml = hSub; trDom(sb); }
         if (keep) sb.scrollTop = keep;
       }
+      const subWasHidden = subEl.hidden;
       subEl.hidden = false;
-      try { growReset(subEl); growColdGuard = 0; } catch (e) {}
+      /* v278: بنصفّر الحركة لما الصفحة تفتح من جديد بس — مش مع كل إعادة رسم،
+         كانت الصفحة تفضى وترجع تترسم لما نافذة تتفتح فوقها */
+      if (subWasHidden) { try { growReset(subEl); growColdGuard = 0; } catch (e) {} }
     } else {
       subEl.hidden = true;
     }
@@ -7989,8 +7992,9 @@ function render(animate) {
         if (body.__lastHtml !== hSet) { body.innerHTML = hSet; body.__lastHtml = hSet; trDom(body); }
         if (keepS) body.scrollTop = keepS;
       }
+      const spWasHidden = spEl.hidden;
       spEl.hidden = false;
-      try { growReset(spEl); growColdGuard = 0; } catch (e) {}
+      if (spWasHidden) { try { growReset(spEl); growColdGuard = 0; } catch (e) {} }
     } else {
       spEl.hidden = true;
     }
