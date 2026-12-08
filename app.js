@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v249';
+const BUILD = 'v250';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -3142,14 +3142,6 @@ function pickLocalFile(sid, tid) {
 /* ================= v187: مركز الإشعارات ================= */
 const NOTIF_KEY = 'matloub.notifs';
 const NOTIF_MAX = 120;
-try {
-  /* v249: مرة واحدة — أي إشعار من نوع «الجديد في التطبيق» بيتشال من المركز */
-  const __raw = JSON.parse(localStorage.getItem('mataloub.notifs') || '[]');
-  if (Array.isArray(__raw) && __raw.some(function (x) { return x && /^msg-/.test(String(x.id || '')); })) {
-    const __keep = __raw.filter(function (x) { return !(x && /^msg-/.test(String(x.id || ''))); });
-    localStorage.setItem('mataloub.notifs', JSON.stringify(__keep));
-  }
-} catch (e) {}
 function notifLoad() {
   try { const a = JSON.parse(localStorage.getItem(NOTIF_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
 }
@@ -3395,9 +3387,13 @@ async function checkNotifyMark() {
     try { seen = localStorage.getItem('matloub.notifyMark') || ''; } catch (e) {}
     if (id === seen) return;
     try { localStorage.setItem('matloub.notifyMark', id); } catch (e) {}
-    /* v249: دي تغييرات في التطبيق مش إشعار مهمة — بتروح لسجل التغييرات بس */
-    changelogAdd({ id: id, title: j.title || 'تحديث', body: j.body || '', at: Date.now() });
-    try { if (ui.tab === 'settings' && ui.sub === 'grp-app') render(); } catch (e) {}
+    pushNotif({
+      id: 'msg-' + id, ts: Date.now(),
+      title: j.title || 'خلصنا', body: j.body || 'الشغل اللي طلبته خلص',
+      kind: 'message', priority: j.priority === 'high' ? 'high' : 'normal',
+      target: j.target || null
+    });
+    fireLoud(j.title || 'خلصنا', j.body || 'الشغل اللي طلبته خلص');
   } catch (e) {}
 }
 document.addEventListener('visibilitychange', function () {
@@ -6323,7 +6319,7 @@ function groupPageHtml(g) {
     if (pid === 'sec1') html += driveRowHtml();
   });
   /* v230: التشخيص أول حاجة في باب التطبيق — مش مدفون تحت الحساب */
-  if (g.id === 'grp-app') { html = diagRowHtml() + html; html += watchRowHtml(); html += aboutRowHtml(); html += changelogHtml(); }
+  if (g.id === 'grp-app') { html = diagRowHtml() + html; html += watchRowHtml(); html += aboutRowHtml(); }
   return html;
 }
 function settingsListHtml() {
@@ -8160,6 +8156,16 @@ async function checkReminders(force) {
   for (let i = 0; i < Math.min(limit, fresh.length); i++) {
     try {
       await showReminder(fresh[i]);
+      /* v250: كل تنبيه مهمة بيتسجل كمان في مركز الإشعارات والعدّاد */
+      try {
+        const itId = String(fresh[i].key || '').split('|')[0];
+        pushNotif({
+          id: 'rem-' + fresh[i].key, ts: Date.now(),
+          title: fresh[i].title, body: fresh[i].body || '',
+          kind: 'task', priority: 'high',
+          target: itId ? { kind: 'item', id: itId } : null
+        });
+      } catch (e) {}
       store.notified[fresh[i].key] = Date.now();
     } catch (e) {}
   }
