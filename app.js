@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v239';
+const BUILD = 'v240';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7411,10 +7411,10 @@ function hideSplash() {
    بترتيب الـDOM (اللي هو ترتيب RTL البصري). الحالة النهائية ظاهرة دايماً:
    لو الحركة ما اشتغلتش أو اتقطعت، العنصر بيبان عادي. مفيش عنصر بيعتمد على حدث انتهاء أنيميشن. */
 const GROW_MAX = 1400;
-const GROW_GAP = 50;      /* المسافة الثابتة: بين العنصر وأول ابنه، وبين الأبناء نفسهم */
+const GROW_GAP = 22;      /* v240: الخطوة بين العناصر ٢٢ مللي بدل ٥٠ — أسرع ولسه مرتّب */
 const GROW_MAX_DELAY = 930; /* آخر عنصر يبدأ قبل كده، فالشوط كله تحت ~1.1 ثانية */
-const GROW_BUDGET = 1800;  /* سقف آخر بداية في الشاشة، لو عدّاه بنقصر الجدول كله بنفس النسبة */  /* سقف لبداية الحاوية الواحدة: الأخوات ما بيتزاحموش أبداً، اللي بيتقفل هو الأساس */
-const GROW_DUR = 170;
+const GROW_BUDGET = 900;  /* سقف آخر بداية في الشاشة، لو عدّاه بنقصر الجدول كله بنفس النسبة */  /* سقف لبداية الحاوية الواحدة: الأخوات ما بيتزاحموش أبداً، اللي بيتقفل هو الأساس */
+const GROW_DUR = 140;
 const grownOnce = (typeof WeakSet === 'function') ? new WeakSet() : null;
 
 /* v224: كل عنصر بيكبر من مركزه — مفيش أصل في ركن ومفيش إزاحة لجهة */
@@ -7460,7 +7460,8 @@ function growApply(el, delay) {
 
 function growRoots() {
   const out = [];
-  const ids = ['topbar', 'view', 'settingsPage', 'sheet', 'modalBody', 'driveScroll', 'snackbar', 'fab'];
+  /* v240: صفحات جوه الإعدادات كانت مش في القائمة فمكانش فيها أي دخول */
+  const ids = ['topbar', 'view', 'settingsPage', 'storagePage', 'subPage', 'drivePage', 'aboutPage', 'sheet', 'modalBody', 'driveScroll', 'snackbar', 'fab'];
   for (let i = 0; i < ids.length; i++) {
     const e = document.getElementById(ids[i]);
     if (!e || e.hidden) continue;
@@ -7608,46 +7609,19 @@ function growSweep() {
   /* v236: ترتيب صارم — الابن مايبدأش قبل أبوه، والأخ مايبدأش قبل ما اللي قبله يخلّص شلاله كله.
      الجدول بيتحسب بالخطوة الحقيقية، ولو طال أكتر من الميزانية بنقصر الخطوة نفسها (مش المدد)
      عشان الشلال يفضل مرتّب ومفيش تداخل. */
-  const inPlan = new Set();
-  for (let j = 0; j < plan.length; j++) { if (plan[j].vis) inPlan.add(plan[j].el); }
-  const kidsOf = new Map();
-  const rootGroups = new Map();
+  /* v240: ترتيب واحد صريح من فوق لتحت — بنمشي على العناصر بترتيب الـDOM (اللي هو ترتيب الشاشة)،
+     وكل عنصر بياخد دوره بعد اللي قبله بخطوة صغيرة. الخطوة بتتحسب على عدد العناصر الظاهرة فعلاً
+     بمقاس الشاشة الحقيقي، فالشوط كله بيخلص في حدود نص ثانية مهما كان عددهم.
+     كل عنصر بيبدأ مخفي (animation-fill-mode: backwards) وبيظهر في دوره بالظبط. */
+  const gapEff = Math.max(6, Math.min(22, Math.floor(620 / Math.max(1, visN))));
+  const startOf = new Map();
+  let dseq = 0;
   for (let j = 0; j < plan.length; j++) {
     const it = plan[j];
     if (!it.vis) continue;
-    if (!inPlan.has(it.parent)) {
-      if (!rootGroups.has(it.parent)) rootGroups.set(it.parent, []);
-      rootGroups.get(it.parent).push(it);
-    } else {
-      if (!kidsOf.has(it.parent)) kidsOf.set(it.parent, []);
-      kidsOf.get(it.parent).push(it);
-    }
+    startOf.set(it.el, dseq);
+    dseq += gapEff;
   }
-  const startOf = new Map();
-  /* place: الابن الأول بعد أبوه بخطوة، وكل أخ بيبدأ بعد ما اللي قبله يخلّص شلاله كله + خطوة.
-     endOf = وقت ما آخر حركة جوه العنصر تخلص. */
-  /* spanOfNode: العنصر بياخد وقته من بدايته لحد ما أبنائه كلهم يبدأوا ويخلصوا.
-     ابن من غير أبناء = خطوة. ابن عنده أبناء = عدد أبنائه × الخطوة + مدة حركته. */
-  const spanOfNode = function (el) {
-    const n = (kidsOf.get(el) || []).length;
-    return n > 0 ? (n * GROW_GAP + GROW_DUR) : GROW_GAP;
-  };
-  const place = function (node, start, gap) {
-    startOf.set(node.el, start);
-    const kids = kidsOf.get(node.el) || [];
-    let t = start + gap;
-    for (let i = 0; i < kids.length; i++) {
-      place(kids[i], t, gap);
-      t = t + spanOfNode(kids[i].el);
-    }
-  };
-  rootGroups.forEach(function (kids) {
-    let t = 0;
-    for (let i = 0; i < kids.length; i++) {
-      place(kids[i], t, GROW_GAP);
-      t = t + spanOfNode(kids[i].el);
-    }
-  });
   /* الموجة الأولى بس هي اللي بتتحرك على طول (في حدود الميزانية) — الباقي بيستنى دوره
      وبياخد حركته بالترتيب، فمفيش عنصر تحت بيسبق اللي فوقه. */
   let maxD = 0, queuedN = 0;
@@ -7666,16 +7640,10 @@ function growSweep() {
     const it = plan[j];
     if (it.vis) {
       growOriginFrom(it.el, growDirOf(it.el));
-      /* v237: شارة عدّاد اليوم في هيدر الشاشة بتتحرك أول حاجة بعد السبلاش،
-         مش في آخر الشلال. الشارة نفسها = .day-head-row > .section-label وعدّها .count */
-      let dUse = it.delay;
       /* الزرار دايرة، فمركز الحركة لازم يكون نصّه */
       if (it.el.id === 'fab') { try { it.el.style.transformOrigin = '50% 50%'; } catch (e) {} }
-      try {
-        if (it.el.matches && it.el.matches('.day-head-row > .section-label')) dUse = 0;
-        else if (it.el.parentElement && it.el.parentElement.matches && it.el.parentElement.matches('.day-head-row > .section-label')) dUse = 90;
-      } catch (e) {}
-      growApply(it.el, dUse);
+      /* v240: مفيش استثناءات في التأخير — كل عنصر بياخد دوره بالترتيب من فوق لتحت */
+      growApply(it.el, it.delay);
     } else {
       growQueue(it.el, (typeof it.qDelay === 'number') ? it.qDelay : Math.min((it.idx + 1) * GROW_GAP, 3 * GROW_GAP));
     }

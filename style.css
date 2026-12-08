@@ -1531,13 +1531,13 @@ html[lang="en"] .label, html[lang="en"] .card-title, html[lang="en"] .t-title { 
    فقيمة واحدة كلها تكبير واضح من غير ما العناصر الداخلية تنكمش لنقطة. */
 @keyframes growIn { from { transform: scale(0); } to { transform: scale(1); } }
 /* v236: الكروت بتبقى فيها بوب صغير — من صفر لـ1.1 وترجع لـ1. الأبناء الصغيرين جوه الكارت على 1 على طول */
-@keyframes growInPop { 0% { transform: scale(0); } 70% { transform: scale(1.1); } 100% { transform: scale(1); } }
+@keyframes growInPop { 0% { transform: scale(0); } 70% { transform: scale(1.06); } 100% { transform: scale(1); } }
 /* v227: من صفر لـواحد في 150ms بمنحنى سريع الأول وهادي في الآخر — التكبير باين ومش بوب.
    backwards مش both: الحالة الطبيعية هي الظهور الكامل، فلو الحركة ما اشتغلتش العنصر بيبان. */
-.grow-in { animation: growIn 170ms cubic-bezier(.22,.75,.2,1) backwards; }
-.grow-in-pop { animation: growInPop 300ms cubic-bezier(.22,.75,.2,1) backwards; }
+.grow-in { animation: growIn 140ms cubic-bezier(.22,.75,.2,1) backwards; }
+.grow-in-pop { animation: growInPop 190ms cubic-bezier(.22,.75,.2,1) backwards; }
 /* الاسم القديم بيفضل كاسم تاني لنفس الحركة، عشان أي كلاس قديم ما يعملش إزاحة */
-.slide-in { animation: growIn 170ms cubic-bezier(.22,.75,.2,1) backwards; }
+.slide-in { animation: growIn 140ms cubic-bezier(.22,.75,.2,1) backwards; }
 /* v207's stagger is replaced by grow-in for items inside the view */
 @media (prefers-reduced-motion: reduce) { .grow-in, .slide-in, .grow-in-pop { animation: none !important; } }
 
