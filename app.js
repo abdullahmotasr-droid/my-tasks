@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v267';
+const BUILD = 'v268';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -1102,6 +1102,10 @@ const TT_DAYS = [
   { k: 'tue', n: 'الثلاثاء' }, { k: 'wed', n: 'الأربعاء' }, { k: 'thu', n: 'الخميس' }, { k: 'fri', n: 'الجمعة' }
 ];
 /* الجدول اللي عندي دلوقتي (مجموعة B3). اللي مش معروف سايبه فاضي عن قصد بدل ما أخمّنه. */
+const TT_EXTRA = [
+  { id: 'bx-mon-prod-a4', day: 'mon', from: '14:00', to: '15:30', s: 'Manufacturing Processes & Engineering Metrology', p: 'A401 \u00b7 E122', grp: 'A4 \u00b7 \u0623\u062d\u0645\u062f \u0639\u064a\u062f', builtin: true },
+  { id: 'bx-tue-draw-a1', day: 'tue', from: '10:15', to: '11:00', s: 'Mechanical Drawing', p: 'E425', grp: 'A1 \u00b7 \u0623\u062d\u0645\u062f \u0639\u064a\u062f', builtin: true }
+];
 const TT_GRID = {
   sat: [
     { s: 'Introduction to Mechatronics', kind: 'سكشن', from: '11:00', to: '11:45', p: 'E422' },
@@ -1186,8 +1190,9 @@ function ttNextEvent() {
 function viewTimetable() {
   const todayK = ttDayKey(new Date());
   const sel = ui.ttDay || todayK;
-  const extraList = (prefs.extraClasses || []).filter(function (x) { return x.day === sel; }).map(function (x) {
-    return { s: x.s, kind: x.grp ? ('إضافي · ' + x.grp) : 'حصة إضافية', from: x.from, to: x.to, p: x.p, extra: true, xid: x.id };
+  const extraAll = TT_EXTRA.concat(prefs.extraClasses || []);
+  const extraList = extraAll.filter(function (x) { return x.day === sel; }).map(function (x) {
+    return { s: x.s, kind: x.grp ? ('إضافي · ' + x.grp) : 'حصة إضافية', from: x.from, to: x.to, p: x.p, extra: true, xid: x.builtin ? null : x.id };
   });
   const allSlots = (TT_GRID[sel] || []).concat(extraList).sort(function (a, b) { return ttMinutes(a.from) - ttMinutes(b.from); });
   const hasExtra = allSlots.some(function (x) { return !!x.extra; });
