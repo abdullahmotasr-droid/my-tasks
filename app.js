@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v272';
+const BUILD = 'v273';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -2980,6 +2980,7 @@ function navStoreSet(k, v) { try { const s = navStore(); if (s) s.setItem(k, v);
 function navSnapshot() {
   return {
     tab: ui.tab,
+    sub: ui.sub || null,
     subject: ui.reviewSubject || null,
     chapter: ui.reviewChapter || null,
     item: ui.reviewItem || null,
@@ -2999,6 +3000,8 @@ function restoreNavWhenReady(raw, tries) {
   /* v215: بنرجع للتبويب اللي كان فيه بس — الشيتات بتقفل مع كل فتح أو تحديث */
   const okTab = ['today', 'all', 'review', 'timetable', 'stats', 'settings'];
   if (n && n.tab && okTab.indexOf(n.tab) !== -1) ui.tab = n.tab;
+  /* v273: لو كان فاتح صفحة جوه الإعدادات (زي الشكل والتنبيهات) نرجعها زي ما كانت */
+  if (n && n.sub && ui.tab === 'settings') ui.sub = n.sub;
   ui.sheet = null;
   ui.reviewSubject = null;
   ui.reviewChapter = null;
