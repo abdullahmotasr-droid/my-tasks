@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v257';
+const BUILD = 'v258';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -3197,6 +3197,29 @@ function notifAnswerBtns(n, cls) {
     + '<button type="button" class="' + cls + '-ans is-no' + (isNo ? ' is-on' : '') + '" data-act="notif-answer" data-ans="open" data-iid="' + esc(t.id) + '" data-nid="' + esc(n.id) + '">' + T('لم يتم', 'Not done') + '</button>'
     + '</span>';
 }
+/* إشعارات التحديثات: «تم» / «لم يتم» — رد على التعديل نفسه، مش تعليم مهمة */
+function isReleaseNote(n) { return !!n && String(n.id || '').indexOf('done-') >= 0; }
+function relNoteBtns(n, cls) {
+  if (!isReleaseNote(n)) return '';
+  const ans = n.relAns || '';
+  return '<span class="na-wrap">'
+    + '<button type="button" class="' + cls + '-ans is-yes' + (ans === 'ok' ? ' is-on' : '') + '" data-act="rel-ans" data-val="ok" data-nid="' + esc(n.id) + '">' + T('تم', 'Done') + '</button>'
+    + '<button type="button" class="' + cls + '-ans is-no' + (ans === 'no' ? ' is-on' : '') + '" data-act="rel-ans" data-val="no" data-nid="' + esc(n.id) + '">' + T('لم يتم', 'Not done') + '</button>'
+    + '</span>';
+}
+function relAnswersHtml() {
+  const list = notifLoad().filter(isReleaseNote);
+  const ans = list.filter(function (n) { return n.relAns; });
+  let h = '<div class="set-card"><div class="set-row"><div><div class="label">' + T('ملاحظاتك على التحديثات', 'Your update feedback') + '</div><div class="sub">'
+    + (ans.length ? T(ans.length + ' تحديث مسجل', ans.length + ' logged') : T('لسه مفيش ردود', 'No answers yet')) + '</div></div></div>';
+  ans.slice(0, 12).forEach(function (n) {
+    h += '<div class="set-row"><div><div class="label">' + esc(n.title || '') + '</div><div class="sub">'
+      + (n.relAns === 'ok' ? T('تم', 'Done') : T('لم يتم', 'Not done')) + ' · ' + esc(notifWhen(n.relAnsAt || n.ts)) + '</div></div></div>';
+  });
+  h += '</div>';
+  if (ans.length) h += '<div class="set-actions"><button type="button" class="btn ghost" data-act="rel-share">' + T('ابعت الردود على واتساب', 'Send answers to WhatsApp') + '</button></div>';
+  return h;
+}
 function notifRowHtml(n) {
   return '<div class="nt-row' + (n.read ? '' : ' is-unread') + '">'
     + '<button type="button" class="nt-main" data-act="notif-row" data-id="' + esc(n.id) + '">'
@@ -3206,6 +3229,7 @@ function notifRowHtml(n) {
     + '<span class="nt-when">' + esc(notifWhen(n.ts)) + '</span></span>'
     + '</button>'
     + notifAnswerBtns(n, 'nt')
+    + relNoteBtns(n, 'nt')
     + '<button type="button" class="nt-x" data-act="notif-del" data-id="' + esc(n.id) + '" aria-label="' + T('امسح الإشعار', 'Delete notification') + '">×</button>'
     + '</div>';
 }
@@ -3233,6 +3257,7 @@ function notifStripHtml() {
       + '<span class="ns-txt"><span class="ns-title">' + esc(hi.title) + '</span>'
       + (hi.body ? '<span class="ns-body">' + esc(hi.body) + '</span>' : '') + '</span>'
       + notifAnswerBtns(hi, 'ns')
+      + relNoteBtns(hi, 'ns')
       + '<button type="button" class="ns-x" data-act="notif-read" data-id="' + esc(hi.id) + '" aria-label="' + T('شيله من فوق', 'Dismiss') + '">×</button>'
       + '</div>';
   }
@@ -7180,6 +7205,7 @@ function aboutPageHtml() {
     + (u.avail ? '<div class="set-actions"><button type="button" class="btn primary" data-act="update-apply">حدّث لـ ' + esc(u.avail) + '</button></div>' : '')
     + '<div class="set-actions"><button type="button" class="btn ' + (u.avail ? 'ghost' : 'primary') + '" data-act="update-check">' + (u.busy ? 'بيفحص…' : 'افحص التحديث') + '</button></div>'
     + '<div class="set-actions"><button type="button" class="btn ghost" data-act="apk-download">نزّل التطبيق (APK)</button></div>'
+    + relAnswersHtml()
     + '<div class="set-card"><div class="set-row"><div class="sub">التطبيق بيتثبت من ملف APK على الأندرويد. لو نزّلته من المتصفح، افتح الملف ووافق على التثبيت — ملفاتك ونسختك بتفضل زي ما هي.</div></div></div>';
 }
 function paintAboutPage() {
@@ -8945,6 +8971,32 @@ document.addEventListener('click', function (event) {
   if (act === 'notif-row') { openNotifRow(id); return; }
   if (act === 'notif-del') { notifDel(id); return; }
   if (act === 'notif-read') { notifMarkRead(id); return; }
+  if (act === 'rel-ans') {
+    const nidR = btn.getAttribute('data-nid');
+    const valR = btn.getAttribute('data-val');
+    const listR = notifLoad();
+    const nR = listR.filter(function (x) { return String(x.id) === String(nidR); })[0];
+    if (!nR) { snack(T('الإشعار ده مبقاش موجود', 'That notification is gone'), null); return; }
+    nR.relAns = valR === 'no' ? 'no' : 'ok';
+    nR.relAnsAt = new Date().toISOString();
+    notifSave(listR);
+    snack(nR.relAns === 'ok' ? T('تمام، اتسجل إنه شغال', 'Logged: it works') : T('اتسجل إنه مش شغال — هيتصلح', 'Logged: not working'), null);
+    try { if (ui.notifPage) paintNotifPage(); } catch (e) {}
+    try { render(); } catch (e) {}
+    return;
+  }
+  if (act === 'rel-share') {
+    const ansS = notifLoad().filter(isReleaseNote).filter(function (n) { return n.relAns; });
+    if (!ansS.length) { snack(T('مفيش ردود تتبعت', 'Nothing to send'), null); return; }
+    let txt = T('ملاحظاتي على تحديثات المطلوب مني', 'My feedback on Mataloub updates') + ' (' + BUILD + ')\n';
+    ansS.slice(0, 12).forEach(function (n) {
+      txt += '• ' + (n.title || '') + ' — ' + (n.relAns === 'ok' ? T('تم', 'Done') : T('لم يتم', 'Not done')) + ' (' + notifWhen(n.relAnsAt || n.ts) + ')\n';
+    });
+    const link = 'https://wa.me/201554450299?text=' + encodeURIComponent(txt);
+    try { if (window.Mataloub && window.Mataloub.openExternal) { window.Mataloub.openExternal(link); return; } } catch (e) {}
+    window.open(link, '_blank');
+    return;
+  }
   if (act === 'notif-answer') {
     const iid2 = btn.getAttribute('data-iid');
     const nid2 = btn.getAttribute('data-nid');
