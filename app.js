@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v268';
+const BUILD = 'v269';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -1106,6 +1106,17 @@ const TT_EXTRA = [
   { id: 'bx-mon-prod-a4', day: 'mon', from: '14:00', to: '15:30', s: 'Manufacturing Processes & Engineering Metrology', p: 'A401 \u00b7 E122', grp: 'A4 \u00b7 \u0623\u062d\u0645\u062f \u0639\u064a\u062f', builtin: true },
   { id: 'bx-tue-draw-a1', day: 'tue', from: '10:15', to: '11:00', s: 'Mechanical Drawing', p: 'E425', grp: 'A1 \u00b7 \u0623\u062d\u0645\u062f \u0639\u064a\u062f', builtin: true }
 ];
+function ttAllExtras() {
+  const hid = prefs.extraHidden || [];
+  return TT_EXTRA.concat(prefs.extraClasses || []).filter(function (x) { return hid.indexOf(x.id) < 0; });
+}
+function ttSlotsFor(key) {
+  const own = (TT_GRID[key] || []).slice();
+  const ex = ttAllExtras().filter(function (x) { return x.day === key; }).map(function (x) {
+    return { s: x.s, kind: x.grp ? ('إضافي · ' + x.grp) : 'حصة إضافية', from: x.from, to: x.to, p: x.p, extra: true, xid: x.id };
+  });
+  return own.concat(prefs.hideExtra ? [] : ex).sort(function (a, b) { return ttMinutes(a.from) - ttMinutes(b.from); });
+}
 const TT_GRID = {
   sat: [
     { s: 'Introduction to Mechatronics', kind: 'سكشن', from: '11:00', to: '11:45', p: 'E422' },
@@ -1190,9 +1201,9 @@ function ttNextEvent() {
 function viewTimetable() {
   const todayK = ttDayKey(new Date());
   const sel = ui.ttDay || todayK;
-  const extraAll = TT_EXTRA.concat(prefs.extraClasses || []);
+  const extraAll = ttAllExtras();
   const extraList = extraAll.filter(function (x) { return x.day === sel; }).map(function (x) {
-    return { s: x.s, kind: x.grp ? ('إضافي · ' + x.grp) : 'حصة إضافية', from: x.from, to: x.to, p: x.p, extra: true, xid: x.builtin ? null : x.id };
+    return { s: x.s, kind: x.grp ? ('إضافي · ' + x.grp) : 'حصة إضافية', from: x.from, to: x.to, p: x.p, extra: true, xid: x.id };
   });
   const allSlots = (TT_GRID[sel] || []).concat(extraList).sort(function (a, b) { return ttMinutes(a.from) - ttMinutes(b.from); });
   const hasExtra = allSlots.some(function (x) { return !!x.extra; });
@@ -1223,6 +1234,7 @@ function viewTimetable() {
     + '<div class="tt-head"><div class="tt-title">جدول الجامعة</div><div class="tt-sub">' + esc(fmtDay(dayDate)) + '</div></div>'
     + '<div class="tt-chips">' + chips + '</div>'
     + '<button type="button" class="tt-extra-toggle" data-act="extra-add-open">+ أضف حصة إضافية</button>'
+    + ((prefs.extraHidden && prefs.extraHidden.length) ? '<button type="button" class="tt-extra-toggle" data-act="extra-restore">رجّع الحصص المحذوفة</button>' : '')
     + (hasExtra ? '<button type="button" class="tt-extra-toggle' + (hideExtra ? ' is-off' : '') + '" data-act="tt-extra">' + (hideExtra ? 'وريني السكاشن الإضافية' : 'اخفي السكاشن الإضافية') + '</button>' : '')
     + '<div class="tt-list">' + cards + '</div>'
     + (evHtml ? '<div class="tt-ev-box"><div class="tt-ev-head">مطلوب في اليوم ده</div>' + evHtml + '</div>' : '')
@@ -1244,7 +1256,7 @@ function classReminders(days) {
   for (let i = 0; i < (days || 7); i++) {
     const d = addDays(startOfDay(now), i);
     const key = ttDayKey(d);
-    const slots = TT_GRID[key] || [];
+    const slots = ttSlotsFor(key);
     if (!slots.length) continue;
     const ds = isoDate(d);
     const evs = ttEventsOn(ds);
@@ -9813,9 +9825,12 @@ document.addEventListener('click', function (event) {
     snack('اتضافت الحصة الإضافية', null);
     return;
   }
+  if (act === 'extra-restore') { savePrefs({ extraHidden: [] }); render(); snack('رجعت الحصص الإضافية', null); return; }
   if (act === 'extra-del') {
     const xid = btn.getAttribute('data-id');
-    savePrefs({ extraClasses: (prefs.extraClasses || []).filter(function (x) { return x.id !== xid; }) });
+    const isBuiltin = TT_EXTRA.some(function (x) { return x.id === xid; });
+    if (isBuiltin) savePrefs({ extraHidden: (prefs.extraHidden || []).concat([xid]) });
+    else savePrefs({ extraClasses: (prefs.extraClasses || []).filter(function (x) { return x.id !== xid; }) });
     render();
     snack('اتمسحت الحصة الإضافية', null);
     return;
