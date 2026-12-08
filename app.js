@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v241';
+const BUILD = 'v242';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7373,8 +7373,10 @@ function renderView(animate) {
   else html = '';
   /* نفس الشكل بالحرف؟ مفيش داعي نمسح ونعيد بناء الصفحة — ده اللي كان بيعمل رفة. */
   const tabChanged = lastViewTab !== ui.tab;
+  const bootFirstView = !lastViewTab;   /* v242: أول رسم بعد فتح التطبيق مش تبديل تبويب */
   if (html === lastViewHtml && lastViewTab === ui.tab && el.view.innerHTML.length) return;
-  const keepY = window.scrollY || document.documentElement.scrollTop || 0;
+  /* v242: بين التبويبات مفيش تذكّر موضع — كل تبويب بيفتح من فوق خالص */
+  const keepY = (tabChanged && !bootFirstView) ? 0 : (window.scrollY || document.documentElement.scrollTop || 0);
   const sheetEl = document.getElementById('sheet');
   const sheetWrap = document.getElementById('sheetWrap');
   const keepSheet = sheetEl && sheetWrap && !sheetWrap.hidden ? sheetEl.scrollTop : -1;
@@ -7382,7 +7384,11 @@ function renderView(animate) {
   lastViewTab = ui.tab;
   el.view.innerHTML = html;
   if (ui.tab === 'timetable') setTimeout(ttScrollToNow, 60);
-  if (keepY) { try { window.scrollTo(0, keepY); } catch (e) {} }
+  if (tabChanged && !bootFirstView) {
+    try { window.scrollTo(0, 0); } catch (e) {}
+    try { el.view.scrollTop = 0; } catch (e) {}
+    try { for (const k in __scrollMem) { delete __scrollMem[k]; } } catch (e) {}
+  } else if (keepY) { try { window.scrollTo(0, keepY); } catch (e) {} }
   if (keepSheet >= 0 && sheetEl) sheetEl.scrollTop = keepSheet;
   if (animate || tabChanged) {
     el.view.classList.remove('enter');
