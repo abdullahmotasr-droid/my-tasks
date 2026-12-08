@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v248';
+const BUILD = 'v249';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -3142,6 +3142,14 @@ function pickLocalFile(sid, tid) {
 /* ================= v187: مركز الإشعارات ================= */
 const NOTIF_KEY = 'matloub.notifs';
 const NOTIF_MAX = 120;
+try {
+  /* v249: مرة واحدة — أي إشعار من نوع «الجديد في التطبيق» بيتشال من المركز */
+  const __raw = JSON.parse(localStorage.getItem('mataloub.notifs') || '[]');
+  if (Array.isArray(__raw) && __raw.some(function (x) { return x && /^msg-/.test(String(x.id || '')); })) {
+    const __keep = __raw.filter(function (x) { return !(x && /^msg-/.test(String(x.id || ''))); });
+    localStorage.setItem('mataloub.notifs', JSON.stringify(__keep));
+  }
+} catch (e) {}
 function notifLoad() {
   try { const a = JSON.parse(localStorage.getItem(NOTIF_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
 }
@@ -3330,6 +3338,30 @@ function ringOnce() {
   } catch (e) {}
 }
 
+/* ---------- v249: سجل التغييرات — مش إشعارات ---------- */
+const CHANGELOG_KEY = 'mataloub.changelog';
+function changelogLoad() {
+  try { const a = JSON.parse(localStorage.getItem(CHANGELOG_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+function changelogAdd(o) {
+  try {
+    const a = changelogLoad();
+    if (a.some(function (x) { return String(x.id) === String(o.id); })) return;
+    a.unshift({ id: String(o.id), title: String(o.title || ''), body: String(o.body || ''), at: o.at || Date.now() });
+    localStorage.setItem(CHANGELOG_KEY, JSON.stringify(a.slice(0, 60)));
+  } catch (e) {}
+}
+function changelogHtml() {
+  const a = changelogLoad();
+  if (!a.length) return '';
+  return '<div class="section-label">' + T('سجل التغييرات', 'What changed') + '</div>'
+    + '<div class="set-card">' + a.slice(0, 12).map(function (x) {
+      const d = new Date(x.at || 0);
+      const when = d.getDate() + ' ' + MONTHS[d.getMonth()] + (LANG === 'en' ? ' ' + d.getFullYear() : '');
+      return '<div class="set-row cl-row"><div><div class="label">' + esc(x.title) + '</div><div class="sub">' + esc(x.body) + '</div></div><div class="cl-when">' + esc(when) + '</div></div>';
+    }).join('') + '</div>';
+}
+
 /* ---------- علامة «خلصت» من بره التطبيق (notify.json) ---------- */
 /* v187: رنة واحدة نضيفة، مفيش تكرار */
 function fireLoud(title, body) {
@@ -3363,13 +3395,9 @@ async function checkNotifyMark() {
     try { seen = localStorage.getItem('matloub.notifyMark') || ''; } catch (e) {}
     if (id === seen) return;
     try { localStorage.setItem('matloub.notifyMark', id); } catch (e) {}
-    pushNotif({
-      id: 'msg-' + id, ts: Date.now(),
-      title: j.title || 'خلصنا', body: j.body || 'الشغل اللي طلبته خلص',
-      kind: 'message', priority: j.priority === 'high' ? 'high' : 'normal',
-      target: j.target || null
-    });
-    fireLoud(j.title || 'خلصنا', j.body || 'الشغل اللي طلبته خلص');
+    /* v249: دي تغييرات في التطبيق مش إشعار مهمة — بتروح لسجل التغييرات بس */
+    changelogAdd({ id: id, title: j.title || 'تحديث', body: j.body || '', at: Date.now() });
+    try { if (ui.tab === 'settings' && ui.sub === 'grp-app') render(); } catch (e) {}
   } catch (e) {}
 }
 document.addEventListener('visibilitychange', function () {
@@ -6295,7 +6323,7 @@ function groupPageHtml(g) {
     if (pid === 'sec1') html += driveRowHtml();
   });
   /* v230: التشخيص أول حاجة في باب التطبيق — مش مدفون تحت الحساب */
-  if (g.id === 'grp-app') { html = diagRowHtml() + html; html += watchRowHtml(); html += aboutRowHtml(); }
+  if (g.id === 'grp-app') { html = diagRowHtml() + html; html += watchRowHtml(); html += aboutRowHtml(); html += changelogHtml(); }
   return html;
 }
 function settingsListHtml() {
@@ -7503,6 +7531,21 @@ function growOriginFrom(el, dir) {
   } catch (e) {}
 }
 
+/* v249: العناصر اللي واخدة الشاشة كلها، والنوافذ/البطاقات اللي في النص، بتفتح من النص.
+   استثناء: صفحة «المطلوب مني» (النهاردة وكله) بتفضل زي ما هي. */
+function growOriginSide(el, rect) {
+  try {
+    const vw = window.innerWidth || 400;
+    const w = (el.offsetWidth || (rect && rect.width) || 0);
+    const wide = w >= vw * 0.8;
+    let inOverlay = false;
+    try { inOverlay = !!(el.closest && el.closest('.sheet-wrap, .modal-wrap, .pick-wrap, #sheet, #modal, #pickWrap')); } catch (e) {}
+    const keepSide = (ui.tab === 'today' || ui.tab === 'all');
+    if (!keepSide && (wide || inOverlay)) { el.style.transformOrigin = '50% 50%'; return; }
+  } catch (e) {}
+  growOriginFrom(el, growDirOf(el));
+}
+
 function growOrigin(el) {
   let r = null, pr = null;
   try { r = el.getBoundingClientRect(); } catch (e) { return; }
@@ -7663,7 +7706,7 @@ function growSweep() {
       let r = null;
       try { r = c.getBoundingClientRect(); } catch (e) {}
       if (r && r.width > 1 && r.height > 1 && plan.length < GROW_MAX) {
-        plan.push({ el: c, parent: parent, idx: k, r: r, delay: 0, vis: false, ov: ov });
+        plan.push({ el: c, parent: parent, idx: k, r: r, delay: 0, vis: false, ov: ov, depth: depth });
       }
       visit(c, (r && r.width) ? r : parentRect, depth + 1, ov);
     }
@@ -7674,7 +7717,7 @@ function growSweep() {
     /* v237: زرار "+" هو نفسه اللي بيتحرك، مش أبناؤه — جواه أيقونة svg بس،
        وvisit بتعدّي محتوى svg، فكان بيفضل ثابت مهما ضفناه في الجذور. */
     if (roots[ri].id === 'fab' && !(grownOnce && grownOnce.has(roots[ri])) && plan.length < GROW_MAX) {
-      plan.push({ el: roots[ri], parent: roots[ri].parentElement, idx: 9999, r: rr, delay: 0, vis: false, ov: true });
+      plan.push({ el: roots[ri], parent: roots[ri].parentElement, idx: 9999, r: rr, delay: 0, vis: false, ov: true, depth: 1 });
     }
     visit(roots[ri], rr, 1, !!overlayRoots[roots[ri].id]);
   }
@@ -7718,7 +7761,8 @@ function growSweep() {
     const it = plan[j];
     if (!it.vis) continue;
     startOf.set(it.el, dseq);
-    dseq += gapEff;
+    /* v249: الأب الكبير ٩ مللي، واللي جوه كارت/ديف ١٧ مللي */
+    dseq += (it.depth >= 3 ? 17 : 9);
   }
   /* الموجة الأولى بس هي اللي بتتحرك على طول (في حدود الميزانية) — الباقي بيستنى دوره
      وبياخد حركته بالترتيب، فمفيش عنصر تحت بيسبق اللي فوقه. */
@@ -7731,13 +7775,25 @@ function growSweep() {
     it.delay = d0;
     if (d0 > maxD) maxD = d0;
   }
+  /* v249: لو الشوط طال أكتر من الميزانية بنقص الجدول كله بنفس النسبة — الفواصل تفضل زي ما هي نسبيًا */
+  if (maxD > GROW_BUDGET && maxD > 0) {
+    const k2 = GROW_BUDGET / maxD;
+    for (let j2 = 0; j2 < plan.length; j2++) {
+      const it2 = plan[j2];
+      if (!it2.vis) continue;
+      const d2 = startOf.get(it2.el) || 0;
+      if (d2 > GROW_BUDGET) continue;
+      it2.delay = Math.round(d2 * k2);
+    }
+    maxD = GROW_BUDGET;
+  }
   try { window.__growStats = { n: plan.length, visible: visN, wave: visN - queuedN, queued: queuedN, rawMax: Math.round(maxD), maxStart: Math.round(maxD), gap: GROW_GAP }; } catch (e) {}
   try { window.__growStats = { n: plan.length, visible: visN, rawMax: Math.round(rawMax), maxStart: Math.round(maxD), k: +k.toFixed(3), gap: gapEff }; } catch (e) {}
   if (!growColdGuard) { growColdGuard = Date.now() + 2500; growColdTab = ui.tab; }
   for (let j = 0; j < plan.length; j++) {
     const it = plan[j];
     if (it.vis) {
-      growOriginFrom(it.el, growDirOf(it.el));
+      growOriginSide(it.el, it.r);
       /* الزرار دايرة، فمركز الحركة لازم يكون نصّه */
       if (it.el.id === 'fab') { try { it.el.style.transformOrigin = '50% 50%'; } catch (e) {} }
       /* v240: مفيش استثناءات في التأخير — كل عنصر بياخد دوره بالترتيب من فوق لتحت */
