@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v276';
+const BUILD = 'v277';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7540,6 +7540,9 @@ function growOriginSide(el, rect) {
 
 function growApply(el, delay) {
   if (!el || el.nodeType !== 1) return;
+  /* v277: بعد أول موجة مع التشغيل، أي عنصر جديد في أول تانيتين مبياخدش حركة —
+     كانت الكروت بتختفي وتظهر تاني لما البيانات بتوصل بعد الرسمة الأولى */
+  try { if (growBootWaveDone && (Date.now() - GROW_BOOT_AT) < 2400) return; } catch (e) {}
   /* v236: الكروت بوب صغير (0 → 1.1 → 1)، وباقي العناصر تكبير عادي لـ1 */
   const isCard = !!(el.classList && (el.classList.contains('card') || el.classList.contains('subject-card') || el.classList.contains('stat-card')));
   const cls = isCard ? 'grow-in-pop' : 'grow-in';
@@ -7611,6 +7614,11 @@ function growQueue(el, delay) {
 let growTimer = null;
 let growRetry = 0;
 let growColdGuard = 0;
+/* v277: موجة الدخول بتتلعب مرة واحدة بس مع كل تشغيل.
+   التطبيق بيرسم اكتر من مرة وهو بيفتح (بيانات، رجوع للتاب، إشعارات)، وكل رسمة
+   كانت بتخلي الكروت تختفي وتظهر تاني. دلوقتي أول موجة بس هي اللي بتتحرك. */
+const GROW_BOOT_AT = Date.now();
+let growBootWaveDone = false;
 let growColdTab = '';
 let splashWait = 0;
 /* v245: قاعدة عامة — أي صفحة أو طبقة بتظهر تاني بتاخد حركة دخول من أول وجديد.
@@ -7658,6 +7666,13 @@ function growSweep() {
      لو لسه نفس التاب وخلال ٢.٥ ثانية من الموجة الأولى. */
   /* v245: الصفحة اللي ظهرت دلوقتي لازم تاخد حركتها حتى لو كان في موجة لسه شغالة */
   try { growTrackVisibility(); } catch (e) {}
+  if (growBootWaveDone && (Date.now() - GROW_BOOT_AT) < 2400) {
+    try {
+      const rb = growRoots();
+      for (let ib = 0; ib < rb.length; ib++) growMarkSettled(rb[ib]);
+    } catch (e) {}
+    return;
+  }
   if (growColdGuard && Date.now() < growColdGuard && growColdTab === ui.tab) return;
   const roots = growRoots();
   if (!roots.length) return;
@@ -7787,6 +7802,7 @@ function growSweep() {
       growQueue(it.el, (typeof it.qDelay === 'number') ? it.qDelay : Math.min((it.idx + 1) * GROW_GAP, 3 * GROW_GAP));
     }
   }
+  growBootWaveDone = true;
 }
 
 /* v225: الشاشة اللي بتترجع تاني لازم تاخد الحركة من أول وجديد.
@@ -7952,8 +7968,9 @@ function render(animate) {
       if (st) st.textContent = grp ? grp.title : (part ? part.title : '');
       if (sb) {
         const keep = sb.scrollTop;
-        sb.innerHTML = grp ? groupPageHtml(grp) : (part ? ((part.title.indexOf('المواد') !== -1) ? mngPageHtml() : part.html) : '');
-        trDom(sb);
+        const hSub = grp ? groupPageHtml(grp) : (part ? ((part.title.indexOf('المواد') !== -1) ? mngPageHtml() : part.html) : '');
+        /* v277: نفس المحتوى مش بيتمسح ويترسم تاني — كانت الصفحة بتفضى لحظة وترجع */
+        if (sb.__lastHtml !== hSub) { sb.innerHTML = hSub; sb.__lastHtml = hSub; trDom(sb); }
         if (keep) sb.scrollTop = keep;
       }
       subEl.hidden = false;
@@ -7968,8 +7985,8 @@ function render(animate) {
       const body = document.getElementById('settingsScroll');
       if (body) {
         const keepS = body.scrollTop;
-        body.innerHTML = settingsListHtml();
-        trDom(body);
+        const hSet = settingsListHtml();
+        if (body.__lastHtml !== hSet) { body.innerHTML = hSet; body.__lastHtml = hSet; trDom(body); }
         if (keepS) body.scrollTop = keepS;
       }
       spEl.hidden = false;
