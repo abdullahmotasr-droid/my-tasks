@@ -1734,3 +1734,10 @@ button:active:not([disabled]), .btn:active, .mini:active, .chip:active { transfo
 #notifStrip .ns-body { -webkit-line-clamp: 1; font-size: 11.4px; line-height: 1.35; }
 #notifStrip .ns-x { font-size: 16px; padding: 2px 0 2px 2px; }
 #notifStrip .ns-more { flex: 0 0 auto; margin: 8px 0 2px; padding: 5px 9px; font-size: 11.4px; white-space: nowrap; }
+
+/* ---------- v286: صفحة الإعدادات مايفضلش فيها لحظة فاضية ----------
+   صفوف الإعدادات كانت بتبدأ من scale(0) زي باقي التبويبات، فأول إطار بعد ما تفتح
+   كانت الصفحة بتبان فاضية. هنا بتبدأ من ٩٤٪ وتكبر، وأول صف مفيش قبله تأخير. */
+@keyframes growInSoft { from { transform: scale(.94); } to { transform: scale(1); } }
+#settingsPage .grow-in { animation-name: growInSoft; animation-duration: 130ms; }
+#settingsPage .grow-in-pop { animation-name: growInSoft; animation-duration: 150ms; }

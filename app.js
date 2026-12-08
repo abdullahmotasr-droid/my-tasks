@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v285';
+const BUILD = 'v286';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7801,9 +7801,18 @@ function growSweep() {
   const gapEff = Math.max(6, Math.min(22, Math.floor(620 / Math.max(1, visN))));
   const startOf = new Map();
   let dseq = 0;
+  /* v286: صفحة الإعدادات كانت بتفضل فاضية لحظة بعد ما تفتح — أول صف بقى يبدأ فورًا
+     والخطوة بين الصفوف أقصر (٦ مللي)، فالصفحة بتبان مليانة من أول إطار. */
+  const spRoot = document.getElementById('settingsPage');
+  let spSeq = 0;
   for (let j = 0; j < plan.length; j++) {
     const it = plan[j];
     if (!it.vis) continue;
+    if (spRoot && spRoot !== it.el && spRoot.contains(it.el)) {
+      startOf.set(it.el, spSeq);
+      spSeq += 6;
+      continue;
+    }
     startOf.set(it.el, dseq);
     /* v249: الأب الكبير ٩ مللي، واللي جوه كارت/ديف ١٧ مللي */
     dseq += (it.depth >= 3 ? 17 : 9);
