@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v247';
+const BUILD = 'v248';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7904,6 +7904,7 @@ function render(animate) {
         if (keep) sb.scrollTop = keep;
       }
       subEl.hidden = false;
+      try { growReset(subEl); growColdGuard = 0; } catch (e) {}
     } else {
       subEl.hidden = true;
     }
@@ -7919,6 +7920,7 @@ function render(animate) {
         if (keepS) body.scrollTop = keepS;
       }
       spEl.hidden = false;
+      try { growReset(spEl); growColdGuard = 0; } catch (e) {}
     } else {
       spEl.hidden = true;
     }
