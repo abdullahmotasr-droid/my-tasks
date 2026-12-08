@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v258';
+const BUILD = 'v259';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7544,6 +7544,7 @@ function hideSplash() {
    بترتيب الـDOM (اللي هو ترتيب RTL البصري). الحالة النهائية ظاهرة دايماً:
    لو الحركة ما اشتغلتش أو اتقطعت، العنصر بيبان عادي. مفيش عنصر بيعتمد على حدث انتهاء أنيميشن. */
 const GROW_MAX = 1400;
+const GROW_BATCH_MAX = 12;
 const GROW_GAP = 22;      /* v240: الخطوة بين العناصر ٢٢ مللي بدل ٥٠ — أسرع ولسه مرتّب */
 const GROW_MAX_DELAY = 930; /* آخر عنصر يبدأ قبل كده، فالشوط كله تحت ~1.1 ثانية */
 const GROW_BUDGET = 900;  /* سقف آخر بداية في الشاشة، لو عدّاه بنقصر الجدول كله بنفس النسبة */  /* سقف لبداية الحاوية الواحدة: الأخوات ما بيتزاحموش أبداً، اللي بيتقفل هو الأساس */
@@ -7598,7 +7599,6 @@ function growApply(el, delay) {
     el.classList.remove('grow-in');
     el.classList.remove('slide-in');
     el.classList.remove('grow-in-pop');
-    void el.offsetWidth;
     el.classList.add(cls);
     if (grownOnce) grownOnce.add(el);
     clearTimeout(el.__growT);
@@ -7641,17 +7641,19 @@ function growQueue(el, delay) {
   if (typeof IntersectionObserver !== 'function') { growOriginSide(el, el.getBoundingClientRect()); growApply(el, delay); return; }
   if (!growIO) {
     growIO = new IntersectionObserver(function (entries) {
+      /* v259: كل دفعة بتدخل الشاشة بتبدأ العد من الصفر، وبحد أقصى للحركات المتزامنة */
+      const batch = [];
       for (let i = 0; i < entries.length; i++) {
         const en = entries[i];
         if (!en.isIntersecting) continue;
-        const el = en.target;
-        try { growIO.unobserve(el); } catch (e) {}
-        const d = el.__gd || 0;
-        el.__gd = 0;
-        /* v252: نفس قاعدة الأصل زي العناصر الظاهرة — اللي جوه الإعدادات من النص */
-        growOriginSide(el, el.getBoundingClientRect());
-        growApply(el, d);
+        try { growIO.unobserve(en.target); } catch (e) {}
+        en.target.__gd = 0;
+        batch.push(en.target);
       }
+      if (!batch.length) return;
+      const run = batch.slice(0, GROW_BATCH_MAX);
+      const rects = run.map(function (el) { try { return el.getBoundingClientRect(); } catch (e) { return null; } });
+      for (let i = 0; i < run.length; i++) { growOriginSide(run[i], rects[i]); growApply(run[i], i * GROW_GAP); }
     }, { rootMargin: '260px 0px 260px 0px' });
   }
   el.__gd = delay;
@@ -7825,16 +7827,29 @@ function growSweep() {
   try { window.__growStats = { n: plan.length, visible: visN, wave: visN - queuedN, queued: queuedN, rawMax: Math.round(maxD), maxStart: Math.round(maxD), gap: GROW_GAP }; } catch (e) {}
   try { window.__growStats = { n: plan.length, visible: visN, rawMax: Math.round(rawMax), maxStart: Math.round(maxD), k: +k.toFixed(3), gap: gapEff }; } catch (e) {}
   if (!growColdGuard) { growColdGuard = Date.now() + 2500; growColdTab = ui.tab; }
+  /* v259: قياس حقيقي وقت التنفيذ (بعد ما الصفحة خدت مكانها) بدل القياس اللي وقت البناء —
+     ده اللي كان بيخلي ٩١٠ عنصر يتحسبوا "ظاهرين" وكلهم يتحركوا مع بعض.
+     قراءة كل الأبعاد الأول، وبعدها الكتابة، وبحد أقصى للحركات المتزامنة. */
+  const vhLive = window.innerHeight || 800;
+  const liveRects = [];
+  for (let jr = 0; jr < plan.length; jr++) {
+    let rr = null;
+    try { rr = plan[jr].el.getBoundingClientRect(); } catch (e) { rr = null; }
+    liveRects.push(rr);
+  }
+  let appliedN = 0;
   for (let j = 0; j < plan.length; j++) {
     const it = plan[j];
-    if (it.vis) {
-      growOriginSide(it.el, it.r);
+    const rr = liveRects[j];
+    const onScreen = !!rr && (rr.bottom > -40 && rr.top < vhLive + 40);
+    if ((it.ov || onScreen) && appliedN < GROW_BATCH_MAX) {
+      appliedN++;
+      growOriginSide(it.el, rr || it.r);
       /* الزرار دايرة، فمركز الحركة لازم يكون نصّه */
       if (it.el.id === 'fab') { try { it.el.style.transformOrigin = '50% 50%'; } catch (e) {} }
-      /* v240: مفيش استثناءات في التأخير — كل عنصر بياخد دوره بالترتيب من فوق لتحت */
-      growApply(it.el, it.delay);
+      growApply(it.el, Math.min(appliedN - 1, 3) * GROW_GAP);
     } else {
-      growQueue(it.el, (typeof it.qDelay === 'number') ? it.qDelay : Math.min((it.idx + 1) * GROW_GAP, 3 * GROW_GAP));
+      growQueue(it.el, 0);
     }
   }
 }
