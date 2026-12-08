@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v244';
+const BUILD = 'v245';
 const APK_VERSION = '1.23';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -42,7 +42,7 @@ const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
 const TASKS_URL = './tasks.json';
-const FIELDS = ['title', 'course', 'due', 'end', 'place', 'note', 'kind', 'priority', 'done', 'doneAt'];
+const FIELDS = ['title', 'course', 'due', 'end', 'place', 'note', 'kind', 'priority', 'done', 'doneAt', 'answerNoAt'];
 
 /* v171: اللغة — العربي هو الأساس، والإنجليزي بيقلب الاتجاه والنصوص اللي في الإطار */
 const LANG_KEY = 'matloub.lang';
@@ -187,7 +187,7 @@ try {
   }, { passive: true });
   document.addEventListener('pointermove', function (e) { if (e.buttons) lastMoveAt = Date.now(); }, { passive: true });
 } catch (e) {}
-const NOGHOST_ACTS = { 'mng-toggle': 1, 'mng-chap-toggle': 1, 'subject-open': 1, 'storage-toggle': 1, 'st-open': 1, 'notif-row': 1, 'storage-open-page': 1 };
+const NOGHOST_ACTS = { 'mng-toggle': 1, 'mng-chap-toggle': 1, 'subject-open': 1, 'storage-toggle': 1, 'st-open': 1, 'notif-row': 1, 'storage-open-page': 1, 'notif-answer': 1 };
 
 let ui = {
   reviewChapter: null,
@@ -3130,13 +3130,19 @@ function notifIcon(kind) {
   if (kind === 'item') return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>';
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 3 .6 4.6 1.6 5.8.5.6.1 1.7-.7 1.7H5.1c-.8 0-1.2-1.1-.7-1.7C5.4 13.6 6 12 6 9z"></path><path d="M9.5 19a2.5 2.5 0 0 0 5 0"></path></svg>';
 }
-function notifDoneBtn(n, cls) {
+/* v245: سؤال «تم / لم يتم» جوه كارت الإشعار — الضغطة على الزرارين دول مابتفتحش الكارت،
+   والإجابة بتتسجل على الحاجة نفسها وبتفضل محفوظة. */
+function notifAnswerBtns(n, cls) {
   const t = n.target || null;
   if (!t || t.kind !== 'item' || !t.id) return '';
-  const there = (state.items || []).some(function (i) { return String(i.id) === String(t.id); });
-  if (!there) return '';
-  return '<button type="button" class="' + cls + '" data-act="notif-done" data-iid="' + esc(t.id) + '" data-nid="' + esc(n.id) + '" aria-label="' + T('علّمه خلص', 'Mark it done') + '">'
-    + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></button>';
+  const it = (state.items || []).filter(function (i) { return String(i.id) === String(t.id); })[0];
+  if (!it) return '';
+  const isDone = !!it.done;
+  const isNo = !isDone && !!it.answerNoAt;
+  return '<span class="na-wrap">'
+    + '<button type="button" class="' + cls + '-ans is-yes' + (isDone ? ' is-on' : '') + '" data-act="notif-answer" data-ans="done" data-iid="' + esc(t.id) + '" data-nid="' + esc(n.id) + '">' + T('تم', 'Done') + '</button>'
+    + '<button type="button" class="' + cls + '-ans is-no' + (isNo ? ' is-on' : '') + '" data-act="notif-answer" data-ans="open" data-iid="' + esc(t.id) + '" data-nid="' + esc(n.id) + '">' + T('لم يتم', 'Not done') + '</button>'
+    + '</span>';
 }
 function notifRowHtml(n) {
   return '<div class="nt-row' + (n.read ? '' : ' is-unread') + '">'
@@ -3146,7 +3152,7 @@ function notifRowHtml(n) {
     + (n.body ? '<span class="nt-body">' + esc(n.body) + '</span>' : '')
     + '<span class="nt-when">' + esc(notifWhen(n.ts)) + '</span></span>'
     + '</button>'
-    + notifDoneBtn(n, 'nt-done')
+    + notifAnswerBtns(n, 'nt')
     + '<button type="button" class="nt-x" data-act="notif-del" data-id="' + esc(n.id) + '" aria-label="' + T('امسح الإشعار', 'Delete notification') + '">×</button>'
     + '</div>';
 }
@@ -3172,7 +3178,7 @@ function notifStripHtml() {
       + '<span class="ns-ic">' + notifIcon(hi.kind) + '</span>'
       + '<span class="ns-txt"><span class="ns-title">' + esc(hi.title) + '</span>'
       + (hi.body ? '<span class="ns-body">' + esc(hi.body) + '</span>' : '') + '</span>'
-      + notifDoneBtn(hi, 'ns-done')
+      + notifAnswerBtns(hi, 'ns')
       + '<button type="button" class="ns-x" data-act="notif-read" data-id="' + esc(hi.id) + '" aria-label="' + T('شيله من فوق', 'Dismiss') + '">×</button>'
       + '</div>';
   }
@@ -3210,6 +3216,7 @@ function notifPaint() {
 function openNotifs() {
   const page = document.getElementById('notifPage');
   if (!page) return;
+  try { growReset(page); } catch (e) {}
   page.hidden = false;
   notifPaint();
   const list = document.getElementById('notifList');
@@ -7521,6 +7528,28 @@ let growRetry = 0;
 let growColdGuard = 0;
 let growColdTab = '';
 let splashWait = 0;
+/* v245: قاعدة عامة — أي صفحة أو طبقة بتظهر تاني بتاخد حركة دخول من أول وجديد.
+   قبل كده الحركة كانت بتتحسب مرة واحدة لكل عنصر، فالصفحة اللي بتتفتح للمرة التانية كانت بتظهر ثابتة. */
+const GROW_PAGE_IDS = ['view', 'settingsPage', 'storagePage', 'subPage', 'drivePage', 'aboutPage', 'notifPage', 'notifStrip', 'viewerWrap', 'pickWrap', 'sheet', 'modal', 'modalBody'];
+let growVisMap = null;
+function growTrackVisibility() {
+  if (!growVisMap) growVisMap = {};
+  for (let i = 0; i < GROW_PAGE_IDS.length; i++) {
+    const id = GROW_PAGE_IDS[i];
+    const e = document.getElementById(id);
+    if (!e) continue;
+    let vis = false;
+    try { vis = !e.hidden && e.offsetHeight > 0; } catch (err) {}
+    const was = !!growVisMap[id];
+    if (vis && !was) {
+      try { growReset(e); } catch (err) {}
+      /* الصفحة لسه بتتملى بعد ما ظهرت — لازم الموجة اللي بعدها تشتغل */
+      try { growColdGuard = 0; } catch (err) {}
+    }
+    growVisMap[id] = vis;
+  }
+}
+
 function growSweep() {
   if (document.documentElement.classList.contains('noanim')) return;
   /* v236: مفيش جدولة والـsplash لسه على الشاشة — الحركة كانت بتخلص وراه وهو مش شايفها */
@@ -7542,6 +7571,8 @@ function growSweep() {
   /* v238: إعادة رسم الشاشة بعد الدخول (زي شريط الإشعار اللي بيوصل من الشبكة بعد ثانية)
      كانت بتعمل موجة دخول تانية — الكروت تختفي وتظهر تاني. بنمنع الموجة التانية
      لو لسه نفس التاب وخلال ٢.٥ ثانية من الموجة الأولى. */
+  /* v245: الصفحة اللي ظهرت دلوقتي لازم تاخد حركتها حتى لو كان في موجة لسه شغالة */
+  try { growTrackVisibility(); } catch (e) {}
   if (growColdGuard && Date.now() < growColdGuard && growColdTab === ui.tab) return;
   const roots = growRoots();
   if (!roots.length) return;
@@ -7703,6 +7734,12 @@ function growSchedule() {
 try {
   new MutationObserver(function () { growSweep(); })
     .observe(document.documentElement, { childList: true, subtree: true });
+} catch (e) {}
+/* v245: صفحة بتظهر من غير ما محتواها يتغير (زي الرجوع لصفحة كانت مفتوحة) مفيش طفرة childList،
+   فالمراقب ده بيسمع لـ hidden بس ويجدول موجة */
+try {
+  new MutationObserver(function () { growSchedule(); })
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['hidden'], subtree: true });
 } catch (e) {}
 
 /* v227: أشرطة المواد في الإحصائيات بتتملى من صفر لما الشاشة تفتح */
@@ -8774,6 +8811,22 @@ document.addEventListener('click', function (event) {
   if (act === 'notif-row') { openNotifRow(id); return; }
   if (act === 'notif-del') { notifDel(id); return; }
   if (act === 'notif-read') { notifMarkRead(id); return; }
+  if (act === 'notif-answer') {
+    const iid2 = btn.getAttribute('data-iid');
+    const nid2 = btn.getAttribute('data-nid');
+    const ans = btn.getAttribute('data-ans');
+    const cur2 = find(iid2);
+    if (!cur2) { snack(T('الحاجة دي مبقاش موجودة', 'That item is gone'), null); return; }
+    if (ans === 'done') {
+      setDone(iid2, true, true);
+    } else {
+      try { cur2.answerNoAt = Date.now(); persist(); } catch (e) {}
+      snack(T('تمام، سايبها مفتوحة', 'Fine, left it open'), null);
+      try { render(); } catch (e) {}
+    }
+    if (nid2) notifMarkRead(nid2);
+    return;
+  }
   if (act === 'notif-done') {
     const iid = btn.getAttribute('data-iid');
     const nid = btn.getAttribute('data-nid');

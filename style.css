@@ -1358,6 +1358,11 @@ html.is-apk .pull-ind span:last-child { display: none; }
 .ns-title { font-size: 13.5px; font-weight: 700; color: var(--ink); }
 .ns-body { font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ns-x { flex: 0 0 auto; border: 0; background: transparent; color: var(--ink-3); font-size: 18px; line-height: 1; padding: 4px 2px; }
+/* v245: تم / لم يتم جوه كارت الإشعار */
+.na-wrap { flex: 0 0 auto; display: inline-flex; gap: 4px; }
+.ns-ans, .nt-ans { border: 1px solid var(--line); background: var(--card-2); color: var(--ink-2); font: inherit; font-size: 11.5px; font-weight: 700; padding: 5px 8px; border-radius: 999px; -webkit-tap-highlight-color: transparent; }
+.ns-ans.is-yes.is-on, .nt-ans.is-yes.is-on { border-color: var(--ok); color: var(--ok); background: var(--ok-soft); }
+.ns-ans.is-no.is-on, .nt-ans.is-no.is-on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .ns-more { display: block; width: 100%; text-align: start; border: 1px dashed var(--line); background: var(--card-2); color: var(--ink-2); font: inherit; font-size: 12.5px; padding: 8px 11px; border-radius: var(--r-md); margin: 0 0 6px; }
 .npage { position: fixed; inset: 0; z-index: 45; background: var(--bg); display: flex; flex-direction: column; }
 .npage-in { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 14px 28px; max-width: var(--max); margin: 0 auto; width: 100%; }
