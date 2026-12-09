@@ -1544,9 +1544,11 @@ html[lang="en"] .label, html[lang="en"] .card-title, html[lang="en"] .t-title { 
 /* v224: حركة دخول واحدة لكل العناصر — تكبير من المركز بس، مفيش أي إزاحة أفقية أو رأسية.
    البداية .9 مش .6: العناصر جوه بعض بتضرب في بعض (0.9 × 0.9 = 0.81 لعنصر جوه عنصر)،
    فقيمة واحدة كلها تكبير واضح من غير ما العناصر الداخلية تنكمش لنقطة. */
-@keyframes growIn { from { transform: scale(0); } to { transform: scale(1); } }
+/* v288: عائلة دخول التبويبات والقوايم بقت تبدأ من ٨٨٪ بدل الصفر — نفس اللي في الإعدادات.
+   مفيش أي عنصر بيبدأ من نقطة، والفرق بين التبويبات والإعدادات اتشال. */
+@keyframes growIn { from { transform: scale(.88); } to { transform: scale(1); } }
 /* v236: الكروت بتبقى فيها بوب صغير — من صفر لـ1.1 وترجع لـ1. الأبناء الصغيرين جوه الكارت على 1 على طول */
-@keyframes growInPop { 0% { transform: scale(0); } 70% { transform: scale(1.06); } 100% { transform: scale(1); } }
+@keyframes growInPop { 0% { transform: scale(.88); } 70% { transform: scale(1.06); } 100% { transform: scale(1); } }
 /* v227: من صفر لـواحد في 150ms بمنحنى سريع الأول وهادي في الآخر — التكبير باين ومش بوب.
    backwards مش both: الحالة الطبيعية هي الظهور الكامل، فلو الحركة ما اشتغلتش العنصر بيبان. */
 .grow-in { animation: growIn 140ms cubic-bezier(.22,.75,.2,1) backwards; }
@@ -1738,7 +1740,7 @@ button:active:not([disabled]), .btn:active, .mini:active, .chip:active { transfo
 /* ---------- v286: صفحة الإعدادات مايفضلش فيها لحظة فاضية ----------
    صفوف الإعدادات كانت بتبدأ من scale(0) زي باقي التبويبات، فأول إطار بعد ما تفتح
    كانت الصفحة بتبان فاضية. هنا بتبدأ من ٩٤٪ وتكبر، وأول صف مفيش قبله تأخير. */
-@keyframes growInSoft { from { transform: scale(.94); } to { transform: scale(1); } }
+@keyframes growInSoft { from { transform: scale(.88); } to { transform: scale(1); } }
 #settingsPage .grow-in { animation-name: growInSoft; animation-duration: 130ms; }
 #settingsPage .grow-in-pop { animation-name: growInSoft; animation-duration: 150ms; }
 
