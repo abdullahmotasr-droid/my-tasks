@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v289';
+const BUILD = 'v290';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -98,7 +98,8 @@ let safetyInfo = null;
 function openDB() {
   return new Promise(function (resolve, reject) {
     if (!window.indexedDB) { reject(new Error('no indexedDB')); return; }
-    const req = indexedDB.open(DB_NAME, 2);
+    /* v290: من غير رقم إصدار — الإصدار الثابت (2) كان بيرفض الفتح لو الداتابيز اتحدّثت بعده */
+    const req = indexedDB.open(DB_NAME);
     req.onupgradeneeded = function () {
       const d = req.result;
       if (!d.objectStoreNames.contains(DB_STORE)) d.createObjectStore(DB_STORE);
@@ -138,8 +139,7 @@ async function repairDbStores(d) {
   try { ver = d.version || 0; } catch (e) { ver = 0; }
   try { d.close(); } catch (e) {}
   try {
-    const fixed = await openDBVersioned(ver + 1);
-    return fixed;
+    return await openDBVersioned(ver + 1);
   } catch (e) {
     try { return await openDB(); } catch (e2) { return null; }
   }
