@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v288';
+const BUILD = 'v289';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -107,6 +107,42 @@ function openDB() {
     req.onsuccess = function () { resolve(req.result); };
     req.onerror = function () { reject(req.error); };
   });
+}
+
+/* v289: بندوّر على الستورز الناقصة ونعملها بإصدار أعلى — البيانات القديمة بتفضل زي ما هي */
+function dbMissingStores(d) {
+  const out = [];
+  if (!d || !d.objectStoreNames) return [DB_STORE, DB_FILES];
+  if (!d.objectStoreNames.contains(DB_STORE)) out.push(DB_STORE);
+  if (!d.objectStoreNames.contains(DB_FILES)) out.push(DB_FILES);
+  return out;
+}
+function openDBVersioned(ver) {
+  return new Promise(function (resolve, reject) {
+    const req = indexedDB.open(DB_NAME, ver);
+    req.onupgradeneeded = function () {
+      const d = req.result;
+      if (!d.objectStoreNames.contains(DB_STORE)) d.createObjectStore(DB_STORE);
+      if (!d.objectStoreNames.contains(DB_FILES)) d.createObjectStore(DB_FILES);
+    };
+    req.onsuccess = function () { resolve(req.result); };
+    req.onerror = function () { reject(req.error); };
+    req.onblocked = function () { reject(new Error('blocked')); };
+  });
+}
+async function repairDbStores(d) {
+  if (!d) return d;
+  const miss = dbMissingStores(d);
+  if (!miss.length) return d;
+  let ver = 0;
+  try { ver = d.version || 0; } catch (e) { ver = 0; }
+  try { d.close(); } catch (e) {}
+  try {
+    const fixed = await openDBVersioned(ver + 1);
+    return fixed;
+  } catch (e) {
+    try { return await openDB(); } catch (e2) { return null; }
+  }
 }
 
 function idbGet(key) {
@@ -3156,13 +3192,25 @@ async function driveSeedQueue() {
     return added;
   } catch (e) { return 0; }
 }
-function filePut(key, blob) {
+function filePutOnce(key, blob) {
   return new Promise(function (resolve, reject) {
     if (!db) { reject(new Error('no db')); return; }
-    const tx = db.transaction(DB_FILES, 'readwrite');
-    tx.objectStore(DB_FILES).put(blob, key);
+    let tx;
+    try { tx = db.transaction(DB_FILES, 'readwrite'); } catch (e) { reject(e); return; }
+    try { tx.objectStore(DB_FILES).put(blob, key); } catch (e) { reject(e); return; }
     tx.oncomplete = function () { autoBkPending[key] = 1; bkPendingSave(); resolve(true); scheduleAutoBackup(); };
     tx.onerror = function () { reject(tx.error || new Error('put failed')); };
+    tx.onabort = function () { reject(tx.error || new Error('put aborted')); };
+  });
+}
+/* v289: لو الحفظ فشل لأن الداتابيز ناقصة ستور، بنصلّحها ونجرب تاني مرة واحدة */
+function filePut(key, blob) {
+  return filePutOnce(key, blob).catch(function (e) {
+    return repairDbStores(db).then(function (d) {
+      db = d;
+      if (!db) throw e;
+      return filePutOnce(key, blob);
+    });
   });
 }
 function fileDel(key) {
@@ -3718,6 +3766,9 @@ async function saveLocalFile(t, f) {
     if (ui.sheet === 'subject') renderReviewSheet();
     snack('اتحفظت على الجهاز · ' + fmtBytes(f.size), null);
   } catch (e) {
+    /* v289: الفشل ده كان توست بيعدّي — دلوقتي بيبان كارت على صفحة الملف بسبب واضح */
+    try { const so3 = subjectOfTopic(t); markSaveBlock(so3 ? so3.id : (ui.reviewSubject || ''), t.id, 'io'); } catch (e3) {}
+    if (ui.sheet === 'subject') { try { renderReviewSheet(); } catch (e4) {} }
     snack('مقدرتش أحفظ الملف على الجهاز', null);
   }
 }
@@ -3965,12 +4016,20 @@ async function openLocalTopic(sid, tid) {
     const k = localKey(t);
     const m = localFilesMap();
     if (m[k]) { delete m[k]; saveStore(); }
-    snack('النسخة اللي على الجهاز مش موجودة — نزّلها تاني', null);
+    /* v289: بدل ما يقف مكانه ويقول «نزّلها تاني» وخلاص، بينزّلها بنفسه ويكمّل */
+    if (!openHealDone[k]) {
+      openHealDone[k] = 1;
+      snack('النسخة اللي على الجهاز مش موجودة — بينزّل الملف من جديد', null);
+      openFileFlow(sid, tid);
+      return;
+    }
+    snack('مش قادر أفتح الملف من الجهاز — جرّب تنزّله تاني من صفحة الملف', null);
     return;
   }
   showViewer(t, blob, s);
 }
 
+const openHealDone = {};
 let viewerUrl = '';
 let currentViewerBlob = null;
 let currentViewerName = '';
@@ -5708,11 +5767,14 @@ function baseName(p) {
 function saveBlockCardHtml(s, t) {
   if (!ui.saveBlock || ui.saveBlock.key !== localKey(t)) return '';
   const login = ui.saveBlock.why === 'login';
+  const io = ui.saveBlock.why === 'io';
   return '<div class="save-block">'
     + '<div class="sb-t">الملف مانزلش</div>'
     + '<div class="sb-s">' + (login
       ? 'اللي رجع من شيربوينت صفحة تسجيل دخول، مش الملف — الجلسة كانت خلصت. سجّل دخول الجامعة من هنا وبعدين جرّب التنزيل تاني، والملف هيتحفظ في المكتبة.'
-      : 'اللي نزل مش ملف سليم. سجّل دخول الجامعة وجرّب التنزيل تاني.') + '</div>'
+      : (io
+        ? 'الملف نزل بس مكانش بيتحفظ في مكتبة التطبيق. جرّب تاني، ولو فضلت المشكلة امسح نسخة قديمة من الإعدادات › التخزين عشان تفضّي مساحة.'
+        : 'اللي نزل مش ملف سليم. سجّل دخول الجامعة وجرّب التنزيل تاني.')) + '</div>'
     + '<div class="sb-acts">'
     + (srcViewUrl(s, t) ? '<button type="button" class="btn small primary" data-act="ms-signin" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">سجّل دخول الجامعة</button>' : '')
     + '<button type="button" class="btn small ghost" data-act="dl-retry" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">جرّب التنزيل تاني</button>'
@@ -11543,6 +11605,10 @@ async function boot() {
   applyPrefs();
   applyLangToPage();
   try { db = await openDB(); } catch (e) { db = null; }
+  if (!db) { try { db = await openDB(); } catch (e) { db = null; } }
+  /* v289: داتابيز قديمة أو بايظة ممكن تفتح من غير ما يكون فيها ستور الملفات،
+     وده كان بيخلي كل ملف يتنزّل ومش بيفتح ولا بيقول حاجة. بنصلّحها من غير ما نمسح أي بيانات. */
+  try { db = await repairDbStores(db); } catch (e) {}
   let saved = null;
   try { saved = await idbGet(DB_KEY); } catch (e) {}
   if (!saved) saved = legacyStore();
