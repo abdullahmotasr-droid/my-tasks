@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v286';
+const BUILD = 'v287';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -1213,7 +1213,7 @@ function viewTimetable() {
   const cards = slots.map(function (sl, i) {
     const isNow = i === curIdx;
     const ev = evs.filter(function (e) { return e.from && ttMinutes(e.from) === ttMinutes(sl.from); })[0];
-    return '<div class="tt-slot' + (isNow ? ' is-now' : '') + (sl.extra ? ' is-extra' : '') + '"' + (isNow ? ' id="ttNowCard"' : '') + '>'
+    return '<div class="tt-slot' + (isNow ? ' is-now' : '') + (sl.extra ? ' is-extra' : '') + '"' + (isNow ? ' id="ttNowCard"' : '') + (sl.xid ? ' data-xid="' + esc(sl.xid) + '"' : '') + '>'
       + '<div class="tt-time"><b>' + esc(sl.from) + '</b>' + (sl.to ? '<i>' + esc(sl.to) + '</i>' : '') + '</div>'
       + '<div class="tt-main"><div class="tt-subj">' + esc(sl.s) + (isNow ? ' <span class="tt-now-tag">دلوقتي</span>' : '') + (sl.extra ? ' <span class="tt-extra-tag">مجموعة تانية</span>' : '') + '</div>'
       + '<div class="tt-meta">' + esc(sl.kind) + ' · ' + esc(sl.p || 'المكان مش معروف') + '</div>'
@@ -7600,7 +7600,7 @@ function growApply(el, delay) {
 function growRoots() {
   const out = [];
   /* v240: صفحات جوه الإعدادات كانت مش في القائمة فمكانش فيها أي دخول */
-  const ids = ['topbar', 'view', 'settingsPage', 'storagePage', 'subPage', 'drivePage', 'aboutPage', 'notifPage', 'notifStrip', 'viewerWrap', 'pickWrap', 'sheet', 'modal', 'modalBody', 'driveScroll', 'snackbar', 'fab'];
+  const ids = ['topbar', 'notifStrip', 'view', 'settingsPage', 'storagePage', 'subPage', 'drivePage', 'aboutPage', 'notifPage', 'viewerWrap', 'pickWrap', 'sheet', 'modal', 'modalBody', 'driveScroll', 'snackbar', 'fab'];
   for (let i = 0; i < ids.length; i++) {
     const e = document.getElementById(ids[i]);
     if (!e || e.hidden) continue;
@@ -9797,12 +9797,22 @@ document.addEventListener('click', function (event) {
     if (!fr) { snack('حدد وقت البداية', null); return; }
     const arr = (prefs.extraClasses || []).slice();
     const daySel = (ui.extraDraft && ui.extraDraft.day) || ttDayKey(new Date());
-    arr.push({ id: 'x' + Date.now().toString(36), day: daySel, from: fr, to: to2, s: nm, p: pl, grp: gp });
+    const xid = 'x' + Date.now().toString(36);
+    arr.push({ id: xid, day: daySel, from: fr, to: to2, s: nm, p: pl, grp: gp });
     savePrefs({ extraClasses: arr });
     ui.ttDay = daySel;
     ui.extraDraft = null;
     closeModal();
     render();
+    /* v287: الحصة الجديدة كانت بتظهر من غير أي حركة — دلوقتي بتنزل في مكانها بحركة قصيرة */
+    try {
+      const fresh = document.querySelector('.tt-slot[data-xid="' + xid + '"]');
+      if (fresh) {
+        fresh.classList.add('tt-slot-new');
+        setTimeout(function () { try { fresh.classList.remove('tt-slot-new'); } catch (e) {} }, 520);
+        try { fresh.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+      }
+    } catch (e) {}
     snack('اتضافت الحصة الإضافية', null);
     return;
   }
@@ -11024,12 +11034,8 @@ el.tabbar.addEventListener('click', function (event) {
   }
   const prevTab = ui.tab;
   ui.lastTab = prevTab;
-  navPushLayer('tab', function () {
-    ui.tab = prevTab;
-    ui.lastTab = prevTab;
-    render(true);
-    saveNav();
-  });
+  /* v287: تغيير التاب مابقاش بيدخل التاريخ — كان كل تنقّل بيضيف طبقة،
+     فكان لازم يدوس رجوع مرات كتير عشان التطبيق يقفل من الرئيسية. */
   ui.tab = tab;
   ui.confirmReset = false;
   const __nk = scrKey();
@@ -12137,7 +12143,18 @@ window.mtDl = function (id, name, got, total, state) {
     delete dlState[id];
     dlRender();
     if (state === 'done') snack('الملف اتحمّل: ' + (name || ''), null);
-    else if (state === 'fail') snack('التحميل وقف', null);
+    else if (state === 'fail') {
+      /* v287: التنزيل بيوقف من غير ما الصفحة تعرف (جلسة الجامعة خلصت = 403 من شيربوينت).
+         قبل كده كان بيطلع توست بيعدّي وخلاص، والملف مش بيفتح ومفيش أي حاجة على الشاشة.
+         دلوقتي بنعرض كارت الحل على صفحة الملف: سجّل دخول الجامعة أو جرّب التنزيل تاني. */
+      const pend = ui.pendingOpen;
+      ui.pendingOpen = null;
+      if (pend && pend.sid && pend.tid) {
+        markSaveBlock(pend.sid, pend.tid, 'login');
+        if (ui.sheet === 'subject') renderReviewSheet();
+        snack('الملف مانزلش — سجّل دخول الجامعة وجرّب تاني', null);
+      } else snack('التحميل وقف', null);
+    }
     else snack('التحميل اتلغى', null);
     return;
   }

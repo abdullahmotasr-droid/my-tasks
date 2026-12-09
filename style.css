@@ -1741,3 +1741,8 @@ button:active:not([disabled]), .btn:active, .mini:active, .chip:active { transfo
 @keyframes growInSoft { from { transform: scale(.94); } to { transform: scale(1); } }
 #settingsPage .grow-in { animation-name: growInSoft; animation-duration: 130ms; }
 #settingsPage .grow-in-pop { animation-name: growInSoft; animation-duration: 150ms; }
+
+/* ---------- v287: الحصة الإضافية الجديدة بتنزل بحركة بدل ما تظهر فجأة ---------- */
+@keyframes ttSlotIn { from { opacity: 0; transform: translateY(-8px) scale(.985); } to { opacity: 1; transform: none; } }
+.tt-slot.tt-slot-new { animation: ttSlotIn 300ms cubic-bezier(.22, .75, .2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .tt-slot.tt-slot-new { animation: none !important; } }
