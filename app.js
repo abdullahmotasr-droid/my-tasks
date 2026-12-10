@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v296';
+const BUILD = 'v297';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7848,11 +7848,19 @@ function growApply(el, delay, hHint) {
   try { if (growBootWaveDone && (Date.now() - GROW_BOOT_AT) < 2400) return; } catch (e) {}
   /* v236: الكروت بوب صغير، وباقي العناصر تكبير عادي لـ1 */
   const isCard = !!(el.classList && (el.classList.contains('card') || el.classList.contains('subject-card') || el.classList.contains('stat-card')));
-  /* v296: البلوكات الكبيرة بتبدأ من ٥٠٪ (مسافة 0.5)، والقوائم الكثيفة (صفوف أقصر من ٦٤ بكسل)
-     بتبدأ من ٩٠٪ (مسافة 0.1). المدة بتتناسب مع المسافة بنفس السرعة: ٦٤٠ مللي لكل وحدة مسافة. */
+  /* v296/v297: الكروت والصفوف بتبدأ من ٥٠٪ (مسافة 0.5)، والقوائم الكثيفة بس هي اللي من ٩٠٪.
+     القائمة الكثيفة = صف قصير (أقل من ٦٤ بكسل) جوه قائمة طويلة (٦ صفوف أو أكتر)؛
+     الصف القصير اللي لوحده أو جوه كارت بياخد ٥٠٪ زي الكروت.
+     المدة بتتناسب مع المسافة بنفس السرعة: ٦٤٠ مللي لكل وحدة مسافة. */
   let hh = Number(hHint) || 0;
   if (!hh) { try { hh = el.offsetHeight || 0; } catch (e0) {} }
-  const dense = hh > 0 && hh < 64;
+  let sibs = 0;
+  try { sibs = el.parentNode ? el.parentNode.childElementCount : 0; } catch (e1) {}
+  /* v297: الجزء الصغير اللي جوه بلوك بيكبر مع البلوك نفسه — لو خد ٥٠٪ كمان كان هيتضاعف
+     ويبان الكارت فاضي من جوه، فبيفضل ٩٠٪ زي الأول. */
+  let ancGrow = false;
+  try { ancGrow = !!(el.parentElement && el.parentElement.closest('.grow-in, .grow-in-pop, .grow-in-dense, .grow-in-dense-pop')); } catch (e2) {}
+  const dense = hh > 0 && hh < 64 && (sibs >= 6 || ancGrow);
   const cls = dense ? (isCard ? 'grow-in-dense-pop' : 'grow-in-dense') : (isCard ? 'grow-in-pop' : 'grow-in');
   const dur = dense ? (isCard ? 72 : 64) : (isCard ? 340 : 320);
   const GROW_CLASSES = ['grow-in', 'slide-in', 'grow-in-pop', 'grow-in-dense', 'grow-in-dense-pop'];
