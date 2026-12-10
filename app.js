@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v294';
+const BUILD = 'v295';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -4099,46 +4099,93 @@ function diagRefreshEstimate() {
   } catch (e) {}
 }
 
-function openFileFlow(sid, tid) {
+async function openFileFlow(sid, tid) {
   const s = reviewSubject(sid);
   const t = s ? topicById(s, tid) : null;
   if (!s || !t) return;
+  /* v295: الاسترجاع قبل أي محاولة تنزيل — عشان تغيير الاسم مايبقاش سبب إن الملف مايفتحش */
+  let rec = { blob: null, ambiguous: 0 };
+  try { rec = await recoverLocalFile(s, t); } catch (e) {}
+  if (rec && rec.blob) { showViewer(t, rec.blob, s); return; }
+  /* مش هربط واحد غلط: لو فيه أكتر من ملف محفوظ بنفس الاسم بنقول له وننزّل من جديد
+     بدل ما نربط ملف مادة تانية بيه. */
+  const ambMsg = (rec && rec.ambiguous)
+    ? ('فيه ' + rec.ambiguous + ' ملفات محفوظة بنفس الاسم — مش هربط واحد غلط، بينزل من جديد…')
+    : '';
   if (hasLocal(t)) { openLocalTopic(sid, tid); return; }
   const why = libBlockReason(s, t);
   if (why === 'oldapp') { snack('نسخة التطبيق اللي عندك قديمة ومفيهاش التنزيل. نزّل آخر نسخة من نفس اللينك', null); return; }
   if (why === 'nourl') { snack('الملف ده مش مربوط بمسار في شيربوينت', null); return; }
   if (why === 'web') { pickLocalFile(sid, tid); return; }
   ui.pendingOpen = { key: localKey(t), sid: s.id, tid: t.id };
+  try { diagLog('dl', { why: String(why), name: String(baseName(t.path) || t.title || '').slice(0, 22) }); } catch (e) {}
   window.Mataloub.fetchIntoLibrary(srcUrl(s, t), baseName(t.path) || t.title, '');
-  snack('بينزل الملف… هيفتح لوحده أول ما يخلص', null);
+  snack(ambMsg || 'بينزل الملف… هيفتح لوحده أول ما يخلص', null);
 }
 
-/* v294: الملف بيتحفظ بمفتاح مبني على اسم المادة والموضوع. لو الاسم ده اتغيّر في ملف المراجعة
-   (أو الموضوع اتعادت تسميته)، الملف بيفضل في الداتابيز ومش بيتلاقى، والتطبيق كان بينزّله تاني —
-   ولو الرابط محتاج تسجيل دخول جامعة، مش بينزل، فيبقى «الملف اللي نزّلته مش بيفتح».
-   بنلاقي النسخة القديمة بالاسم ونربطها بالمفتاح الجديد، من غير ما نمسح حاجة. */
-async function relinkLocalFile(t) {
-  if (!t) return null;
-  const want = normTitle(baseName(t.path || '') || t.title || '');
-  if (!want) return null;
-  const m = localFilesMap();
-  const keys = Object.keys(m);
+/* ================= v295: استرجاع الملف المحفوظ قبل أي تنزيل =================
+   الملف بيتحفظ بمفتاح مبني على اسم المادة/الفصل/العنصر. لو الاسم ده اتغيّر في ملف المراجعة،
+   النسخة المحفوظة بتفضل في الداتابيز تحت المفتاح القديم ومش بتتلاقى، والتطبيق كان بيروح
+   ينزّلها تاني (والرابط محتاج تسجيل دخول جامعة) — فمفيش حاجة بتفتح.
+   قواعد الأمان: مطابقة هوية الملف بالحرف (اسم الملف كامل بامتداده، أو المسار القديم)،
+   وممنوع نربط من مادة لمادة تانية، وممنوع ناخد ملف عنصر تاني لسه موجود،
+   ولو فيه أكتر من مرشّح واحد بنرفض ونقول — ممنوع نربط ملف غلط. */
+function fileBaseName(x) { return normTitle(String(x == null ? '' : x).split('/').pop()); }
+function fileStemOf(x) { return normTitle(fileBaseName(x).replace(/\.[a-z0-9]{1,5}$/i, '')); }
+function subjOfKey(k) {
+  const str = String(k == null ? '' : k);
+  return str.indexOf('subject:') === 0 ? str.split('||')[0] : '';
+}
+async function recoverLocalFile(s, t) {
+  const out = { blob: null, ambiguous: 0, hits: 0 };
+  if (!t) return out;
   const cur = localKey(t);
-  for (let i = 0; i < keys.length; i++) {
-    const k = keys[i];
-    if (k === cur) continue;
-    const nm = normTitle((m[k] && m[k].name) || '');
-    if (!nm) continue;
-    if (nm !== want && nm.indexOf(want) < 0 && want.indexOf(nm) < 0) continue;
-    const b = await fileGet(k);
-    if (!b) continue;
-    try { await filePut(cur, b); } catch (e) { continue; }
-    m[cur] = { name: (m[k] && m[k].name) || want, type: (m[k] && m[k].type) || b.type || '', size: (m[k] && m[k].size) || b.size || 0, at: Date.now() };
-    saveStore();
-    diagLog('relink', { from: String(k).slice(0, 16), to: String(cur).slice(0, 16) });
-    return b;
+  if (localMeta(t)) return out;
+  const m = localFilesMap();
+  const live = {};
+  try {
+    ((reviewState() && reviewState().subjects) || []).forEach(function (ss) {
+      (ss.topics || []).forEach(function (tt) { const kk = localKey(tt); if (kk) live[kk] = 1; });
+    });
+  } catch (e) {}
+  const wantFull = t.path ? fileBaseName(t.path) : '';
+  const wantStem = t.path ? fileStemOf(t.path) : fileStemOf(t.title);
+  const curSubj = subjOfKey(cur);
+  const hits = [];
+  Object.keys(m).forEach(function (k) {
+    if (k === cur) return;
+    if (live[k]) return;                    /* مش ملف يتيم — ده ملف عنصر تاني لسه موجود */
+    const meta = m[k] || {};
+    const nmFull = fileBaseName(meta.name || '');
+    const nmStem = fileStemOf(meta.name || '');
+    if (!nmFull) return;
+    const kSubj = subjOfKey(k);
+    if (kSubj && curSubj && kSubj !== curSubj) return;   /* ممنوع من مادة لمادة */
+    if (wantFull) { if (nmFull !== wantFull) return; }    /* الاسم كامل بامتداده — الـPDF مايتلخبطش مع التسجيل */
+    else { if (!wantStem || nmStem !== wantStem) return; }
+    hits.push(k);
+  });
+  out.hits = hits.length;
+  if (!hits.length) { diagLog('recover', { hit: 0, want: String(wantFull || wantStem).slice(0, 22) }); return out; }
+  if (hits.length > 1) {
+    out.ambiguous = hits.length;
+    diagLog('recover-ambiguous', { n: hits.length, want: String(wantFull || wantStem).slice(0, 22) });
+    return out;
   }
-  return null;
+  const k = hits[0];
+  const b = await fileGet(k);
+  if (!b) { diagLog('recover', { hit: 'meta-only' }); return out; }
+  try { await filePut(cur, b); } catch (e) { diagLog('recover', { hit: 'write-fail' }); return out; }
+  m[cur] = {
+    name: (m[k] && m[k].name) || (wantFull || t.title),
+    type: (m[k] && m[k].type) || b.type || '',
+    size: (m[k] && m[k].size) || b.size || 0,
+    at: Date.now()
+  };
+  saveStore();
+  diagLog('recover', { from: String(k).slice(0, 18), to: String(cur).slice(0, 18) });
+  out.blob = b;
+  return out;
 }
 
 async function openLocalTopic(sid, tid) {
@@ -4151,8 +4198,8 @@ async function openLocalTopic(sid, tid) {
     diagLog('open', { key: String(localKey(t)).slice(0, 20), blob: blob ? (blob.size || 0) : 0, type: (blob && blob.type) || '-', meta: mm.size || 0, name: String(mm.name || t.title || '').slice(0, 24) });
   } catch (e) {}
   if (!blob) {
-    const rel = await relinkLocalFile(t);
-    if (rel) { showViewer(t, rel, s); return; }
+    const rel = await recoverLocalFile(s, t);
+    if (rel && rel.blob) { showViewer(t, rel.blob, s); return; }
     const k = localKey(t);
     const m = localFilesMap();
     if (m[k]) { delete m[k]; saveStore(); }
