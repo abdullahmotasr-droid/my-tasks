@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v292';
+const BUILD = 'v293';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -7599,9 +7599,9 @@ function hideSplash() {
    بترتيب الـDOM (اللي هو ترتيب RTL البصري). الحالة النهائية ظاهرة دايماً:
    لو الحركة ما اشتغلتش أو اتقطعت، العنصر بيبان عادي. مفيش عنصر بيعتمد على حدث انتهاء أنيميشن. */
 const GROW_MAX = 1400;
-const GROW_GAP = 22;      /* v240: الخطوة بين العناصر ٢٢ مللي بدل ٥٠ — أسرع ولسه مرتّب */
+const GROW_GAP = 9;       /* v293: الخطوة بين العناصر ٩ مللي — الموجة كلها تحت نص ثانية */
 const GROW_MAX_DELAY = 930; /* آخر عنصر يبدأ قبل كده، فالشوط كله تحت ~1.1 ثانية */
-const GROW_BUDGET = 900;  /* سقف آخر بداية في الشاشة، لو عدّاه بنقصر الجدول كله بنفس النسبة */  /* سقف لبداية الحاوية الواحدة: الأخوات ما بيتزاحموش أبداً، اللي بيتقفل هو الأساس */
+const GROW_BUDGET = 260;  /* سقف آخر بداية في الشاشة، لو عدّاه بنقصر الجدول كله بنفس النسبة */  /* سقف لبداية الحاوية الواحدة: الأخوات ما بيتزاحموش أبداً، اللي بيتقفل هو الأساس */
 const GROW_DUR = 140;
 const grownOnce = (typeof WeakSet === 'function') ? new WeakSet() : null;
 
@@ -7886,7 +7886,7 @@ function growSweep() {
     const it = plan[j];
     if (!it.vis) continue;
     const d0 = startOf.get(it.el) || 0;
-    if (d0 > GROW_BUDGET) { it.vis = false; it.qDelay = d0 - GROW_BUDGET; queuedN++; continue; }
+    if (d0 > GROW_BUDGET) { it.vis = false; it.qDelay = Math.min(d0 - GROW_BUDGET, GROW_GAP * 3); queuedN++; continue; }
     it.delay = d0;
     if (d0 > maxD) maxD = d0;
   }
