@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v293';
+const BUILD = 'v294';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -3755,6 +3755,7 @@ async function saveLocalFile(t, f) {
     const realType = effType(f.name, f.type) || '';
     const keep = (realType && realType !== f.type) ? new Blob([f], { type: realType }) : f;
     await filePut(key, keep);
+    try { diagLog('save', { ok: 1, size: keep.size || 0, type: String(realType || '').slice(0, 20) }); } catch (e) {}
     if (ui.saveBlock && ui.saveBlock.key === key) ui.saveBlock = null;
     localFilesMap()[key] = { name: f.name, type: realType, size: f.size || 0, at: Date.now() };
     saveStore();
@@ -3766,6 +3767,7 @@ async function saveLocalFile(t, f) {
     if (ui.sheet === 'subject') renderReviewSheet();
     snack('اتحفظت على الجهاز · ' + fmtBytes(f.size), null);
   } catch (e) {
+    try { diagLog('save-fail', { m: String((e && (e.name + ': ' + e.message)) || e).slice(0, 60) }); } catch (e5) {}
     /* v289: الفشل ده كان توست بيعدّي — دلوقتي بيبان كارت على صفحة الملف بسبب واضح */
     try { const so3 = subjectOfTopic(t); markSaveBlock(so3 ? so3.id : (ui.reviewSubject || ''), t.id, 'io'); } catch (e3) {}
     if (ui.sheet === 'subject') { try { renderReviewSheet(); } catch (e4) {} }
@@ -3993,6 +3995,110 @@ function libBlockReason(s, t) {
 }
 
 /* زرار واحد: افتح الملف. لو مش محفوظ، بينزل الأول وبعدين يفتح لوحده. */
+/* ================= v294: تشخيص الملفات =================
+   كل خطوة في فتح الملف بتتسجّل (فتح، بلوب، محرّك الـPDF، الصفحات، الخطأ) — عشان لما الملف
+   مايفتحش على تليفونه نعرف من الجهاز نفسه فين وقف، بدل التخمين. */
+const diagLogArr = [];
+function localFilesBytes() {
+  let b = 0;
+  try {
+    const m = localFilesMap();
+    Object.keys(m).forEach(function (k) { b += Number((m[k] && m[k].size) || 0) || 0; });
+  } catch (e) {}
+  return b;
+}
+function diagLog(tag, extra) {
+  try {
+    const o = { t: new Date().toISOString().slice(11, 19), tag: String(tag) };
+    if (extra && typeof extra === 'object') {
+      Object.keys(extra).forEach(function (k) { o[k] = extra[k]; });
+    }
+    diagLogArr.push(o);
+    while (diagLogArr.length > 40) diagLogArr.shift();
+    try { localStorage.setItem('matloub.diag', JSON.stringify(diagLogArr)); } catch (e) {}
+  } catch (e) {}
+}
+try {
+  const dPrev = JSON.parse(localStorage.getItem('matloub.diag') || '[]');
+  if (Object.prototype.toString.call(dPrev) === '[object Array]') dPrev.forEach(function (x) { diagLogArr.push(x); });
+} catch (e) {}
+window.addEventListener('error', function (ev) {
+  try { diagLog('js-error', { m: String((ev && ev.message) || ''), f: String((ev && ev.filename) || '').split('/').pop(), l: (ev && ev.lineno) || 0 }); } catch (e) {}
+});
+window.addEventListener('unhandledrejection', function (ev) {
+  try { const r = ev && ev.reason; diagLog('reject', { m: String((r && (r.message || r.name)) || r) }); } catch (e) {}
+});
+function diagText() {
+  const lines = [];
+  lines.push('matloub diag · ' + BUILD + ' · ' + (isAndroidApp() ? ('app ' + (apkVersion() || '?')) : 'web'));
+  lines.push('ua: ' + (navigator.userAgent || ''));
+  try { lines.push('files: ' + Object.keys(localFilesMap()).length + ' · ' + fmtBytes(localFilesBytes())); } catch (e) {}
+  lines.push('bridge: ' + (window.Mataloub ? 'yes' : 'no') + (window.Mataloub && window.Mataloub.fetchIntoLibrary ? ' +library' : ''));
+  diagLogArr.forEach(function (o) {
+    const parts = [];
+    Object.keys(o).forEach(function (k) { if (k !== 't' && k !== 'tag') parts.push(k + '=' + o[k]); });
+    lines.push(o.t + ' ' + o.tag + (parts.length ? ' ' + parts.join(' ') : ''));
+  });
+  return lines.join('\n');
+}
+async function diagShare() {
+  const txt = diagText();
+  try {
+    if (window.Mataloub && window.Mataloub.outStart) {
+      await nativeOut('share', 'matloub-diag.txt', 'text/plain', new Blob([txt], { type: 'text/plain' }));
+      return;
+    }
+  } catch (e) {}
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(txt); snack('التشخيص اتنسخ', null); return; }
+  } catch (e) {}
+  download('matloub-diag.txt', txt, 'text/plain');
+}
+function filesDiagHtml() {
+  let n = 0, bytes = 0;
+  try { const m = localFilesMap(); n = Object.keys(m).length; bytes = localFilesBytes(); } catch (e) {}
+  const est = (window.__diagEst && typeof window.__diagEst === 'object') ? window.__diagEst : null;
+  const estTxt = est ? (fmtBytes(est.usage || 0) + ' من ' + fmtBytes(est.quota || 0)) : 'بتحسب…';
+  const perTxt = (window.__diagPersist === true) ? 'متاح' : (window.__diagPersist === false ? 'مش مضمون' : '—');
+  const rows = diagLogArr.slice(-8).reverse().map(function (o) {
+    const parts = [];
+    Object.keys(o).forEach(function (k) { if (k !== 't' && k !== 'tag') parts.push(k + '=' + o[k]); });
+    return '<div class="set-row"><div style="flex:1"><div class="sub" style="margin:0;overflow-wrap:anywhere">'
+      + esc(o.t + ' · ' + o.tag + (parts.length ? ' · ' + parts.join(' ') : '')) + '</div></div></div>';
+  }).join('') || '<div class="set-row"><div style="flex:1"><div class="sub" style="margin:0">مفيش حاجة مسجّلة لسه — افتح ملف وارجع هنا.</div></div></div>';
+  return '<div class="section-label">تشخيص الملفات</div>'
+    + '<div class="set-card">'
+    + '<div class="set-row"><div style="flex:1"><div class="label">ملفات محفوظة على الجهاز</div></div><div class="sub" style="margin:0">' + n + ' · ' + esc(fmtBytes(bytes)) + '</div></div>'
+    + '<div class="set-row"><div style="flex:1"><div class="label">مساحة التخزين المستخدمة</div></div><div class="sub" style="margin:0">' + esc(estTxt) + '</div></div>'
+    + '<div class="set-row"><div style="flex:1"><div class="label">تخزين دائم</div></div><div class="sub" style="margin:0">' + esc(perTxt) + '</div></div>'
+    + rows
+    + '</div>'
+    + '<div class="set-actions">'
+    + '<button type="button" class="btn small primary" data-act="diag-share">شارك التشخيص</button>'
+    + '<button type="button" class="btn small ghost" data-act="diag-clear">امسح السجل</button>'
+    + '</div>';
+}
+function diagRefreshEstimate() {
+  /* مرة واحدة كل ما الصفحة تتفتح — الاستدعاء المتكرر كان بيعمل رندر لا نهائي */
+  if (window.__diagEstAsked) return;
+  window.__diagEstAsked = 1;
+  setTimeout(function () { window.__diagEstAsked = 0; }, 4000);
+  try {
+    if (navigator.storage && navigator.storage.estimate) {
+      navigator.storage.estimate().then(function (e) {
+        const prev = window.__diagEst;
+        const next = { usage: (e && e.usage) || 0, quota: (e && e.quota) || 0 };
+        const changed = !prev || prev.usage !== next.usage || prev.quota !== next.quota;
+        window.__diagEst = next;
+        if (changed) { try { if (ui.settingsPage || ui.sub) render(); } catch (x) {} }
+      }).catch(function () {});
+    }
+    if (navigator.storage && navigator.storage.persisted) {
+      navigator.storage.persisted().then(function (v) { window.__diagPersist = !!v; }).catch(function () {});
+    }
+  } catch (e) {}
+}
+
 function openFileFlow(sid, tid) {
   const s = reviewSubject(sid);
   const t = s ? topicById(s, tid) : null;
@@ -4007,12 +4113,46 @@ function openFileFlow(sid, tid) {
   snack('بينزل الملف… هيفتح لوحده أول ما يخلص', null);
 }
 
+/* v294: الملف بيتحفظ بمفتاح مبني على اسم المادة والموضوع. لو الاسم ده اتغيّر في ملف المراجعة
+   (أو الموضوع اتعادت تسميته)، الملف بيفضل في الداتابيز ومش بيتلاقى، والتطبيق كان بينزّله تاني —
+   ولو الرابط محتاج تسجيل دخول جامعة، مش بينزل، فيبقى «الملف اللي نزّلته مش بيفتح».
+   بنلاقي النسخة القديمة بالاسم ونربطها بالمفتاح الجديد، من غير ما نمسح حاجة. */
+async function relinkLocalFile(t) {
+  if (!t) return null;
+  const want = normTitle(baseName(t.path || '') || t.title || '');
+  if (!want) return null;
+  const m = localFilesMap();
+  const keys = Object.keys(m);
+  const cur = localKey(t);
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    if (k === cur) continue;
+    const nm = normTitle((m[k] && m[k].name) || '');
+    if (!nm) continue;
+    if (nm !== want && nm.indexOf(want) < 0 && want.indexOf(nm) < 0) continue;
+    const b = await fileGet(k);
+    if (!b) continue;
+    try { await filePut(cur, b); } catch (e) { continue; }
+    m[cur] = { name: (m[k] && m[k].name) || want, type: (m[k] && m[k].type) || b.type || '', size: (m[k] && m[k].size) || b.size || 0, at: Date.now() };
+    saveStore();
+    diagLog('relink', { from: String(k).slice(0, 16), to: String(cur).slice(0, 16) });
+    return b;
+  }
+  return null;
+}
+
 async function openLocalTopic(sid, tid) {
   const s = reviewSubject(sid);
   const t = s ? topicById(s, tid) : null;
   if (!t) return;
   const blob = await fileGet(localKey(t));
+  try {
+    const mm = localMeta(t) || {};
+    diagLog('open', { key: String(localKey(t)).slice(0, 20), blob: blob ? (blob.size || 0) : 0, type: (blob && blob.type) || '-', meta: mm.size || 0, name: String(mm.name || t.title || '').slice(0, 24) });
+  } catch (e) {}
   if (!blob) {
+    const rel = await relinkLocalFile(t);
+    if (rel) { showViewer(t, rel, s); return; }
     const k = localKey(t);
     const m = localFilesMap();
     if (m[k]) { delete m[k]; saveStore(); }
@@ -5692,14 +5832,16 @@ async function renderPdfInto(body, url, name, t) {
   let slowT = setTimeout(function () { vwSlowNotice(body); }, 9000);
   const clearSlow = function () { if (slowT) { clearTimeout(slowT); slowT = 0; } };
   let pdfjs = null;
-  try { pdfjs = await pTimeout(ensurePdfjs(), 25000, 'engine'); } catch (e) { clearSlow(); renderPdfFallback(body, name, url, '', 'engine'); return; }
+  try { pdfjs = await pTimeout(ensurePdfjs(), 25000, 'engine'); diagLog('pdf', { stage: 'engine-ok' }); } catch (e) { clearSlow(); diagLog('pdf', { stage: 'engine-fail', m: String((e && e.message) || e) }); renderPdfFallback(body, name, url, '', 'engine'); return; }
   try {
     const resp = await pTimeout(fetch(url), 30000, 'fetch');
     const buf = await pTimeout(resp.arrayBuffer(), 30000, 'body');
     const head = new Uint8Array(buf.slice(0, 5));
     const isPdf = buf.byteLength > 4 && head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46;
     if (!isPdf) { renderPdfFallback(body, name, url, 'الملف اللي محفوظ مش PDF — غالبًا صفحة تسجيل دخول اتحفظت مكان الملف'); return; }
+    diagLog('pdf', { stage: 'bytes', kb: Math.round(buf.byteLength / 1024) });
     const doc = await pTimeout(pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, standardFontDataUrl: './standard_fonts/' }).promise, 30000, 'doc');
+    diagLog('pdf', { stage: 'doc-ok', pages: doc.numPages });
     if (t) { try { localStorage.setItem('pages:' + localKey(t), String(doc.numPages)); } catch (e) {} }
     body.innerHTML = '<div class="vw-prog" id="vwProg"><div class="vw-prog-t">بيفتح الملف… <span id="vwProgN">0 من ' + doc.numPages + '</span></div><div class="vw-prog-bar"><i id="vwProgFill"></i></div></div>';
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -5741,6 +5883,7 @@ async function renderPdfInto(body, url, name, t) {
     attachPdfTracking(t, body);
   } catch (e) {
     clearSlow();
+    diagLog('pdf', { stage: 'fail', m: String((e && e.message) || e).slice(0, 50) });
     const why = (e && String(e.message || '').indexOf('timeout') >= 0)
       ? 'الملف خد وقت طويل في الفتح — جرّب تاني. ولو النت ضعيف، سيب الملف يفتح مرة واحدة وبعدها بيفتح من غير نت'
       : 'الصفحات مش اتعرضت على الجهاز ده';
@@ -6430,6 +6573,7 @@ function groupPageHtml(g) {
   });
   /* v230: التشخيص أول حاجة في باب التطبيق — مش مدفون تحت الحساب */
   if (g.id === 'grp-app') { html = diagRowHtml() + html; html += watchRowHtml(); html += aboutRowHtml(); }
+  if (g.id === 'grp-files') { html += filesDiagHtml(); diagRefreshEstimate(); }
   return html;
 }
 function settingsListHtml() {
@@ -9719,6 +9863,8 @@ document.addEventListener('click', function (event) {
     snack('بينزل ويستقر في المكتبة…', null);
     return;
   }
+  if (act === 'diag-share') { diagShare(); return; }
+  if (act === 'diag-clear') { diagLogArr.length = 0; try { localStorage.removeItem('matloub.diag'); } catch (e) {} render(); snack('اتمسح السجل', null); return; }
   if (act === 'backup-json') { backupJson(); return; }
   if (act === 'backup-csv') { backupCsv(); return; }
   if (act === 'import-open') { el.importFile.click(); return; }
