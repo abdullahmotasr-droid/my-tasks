@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v295';
+const BUILD = 'v296';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -3810,6 +3810,7 @@ function mtB64Blob(b64, mime) {
   return new Blob([bytes], { type: mime || 'application/octet-stream' });
 }
 async function mtIngestOne(name, mime, b64) {
+  try { diagLog('ingest', { stage: 'start', name: String(name || '').slice(0, 22), kb: Math.round(String(b64 || '').length * 0.75 / 1024) }); } catch (e0) {}
   /* الأهم: الملف بيروح للملف اللي انت فتحته من التطبيق، مش بالاسم */
   let hit = null;
   if (ui.pendingOpen && ui.pendingOpen.sid && ui.pendingOpen.tid) {
@@ -3818,7 +3819,7 @@ async function mtIngestOne(name, mime, b64) {
     if (pt) hit = { s: ps, t: pt };
   }
   if (!hit) hit = findFileTopicByName(name);
-  if (!hit) { snack('نزل الملف، بس مش عارف ألحقه بأنهي ملف — افتح صفحة الملف واستخدم «حفظ نسخة»', null); return 'nomatch'; }
+  if (!hit) { try { diagLog('ingest', { stage: 'nomatch', name: String(name || '').slice(0, 22) }); } catch (e1) {} snack('نزل الملف، بس مش عارف ألحقه بأنهي ملف — افتح صفحة الملف واستخدم «حفظ نسخة»', null); return 'nomatch'; }
   try {
     const blob = mtB64Blob(b64, mime);
     const nm = name || baseName(hit.t.path || '') || hit.t.title;
@@ -3829,8 +3830,9 @@ async function mtIngestOne(name, mime, b64) {
     /* كمان نسخة على جهاز التليفون + إشعار بالملف عشان يفتحه من بره التطبيق */
     if (isAndroidApp()) { try { nativeOut('save', nm, f.type || mime || 'application/octet-stream', blob); } catch (e) {} }
     notifyFileSaved(nm);
+    try { diagLog('ingest', { stage: 'ok', name: String(nm || '').slice(0, 22) }); } catch (e2) {}
     return 'ok';
-  } catch (e) { return 'err'; }
+  } catch (e) { try { diagLog('ingest', { stage: 'err', m: String((e && (e.name + ': ' + e.message)) || e).slice(0, 50) }); } catch (e3) {} return 'err'; }
 }
 
 function notifyFileSaved(name, where) {
@@ -4023,8 +4025,19 @@ try {
   if (Object.prototype.toString.call(dPrev) === '[object Array]') dPrev.forEach(function (x) { diagLogArr.push(x); });
 } catch (e) {}
 window.addEventListener('error', function (ev) {
-  try { diagLog('js-error', { m: String((ev && ev.message) || ''), f: String((ev && ev.filename) || '').split('/').pop(), l: (ev && ev.lineno) || 0 }); } catch (e) {}
+  try {
+    const tp = window.__lastTap;
+    const act = (tp && Date.now() - tp.at < 5000) ? (tp.act + (tp.id ? '#' + tp.id : '')) : '';
+    diagLog('js-error', { act: act, m: String((ev && ev.message) || '').slice(0, 70), f: String((ev && ev.filename) || '').split('/').pop(), l: (ev && ev.lineno) || 0 });
+  } catch (e) {}
 });
+/* v296: آخر زرار اتلمس — لو معالجه وقع، الخطأ بيطلع باسم الزرار في التشخيص */
+document.addEventListener('click', function (ev) {
+  try {
+    const b = (ev.target && ev.target.closest) ? ev.target.closest('[data-act]') : null;
+    window.__lastTap = { act: b ? String(b.getAttribute('data-act') || '') : '', id: b ? String(b.getAttribute('data-id') || '') : '', at: Date.now() };
+  } catch (e) {}
+}, true);
 window.addEventListener('unhandledrejection', function (ev) {
   try { const r = ev && ev.reason; diagLog('reject', { m: String((r && (r.message || r.name)) || r) }); } catch (e) {}
 });
@@ -4384,6 +4397,7 @@ function showViewer(t, blob, s) {
   viewerZoom = 1;
   const oldPill = document.getElementById('viewerZoomPill');
   if (oldPill) oldPill.hidden = true;
+  try { diagLog('view', { type: String(type || '-').slice(0, 18), kb: Math.round((blob && blob.size || 0) / 1024) }); } catch (e0) {}
   viewerUrl = URL.createObjectURL(blob);
   currentViewerBlob = blob;
   currentViewerName = name;
@@ -5879,6 +5893,7 @@ async function renderPdfInto(body, url, name, t) {
   let slowT = setTimeout(function () { vwSlowNotice(body); }, 9000);
   const clearSlow = function () { if (slowT) { clearTimeout(slowT); slowT = 0; } };
   let pdfjs = null;
+  try { diagLog('pdf', { stage: 'engine-start' }); } catch (e0) {}
   try { pdfjs = await pTimeout(ensurePdfjs(), 25000, 'engine'); diagLog('pdf', { stage: 'engine-ok' }); } catch (e) { clearSlow(); diagLog('pdf', { stage: 'engine-fail', m: String((e && e.message) || e) }); renderPdfFallback(body, name, url, '', 'engine'); return; }
   try {
     const resp = await pTimeout(fetch(url), 30000, 'fetch');
@@ -7826,27 +7841,32 @@ function growOriginSide(el, rect) {
   growOriginFrom(el, growDirOf(el));
 }
 
-function growApply(el, delay) {
+function growApply(el, delay, hHint) {
   if (!el || el.nodeType !== 1) return;
   /* v277: بعد أول موجة مع التشغيل، أي عنصر جديد في أول تانيتين مبياخدش حركة —
      كانت الكروت بتختفي وتظهر تاني لما البيانات بتوصل بعد الرسمة الأولى */
   try { if (growBootWaveDone && (Date.now() - GROW_BOOT_AT) < 2400) return; } catch (e) {}
-  /* v236: الكروت بوب صغير (0 → 1.1 → 1)، وباقي العناصر تكبير عادي لـ1 */
+  /* v236: الكروت بوب صغير، وباقي العناصر تكبير عادي لـ1 */
   const isCard = !!(el.classList && (el.classList.contains('card') || el.classList.contains('subject-card') || el.classList.contains('stat-card')));
-  const cls = isCard ? 'grow-in-pop' : 'grow-in';
+  /* v296: البلوكات الكبيرة بتبدأ من ٥٠٪ (مسافة 0.5)، والقوائم الكثيفة (صفوف أقصر من ٦٤ بكسل)
+     بتبدأ من ٩٠٪ (مسافة 0.1). المدة بتتناسب مع المسافة بنفس السرعة: ٦٤٠ مللي لكل وحدة مسافة. */
+  let hh = Number(hHint) || 0;
+  if (!hh) { try { hh = el.offsetHeight || 0; } catch (e0) {} }
+  const dense = hh > 0 && hh < 64;
+  const cls = dense ? (isCard ? 'grow-in-dense-pop' : 'grow-in-dense') : (isCard ? 'grow-in-pop' : 'grow-in');
+  const dur = dense ? (isCard ? 72 : 64) : (isCard ? 340 : 320);
+  const GROW_CLASSES = ['grow-in', 'slide-in', 'grow-in-pop', 'grow-in-dense', 'grow-in-dense-pop'];
   try {
     el.style.animationDelay = delay + 'ms';
-    el.classList.remove('grow-in');
-    el.classList.remove('slide-in');
-    el.classList.remove('grow-in-pop');
+    GROW_CLASSES.forEach(function (c) { el.classList.remove(c); });
     void el.offsetWidth;
     el.classList.add(cls);
     if (grownOnce) grownOnce.add(el);
     clearTimeout(el.__growT);
     /* شبكة أمان: الكلاس بيتشال بمؤقت مهما حصل، فمفيش عنصر بيفضل مخفي */
     el.__growT = setTimeout(function () {
-      try { el.classList.remove('grow-in'); el.classList.remove('slide-in'); el.classList.remove('grow-in-pop'); el.style.animationDelay = ''; } catch (e) {}
-    }, delay + GROW_DUR + 80);
+      try { GROW_CLASSES.forEach(function (c) { el.classList.remove(c); }); el.style.animationDelay = ''; } catch (e) {}
+    }, delay + dur + 80);
   } catch (e) {}
 }
 
@@ -7879,7 +7899,12 @@ function growDirOf(el) {
    كده الشاشة الكبيرة (٥٦٦ عنصر) مش بتشغّل ٥٦٦ حركة على جهاز قديم. */
 let growIO = null;
 function growQueue(el, delay) {
-  if (typeof IntersectionObserver !== 'function') { growOriginSide(el, el.getBoundingClientRect()); growApply(el, delay); return; }
+  if (typeof IntersectionObserver !== 'function') {
+    const r0 = el.getBoundingClientRect();
+    growOriginSide(el, r0);
+    growApply(el, delay, (r0 && r0.height) || 0);
+    return;
+  }
   if (!growIO) {
     growIO = new IntersectionObserver(function (entries) {
       for (let i = 0; i < entries.length; i++) {
@@ -7890,8 +7915,10 @@ function growQueue(el, delay) {
         const d = el.__gd || 0;
         el.__gd = 0;
         /* v252: نفس قاعدة الأصل زي العناصر الظاهرة — اللي جوه الإعدادات من النص */
-        growOriginSide(el, el.getBoundingClientRect());
-        growApply(el, d);
+        const rr = el.getBoundingClientRect();
+        growOriginSide(el, rr);
+        /* الارتفاع وقت الحركة نفسها (مش وقت الرصد) — عشان القرار يبقى على المقاس الحقيقي */
+        growApply(el, d, el.offsetHeight || (rr && rr.height) || 0);
       }
     }, { rootMargin: '260px 0px 260px 0px' });
   }
@@ -8103,7 +8130,7 @@ function growSweep() {
       /* الزرار دايرة، فمركز الحركة لازم يكون نصّه */
       if (it.el.id === 'fab') { try { it.el.style.transformOrigin = '50% 50%'; } catch (e) {} }
       /* v240: مفيش استثناءات في التأخير — كل عنصر بياخد دوره بالترتيب من فوق لتحت */
-      growApply(it.el, it.delay);
+      growApply(it.el, it.delay, (it.r && it.r.height) || 0);
     } else {
       growQueue(it.el, (typeof it.qDelay === 'number') ? it.qDelay : Math.min((it.idx + 1) * GROW_GAP, 3 * GROW_GAP));
     }

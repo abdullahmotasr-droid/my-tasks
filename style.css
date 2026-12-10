@@ -1549,17 +1549,22 @@ html[lang="en"] .label, html[lang="en"] .card-title, html[lang="en"] .t-title { 
    v292: المدة على قد المسافة الباقية وبشكل يبان: من 0.88 لـ1 هي 12٪ من الحركة،
    فالصفوف 80 مللي والكروت 90 مللي (البوب بيروح لـ1.06 ويرجع فمحتاج شوية زيادة).
    نفس الرقم في الإعدادات وباقي القوايم — العيلة كلها زي بعض. */
-@keyframes growIn { from { transform: scale(.88); } to { transform: scale(1); } }
+@keyframes growIn { from { transform: scale(.5); } to { transform: scale(1); } }
 /* v236: الكروت بتبقى فيها بوب صغير — من صفر لـ1.1 وترجع لـ1. الأبناء الصغيرين جوه الكارت على 1 على طول */
-@keyframes growInPop { 0% { transform: scale(.88); } 70% { transform: scale(1.06); } 100% { transform: scale(1); } }
+@keyframes growInPop { 0% { transform: scale(.5); } 70% { transform: scale(1.06); } 100% { transform: scale(1); } }
+/* v296: القوائم الكثيفة (صفوف قصيرة كتير) تبدأ من ٩٠٪ عشان ماتبقاش زحمة، والبلوكات الكبيرة من ٥٠٪، والمدة بتتناسب مع المسافة */
+@keyframes growInDense { from { transform: scale(.9); } to { transform: scale(1); } }
+@keyframes growInDensePop { 0% { transform: scale(.9); } 70% { transform: scale(1.03); } 100% { transform: scale(1); } }
 /* v227: من صفر لـواحد في 150ms بمنحنى سريع الأول وهادي في الآخر — التكبير باين ومش بوب.
    backwards مش both: الحالة الطبيعية هي الظهور الكامل، فلو الحركة ما اشتغلتش العنصر بيبان. */
-.grow-in { animation: growIn 80ms cubic-bezier(.22,.75,.2,1) backwards; }
-.grow-in-pop { animation: growInPop 90ms cubic-bezier(.22,.75,.2,1) backwards; }
+.grow-in { animation: growIn 320ms cubic-bezier(.22,.75,.2,1) backwards; }
+.grow-in-pop { animation: growInPop 340ms cubic-bezier(.22,.75,.2,1) backwards; }
+.grow-in-dense { animation: growInDense 64ms cubic-bezier(.22,.75,.2,1) backwards; }
+.grow-in-dense-pop { animation: growInDensePop 72ms cubic-bezier(.22,.75,.2,1) backwards; }
 /* الاسم القديم بيفضل كاسم تاني لنفس الحركة، عشان أي كلاس قديم ما يعملش إزاحة */
-.slide-in { animation: growIn 80ms cubic-bezier(.22,.75,.2,1) backwards; }
+.slide-in { animation: growIn 320ms cubic-bezier(.22,.75,.2,1) backwards; }
 /* v207's stagger is replaced by grow-in for items inside the view */
-@media (prefers-reduced-motion: reduce) { .grow-in, .slide-in, .grow-in-pop { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .grow-in, .slide-in, .grow-in-pop, .grow-in-dense, .grow-in-dense-pop { animation: none !important; } }
 
 /* ================= v213: تسجيل صوتي جوه التطبيق ================= */
 .field textarea {
@@ -1743,9 +1748,11 @@ button:active:not([disabled]), .btn:active, .mini:active, .chip:active { transfo
 /* ---------- v286: صفحة الإعدادات مايفضلش فيها لحظة فاضية ----------
    صفوف الإعدادات كانت بتبدأ من scale(0) زي باقي التبويبات، فأول إطار بعد ما تفتح
    كانت الصفحة بتبان فاضية. هنا بتبدأ من ٩٤٪ وتكبر، وأول صف مفيش قبله تأخير. */
-@keyframes growInSoft { from { transform: scale(.88); } to { transform: scale(1); } }
-#settingsPage .grow-in { animation-name: growInSoft; animation-duration: 80ms; }
-#settingsPage .grow-in-pop { animation-name: growInSoft; animation-duration: 90ms; }
+@keyframes growInSoft { from { transform: scale(.5); } to { transform: scale(1); } }
+#settingsPage .grow-in { animation-name: growInSoft; animation-duration: 320ms; }
+#settingsPage .grow-in-pop { animation-name: growInSoft; animation-duration: 340ms; }
+#settingsPage .grow-in-dense { animation-name: growInDense; animation-duration: 64ms; }
+#settingsPage .grow-in-dense-pop { animation-name: growInDensePop; animation-duration: 72ms; }
 
 /* ---------- v287: الحصة الإضافية الجديدة بتنزل بحركة بدل ما تظهر فجأة ---------- */
 @keyframes ttSlotIn { from { opacity: 0; transform: translateY(-8px) scale(.985); } to { opacity: 1; transform: none; } }
