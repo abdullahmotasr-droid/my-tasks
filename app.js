@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v315';
+const BUILD = 'v316';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -1959,8 +1959,8 @@ function hideAnimated(wrap, ms) {
   wrap.classList.add('is-closing');
   const id = setTimeout(function () {
     wrap.classList.remove('is-closing');
-    overlaySync();
     wrap.hidden = true;
+    overlaySync();
     __hideTimers.delete(wrap);
   }, ms || 150);
   __hideTimers.set(wrap, id);
