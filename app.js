@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v299';
+const BUILD = 'v300';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -5724,12 +5724,56 @@ async function ensurePdfjs() {
 /* محرّك الـPDF: بنجرّب نسخة الموديولز الأول، ولو الويب فيو ما بيفهمهاش (أندرويد قديم)
    بنحمّل النسخة العادية بسكريبت عادي. الاتنين بيشتغلوا من غير نت بعد أول مرة. */
 let pdfjsPromise = null;
+/* v300: محرّك ٢.١٦ كان بيعتمد على globalThis وgetTransform وPromise.allSettled — التلاتة
+   مش موجودين في ويب فيو ٦٦ (أندرويد ٩). النسخة 1.10.88 مكتوبة ES5 وبترسم على نفس الويب فيو،
+   واتأكدت منها على أندرويد ٩ بالظبط. الفرق الوحيد في الاستخدام: getViewport بتاخد رقم مش أوبجكت،
+   وrender بيرجّع tasك من غير promise — الاتنين بيتظبطوا هنا. */
+function shimPdf110(P) {
+  if (!P || P.__shim110) return P;
+  try { P.__shim110 = 1; } catch (e) {}
+  try { P.workerSrc = './pdf.worker.legacy-110.min.js'; } catch (e1) {}
+  try { P.GlobalWorkerOptions = P.GlobalWorkerOptions || { workerSrc: './pdf.worker.legacy-110.min.js' }; } catch (e1b) {}
+  try {
+    const proto = P.PDFDocumentProxy && P.PDFDocumentProxy.prototype;
+    const og = proto && proto.getPage;
+    if (og) {
+      proto.getPage = function (n) {
+        return og.call(this, n).then(function (page) {
+          try {
+            const ov = page.getViewport;
+            page.getViewport = function (o) {
+              const sc = (o && typeof o === 'object') ? (o.scale || 1) : (o || 1);
+              return ov.call(page, sc);
+            };
+            const or = page.render;
+            page.render = function (params) {
+              const task = or.call(page, params);
+              if (task && !task.promise) {
+                task.promise = new Promise(function (res2) {
+                  try { task.onContinue = function () { res2(); }; } catch (e4) {}
+                  setTimeout(res2, 4000);
+                });
+              }
+              return task;
+            };
+          } catch (e2) {}
+          return page;
+        });
+      };
+    }
+  } catch (e3) {}
+  return P;
+}
 function loadLegacyPdfjs() {
   return new Promise(function (res, rej) {
     if (window.pdfjsLib) { res(window.pdfjsLib); return; }
+    if (window.PDFJS) { res(shimPdf110(window.PDFJS)); return; }
     const sc = document.createElement('script');
-    sc.src = './pdf.legacy-2160.min.js';
-    sc.onload = function () { window.pdfjsLib ? res(window.pdfjsLib) : rej(new Error('no pdfjsLib')); };
+    sc.src = './pdf.legacy-110.min.js';
+    sc.onload = function () {
+      if (window.PDFJS) { res(shimPdf110(window.PDFJS)); return; }
+      rej(new Error('no PDFJS'));
+    };
     sc.onerror = function () { rej(new Error('legacy load failed')); };
     document.head.appendChild(sc);
   });
@@ -5746,7 +5790,7 @@ function loadPdfjs() {
       } catch (e) {}
     }
     const legacy = await loadLegacyPdfjs();
-    legacy.GlobalWorkerOptions.workerSrc = './pdf.worker.legacy-2160.min.js';
+    try { if (legacy.GlobalWorkerOptions) legacy.GlobalWorkerOptions.workerSrc = './pdf.worker.legacy-110.min.js'; } catch (eL) {}
     return legacy;
   })().catch(function (e) { pdfjsPromise = null; throw e; });
   return pdfjsPromise;

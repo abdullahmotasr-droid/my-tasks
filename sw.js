@@ -1,4 +1,4 @@
-const CACHE = 'matloub-v299';
+const CACHE = 'matloub-v300';
 const ASSETS = [
   './',
   './index.html',
@@ -26,12 +26,12 @@ const SHELL_TIMEOUT = 6000;
 
 // محرّك عرض الـPDF مش بيتغير مع كل نسخة، فبيتخزن في كاش لوحده ومش بيتمسح مع التحديث:
 // كده مش بينزل تاني ٣ ميجا كل مرة على نت ضعيف.
-const ENGINE_CACHE = 'matloub-engine-v2';
+const ENGINE_CACHE = 'matloub-engine-v3';
 const ENGINE = [
   './pdf.min.mjs',
   './pdf.worker.min.mjs',
-  './pdf.legacy-2160.min.js',
-  './pdf.worker.legacy-2160.min.js',
+  './pdf.legacy-110.min.js',
+  './pdf.worker.legacy-110.min.js',
   './standard_fonts/LiberationSans-Regular.ttf',
   './standard_fonts/FoxitSerif.pfb'
 ];
