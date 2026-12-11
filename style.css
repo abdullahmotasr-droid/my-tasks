@@ -1765,7 +1765,8 @@ button:active:not([disabled]), .btn:active, .mini:active, .chip:active { transfo
 /* v309: العارض مسار كامل بدل طبقة فوق الصفحة — مفيش position:fixed ولا أي اعتماد على مكانه.
    لما يفتح، كل حاجة تانية في الصفحة بتختفي، والعارض هو المحتوى الوحيد. ده بيشتغل على أي ويب فيو. */
 body.is-viewer { overflow: hidden; }
-body.is-viewer > *:not(#viewerWrap) { display: none !important; }
+/* v310: النوافذ اللي بتفتح من أدوات العارض (ملاحظة، رسم، مشطّف، مشاركة) لازم تفضل ظاهرة فوقه */
+body.is-viewer > *:not(#viewerWrap):not(#sheet):not(#modal):not(#pickWrap):not(#snackbar):not(.sheet-wrap):not(.modal-wrap):not(.pick-wrap) { display: none !important; }
 body.is-viewer #viewerWrap {
   position: static; top: auto; right: auto; bottom: auto; left: auto; inset: auto;
   z-index: auto; display: flex; flex-direction: column;
