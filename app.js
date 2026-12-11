@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v313';
+const BUILD = 'v314';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -5901,7 +5901,7 @@ function studyTickStart() {
     }
   }, 1000);
 }
-function renderPdfFallback(body, name, url, why, kind) {
+function renderPdfFallback(body, name, url, why, kind, detail) {
   const safe = esc(name || 'ملف.pdf');
   if (kind === 'engine') {
     /* الملف نفسه محفوظ وسليم — اللي ناقص محرّك العرض، فبنحاول لوحده أول ما النت يرجع */
@@ -5935,6 +5935,7 @@ function renderPdfFallback(body, name, url, why, kind) {
     + '<button type="button" class="btn ghost" data-act="viewer-signin">سجّل دخول الجامعة</button>'
     + '<button type="button" class="btn ghost" data-act="viewer-del">امسح النسخة دي</button>'
     + '</div>'
+    + (detail ? '<div class="vw-none-d">' + esc(String(detail).slice(0, 220)) + '</div>' : '')
     + '<div class="vw-none-h">ولو لسه مش بيتعرض، نزّله وافتحه من تطبيق PDF على الموبايل.</div>'
     + '</div>';
 }
@@ -6041,7 +6042,8 @@ async function renderPdfInto(body, url, name, t) {
     const why = (e && String(e.message || '').indexOf('timeout') >= 0)
       ? 'الملف خد وقت طويل في الفتح — جرّب تاني. ولو النت ضعيف، سيب الملف يفتح مرة واحدة وبعدها بيفتح من غير نت'
       : 'الصفحات مش اتعرضت على الجهاز ده';
-    renderPdfFallback(body, name, url, why);
+    try { body.innerHTML = ''; } catch (eClr) {}
+    renderPdfFallback(body, name, url, why, '', TR.err);
     trPaint();
   }
 }
