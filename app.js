@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v320';
+const BUILD = 'v321';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -268,10 +268,24 @@ function seedLocalExams() {
     /* v320: store.added قايمة محسوبة من التعديلات وبتتمسح وتتبني تاني، فالبذرة كانت بتضيع.
        بقوا في مخزن مستقل store.localItems مالوش علاقة بالملفات العامة. */
     store.localItems = store.localItems || [];
-    if (store.localItems.length) return;
-    LOCAL_EXAMS.forEach(function (x) { store.localItems.push(Object.assign({}, x)); });
+    /* v321: منع التكرار بالمعرّف — البذرة القديمة كانت لسه في store.added فبقت بتتضاف مرتين */
+    const seen = {};
+    (store.localItems || []).forEach(function (x) { seen[x.id] = 1; });
+    const cleanAdded = [];
+    (store.added || []).forEach(function (a) {
+      const isSeed = LOCAL_EXAMS.some(function (x) { return x.id === a.id; });
+      if (isSeed) { seen[a.id] = 1; return; }   /* بذرة قديمة: بتتشال وتتحوّل للمخزن المستقل */
+      cleanAdded.push(a);
+    });
+    store.added = cleanAdded;
+    const uniq = [];
+    const u2 = {};
+    (store.localItems || []).forEach(function (x) { if (!u2[x.id]) { u2[x.id] = 1; uniq.push(x); } });
+    store.localItems = uniq;
+    let added = 0;
+    LOCAL_EXAMS.forEach(function (x) { if (!seen[x.id]) { store.localItems.push(Object.assign({}, x)); added++; } });
     saveStore();
-    diagLog('local-exams', { n: store.localItems.length });
+    if (added) diagLog('local-exams', { n: added });
   } catch (e) {}
 }
 
@@ -289,6 +303,7 @@ function mergeItems(base) {
   (store.added || []).forEach(function (a) { out.push(Object.assign({}, a)); });
   (store.localItems || []).forEach(function (a) {
     if (gone[a.id]) return;
+    if (out.some(function (o) { return o.id === a.id; })) return;
     const e2 = store.edits[a.id];
     out.push(e2 ? Object.assign({}, a, e2) : Object.assign({}, a));
   });
