@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v318';
+const BUILD = 'v319';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -281,6 +281,8 @@ function seedLocalExams() {
 }
 
 function mergeItems(base) {
+  /* v319: البذرة قبل البناء — كانت بتتحط بعد ما القايمة اتبنت فماكانتش بتظهر */
+  try { seedLocalExams(); } catch (eSeed) {}
   const gone = {};
   (store.removed || []).forEach(function (id) { gone[id] = true; });
   const out = [];
@@ -365,7 +367,6 @@ function applyBase(base, meta) {
   store.base = base;
   if (meta) store.meta = meta;
   state.items = mergeItems(base);
-  seedLocalExams();
   doneLogEnsure();
   state.items.forEach(function (it) { it.fresh = !!freshIds[it.id]; });
   persist();
