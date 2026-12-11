@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v304';
+const BUILD = 'v305';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -4205,31 +4205,6 @@ async function openLocalTopic(sid, tid) {
   const s = reviewSubject(sid);
   const t = s ? topicById(s, tid) : null;
   if (!t) return;
-  /* v303: على تطبيق أندرويد الضغط على ملف PDF بيفتحه في مشغّل التليفون على طول.
-     المحرّك الداخلي مش موثوق على ويب فيو قديم، ومش هنخليه هو الطريق الافتراضي.
-     اللي عايزه جوه التطبيق يدوس «افتح جوه التطبيق» في صفحة الملف. */
-  try {
-    const nm0 = String((localMeta(t) || {}).name || t.title || '');
-    if (isAndroidApp() && !ui.forceInApp && /\.pdf$/i.test(nm0)) {
-      /* v304: مش بنسلّم رابط شيربوينت للمتصفح — الرابط محتاج جلسة جامعة وبيرجع 403 من غيرها.
-         بنسلّم الملف نفسه (النسخة المحفوظة) للنظام عن طريق الـbridge، وأندرويد بيفتحه
-         في تطبيق PDF اللي عنده. ده مسار مستقل تمامًا عن محرّك العرض. */
-      const blob0 = await fileGet(localKey(t));
-      if (blob0 && blob0.size > 200 && hasNativeOut()) {
-        diagLog('native-open', { name: String(baseName(t.path) || nm0).slice(0, 20), kb: Math.round((blob0.size || 0) / 1024) });
-        nativeOut('share', nm0 || 'file.pdf', 'application/pdf', blob0);
-        snack('اختار تطبيق PDF من القائمة', null);
-        return;
-      }
-      const uExt0 = srcViewUrl(s, t) || srcUrl(s, t);
-      if (uExt0 && window.Mataloub && window.Mataloub.openExternal) {
-        diagLog('ext-open', { name: String(baseName(t.path) || nm0).slice(0, 20) });
-        window.Mataloub.openExternal(uExt0);
-        snack('بيفتح في المتصفح…', null);
-        return;
-      }
-    }
-  } catch (eO) {}
   const blob = await fileGet(localKey(t));
   try {
     const mm = localMeta(t) || {};
@@ -5974,12 +5949,32 @@ function vwSlowNotice(body) {
     + '</div>';
 }
 async function renderPdfInto(body, url, name, t) {
+  /* v305: كل خطوة في العرض بتتكتب على الشاشة نفسها بالعربي وبالإنجليزي — عشان صورة واحدة
+     من تليفونه تقول بالظبط فين الوقفة: المحرّك، قراءة الملف، عدد الصفحات، مقاس الكانفس، والخطأ. */
+  const TR = { eng: 'engine: …', doc: 'doc: …', canv: 'canvas: …', err: '' };
+  function trPaint() {
+    try {
+      let p = body.querySelector('#pdfTrace');
+      if (!p) {
+        p = document.createElement('div');
+        p.id = 'pdfTrace';
+        p.setAttribute('dir', 'ltr');
+        body.insertBefore(p, body.firstChild);
+      }
+      p.style.cssText = 'direction:ltr;text-align:left;font:12px/1.55 monospace;background:#101010;color:#39ff88;padding:8px 10px;border-radius:8px;margin:6px 0;white-space:pre-wrap;word-break:break-word;max-height:38vh;overflow:auto';
+      const lines = ['build ' + BUILD, TR.eng, TR.doc, TR.canv, TR.err].filter(Boolean);
+      p.textContent = lines.join('\n');
+      try { localStorage.setItem('matloub.pdfTrace', p.textContent); } catch (eT) {}
+    } catch (eP) {}
+  }
+  trPaint();
+
   body.innerHTML = '<div class="vw-load">بيفتح الـ PDF…</div>';
   let slowT = setTimeout(function () { vwSlowNotice(body); }, 9000);
   const clearSlow = function () { if (slowT) { clearTimeout(slowT); slowT = 0; } };
   let pdfjs = null;
   try { diagLog('pdf', { stage: 'engine-start' }); } catch (e0) {}
-  try { pdfjs = await pTimeout(ensurePdfjs(), 25000, 'engine'); diagLog('pdf', { stage: 'engine-ok' }); } catch (e) { clearSlow(); diagLog('pdf', { stage: 'engine-fail', m: String((e && e.message) || e) }); renderPdfFallback(body, name, url, '', 'engine'); return; }
+  try { pdfjs = await pTimeout(ensurePdfjs(), 25000, 'engine'); diagLog('pdf', { stage: 'engine-ok' }); TR.eng = 'engine: ok ' + String((pdfjs && pdfjs.version) || '?'); trPaint(); } catch (e) { clearSlow(); diagLog('pdf', { stage: 'engine-fail', m: String((e && e.message) || e) }); TR.eng = 'engine: FAIL ' + String((e && e.message) || e).slice(0, 120); TR.err = 'error: ' + String((e && e.message) || e).slice(0, 160); trPaint(); renderPdfFallback(body, name, url, '', 'engine'); trPaint(); return; }
   try {
     const resp = await pTimeout(fetch(url), 30000, 'fetch');
     const buf = await pTimeout(resp.arrayBuffer(), 30000, 'body');
@@ -5988,6 +5983,7 @@ async function renderPdfInto(body, url, name, t) {
     if (!isPdf) { renderPdfFallback(body, name, url, 'الملف اللي محفوظ مش PDF — غالبًا صفحة تسجيل دخول اتحفظت مكان الملف'); return; }
     diagLog('pdf', { stage: 'bytes', kb: Math.round(buf.byteLength / 1024) });
     const doc = await pTimeout(pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, standardFontDataUrl: './standard_fonts/' }).promise, 30000, 'doc');
+    TR.doc = 'doc: ok · pages ' + doc.numPages; trPaint();
     diagLog('pdf', { stage: 'doc-ok', pages: doc.numPages });
     if (t) { try { localStorage.setItem('pages:' + localKey(t), String(doc.numPages)); } catch (e) {} }
     body.innerHTML = '<div class="vw-prog" id="vwProg"><div class="vw-prog-t">بيفتح الملف… <span id="vwProgN">0 من ' + doc.numPages + '</span></div><div class="vw-prog-bar"><i id="vwProgFill"></i></div></div>';
@@ -6020,22 +6016,7 @@ async function renderPdfInto(body, url, name, t) {
       body.appendChild(pg);
       const ctx = canvas.getContext('2d');
       ctx.direction = 'ltr';
-      /* v302: لو أي صفحة ما رسمتش على الشاشة في ٩ ثواني، الملف بيتسلّم لمشغّل التليفون
-         بدل ما يفضل يقف على شاشة فاضية — من غير ما نعتمد على المحرّك خالص. */
-      if (!window.__pdfHandoff) {
-        window.__pdfHandoff = 1;
-        setTimeout(function () {
-          try {
-            const painted = document.querySelectorAll('#viewerBody canvas.vw-page');
-            let any = false;
-            for (let q = 0; q < painted.length; q++) { if ((painted[q].width || 0) > 8) { any = true; break; } }
-            if (any) return;
-            diagLog('pdf', { stage: 'handoff' });
-            const uH = srcViewUrl(currentViewerSubject, currentViewerTopic) || srcUrl(currentViewerSubject, currentViewerTopic);
-            if (uH && window.Mataloub && window.Mataloub.openExternal) window.Mataloub.openExternal(uH);
-          } catch (eH) {}
-        }, 9000);
-      }
+      TR.canv = 'canvas p' + i + ': ' + canvas.width + 'x' + canvas.height + ' (css ' + canvas.style.width + ')'; trPaint();
       await page.render({ canvasContext: ctx, viewport: vp }).promise;
     }
     clearSlow();
@@ -6047,10 +6028,12 @@ async function renderPdfInto(body, url, name, t) {
   } catch (e) {
     clearSlow();
     diagLog('pdf', { stage: 'fail', m: String((e && e.message) || e).slice(0, 50) });
+    TR.err = 'error: ' + String((e && (e.stack || e.message)) || e).slice(0, 200); trPaint();
     const why = (e && String(e.message || '').indexOf('timeout') >= 0)
       ? 'الملف خد وقت طويل في الفتح — جرّب تاني. ولو النت ضعيف، سيب الملف يفتح مرة واحدة وبعدها بيفتح من غير نت'
       : 'الصفحات مش اتعرضت على الجهاز ده';
     renderPdfFallback(body, name, url, why);
+    trPaint();
   }
 }
 
