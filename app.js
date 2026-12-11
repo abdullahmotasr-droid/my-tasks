@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v305';
+const BUILD = 'v306';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -5731,6 +5731,9 @@ let pdfjsPromise = null;
 function shimPdf110(P) {
   if (!P || P.__shim110) return P;
   try { P.__shim110 = 1; } catch (e) {}
+  /* v306: الـworker كان بيسيب قراءة الملف معلّقة على ويب فيو قديم (المحرّك بيحمّل،
+     وبعدها doc بيفضل «…» للأبد). بنقرا على الخيط الرئيسي: أبطأ شوية بس بيخلص. */
+  try { P.disableWorker = true; } catch (e0) {}
   try { P.workerSrc = './pdf.worker.legacy-110.min.js'; } catch (e1) {}
   try { P.GlobalWorkerOptions = P.GlobalWorkerOptions || { workerSrc: './pdf.worker.legacy-110.min.js' }; } catch (e1b) {}
   /* v301: اللف بيحصل على getDocument نفسه — PDFDocumentProxy مش مضمون إنه مكشوف في البيلد
