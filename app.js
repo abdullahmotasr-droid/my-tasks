@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v314';
+const BUILD = 'v315';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -1933,21 +1933,33 @@ function navPendingSweep() {
 }
 
 const __hideTimers = new WeakMap();
+function overlaySync() {
+  /* v315: شريط أدوات العارض يبان بس لما مفيش نافذة (شيت/مودال/منتقي) مفتوحة فوقه */
+  try {
+    const open = ['sheetWrap', 'modalWrap', 'pickWrap'].some(function (id) {
+      const e = document.getElementById(id);
+      return e && !e.hidden;
+    });
+    document.body.classList.toggle('overlay-open', open);
+  } catch (eO) {}
+}
 function showAnimated(wrap) {
   if (!wrap) return;
   const t = __hideTimers.get(wrap);
   if (t) { clearTimeout(t); __hideTimers.delete(wrap); }
   wrap.classList.remove('is-closing');
   wrap.hidden = false;
+  overlaySync();
 }
 function hideAnimated(wrap, ms) {
   if (!wrap) return;
   const t = __hideTimers.get(wrap);
   if (t) clearTimeout(t);
-  if (wrap.hidden) { wrap.hidden = true; return; }
+  if (wrap.hidden) { wrap.hidden = true; overlaySync(); return; }
   wrap.classList.add('is-closing');
   const id = setTimeout(function () {
     wrap.classList.remove('is-closing');
+    overlaySync();
     wrap.hidden = true;
     __hideTimers.delete(wrap);
   }, ms || 150);
