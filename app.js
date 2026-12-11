@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v301';
+const BUILD = 'v302';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -5995,6 +5995,22 @@ async function renderPdfInto(body, url, name, t) {
       body.appendChild(pg);
       const ctx = canvas.getContext('2d');
       ctx.direction = 'ltr';
+      /* v302: لو أي صفحة ما رسمتش على الشاشة في ٩ ثواني، الملف بيتسلّم لمشغّل التليفون
+         بدل ما يفضل يقف على شاشة فاضية — من غير ما نعتمد على المحرّك خالص. */
+      if (!window.__pdfHandoff) {
+        window.__pdfHandoff = 1;
+        setTimeout(function () {
+          try {
+            const painted = document.querySelectorAll('#viewerBody canvas.vw-page');
+            let any = false;
+            for (let q = 0; q < painted.length; q++) { if ((painted[q].width || 0) > 8) { any = true; break; } }
+            if (any) return;
+            diagLog('pdf', { stage: 'handoff' });
+            const uH = srcViewUrl(currentViewerSubject, currentViewerTopic) || srcUrl(currentViewerSubject, currentViewerTopic);
+            if (uH && window.Mataloub && window.Mataloub.openExternal) window.Mataloub.openExternal(uH);
+          } catch (eH) {}
+        }, 9000);
+      }
       await page.render({ canvasContext: ctx, viewport: vp }).promise;
     }
     clearSlow();
@@ -6042,6 +6058,7 @@ function saveBlockCardHtml(s, t) {
         : 'اللي نزل مش ملف سليم. سجّل دخول الجامعة وجرّب التنزيل تاني.')) + '</div>'
     + '<div class="sb-acts">'
     + (srcViewUrl(s, t) ? '<button type="button" class="btn small primary" data-act="ms-signin" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">سجّل دخول الجامعة</button>' : '')
+    + (isAndroidApp() && srcViewUrl(s, t) ? '<button type="button" class="btn small ghost" data-act="open-external-topic" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">افتحه بتطبيق التليفون</button>' : '')
     + '<button type="button" class="btn small ghost" data-act="dl-retry" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">جرّب التنزيل تاني</button>'
     + '</div></div>';
 }
@@ -9653,6 +9670,17 @@ document.addEventListener('click', function (event) {
     if (act === 'viewer-signin') closeViewer();
     try { const w = window.open(uu, '_blank'); if (!w) location.href = uu; } catch (e) { try { location.href = uu; } catch (e2) {} }
     snack('سجّل دخول الجامعة، وبعدين ارجع واعمل «جرّب التنزيل تاني»', null);
+    return;
+  }
+  if (act === 'open-external-topic') {
+    /* v302: مسار مستقل عن محرّك الـPDF — الملف يتفتح في مشغّل التليفون/المتصفح */
+    const sX = reviewSubject(btn.getAttribute('data-subject'));
+    const tX = sX ? topicById(sX, btn.getAttribute('data-topic')) : null;
+    const uX = srcViewUrl(sX, tX) || srcUrl(sX, tX);
+    if (!uX) { snack('مفيش رابط خارجي للملف ده', null); return; }
+    diagLog('ext', { name: String(baseName(tX && tX.path) || '').slice(0, 20) });
+    try { if (window.Mataloub && window.Mataloub.openExternal) { window.Mataloub.openExternal(uX); return; } } catch (eX) {}
+    try { const wX = window.open(uX, '_blank'); if (!wX) location.href = uX; } catch (eX2) { try { location.href = uX; } catch (eX3) {} }
     return;
   }
   if (act === 'dl-retry') {
