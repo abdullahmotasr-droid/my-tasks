@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v316';
+const BUILD = 'v317';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -6039,14 +6039,22 @@ async function renderPdfInto(body, url, name, t) {
       const ctx = canvas.getContext('2d');
       ctx.direction = 'ltr';
       TR.canv = 'canvas p' + i + ': ' + canvas.width + 'x' + canvas.height + ' (css ' + canvas.style.width + ')'; trPaint();
-      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      try {
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      } catch (ePg) {
+        /* صفحة واحدة فشلت: بنسيب مكانها ونكمّل الباقي بدل ما نوقّع الملف كله */
+        diagLog('pdf', { stage: 'page-fail', m: String((ePg && ePg.message) || ePg).slice(0, 60) });
+        pg.classList.add('vw-pg-failed');
+      }
     }
     clearSlow();
     const __prDone = document.getElementById('vwProg');
     if (__prDone && __prDone.parentNode) __prDone.parentNode.removeChild(__prDone);
-    initInkPages(body);
-    renderPageMarks(body, t);
-    attachPdfTracking(t, body);
+    /* v317: الزينة بعد الرسم (طبقة الحبر، العلامات، التتبّع) مايصحّش إن فشلها يطلّع كارت
+       «مقدرتش أعرض» على صفحة اترسمت خلاص. كل واحدة في حالها. */
+    try { initInkPages(body); } catch (eD1) { diagLog('pdf', { stage: 'deco-ink', m: String((eD1 && eD1.message) || eD1).slice(0, 40) }); }
+    try { renderPageMarks(body, t); } catch (eD2) { diagLog('pdf', { stage: 'deco-marks', m: String((eD2 && eD2.message) || eD2).slice(0, 40) }); }
+    try { attachPdfTracking(t, body); } catch (eD3) { diagLog('pdf', { stage: 'deco-track', m: String((eD3 && eD3.message) || eD3).slice(0, 40) }); }
   } catch (e) {
     clearSlow();
     diagLog('pdf', { stage: 'fail', m: String((e && e.message) || e).slice(0, 50) });
