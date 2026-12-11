@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v300';
+const BUILD = 'v301';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -5733,35 +5733,49 @@ function shimPdf110(P) {
   try { P.__shim110 = 1; } catch (e) {}
   try { P.workerSrc = './pdf.worker.legacy-110.min.js'; } catch (e1) {}
   try { P.GlobalWorkerOptions = P.GlobalWorkerOptions || { workerSrc: './pdf.worker.legacy-110.min.js' }; } catch (e1b) {}
+  /* v301: اللف بيحصل على getDocument نفسه — PDFDocumentProxy مش مضمون إنه مكشوف في البيلد
+     المضغوط، ولما كان مش مكشوف اللف ما كانش بيتركب والكانفس كان بيطلع 0×0. */
   try {
-    const proto = P.PDFDocumentProxy && P.PDFDocumentProxy.prototype;
-    const og = proto && proto.getPage;
-    if (og) {
-      proto.getPage = function (n) {
-        return og.call(this, n).then(function (page) {
-          try {
-            const ov = page.getViewport;
-            page.getViewport = function (o) {
-              const sc = (o && typeof o === 'object') ? (o.scale || 1) : (o || 1);
-              return ov.call(page, sc);
-            };
-            const or = page.render;
-            page.render = function (params) {
-              const task = or.call(page, params);
-              if (task && !task.promise) {
-                task.promise = new Promise(function (res2) {
-                  try { task.onContinue = function () { res2(); }; } catch (e4) {}
-                  setTimeout(res2, 4000);
+    const ogDoc = P.getDocument;
+    if (ogDoc && !P.__shim110doc) {
+      P.__shim110doc = 1;
+      P.getDocument = function () {
+        const task = ogDoc.apply(P, arguments);
+        try {
+          task.promise = task.promise.then(function (doc) {
+            try {
+              const ogp = doc.getPage;
+              doc.getPage = function (n) {
+                return ogp.call(doc, n).then(function (page) {
+                  try {
+                    const ov = page.getViewport;
+                    page.getViewport = function (o) {
+                      const sc = (o && typeof o === 'object') ? (o.scale || 1) : (o || 1);
+                      return ov.call(page, sc);
+                    };
+                    const or = page.render;
+                    page.render = function (params) {
+                      const task2 = or.call(page, params);
+                      if (task2 && !task2.promise) {
+                        task2.promise = new Promise(function (res2) {
+                          try { task2.onContinue = function () { res2(); }; } catch (e4) {}
+                          setTimeout(res2, 4000);
+                        });
+                      }
+                      return task2;
+                    };
+                  } catch (e2) {}
+                  return page;
                 });
-              }
-              return task;
-            };
-          } catch (e2) {}
-          return page;
-        });
+              };
+            } catch (e3) {}
+            return doc;
+          });
+        } catch (e5) {}
+        return task;
       };
     }
-  } catch (e3) {}
+  } catch (e6) {}
   return P;
 }
 function loadLegacyPdfjs() {
