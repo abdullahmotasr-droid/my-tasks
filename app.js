@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v319';
+const BUILD = 'v320';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -265,18 +265,13 @@ const LOCAL_EXAMS = [
 function seedLocalExams() {
   try {
     if (!store) return;
-    if (store.localExamsSeeded) return;
-    store.added = store.added || [];
-    const have = {};
-    store.added.forEach(function (a) { have[a.id] = 1; });
-    let n = 0;
-    LOCAL_EXAMS.forEach(function (x) {
-      if (have[x.id]) return;
-      store.added.push(Object.assign({}, x));
-      n++;
-    });
-    store.localExamsSeeded = 1;
-    if (n) { saveStore(); diagLog('local-exams', { n: n }); }
+    /* v320: store.added قايمة محسوبة من التعديلات وبتتمسح وتتبني تاني، فالبذرة كانت بتضيع.
+       بقوا في مخزن مستقل store.localItems مالوش علاقة بالملفات العامة. */
+    store.localItems = store.localItems || [];
+    if (store.localItems.length) return;
+    LOCAL_EXAMS.forEach(function (x) { store.localItems.push(Object.assign({}, x)); });
+    saveStore();
+    diagLog('local-exams', { n: store.localItems.length });
   } catch (e) {}
 }
 
@@ -292,6 +287,11 @@ function mergeItems(base) {
     out.push(e ? Object.assign({}, b, e) : Object.assign({}, b));
   });
   (store.added || []).forEach(function (a) { out.push(Object.assign({}, a)); });
+  (store.localItems || []).forEach(function (a) {
+    if (gone[a.id]) return;
+    const e2 = store.edits[a.id];
+    out.push(e2 ? Object.assign({}, a, e2) : Object.assign({}, a));
+  });
   return out;
 }
 
