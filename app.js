@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v302';
+const BUILD = 'v303';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -4205,6 +4205,23 @@ async function openLocalTopic(sid, tid) {
   const s = reviewSubject(sid);
   const t = s ? topicById(s, tid) : null;
   if (!t) return;
+  /* v303: على تطبيق أندرويد الضغط على ملف PDF بيفتحه في مشغّل التليفون على طول.
+     المحرّك الداخلي مش موثوق على ويب فيو قديم، ومش هنخليه هو الطريق الافتراضي.
+     اللي عايزه جوه التطبيق يدوس «افتح جوه التطبيق» في صفحة الملف. */
+  try {
+    const nm0 = String((localMeta(t) || {}).name || t.title || '');
+    const uExt0 = srcViewUrl(s, t) || srcUrl(s, t);
+    if (isAndroidApp() && !ui.forceInApp && uExt0 && /\.pdf$/i.test(nm0)) {
+      diagLog('ext-open', { name: String(baseName(t.path) || nm0).slice(0, 20) });
+      if (window.Mataloub && window.Mataloub.openExternal) {
+        window.Mataloub.openExternal(uExt0);
+        snack('بيفتح في مشغّل التليفون…', null);
+        return;
+      }
+      const wO = window.open(uExt0, '_blank');
+      if (wO) return;
+    }
+  } catch (eO) {}
   const blob = await fileGet(localKey(t));
   try {
     const mm = localMeta(t) || {};
@@ -6059,6 +6076,7 @@ function saveBlockCardHtml(s, t) {
     + '<div class="sb-acts">'
     + (srcViewUrl(s, t) ? '<button type="button" class="btn small primary" data-act="ms-signin" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">سجّل دخول الجامعة</button>' : '')
     + (isAndroidApp() && srcViewUrl(s, t) ? '<button type="button" class="btn small ghost" data-act="open-external-topic" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">افتحه بتطبيق التليفون</button>' : '')
+    + (isAndroidApp() ? '<button type="button" class="btn small ghost" data-act="open-in-app-topic" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">افتح جوه التطبيق</button>' : '')
     + '<button type="button" class="btn small ghost" data-act="dl-retry" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">جرّب التنزيل تاني</button>'
     + '</div></div>';
 }
@@ -9670,6 +9688,13 @@ document.addEventListener('click', function (event) {
     if (act === 'viewer-signin') closeViewer();
     try { const w = window.open(uu, '_blank'); if (!w) location.href = uu; } catch (e) { try { location.href = uu; } catch (e2) {} }
     snack('سجّل دخول الجامعة، وبعدين ارجع واعمل «جرّب التنزيل تاني»', null);
+    return;
+  }
+  if (act === 'open-in-app-topic') {
+    /* v303: المسار الداخلي بقى اختياري — بيتفتح بالقصد من صفحة الملف */
+    ui.forceInApp = 1;
+    try { openFileFlow(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); } catch (eIA) {}
+    setTimeout(function () { ui.forceInApp = 0; }, 8000);
     return;
   }
   if (act === 'open-external-topic') {
