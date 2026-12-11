@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v322';
+const BUILD = 'v323';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -278,10 +278,17 @@ function seedLocalExams() {
       cleanAdded.push(a);
     });
     store.added = cleanAdded;
+    /* v323: لو نفس الميعاد موجود أصلاً في tasks.json مانضيفهوش تاني — كان فيه تكرار
+       لكويز ميكاترونكس 2 (موجود في القايمة العامة) */
+    const baseDue = {};
+    (store.base || []).forEach(function (b) { if (b && b.due) baseDue[String(b.due).slice(0, 16)] = 1; });
     const uniq = [];
     const u2 = {};
-    (store.localItems || []).forEach(function (x) { if (!u2[x.id]) { u2[x.id] = 1; uniq.push(x); } });
-    store.localItems = uniq;
+    (store.localItems || []).forEach(function (x) {
+      if (!u2[x.id]) { u2[x.id] = 1; uniq.push(x); }
+    });
+    store.localItems = uniq.filter(function (x) { return !baseDue[String(x.due || '').slice(0, 16)]; });
+    store.localItems.forEach(function (x) { seen[x.id] = 1; });
     let added = 0;
     LOCAL_EXAMS.forEach(function (x) { if (!seen[x.id]) { store.localItems.push(Object.assign({}, x)); added++; } });
     saveStore();
