@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v298';
+const BUILD = 'v299';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -5728,7 +5728,7 @@ function loadLegacyPdfjs() {
   return new Promise(function (res, rej) {
     if (window.pdfjsLib) { res(window.pdfjsLib); return; }
     const sc = document.createElement('script');
-    sc.src = './pdf.legacy.min.js';
+    sc.src = './pdf.legacy-2160.min.js';
     sc.onload = function () { window.pdfjsLib ? res(window.pdfjsLib) : rej(new Error('no pdfjsLib')); };
     sc.onerror = function () { rej(new Error('legacy load failed')); };
     document.head.appendChild(sc);
@@ -5746,7 +5746,7 @@ function loadPdfjs() {
       } catch (e) {}
     }
     const legacy = await loadLegacyPdfjs();
-    legacy.GlobalWorkerOptions.workerSrc = './pdf.worker.legacy.min.js';
+    legacy.GlobalWorkerOptions.workerSrc = './pdf.worker.legacy-2160.min.js';
     return legacy;
   })().catch(function (e) { pdfjsPromise = null; throw e; });
   return pdfjsPromise;
@@ -5845,6 +5845,7 @@ function renderPdfFallback(body, name, url, why, kind) {
       + '<div class="vw-none-s">ناقص محرّك العرض ينزل مرة واحدة. أول ما النت يرجع هيفتح لوحده.</div>'
       + '<div class="vw-none-acts">'
       + '<button type="button" class="btn primary" data-act="pdf-retry">جرّب تاني</button>'
+      + '<button type="button" class="btn ghost" data-act="viewer-external">افتحه بتطبيق التليفون</button>'
       + '</div>'
       + '<div class="vw-none-h">الملف اللي على الجهاز مش هيتأثر.</div>'
       + '</div>';
@@ -5862,6 +5863,7 @@ function renderPdfFallback(body, name, url, why, kind) {
     + (why ? '<div class="vw-none-s">' + esc(why) + '</div>' : '')
     + '<div class="vw-none-acts">'
     + '<button type="button" class="btn primary" data-act="pdf-retry">جرّب تاني</button>'
+    + '<button type="button" class="btn ghost" data-act="viewer-external">افتحه بتطبيق التليفون</button>'
     + '<a class="btn ghost" download="' + safe + '" href="' + url + '">نزّل نسخة</a>'
     + '</div>'
     + '<div class="vw-none-acts">'
@@ -9575,6 +9577,14 @@ document.addEventListener('click', function (event) {
     timerSave(null);
     studyTickStop();
     if (ui.sheet === 'subject') renderReviewSheet();
+    return;
+  }
+  if (act === 'viewer-external') {
+    /* v299: نفس الملف في مشغّل التليفون — صفحة معاينة شيربوينت بتتفتح في المتصفح/تطبيق PDF */
+    const uExt = srcViewUrl(currentViewerSubject, currentViewerTopic) || srcUrl(currentViewerSubject, currentViewerTopic);
+    if (!uExt) { snack('الملف ده مش مربوط برابط خارجي', null); return; }
+    try { if (window.Mataloub && window.Mataloub.openExternal) { window.Mataloub.openExternal(uExt); return; } } catch (e) {}
+    try { const wE = window.open(uExt, '_blank'); if (!wE) location.href = uExt; } catch (e2) { try { location.href = uExt; } catch (e3) {} }
     return;
   }
   if (act === 'ms-signin' || act === 'viewer-signin') {

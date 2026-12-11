@@ -1,4 +1,4 @@
-const CACHE = 'matloub-v298';
+const CACHE = 'matloub-v299';
 const ASSETS = [
   './',
   './index.html',
@@ -26,12 +26,12 @@ const SHELL_TIMEOUT = 6000;
 
 // محرّك عرض الـPDF مش بيتغير مع كل نسخة، فبيتخزن في كاش لوحده ومش بيتمسح مع التحديث:
 // كده مش بينزل تاني ٣ ميجا كل مرة على نت ضعيف.
-const ENGINE_CACHE = 'matloub-engine-v1';
+const ENGINE_CACHE = 'matloub-engine-v2';
 const ENGINE = [
   './pdf.min.mjs',
   './pdf.worker.min.mjs',
-  './pdf.legacy.min.js',
-  './pdf.worker.legacy.min.js',
+  './pdf.legacy-2160.min.js',
+  './pdf.worker.legacy-2160.min.js',
   './standard_fonts/LiberationSans-Regular.ttf',
   './standard_fonts/FoxitSerif.pfb'
 ];
@@ -102,7 +102,7 @@ self.addEventListener('install', function (event) {
 self.addEventListener('activate', function (event) {
   event.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== CACHE && k.indexOf('matloub-engine') !== 0; }).map(function (k) {
+      return Promise.all(keys.filter(function (k) { return k !== CACHE && k !== ENGINE_CACHE; }).map(function (k) {
         return caches.delete(k);
       }));
     }).then(function () {
@@ -153,6 +153,18 @@ self.addEventListener('fetch', function (event) {
 
   if (isShellRequest(request, url)) {
     event.respondWith(shellFetch(request, url));
+    return;
+  }
+
+  /* v299: محرّك الـPDF كان بيتخدم من الكاش للأبد، فأي نسخة غلط كانت بتفضل على التليفون
+     حتى بعد التحديث. دلوقتي الشبكة الأول والكاش احتياطي بس. */
+  if (/\.(m?js)$/.test(url.pathname) && /pdf/.test(url.pathname)) {
+    event.respondWith(
+      fetch(new Request(url.href, { cache: 'no-store' })).then(function (res) {
+        if (res && res.ok) { const copy = res.clone(); caches.open(ENGINE_CACHE).then(function (c) { c.put(request, copy); }); }
+        return res;
+      }).catch(function () { return caches.match(request); })
+    );
     return;
   }
 
