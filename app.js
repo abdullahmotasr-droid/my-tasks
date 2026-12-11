@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v323';
+const BUILD = 'v324';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -290,7 +290,12 @@ function seedLocalExams() {
     store.localItems = uniq.filter(function (x) { return !baseDue[String(x.due || '').slice(0, 16)]; });
     store.localItems.forEach(function (x) { seen[x.id] = 1; });
     let added = 0;
-    LOCAL_EXAMS.forEach(function (x) { if (!seen[x.id]) { store.localItems.push(Object.assign({}, x)); added++; } });
+    LOCAL_EXAMS.forEach(function (x) {
+      if (seen[x.id]) return;
+      if (baseDue[String(x.due || '').slice(0, 16)]) return;   /* v324: موجود في القايمة العامة */
+      store.localItems.push(Object.assign({}, x));
+      added++;
+    });
     saveStore();
     if (added) diagLog('local-exams', { n: added });
   } catch (e) {}
