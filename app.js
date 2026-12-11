@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v321';
+const BUILD = 'v322';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -1240,7 +1240,33 @@ const TT_EVENTS = [
 function ttDayKey(d) { return ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][(d || new Date()).getDay()]; }
 function ttMinutes(hm) { const p = String(hm || '').split(':'); return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0); }
 function ttNowMin() { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); }
-function ttEventsOn(ds) { return TT_EVENTS.filter(function (e) { return e.d === ds; }); }
+function ttEventsOn(ds) {
+  /* v322: «مطلوب في اليوم ده» بقى بياخد كمان أي عنصر في القايمة ميعاده اليوم ده —
+     مش بس المواعيد الجاهزة، فمواعيده المحلية بتظهر في الأسبوع. */
+  const out = TT_EVENTS.filter(function (e) { return e.d === ds; }).slice();
+  try {
+    const seen = {};
+    out.forEach(function (o) { if (o && o.s) seen[String(o.s)] = 1; });
+    state.items.forEach(function (it) {
+      const d = parseDue(it.due);
+      if (!d || isoDate(d) !== ds) return;
+      const ttl = String(it.title || '');
+      if (seen[ttl]) return;
+      seen[ttl] = 1;
+      out.push({
+        d: ds,
+        kind: KINDS[it.kind] || 'مهمة',
+        s: ttl,
+        from: hasTime(it.due) ? pad(d.getHours()) + ':' + pad(d.getMinutes()) : '',
+        to: it.end || '',
+        p: it.place || '',
+        id: it.id,
+        all: false
+      });
+    });
+  } catch (e) {}
+  return out;
+}
 function ttDateForDayKey(key) {
   const idx = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].indexOf(key);
   const now = new Date();
