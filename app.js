@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v308';
+const BUILD = 'v309';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -4478,6 +4478,8 @@ function showViewer(t, blob, s) {
   const cutB = document.getElementById('viewerCut'); if (cutB) cutB.hidden = !isPdf0;
   setViewerMode('read');
   wrap.hidden = false;
+  /* v309: العارض بقى مسار كامل في الصفحة نفسها، مش طبقة فوقها */
+  try { document.body.classList.add('is-viewer'); } catch (eIV) {}
   if (navTopKind() !== 'viewer') navPushLayer('viewer', closeViewer);
 }
 
@@ -4493,10 +4495,12 @@ function showEmbed(s, t, src) {
   body.innerHTML = '<iframe class="vw-embed" src="' + esc(src) + '" title="' + esc(t.title || '') + '" loading="lazy" referrerpolicy="no-referrer"></iframe>'
     + (direct ? '<div class="vw-embed-bar"><a class="mini" href="' + esc(direct) + '" target="_blank" rel="noopener noreferrer">افتح في تاب جديد</a><span class="vw-embed-note">بيفتح بحساب الجامعة</span></div>' : '');
   wrap.hidden = false;
+  try { document.body.classList.add('is-viewer'); } catch (eIV2) {}
   if (navTopKind() !== 'viewer') navPushLayer('viewer', closeViewer);
 }
 
 function closeViewer() {
+  try { document.body.classList.remove('is-viewer'); } catch (eIV3) {}
   const wrap = document.getElementById('viewerWrap');
   if (wrap) wrap.hidden = true;
   const sb = document.getElementById('viewerShare'); if (sb) sb.hidden = true;

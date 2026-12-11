@@ -1761,3 +1761,13 @@ button:active:not([disabled]), .btn:active, .mini:active, .chip:active { transfo
 
 /* v308: رقم النسخة ظاهر على الشاشة دايمًا — عشان نتأكد إن التحديث وصل من غير ما نفتح الإعدادات */
 .build-badge { display: inline-block; margin-inline-start: 6px; font: 600 10px/1.6 ui-monospace, Menlo, monospace; color: var(--ink-soft, #8a7f76); background: var(--bg-soft, #efe7e0); border: 1px solid var(--line, #e3d9d1); border-radius: 6px; padding: 0 5px; vertical-align: middle; }
+
+/* v309: العارض مسار كامل بدل طبقة فوق الصفحة — مفيش position:fixed ولا أي اعتماد على مكانه.
+   لما يفتح، كل حاجة تانية في الصفحة بتختفي، والعارض هو المحتوى الوحيد. ده بيشتغل على أي ويب فيو. */
+body.is-viewer { overflow: hidden; }
+body.is-viewer > *:not(#viewerWrap) { display: none !important; }
+body.is-viewer #viewerWrap {
+  position: static; top: auto; right: auto; bottom: auto; left: auto; inset: auto;
+  z-index: auto; display: flex; flex-direction: column;
+  width: 100%; height: 100vh; min-height: 100vh;
+}
