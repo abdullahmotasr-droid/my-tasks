@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v311';
+const BUILD = 'v312';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -5961,12 +5961,14 @@ async function renderPdfInto(body, url, name, t) {
   const TR = { eng: 'engine: …', doc: 'doc: …', canv: 'canvas: …', err: '' };
   function trPaint() {
     try {
+      /* v312: السجل مش بيتعرض على الشاشة — بيتسجل في localStorage وفي التشخيص بس */
       let p = body.querySelector('#pdfTrace');
       if (!p) {
         p = document.createElement('div');
         p.id = 'pdfTrace';
         p.setAttribute('dir', 'ltr');
-        body.insertBefore(p, body.firstChild);
+        p.hidden = true;
+        body.appendChild(p);
       }
       p.style.cssText = 'direction:ltr;text-align:left;font:12px/1.55 monospace;background:#101010;color:#39ff88;padding:8px 10px;border-radius:8px;margin:6px 0;white-space:pre-wrap;word-break:break-word;max-height:38vh;overflow:auto';
       const lines = ['build ' + BUILD, TR.eng, TR.doc, TR.canv, TR.err].filter(Boolean);
