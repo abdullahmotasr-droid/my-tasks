@@ -1767,9 +1767,10 @@ button:active:not([disabled]), .btn:active, .mini:active, .chip:active { transfo
 body.is-viewer { overflow: hidden; }
 /* v310: النوافذ اللي بتفتح من أدوات العارض (ملاحظة، رسم، مشطّف، مشاركة) لازم تفضل ظاهرة فوقه */
 body.is-viewer > *:not(#viewerWrap):not(.shell) { display: none !important; }
-/* النوافذ (ملاحظة/مشطّف/مشاركة) جوه .shell، فبنخفي محتوى الصفحة اللي جواه بس ونسيب النوافذ */
+/* v313: .shell بيتفضّى لحجم صفر (مش بيغطي حاجة) والنوافذ اللي جواه (ملاحظة/مشطّف/مشاركة)
+   بتفضل ظاهرة. العارض نفسه رجع لنفس قواعد v309 اللي كانت شغالة: static و100vh. */
+body.is-viewer .shell { display: block !important; position: fixed; top: 0; left: 0; width: 0; height: 0; overflow: visible; background: none; }
 body.is-viewer .shell > *:not(.sheet-wrap):not(.modal-wrap):not(.pick-wrap):not(#snackbar) { display: none !important; }
-body.is-viewer #viewerWrap { position: relative; z-index: 500; }
 body.is-viewer #viewerWrap {
   position: static; top: auto; right: auto; bottom: auto; left: auto; inset: auto;
   z-index: auto; display: flex; flex-direction: column;
