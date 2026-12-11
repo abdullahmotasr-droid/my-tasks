@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v317';
+const BUILD = 'v318';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -254,6 +254,32 @@ let drag = null;
 let suppressClick = false;
 let snackTimer = null;
 
+/* v318: أربع مواعيد امتحانات على الجهاز بس — بتتحفظ في store.added المحلي، ومش بتتكتب في
+   tasks.json ولا review.json ولا أي ملف عام. الظهور في «النهاردة» و«الأسبوع» من نفس القائمة. */
+const LOCAL_EXAMS = [
+  { id: 'loc-quiz-met2', title: 'كويز ميكاترونكس 2', course: 'ميكاترونكس', due: '2026-12-12T11:00', end: '11:45', place: 'E422', note: 'على شيت 3', kind: 'quiz', priority: 'high', done: false },
+  { id: 'loc-prac-prod', title: 'امتحان عملي إنتاج', course: 'تصنيع', due: '2026-12-14T10:15', end: '11:00', place: 'E213', note: 'بنك الأسئلة ص 1-64', kind: 'exam', priority: 'high', done: false },
+  { id: 'loc-quiz-math3', title: 'كويز ماث 3 (مؤجل)', course: 'ماث', due: '2026-12-15T12:45', end: '14:15', place: 'E419', note: 'مؤجل', kind: 'quiz', priority: 'normal', done: false },
+  { id: 'loc-exam-de', title: 'امتحان تحسين الألماني (متوقع)', course: 'ألماني', due: '2026-12-16T14:00', end: '15:00', place: '', note: 'متوقع · ورقي · المنهج لحد الميدتيرم · القاعة لسه مش معروفة', kind: 'exam', priority: 'normal', done: false }
+];
+function seedLocalExams() {
+  try {
+    if (!store) return;
+    if (store.localExamsSeeded) return;
+    store.added = store.added || [];
+    const have = {};
+    store.added.forEach(function (a) { have[a.id] = 1; });
+    let n = 0;
+    LOCAL_EXAMS.forEach(function (x) {
+      if (have[x.id]) return;
+      store.added.push(Object.assign({}, x));
+      n++;
+    });
+    store.localExamsSeeded = 1;
+    if (n) { saveStore(); diagLog('local-exams', { n: n }); }
+  } catch (e) {}
+}
+
 function mergeItems(base) {
   const gone = {};
   (store.removed || []).forEach(function (id) { gone[id] = true; });
@@ -339,6 +365,7 @@ function applyBase(base, meta) {
   store.base = base;
   if (meta) store.meta = meta;
   state.items = mergeItems(base);
+  seedLocalExams();
   doneLogEnsure();
   state.items.forEach(function (it) { it.fresh = !!freshIds[it.id]; });
   persist();
@@ -11970,6 +11997,7 @@ function applyUrlParams() {
 }
 
 async function boot() {
+  try { seedLocalExams(); } catch (eSE) {}
   try { const bB = document.getElementById('buildBadge'); if (bB) bB.textContent = BUILD; } catch (eB) {}
   stripBust();
   loadPrefsFast();
