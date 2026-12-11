@@ -1758,3 +1758,6 @@ button:active:not([disabled]), .btn:active, .mini:active, .chip:active { transfo
 @keyframes ttSlotIn { from { opacity: 0; transform: translateY(-8px) scale(.985); } to { opacity: 1; transform: none; } }
 .tt-slot.tt-slot-new { animation: ttSlotIn 300ms cubic-bezier(.22, .75, .2, 1) both; }
 @media (prefers-reduced-motion: reduce) { .tt-slot.tt-slot-new { animation: none !important; } }
+
+/* v308: رقم النسخة ظاهر على الشاشة دايمًا — عشان نتأكد إن التحديث وصل من غير ما نفتح الإعدادات */
+.build-badge { display: inline-block; margin-inline-start: 6px; font: 600 10px/1.6 ui-monospace, Menlo, monospace; color: var(--ink-soft, #8a7f76); background: var(--bg-soft, #efe7e0); border: 1px solid var(--line, #e3d9d1); border-radius: 6px; padding: 0 5px; vertical-align: middle; }

@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v307';
+const BUILD = 'v308';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -11942,6 +11942,7 @@ function applyUrlParams() {
 }
 
 async function boot() {
+  try { const bB = document.getElementById('buildBadge'); if (bB) bB.textContent = BUILD; } catch (eB) {}
   stripBust();
   loadPrefsFast();
   applyUrlParams();
