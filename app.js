@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v303';
+const BUILD = 'v304';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -4210,16 +4210,24 @@ async function openLocalTopic(sid, tid) {
      اللي عايزه جوه التطبيق يدوس «افتح جوه التطبيق» في صفحة الملف. */
   try {
     const nm0 = String((localMeta(t) || {}).name || t.title || '');
-    const uExt0 = srcViewUrl(s, t) || srcUrl(s, t);
-    if (isAndroidApp() && !ui.forceInApp && uExt0 && /\.pdf$/i.test(nm0)) {
-      diagLog('ext-open', { name: String(baseName(t.path) || nm0).slice(0, 20) });
-      if (window.Mataloub && window.Mataloub.openExternal) {
-        window.Mataloub.openExternal(uExt0);
-        snack('بيفتح في مشغّل التليفون…', null);
+    if (isAndroidApp() && !ui.forceInApp && /\.pdf$/i.test(nm0)) {
+      /* v304: مش بنسلّم رابط شيربوينت للمتصفح — الرابط محتاج جلسة جامعة وبيرجع 403 من غيرها.
+         بنسلّم الملف نفسه (النسخة المحفوظة) للنظام عن طريق الـbridge، وأندرويد بيفتحه
+         في تطبيق PDF اللي عنده. ده مسار مستقل تمامًا عن محرّك العرض. */
+      const blob0 = await fileGet(localKey(t));
+      if (blob0 && blob0.size > 200 && hasNativeOut()) {
+        diagLog('native-open', { name: String(baseName(t.path) || nm0).slice(0, 20), kb: Math.round((blob0.size || 0) / 1024) });
+        nativeOut('share', nm0 || 'file.pdf', 'application/pdf', blob0);
+        snack('اختار تطبيق PDF من القائمة', null);
         return;
       }
-      const wO = window.open(uExt0, '_blank');
-      if (wO) return;
+      const uExt0 = srcViewUrl(s, t) || srcUrl(s, t);
+      if (uExt0 && window.Mataloub && window.Mataloub.openExternal) {
+        diagLog('ext-open', { name: String(baseName(t.path) || nm0).slice(0, 20) });
+        window.Mataloub.openExternal(uExt0);
+        snack('بيفتح في المتصفح…', null);
+        return;
+      }
     }
   } catch (eO) {}
   const blob = await fileGet(localKey(t));
