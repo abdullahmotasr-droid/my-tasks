@@ -1789,3 +1789,11 @@ body.overlay-open #viewerTools { display: none !important; }
 .tt-prayer { display: flex; align-items: center; gap: 8px; margin: 10px 2px; }
 .tt-prayer-l { flex: 1; height: 1px; background: repeating-linear-gradient(90deg, var(--line, #e3d9d1) 0 6px, transparent 6px 12px); }
 .tt-prayer-t { flex: 0 0 auto; font-size: .74rem; font-weight: 700; color: #7a6a58; background: var(--card, #fff); border: 1px dashed var(--line, #e3d9d1); border-radius: 999px; padding: 3px 10px; }
+
+/* v333: شريط «النت ضعيف» — هادي، مش بياخد مكان، ومش بيمنع أي حاجة */
+.net-note { display: flex; align-items: center; gap: 7px; margin: 4px 0 0; padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--warn-soft); color: var(--warn); font-size: 11.5px; font-weight: 600; line-height: 1.4; width: fit-content; max-width: 100%; box-sizing: border-box; }
+.net-note[hidden] { display: none; }
+.net-note.is-off { background: var(--bg-soft); color: var(--ink-2); }
+.net-dot { width: 7px; height: 7px; border-radius: 999px; background: currentColor; opacity: .75; flex: 0 0 auto; }
+[data-theme="dark"] .net-note { background: rgba(168, 106, 31, .18); }
+[data-theme="dark"] .net-note.is-off { background: var(--bg-soft); }

@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v332';
+const BUILD = 'v333';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -413,8 +413,77 @@ function applyBase(base, meta) {
   }
 }
 
+/* ================= v333: نت ضعيف =================
+   الفتح مابيستناش الشبكة خالص. أي تحميل بياخد أكتر من ٣.٥ ثانية بيعلّم الشاشة
+   «النت ضعيف» بهدوء، واللي محفوظ بيفضل زي ما هو لحد ما الجديد يوصل. */
+let netState = 'ok';
+let netSlowTimer = null;
+
+function netNotePaint() {
+  const n = document.getElementById('netNote');
+  const t = document.getElementById('netNoteText');
+  if (!n || !t) return;
+  if (netState === 'ok') { n.hidden = true; return; }
+  n.hidden = false;
+  n.classList.toggle('is-off', netState === 'offline');
+  t.textContent = netState === 'offline'
+    ? 'مفيش نت — بنعرض اللي محفوظ على الجهاز، وبنحدّث أول ما يرجع'
+    : 'النت ضعيف — بنعرض اللي محفوظ، والتحديث بيكمّل في الخلفية';
+}
+
+function netSet(s) {
+  if (netState === s) { netNotePaint(); return; }
+  netState = s;
+  netNotePaint();
+}
+
+function netConnectionWeak() {
+  try {
+    const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (!c) return false;
+    if (c.saveData) return true;
+    const et = String(c.effectiveType || '');
+    return et === 'slow-2g' || et === '2g' || et === '3g';
+  } catch (e) { return false; }
+}
+
+function netBootGuess() {
+  if (navigator.onLine === false) { netSet('offline'); return; }
+  if (netConnectionWeak()) netSet('weak');
+}
+
+function netSlowStop() { if (netSlowTimer) { clearTimeout(netSlowTimer); netSlowTimer = null; } }
+function netSlowStart() {
+  netSlowStop();
+  netSlowTimer = setTimeout(function () { netSlowTimer = null; if (netState !== 'offline') netSet('weak'); }, 3500);
+}
+function netLoadedOk() { netSlowStop(); netSet(navigator.onLine === false ? 'offline' : 'ok'); }
+function netLoadedFail() { netSlowStop(); netSet(navigator.onLine === false ? 'offline' : 'weak'); }
+
+window.addEventListener('online', function () { netSlowStop(); netSet('ok'); try { refreshNow(false); } catch (e) {} });
+window.addEventListener('offline', function () { netSet('offline'); });
+
+/* تحميل بحد أقصى للوقت — الطلب المعلّق مايفضلش معلق للأبد على نت ضعيف */
+function fetchT(url, opts, ms) {
+  const ctl = ('AbortController' in window) ? new AbortController() : null;
+  const o = Object.assign({}, opts || {});
+  if (ctl) o.signal = ctl.signal;
+  let to = null;
+  const guard = new Promise(function (_, rej) {
+    to = setTimeout(function () { try { if (ctl) ctl.abort(); } catch (e) {} rej(new Error('timeout')); }, ms || 15000);
+  });
+  return Promise.race([fetch(url, o), guard]).then(function (r) {
+    if (to) clearTimeout(to);
+    return r;
+  }, function (e) {
+    if (to) clearTimeout(to);
+    throw e;
+  });
+}
+
 function loadTasks() {
-  return fetch(TASKS_URL + '?t=' + Date.now(), { cache: 'no-store' })
+  netSlowStart();
+  return fetchT(TASKS_URL + '?t=' + Date.now(), { cache: 'no-store' }, 15000)
     .then(function (r) {
       if (r.status === 404 || r.status === 410) return { missing: true };
       if (!r.ok) throw new Error('http ' + r.status);
@@ -430,15 +499,18 @@ function loadTasks() {
           state.items = [];
           render();
         }
+        netLoadedOk();
         return false;
       }
       if (!j || !Array.isArray(j.items)) throw new Error('bad tasks.json');
       applyBase(j.items, { updated: j.updated || '', fetchedAt: Date.now(), offline: !navigator.onLine });
       seedReview();
+      netLoadedOk();
       render();
       return true;
     })
     .catch(function () {
+      /* v333: لو الشبكة وقعت، اللي على الشاشة بيفضل زي ما هو — مفيش تصفير */
       if (store && store.base && store.base.length) {
         applyBase(store.base, Object.assign({}, store.meta || {}, { offline: true }));
         seedReview();
@@ -447,6 +519,7 @@ function loadTasks() {
         state.items = [];
         render();
       }
+      netLoadedFail();
       return false;
     });
 }
@@ -7459,6 +7532,8 @@ function driveLoadGis() {
   });
 }
 async function driveConnect() {
+  /* v333: لو الإعداد لسه جاي من config.json، بنستناه هنا بس — مش في فتح التطبيق */
+  try { await cfgPromise; } catch (eCP) {}
   const cfg = driveCfg();
   /* v326: معرّف التطبيق ممكن ييجي من config.json المنشور، فمش محتاج يتكتب على التليفون */
   if (!cfg.clientId && window.__cfg && window.__cfg.googleClientId) driveSaveCfg({ clientId: window.__cfg.googleClientId });
@@ -9696,6 +9771,7 @@ function faceOnVisibility() {
 document.addEventListener('visibilitychange', faceOnVisibility);
 
 let prefs = { theme: 'system', fs: 'md', weekStart: 6, deferDays: 1, notif: null, faceMute: false };
+let cfgPromise = Promise.resolve();
 
 function notifPrefs() {
   if (!prefs.notif || typeof prefs.notif !== 'object') prefs.notif = JSON.parse(JSON.stringify(NOTIF_DEFAULTS));
@@ -12407,11 +12483,11 @@ function applyUrlParams() {
 }
 
 async function boot() {
-  try {
-    const rc = await fetch('./config.json?t=' + Date.now(), { cache: 'no-store' });
-    if (rc.ok) window.__cfg = await rc.json();
-  } catch (eCfg) {}
-  try { if (driveTokenLive()) await psLoadOnBoot(); } catch (ePSB) {}
+  /* v333: config.json مابيعطّلش فتح التطبيق — بيروح في الخلفية وبيحط الإعداد لما يوصل */
+  cfgPromise = fetch('./config.json?t=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) { if (j && typeof j === 'object') window.__cfg = j; return window.__cfg || null; })
+    .catch(function () { return null; });
   try { seedLocalExams(); } catch (eSE) {}
   try { const bB = document.getElementById('buildBadge'); if (bB) bB.textContent = BUILD; } catch (eB) {}
   stripBust();
@@ -12444,19 +12520,26 @@ async function boot() {
   const hasNav = !!navRaw;
   /* لو كان واقف على شاشة معينة، منرسمش الرئيسية الأول عشان ما تلمعش في وشه. */
   if (!hasNav) render();
+  /* v333: الشاشة بتظهر من المخزون المحلي فورًا — الشبكة بتيجي بعدها */
+  try { document.documentElement.classList.remove('is-booting'); } catch (e) {}
+  netBootGuess();
   loadTasks().then(function () {
     loadReview().then(function () {
       reconcileSessions(); startTicker();
       if (hasNav) restoreNavWhenReady(navRaw, 0);
       else render();
       try { document.documentElement.classList.remove('is-booting'); } catch (e) {}
+      /* v333: درايف في الخلفية بعد ما الشاشة اترسمت — مابيعطّلش حاجة */
+      if (driveTokenLive()) {
+        psLoadOnBoot().then(function (ok) { if (ok) { try { render(); } catch (e) {} } }).catch(function () {});
+      }
       checkUpdate(false).then(function (av) { if (av) maybeAutoUpdate(); });
     });
   });
   setTimeout(function () {
     try { document.documentElement.classList.remove('is-booting'); } catch (e) {}
     try { if (el.view && !el.view.innerHTML.length) render(); } catch (e) {}
-  }, 1600);
+  }, 900);
   try { sessionStorage.removeItem('swAuto'); } catch (e) {}
   setTimeout(function () { checkReminders(false); }, 2500);
 }
