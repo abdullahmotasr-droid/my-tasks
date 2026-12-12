@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v326';
+const BUILD = 'v327';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -1418,6 +1418,77 @@ function ttNextEvent() {
   }
   return null;
 }
+/* ================= v327: مواقيت الصلاة في الجدول =================
+   بتتجاب لمدينته ولليوم نفسه، وبتتخزن على الجهاز، ولو النت واقف بنستخدم أقرب نسخة
+   محفوظة لنفس المدينة. مفيش أي مؤقت في الخلفية. */
+const PRAYER_CITIES = [
+  { id: 'damietta-new', name: 'دمياط الجديدة', lat: 31.4180, lon: 31.8133 },
+  { id: 'damietta', name: 'دمياط', lat: 31.4165, lon: 31.8133 },
+  { id: 'cairo', name: 'القاهرة', lat: 30.0444, lon: 31.2357 },
+  { id: 'alex', name: 'الإسكندرية', lat: 31.2001, lon: 29.9187 },
+  { id: 'mansoura', name: 'المنصورة', lat: 31.0409, lon: 31.3785 },
+  { id: 'tanta', name: 'طنطا', lat: 30.7865, lon: 31.0004 }
+];
+const PRAYER_KEYS = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+const PRAYER_NAMES = { Fajr: 'صلاة الفجر', Dhuhr: 'صلاة الظهر', Asr: 'صلاة العصر', Maghrib: 'صلاة المغرب', Isha: 'صلاة العشاء' };
+function prayerCity() {
+  const id = (prefs && prefs.prayerCity) || 'damietta-new';
+  const hit = PRAYER_CITIES.filter(function (c) { return c.id === id; })[0];
+  return hit || PRAYER_CITIES[0];
+}
+function prayerCacheKey(ds) { return 'matloub.prayer.' + prayerCity().id + '.' + ds; }
+function prayerCached(ds) { try { return JSON.parse(localStorage.getItem(prayerCacheKey(ds)) || 'null'); } catch (e) { return null; } }
+function prayerSetCache(ds, times) { try { localStorage.setItem(prayerCacheKey(ds), JSON.stringify({ at: Date.now(), times: times })); } catch (e) {} }
+const prayerBusy = {};
+function prayerTimes(ds) {
+  const hit = prayerCached(ds);
+  if (hit && hit.times) return hit.times;
+  if (!prayerBusy[ds]) {
+    prayerBusy[ds] = 1;
+    prayerFetch(ds).then(function () { prayerBusy[ds] = 0; }, function () { prayerBusy[ds] = 0; });
+  }
+  return null;
+}
+function prayerFetch(ds) {
+  const c = prayerCity();
+  const parts = String(ds).split('-');
+  const url = 'https://api.aladhan.com/v1/timings/' + parts[2] + '-' + parts[1] + '-' + parts[0]
+    + '?latitude=' + c.lat + '&longitude=' + c.lon + '&method=5';
+  return fetch(url, { cache: 'no-store' }).then(function (r) {
+    if (!r.ok) throw new Error('http');
+    return r.json();
+  }).then(function (j) {
+    const t = j && j.data && j.data.timings;
+    if (!t) throw new Error('bad');
+    const out = {};
+    PRAYER_KEYS.forEach(function (k) { if (t[k]) out[k] = String(t[k]).slice(0, 5); });
+    prayerSetCache(ds, out);
+    try { render(); } catch (e) {}
+    return out;
+  }).catch(function () {
+    /* من غير نت: أقرب نسخة محفوظة لنفس المدينة، عشان مايفضلش فاضي */
+    if (!prayerCached(ds)) {
+      try {
+        const pfx = 'matloub.prayer.' + c.id + '.';
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (k && k.indexOf(pfx) === 0) {
+            const v = JSON.parse(localStorage.getItem(k) || 'null');
+            if (v && v.times) { prayerSetCache(ds, v.times); try { render(); } catch (e) {} break; }
+          }
+        }
+      } catch (e2) {}
+    }
+    return null;
+  });
+}
+function ttDividerHtml(k, minutes) {
+  const hh = Math.floor(minutes / 60), mm = minutes % 60;
+  return '<div class="tt-prayer"><span class="tt-prayer-l"></span>'
+    + '<span class="tt-prayer-t">' + esc(PRAYER_NAMES[k] || k) + ' · ' + pad(hh) + ':' + pad(mm) + '</span>'
+    + '<span class="tt-prayer-l"></span></div>';
+}
+
 function viewTimetable() {
   const todayK = ttDayKey(new Date());
   const sel = ui.ttDay || todayK;
@@ -1436,7 +1507,20 @@ function viewTimetable() {
   const chips = TT_DAYS.map(function (d) {
     return '<button type="button" class="tt-chip' + (d.k === sel ? ' is-on' : '') + (d.k === todayK ? ' is-today' : '') + '" data-act="tt-day" data-day="' + d.k + '">' + d.n + '</button>';
   }).join('');
-  const cards = slots.map(function (sl, i) {
+  const ptimes = prayerTimes(ds);
+  const prayers = [];
+  if (ptimes && slots.length) {
+    const firstM = ttMinutes(slots[0].from);
+    const lastSl = slots[slots.length - 1];
+    const lastM = ttMinutes(lastSl.to || lastSl.from) + 45;
+    PRAYER_KEYS.forEach(function (k) {
+      const m = ttMinutes(ptimes[k]);
+      if (!isFinite(m) || !ptimes[k]) return;
+      if (m > firstM && m < lastM) prayers.push({ k: k, m: m });
+    });
+    prayers.sort(function (a, b) { return a.m - b.m; });
+  }
+  const cardArr = slots.map(function (sl, i) {
     const isNow = i === curIdx;
     const ev = evs.filter(function (e) { return e.from && ttMinutes(e.from) === ttMinutes(sl.from); })[0];
     return '<div class="tt-slot' + (isNow ? ' is-now' : '') + (sl.extra ? ' is-extra' : '') + '"' + (isNow ? ' id="ttNowCard"' : '') + (sl.xid ? ' data-xid="' + esc(sl.xid) + '"' : '') + '>'
@@ -1445,7 +1529,19 @@ function viewTimetable() {
       + '<div class="tt-meta">' + esc(sl.kind) + ' · ' + esc(sl.p || 'المكان مش معروف') + '</div>'
       + (ev ? '<div class="tt-ev-inline">' + esc(ev.kind) + ': ' + esc(ev.s) + '</div>' : '')
       + '</div>' + (sl.xid ? '<button type="button" class="tt-x" data-act="extra-del" data-id="' + esc(sl.xid) + '" aria-label="امسح">×</button>' : '') + '</div>';
-  }).join('') + (slots.length ? '' : '<div class="tt-slot is-gap"><div class="tt-main"><div class="tt-subj">مفيش محاضرات في اليوم ده</div><div class="tt-meta">يوم فاضي.</div></div></div>');
+  });
+  let cards = '';
+  if (!slots.length) {
+    cards = '<div class="tt-slot is-gap"><div class="tt-main"><div class="tt-subj">مفيش محاضرات في اليوم ده</div><div class="tt-meta">يوم فاضي.</div></div></div>';
+  } else {
+    let di = 0;
+    for (let ci = 0; ci < cardArr.length; ci++) {
+      const startM = ttMinutes(slots[ci].from);
+      while (di < prayers.length && prayers[di].m <= startM) { cards += ttDividerHtml(prayers[di].k, prayers[di].m); di++; }
+      cards += cardArr[ci];
+    }
+    while (di < prayers.length) { cards += ttDividerHtml(prayers[di].k, prayers[di].m); di++; }
+  }
   const evHtml = evs.length ? evs.map(function (e) {
     return '<div class="tt-ev"><b>' + esc(e.kind) + '</b><span>' + esc(e.s) + '</span><small>' + esc(e.all ? 'طول اليوم' : (e.from + (e.to ? ' – ' + e.to : '')) + (e.p ? ' · ' + e.p : '')) + '</small></div>';
   }).join('') : '';
@@ -6930,10 +7026,28 @@ function langRowHtml() {
     + '<button type="button" class="btn small ' + (LANG === 'en' ? 'primary' : 'ghost') + '" data-act="lang-set" data-lang="en">English</button>'
     + '</div></div>';
 }
+function prayerCityRowHtml() {
+  const cur = prayerCity();
+  const opts = PRAYER_CITIES.map(function (c) {
+    return '<option value="' + esc(c.id) + '"' + (c.id === cur.id ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+  }).join('');
+  return '<div class="set-card"><div class="set-row"><div><div class="label">مدينة مواقيت الصلاة</div>'
+    + '<div class="sub">المواقيت بتتحسب للمدينة دي ولليوم نفسه، وبتتخزن على الجهاز.</div></div>'
+    + '<select class="mini" data-prayer-city>' + opts + '</select></div></div>';
+}
+document.addEventListener('change', function (ev2) {
+  const sel = ev2.target && ev2.target.closest && ev2.target.closest('[data-prayer-city]');
+  if (!sel) return;
+  prefs.prayerCity = sel.value;
+  saveStore();
+  try { render(); } catch (e) {}
+  snack('المواقيت هتتحسب لـ' + prayerCity().name, null);
+});
+
 function groupPageHtml(g) {
   const parts = settingsParts();
   let html = '';
-  if (g.id === 'grp-look') html += langRowHtml();
+  if (g.id === 'grp-look') html += langRowHtml() + prayerCityRowHtml();
   g.parts.forEach(function (pid) {
     const p = parts.filter(function (x) { return x.id === pid; })[0];
     if (!p) return;

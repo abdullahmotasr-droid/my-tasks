@@ -1784,3 +1784,8 @@ body.is-viewer #viewerWrap {
 
 /* v315: أدوات العارض مش بتظهر فوق صفحة الملف — بتختفي أول ما نافذة تفتح */
 body.overlay-open #viewerTools { display: none !important; }
+
+/* v327: فاصل مواقيت الصلاة بين الحصص */
+.tt-prayer { display: flex; align-items: center; gap: 8px; margin: 10px 2px; }
+.tt-prayer-l { flex: 1; height: 1px; background: repeating-linear-gradient(90deg, var(--line, #e3d9d1) 0 6px, transparent 6px 12px); }
+.tt-prayer-t { flex: 0 0 auto; font-size: .74rem; font-weight: 700; color: #7a6a58; background: var(--card, #fff); border: 1px dashed var(--line, #e3d9d1); border-radius: 999px; padding: 3px 10px; }
