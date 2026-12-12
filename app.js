@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v324';
+const BUILD = 'v325';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -258,7 +258,7 @@ let snackTimer = null;
    tasks.json ولا review.json ولا أي ملف عام. الظهور في «النهاردة» و«الأسبوع» من نفس القائمة. */
 const LOCAL_EXAMS = [
   { id: 'loc-quiz-met2', title: 'كويز ميكاترونكس 2', course: 'ميكاترونكس', due: '2026-12-12T11:00', end: '11:45', place: 'E422', note: 'على شيت 3', kind: 'quiz', priority: 'high', done: false },
-  { id: 'loc-prac-prod', title: 'امتحان عملي إنتاج', course: 'تصنيع', due: '2026-12-14T10:15', end: '11:00', place: 'E213', note: 'بنك الأسئلة ص 1-64', kind: 'exam', priority: 'high', done: false },
+  { id: 'loc-prac-prod', title: 'عملي الإنتاج (Manufacturing) - B3', course: 'تصنيع', due: '2026-12-15T14:15', end: '15:00', place: 'E419', note: 'سكشن الإنتاج · بنك الأسئلة ص 1-64', kind: 'quiz', priority: 'high', done: false },
   { id: 'loc-quiz-math3', title: 'كويز ماث 3 (مؤجل)', course: 'ماث', due: '2026-12-15T12:45', end: '14:15', place: 'E419', note: 'مؤجل', kind: 'quiz', priority: 'normal', done: false },
   { id: 'loc-exam-de', title: 'امتحان تحسين الألماني (متوقع)', course: 'ألماني', due: '2026-12-16T14:00', end: '15:00', place: '', note: 'متوقع · ورقي · المنهج لحد الميدتيرم · القاعة لسه مش معروفة', kind: 'exam', priority: 'normal', done: false }
 ];
@@ -290,7 +290,10 @@ function seedLocalExams() {
     store.localItems = uniq.filter(function (x) { return !baseDue[String(x.due || '').slice(0, 16)]; });
     store.localItems.forEach(function (x) { seen[x.id] = 1; });
     let added = 0;
+    /* v325: لو نسخة قديمة من نفس البذرة موجودة، بتتحدّث من الكود (الميعاد الغلط بيتصلّح) */
     LOCAL_EXAMS.forEach(function (x) {
+      const cur = (store.localItems || []).filter(function (y) { return y.id === x.id; })[0];
+      if (cur) { Object.assign(cur, x); return; }
       if (seen[x.id]) return;
       if (baseDue[String(x.due || '').slice(0, 16)]) return;   /* v324: موجود في القايمة العامة */
       store.localItems.push(Object.assign({}, x));
