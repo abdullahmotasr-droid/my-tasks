@@ -1823,3 +1823,13 @@ body.overlay-open #viewerTools { display: none !important; }
 .install-slim .is-txt { flex: 1 1 auto; min-width: 0; font-size: 11.5px; line-height: 1.4; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .install-slim .is-x { flex: 0 0 auto; border: 0; background: transparent; color: var(--ink-3); font-size: 16px; line-height: 1; padding: 0 2px; font-family: inherit; }
 .install-slim .btn.small { flex: 0 0 auto; }
+
+/* v349: شاشات ضيقة (٣٢٠ بكسل) — نص أصغر ورقم النسخة بيختفي عشان العنوان ما يتقصّش */
+@media (max-width: 359px) {
+  .tb-text h1 { font-size: 15px; }
+  .tb-date { font-size: 9.5px; }
+  .tb-date .build-badge { display: none; }
+  .topbar .icon-btn { width: 30px; height: 30px; }
+  .tb-rings { gap: 12px; }
+  .tb-last { font-size: 9px; }
+}
