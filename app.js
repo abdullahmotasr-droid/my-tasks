@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v342';
+const BUILD = 'v343';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1297,110 +1297,18 @@ function groupsHtml(groups) {
 function installBanner() {
   if (isAndroidApp()) return '';
   if (isStandalone() || prefs.hideInstall || ui.installBannerHidden) return '';
-  return `<div class="install-banner">
-    <div class="ib-text"><b>ثبّت التطبيق على الشاشة</b><span>افتح اللينك في كروم مش المتصفح اللي جوه واتساب، وبعدين اختار «إضافة إلى الشاشة الرئيسية».</span></div>
-    <div class="ib-actions">
-      ${deferredPrompt ? '<button type="button" class="btn small primary" data-act="install">ثبّت</button>' : ''}
-      <button type="button" class="ib-close" data-act="install-hide" aria-label="قفل">×</button>
-    </div>
-  </div>`;
+  /* v343: بقى سطر رفيع تحت المحتوى بدل كارت كبير فوق القايمة */
+  const txt = deferredPrompt
+    ? 'ثبّت التطبيق على الشاشة الرئيسية'
+    : 'ثبّت التطبيق: افتح اللينك في كروم واختار «إضافة إلى الشاشة الرئيسية»';
+  return '<div class="install-slim">'
+    + '<span class="is-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="3"></rect><path d="M11 18h2"></path></svg></span>'
+    + '<span class="is-txt">' + esc(txt) + '</span>'
+    + (deferredPrompt ? '<button type="button" class="btn small primary" data-act="install">ثبّت</button>' : '')
+    + '<button type="button" class="is-x" data-act="install-hide" aria-label="' + T('قفل', 'Dismiss') + '">×</button>'
+    + '</div>';
 }
 
-function dueTodayItems(list) {
-  const today = startOfDay(new Date());
-  return list.filter(function (it) {
-    const d = parseDue(it.due);
-    return !!d && sameDay(startOfDay(d), today);
-  });
-}
-
-function suggestionsFor(list) {
-  const today = startOfDay(new Date());
-  const stamp = isoDate(today);
-  const dismissed = (store && store.dismissedSug) || {};
-  const seen = {};
-  const out = [];
-  const isDueToday = function (it) {
-    const d = parseDue(it.due);
-    return !!d && sameDay(startOfDay(d), today);
-  };
-  const push = function (it, why) {
-    if (!it || seen[it.id] || dismissed[it.id] === stamp) return;
-    if (isDueToday(it)) return;
-    seen[it.id] = true;
-    out.push({ item: it, why: why });
-  };
-  sortItems(list.filter(function (it) { return isLate(it); })).forEach(function (it) { push(it, 'متأخر'); });
-  sortItems(list.filter(function (it) {
-    const d = parseDue(it.due);
-    if (!d) return false;
-    const diff = dayDiff(d, today);
-    return diff >= 1 && diff <= 2 && (it.priority || 'normal') === 'high';
-  })).forEach(function (it) { push(it, 'مهم وقريب'); });
-  sortItems(list.filter(function (it) { return !parseDue(it.due) && (it.priority || 'normal') === 'high'; }))
-    .forEach(function (it) { push(it, 'من غير ميعاد'); });
-  return out.slice(0, 4);
-}
-
-function suggestionsHtml() {
-  const list = filtered().filter(function (i) { return !i.done; });
-  const sug = suggestionsFor(list);
-  if (!sug.length) return '';
-  let html = '<div class="section-label">اقتراحات مني<span class="count">' + sug.length + '</span></div>';
-  html += '<div class="sug-note">' + T('مش مستحقة النهاردة · اقتراحات بس لو عايز تبدأ بحاجة', 'Not due today · suggestions if you want to start something') + '</div>';
-  html += '<div class="sug-box">';
-  html += sug.map(function (r) {
-    const it = r.item;
-    return '<div class="sug-row">'
-      + '<button type="button" class="mini ok" data-act="toggle" data-id="' + esc(it.id) + '" aria-label="خلص">✓</button>'
-      + '<div class="sug-main"><div class="sug-title">' + esc(it.title) + '</div>'
-      + '<div class="sug-meta">' + esc(whenText(it)) + (it.course ? ' · ' + esc(it.course) : '') + ' · ' + esc(T(r.why, EN_MAP[r.why] || r.why)) + '</div></div>'
-      + '<button type="button" class="mini" data-act="sug-dismiss" data-id="' + esc(it.id) + '" aria-label="شيل الاقتراح">×</button>'
-      + '</div>';
-  }).join('');
-  html += '</div>';
-  return html;
-}
-
-/* ---------- تشجيع المذاكرة: هدف النهاردة والسلسلة ---------- */
-function dailyGoal() {
-  const g = store && store.meta && store.meta.goal;
-  const n = parseInt(g, 10);
-  return isNaN(n) ? 3 : Math.max(1, Math.min(10, n));
-}
-function todayDoneCount() {
-  const m = doneDayMap() || {};
-  return (m[isoDate(startOfDay(new Date()))] || []).length;
-}
-function streakDays() {
-  const m = doneDayMap() || {};
-  const base = startOfDay(new Date());
-  let n = 0;
-  for (let i = 0; i < 400; i++) {
-    const dd = new Date(base.getFullYear(), base.getMonth(), base.getDate() - i);
-    const k = isoDate(dd);
-    const got = (m[k] || []).length;
-    if (got) n++;
-    else if (i === 0) continue; /* النهاردة لسه ما خلصش، ما بيكسرش السلسلة */
-    else break;
-  }
-  return n;
-}
-function studyNudgeHtml() {
-  const goal = dailyGoal();
-  const done = todayDoneCount();
-  const pct = Math.min(100, Math.round((done / goal) * 100));
-  const streak = streakDays();
-  let line;
-  if (done >= goal) line = T('خلصت هدف النهاردة', 'Daily goal reached');
-  else if (done) line = LANG === 'en' ? (goal - done) + ' left to reach today\'s goal' : 'فاضل ' + (goal - done) + ' على هدف النهاردة';
-  else line = LANG === 'en' ? 'Today\'s goal: ' + goal + ' tasks' : 'هدف النهاردة ' + goal + ' حاجات';
-  const sub = streak > 1 ? (LANG === 'en' ? streak + ' days in a row' : 'سلسلة ' + streak + ' أيام ورا بعض') : T('أول حاجة النهاردة بتبدأ السلسلة', 'The first task today starts the streak');
-  return '<div class="goal-card' + (done >= goal ? ' is-done' : '') + '">'
-    + '<div class="goal-row"><div class="goal-num">' + done + '<span>/' + goal + '</span></div>'
-    + '<div class="goal-txt"><b>' + esc(line) + '</b><small>' + esc(sub) + '</small></div></div>'
-    + '<div class="goal-bar"><i style="width:' + pct + '%"></i></div></div>';
-}
 function viewToday() {
   doneMapCache = doneDayMap();
   const open = filtered().filter(function (i) { return !i.done; });
@@ -1408,7 +1316,7 @@ function viewToday() {
   const tKey = isoDate(startOfDay(new Date()));
   const todayDone = ((doneMapCache || {})[tKey] || []).length;
   /* v341: كارت الهدف اتشال من أول الشاشة — الدايرة فوق بقت بتقول التقدّم، والكارت في صفحة الهدف */
-  let html = installBanner() + toolbarHtml();
+  let html = toolbarHtml();
   if (today.length || todayDone) {
     html += '<div class="day-head-row"><div class="section-label">النهاردة<span class="count">' + today.length + '</span></div>' + dayDoneChip(tKey) + '</div>';
     html += dayDoneList(tKey);
@@ -1420,6 +1328,8 @@ function viewToday() {
       : emptyHtml('مفيش حاجة مستحقة النهاردة', 'مفيش حاجة ميعادها النهاردة. الاقتراحات تحت لو حبيت تبدأ بحاجة.');
   }
   html += suggestionsHtml();
+  /* v343: الكارت بقى في الآخر — الشاشة الأولى للشغل بس */
+  html += installBanner();
   return html;
 }
 
