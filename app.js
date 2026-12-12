@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v330';
+const BUILD = 'v331';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -9624,17 +9624,10 @@ function facePaintSub() {
   if (s) s.textContent = faceSubText();
 }
 
-/* v330: التأكيد بمؤقت مش بحدث تاني — بعض الأجهزة (وبعض المتصفحات) بتبعت قراءة
-   واحدة بس لما الوضع يتغير، فلو استنينا قراءة تانية الإشعارات مكانت هتطفي أبدًا. */
-function faceHandler(e) {
-  const beta = Number(e && e.beta);
-  if (!isFinite(beta)) return;
-  if (faceSupported !== true) {
-    faceSupported = true;
-    if (faceProbe) { clearTimeout(faceProbe); faceProbe = null; }
-    facePaintSub();
-  }
-  const down = Math.abs(beta) > 150;
+/* v330/v331: التأكيد بمؤقت مش بحدث تاني — بعض الأجهزة بتبعت قراءة واحدة بس لما
+   الوضع يتغير. وبنقرا الاتجاه من حاجتين: ميل الجهاز (beta) وجاذبية الأرض (z)
+   عشان لو جهاز بيبلّغ الميل بشكل مختلف، الجاذبية تفضل تقول الحقيقة. */
+function faceJudge(down) {
   if (down) {
     if (!faceDownNow && !faceDownTimer) {
       faceDownTimer = setTimeout(function () {
@@ -9648,12 +9641,38 @@ function faceHandler(e) {
   }
 }
 
+function faceGotReading() {
+  if (faceSupported === true) return;
+  faceSupported = true;
+  if (faceProbe) { clearTimeout(faceProbe); faceProbe = null; }
+  facePaintSub();
+}
+
+function faceHandler(e) {
+  const beta = Number(e && e.beta);
+  if (!isFinite(beta)) return;
+  faceGotReading();
+  faceJudge(Math.abs(beta) > 150);
+}
+
+/* الجاذبية: والجهاز على وشه، z سالب (حوالي -9.8) وقاعد مستوي */
+function faceMotion(e) {
+  const g = (e && (e.accelerationIncludingGravity || e.acceleration)) || null;
+  if (!g) return;
+  const z = Number(g.z), x = Number(g.x), y = Number(g.y);
+  if (!isFinite(z)) return;
+  faceGotReading();
+  const flat = Math.abs(isFinite(x) ? x : 0) < 3.5 && Math.abs(isFinite(y) ? y : 0) < 3.5;
+  faceJudge(flat && z < -6.5);
+}
+
 function faceWatchStart() {
   if (faceWatchOn || !faceMuteOn()) return;
   if (document.visibilityState === 'hidden') return;
   if (!faceSensorOk()) { faceSupported = false; facePaintSub(); return; }
   faceWatchOn = true;
   window.addEventListener('deviceorientation', faceHandler, true);
+  window.addEventListener('devicemotion', faceMotion, true);
   if (faceProbe) clearTimeout(faceProbe);
   faceProbe = setTimeout(function () {
     faceProbe = null;
@@ -9665,6 +9684,7 @@ function faceWatchStop() {
   if (!faceWatchOn) return;
   faceWatchOn = false;
   window.removeEventListener('deviceorientation', faceHandler, true);
+  window.removeEventListener('devicemotion', faceMotion, true);
   if (faceProbe) { clearTimeout(faceProbe); faceProbe = null; }
   if (faceDownTimer) { clearTimeout(faceDownTimer); faceDownTimer = null; }
   if (faceDownNow) { faceDownNow = false; try { notifPaint(); } catch (e) {} }
