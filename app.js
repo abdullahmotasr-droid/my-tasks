@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v335';
+const BUILD = 'v336';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -418,6 +418,8 @@ function applyBase(base, meta) {
    «النت ضعيف» بهدوء، واللي محفوظ بيفضل زي ما هو لحد ما الجديد يوصل. */
 let netState = 'ok';
 let netSlowTimer = null;
+let netHideTimer = null;
+let netShownAt = 0;
 
 function netNotePaint() {
   const n = document.getElementById('netNote');
@@ -431,9 +433,25 @@ function netNotePaint() {
     : 'النت ضعيف — بنعرض اللي محفوظ، والتحديث بيكمّل في الخلفية';
 }
 
+/* v336: لو ظهر السطر يفضل ظاهر ثانيتين ونص على الأقل — عشان مايبقاش وميض بيلمع
+   ويروح قبل ما عينه تلحقه، ولو التحميل خلص بسرعة بيختفي بعدها بهدوء. */
 function netSet(s) {
+  if (s === 'ok' && netState !== 'ok') {
+    const dt = Date.now() - netShownAt;
+    if (dt < 2500) {
+      if (netHideTimer) clearTimeout(netHideTimer);
+      netHideTimer = setTimeout(function () {
+        netHideTimer = null;
+        netState = 'ok';
+        netNotePaint();
+      }, 2500 - dt);
+      return;
+    }
+  }
+  if (netHideTimer) { clearTimeout(netHideTimer); netHideTimer = null; }
   if (netState === s) { netNotePaint(); return; }
   netState = s;
+  if (s !== 'ok') netShownAt = Date.now();
   netNotePaint();
 }
 
@@ -449,13 +467,19 @@ function netConnectionWeak() {
 
 function netBootGuess() {
   if (navigator.onLine === false) { netSet('offline'); return; }
-  if (netConnectionWeak()) netSet('weak');
+  /* بس لو الشبكة وحشة جدًا (2g أو أوفر) — 3g عادي مش مستاهل تنبيه من الأول */
+  try {
+    const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (!c) return;
+    const et = String(c.effectiveType || '');
+    if (c.saveData || et === 'slow-2g' || et === '2g') netSet('weak');
+  } catch (e) {}
 }
 
 function netSlowStop() { if (netSlowTimer) { clearTimeout(netSlowTimer); netSlowTimer = null; } }
 function netSlowStart() {
   netSlowStop();
-  netSlowTimer = setTimeout(function () { netSlowTimer = null; if (netState !== 'offline') netSet('weak'); }, 3500);
+  netSlowTimer = setTimeout(function () { netSlowTimer = null; if (netState !== 'offline') netSet('weak'); }, 2500);
 }
 function netLoadedOk() { netSlowStop(); netSet(navigator.onLine === false ? 'offline' : 'ok'); }
 function netLoadedFail() { netSlowStop(); netSet(navigator.onLine === false ? 'offline' : 'weak'); }
