@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v338';
+const BUILD = 'v339';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1053,22 +1053,35 @@ async function psLoadOnBoot() {
   }
 }
 
-function lastUpdateText() {
+function lastPullWhen() {
   const meta = (store && store.meta) || {};
-  if (!meta.fetchedAt && !meta.updated) return 'بيحمّل…';
-  /* v337: السطر ده بيعني «آخر مرة التطبيق سحب القايمة بنجاح» — مش وقت تعديل الملف نفسه.
-     وقت تعديل الملف بقى له سطر لوحده في الإعدادات باسم واضح، عشان الأرقام ما تتلخبطش. */
   let t = Number(meta.fetchedAt) || 0;
   if (!t && meta.updated) {
     const du = new Date(meta.updated);
     if (!isNaN(du.getTime())) t = du.getTime();
   }
-  if (!t) t = Date.now();
+  if (!t) return '';
   const d = new Date(t);
   const today = sameDay(d, new Date());
-  const when = today ? T('النهاردة ', 'Today ') + ampm(d) : fmtDay(d) + ' ' + ampm(d);
-  if (meta.offline) return T('آخر سحب: ', 'Last pull: ') + when + T(' · من غير نت', ' · offline');
-  return T('آخر سحب: ', 'Last pull: ') + when;
+  return today ? T('النهاردة ', 'Today ') + ampm(d) : fmtDay(d) + ' ' + ampm(d);
+}
+
+function lastUpdateText() {
+  const meta = (store && store.meta) || {};
+  if (!meta.fetchedAt && !meta.updated) return 'بيحمّل…';
+  /* v337: السطر ده بيعني «آخر مرة التطبيق سحب القايمة بنجاح» — مش وقت تعديل الملف نفسه.
+     وقت تعديل الملف بقى له سطر لوحده في «عن التطبيق» باسم واضح، عشان الأرقام ما تتلخبطش. */
+  const w = lastPullWhen() || ampm(new Date());
+  if (meta.offline) return T('آخر سحب: ', 'Last pull: ') + w + T(' · من غير نت', ' · offline');
+  return T('آخر سحب: ', 'Last pull: ') + w;
+}
+
+/* نفس الكلام من غير المقدمة — للسطر اللي عنوانه أصلاً «آخر سحب للقائمة من النت» */
+function lastPullRowText() {
+  const meta = (store && store.meta) || {};
+  const w = lastPullWhen();
+  if (!w) return '';
+  return meta.offline ? w + T(' · من غير نت', ' · offline') : w;
 }
 
 /* وقت تعديل ملف البيانات نفسه (الحقل اللي جوه tasks.json) — منفصل عن وقت السحب */
@@ -8005,7 +8018,7 @@ function aboutPageHtml() {
     + '<div class="set-card">'
     + '<div class="set-row"><div><div class="label">نسخة الويب</div><div class="sub">' + esc(BUILD) + ' · القائمة ' + esc(listDateText(meta.updated)) + '</div></div></div>'
     + '<div class="set-row"><div><div class="label">نسخة التطبيق (APK)</div><div class="sub">' + esc(apkVersionLine()) + '</div></div></div>'
-    + '<div class="set-row"><div><div class="label">آخر سحب للقائمة من النت</div><div class="sub">' + esc(lastUpdateText()) + '</div></div></div>'
+    + '<div class="set-row"><div><div class="label">آخر سحب للقائمة من النت</div><div class="sub">' + esc(lastPullRowText()) + '</div></div></div>'
     + (dataEditText() ? '<div class="set-row"><div><div class="label">آخر تعديل في ملف القائمة نفسه</div><div class="sub">' + esc(dataEditText()) + ' · ده وقت ما الملف اتعدّل، مش وقت آخر سحب</div></div></div>' : '')
     + '<div class="set-row"><div><div class="label">آخر فحص للتحديث</div><div class="sub" id="updSub">' + esc(updateSubText()) + '</div></div></div>'
     + '<div class="set-row"><div><div class="label">آخر حفظ من التطبيق</div><div class="sub">' + esc(lastOutText(meta)) + '</div></div></div>'
