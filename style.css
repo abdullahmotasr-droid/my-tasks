@@ -1836,18 +1836,13 @@ body.overlay-open #viewerTools { display: none !important; }
   .tb-last { font-size: 9px; }
 }
 
-/* v354: دايرة عدد المهام — مطوية صغيرة، ولما تتفتح تكبر ويظهر تحتها الأساسية واليومية */
-.loadmap { display: flex; flex-direction: column; align-items: center; margin: 4px 0 10px; padding: 8px 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-1); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.loadmap:active { background: var(--card-2); }
-.lm-ringwrap { position: relative; width: 34px; height: 34px; display: grid; place-items: center; transition: width .18s var(--ease), height .18s var(--ease); }
-.loadmap.is-open .lm-ringwrap { width: 62px; height: 62px; }
-.lm-circle { width: 100%; height: 100%; display: block; }
-.lm-circle circle { fill: none; stroke: var(--accent); stroke-width: 3.4; opacity: .6; transition: stroke-width .18s var(--ease); }
-.loadmap.is-open .lm-circle circle { stroke-width: 2.6; }
-.lm-total { position: absolute; font-size: 12px; font-weight: 700; color: var(--ink); line-height: 1; transition: font-size .18s var(--ease); }
-.loadmap.is-open .lm-total { font-size: 17px; }
-.lm-extra { display: flex; gap: 26px; max-height: 0; opacity: 0; overflow: hidden; transition: max-height .18s var(--ease), opacity .15s var(--ease), margin-top .18s var(--ease); }
-.loadmap.is-open .lm-extra { max-height: 60px; opacity: 1; margin-top: 8px; }
-.lm-item { display: flex; flex-direction: column; align-items: center; gap: 1px; }
-.lm-lbl { font-size: 10.5px; color: var(--ink-3); font-weight: 600; white-space: nowrap; }
-.lm-num { font-size: 15px; font-weight: 700; color: var(--ink); line-height: 1.1; }
+/* v355: دايرة عدد المهام في الهيدر، والتفاصيل تطلع تحتها */
+.ring-count .ring-fg { stroke: var(--accent); }
+.ring-count.is-on .ring-fg { stroke-width: 6; }
+.ring-count span { font-size: 10px; font-weight: 700; color: var(--ink); }
+.count-pop { position: fixed; z-index: 40; display: flex; gap: 18px; padding: 10px 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-2); animation: cpIn .18s var(--ease); }
+.count-pop[hidden] { display: none; }
+.cp-item { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.cp-lbl { font-size: 10.5px; color: var(--ink-3); font-weight: 600; white-space: nowrap; }
+.cp-num { font-size: 16px; font-weight: 700; color: var(--ink); line-height: 1.1; }
+@keyframes cpIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }

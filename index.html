@@ -39,12 +39,13 @@
           </svg>
           <span id="ringPct">0%</span>
         </button>
-        <div class="ring ring-load is-easy" id="ringLoad" role="img" aria-label="حمل اليوم">
+        <button type="button" class="ring ring-count" id="ringCount" data-act="count-open" aria-label="عدد المهام">
           <svg viewBox="0 0 48 48" aria-hidden="true">
             <circle class="ring-bg" cx="24" cy="24" r="20"></circle>
-            <circle class="ring-fg" id="ringLoadFg" cx="24" cy="24" r="20"></circle>
+            <circle class="ring-fg" id="ringCountFg" cx="24" cy="24" r="20"></circle>
           </svg>
-        </div>
+          <span id="ringCountNum">0</span>
+        </button>
       </div>
       <div class="tb-text">
         <h1>المطلوب مني</h1>
@@ -72,6 +73,10 @@
     </div>
   </header>
 
+  <div class="count-pop" id="countPop" hidden>
+    <div class="cp-item"><span class="cp-lbl">الأساسية</span><span class="cp-num" id="cpEssential">0</span></div>
+    <div class="cp-item"><span class="cp-lbl">اليومية</span><span class="cp-num" id="cpToday">0</span></div>
+  </div>
   <div class="nstrip" id="notifStrip" hidden></div>
 
   <main class="view" id="view" tabindex="-1"></main>

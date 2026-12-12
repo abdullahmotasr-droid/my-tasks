@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v354';
+const BUILD = 'v355';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -247,6 +247,7 @@ let ui = {
   confirmReset: false,
   pendingImport: null,
   installBannerHidden: false,
+  countPop: false,
   reviewSubject: null,
   refreshing: false,
   openTopics: {},
@@ -955,7 +956,7 @@ function renderHeader() {
   }
   updateRefreshLabel();
   el.btnFilter.classList.toggle('is-on', activeFilterCount() > 0);
-  setLoadRing();
+  try { renderCountRing(); countPopPaint(); } catch (eC) {}
 }
 
 /* v341: دايرة حمل اليوم — نسبة ضغط من أمس والنهاردة وبكرة. مفيش كلام حواليها:
@@ -1420,16 +1421,29 @@ function loadMapCounts() {
   return { total: total, essential: essential, today: today };
 }
 
-function loadMapHtml() {
+function renderCountRing() {
   const c = loadMapCounts();
-  const open = !!prefs.mapOpen;
-  return '<div class="loadmap' + (open ? ' is-open' : '') + '" data-act="loadmap-toggle" role="button" tabindex="0" aria-expanded="' + (open ? 'true' : 'false') + '" aria-label="' + T('أرقام المهام', 'Task counts') + '">'
-    + '<div class="lm-ringwrap"><svg class="lm-circle" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27"></circle></svg><span class="lm-total">' + c.total + '</span></div>'
-    + '<div class="lm-extra">'
-    + '<div class="lm-item"><span class="lm-lbl">الأساسية</span><span class="lm-num">' + c.essential + '</span></div>'
-    + '<div class="lm-item"><span class="lm-lbl">اليومية</span><span class="lm-num">' + c.today + '</span></div>'
-    + '</div>'
-    + '</div>';
+  const num = document.getElementById('ringCountNum');
+  const fg = document.getElementById('ringCountFg');
+  const ess = document.getElementById('cpEssential');
+  const tod = document.getElementById('cpToday');
+  if (num) num.textContent = String(c.total);
+  if (fg) fg.style.strokeDashoffset = '0';
+  if (ess) ess.textContent = String(c.essential);
+  if (tod) tod.textContent = String(c.today);
+}
+
+function countPopPaint() {
+  const p = document.getElementById('countPop');
+  const b = document.getElementById('ringCount');
+  if (!p) return;
+  p.hidden = !ui.countPop;
+  if (b) b.classList.toggle('is-on', !!ui.countPop);
+  if (ui.countPop && b) {
+    const r = b.getBoundingClientRect();
+    p.style.top = Math.round(r.bottom + 8) + 'px';
+    p.style.right = Math.round(Math.max(10, window.innerWidth - r.right)) + 'px';
+  }
 }
 
 function viewToday() {
@@ -1439,8 +1453,7 @@ function viewToday() {
   const tKey = isoDate(startOfDay(new Date()));
   const todayDone = ((doneMapCache || {})[tKey] || []).length;
   /* v341: كارت الهدف اتشال من أول الشاشة — الدايرة فوق بقت بتقول التقدّم، والكارت في صفحة الهدف */
-  /* v353: الرسمة أول المحتوى تحت الهيدر */
-  let html = loadMapHtml() + toolbarHtml();
+  let html = toolbarHtml();
   if (today.length || todayDone) {
     html += '<div class="day-head-row"><div class="section-label">النهاردة<span class="count">' + today.length + '</span></div>' + dayDoneChip(tKey) + '</div>';
     html += dayDoneList(tKey);
@@ -10299,13 +10312,9 @@ document.addEventListener('click', function (event) {
     snack(prefs.faceMute ? 'تمام — الإشعارات هتطفي والموبايل على وشه' : 'قفلتها — الإشعارات هتشتغل عادي', null);
     return;
   }
-  if (act === 'loadmap-toggle') {
-    const box = btn.closest('.loadmap');
-    if (!box) return;
-    const open = !box.classList.contains('is-open');
-    box.classList.toggle('is-open', open);
-    box.setAttribute('aria-expanded', open ? 'true' : 'false');
-    savePrefs({ mapOpen: open }, { quiet: true });
+  if (act === 'count-open') {
+    ui.countPop = !ui.countPop;
+    countPopPaint();
     return;
   }
   if (act === 'goal-open') { openSheet('goal'); return; }
