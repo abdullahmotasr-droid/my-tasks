@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v328';
+const BUILD = 'v329';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -3653,14 +3653,14 @@ function notifStripHtml() {
 function notifPaint() {
   const badge = document.getElementById('notifBadge');
   const n = notifUnreadCount();
-  if (badge) { badge.textContent = n > 9 ? '9+' : String(n); badge.hidden = !n; }
+  if (badge) { badge.textContent = n > 9 ? '9+' : String(n); badge.hidden = !n || faceMuted(); }
   const strip = document.getElementById('notifStrip');
   if (strip) {
     const h = notifStripHtml();
     const stripChanged = (h !== strip.__lastHtml);
     strip.__lastHtml = h;
     strip.innerHTML = h;
-    strip.hidden = !h;
+    strip.hidden = !h || faceMuted();
     const tb = document.querySelector('.topbar');
     if (h && tb) strip.style.top = (tb.offsetHeight - 1) + 'px';
     if (h) trDom(strip);
@@ -3745,6 +3745,8 @@ function ringOnce() {
 /* ---------- علامة «خلصت» من بره التطبيق (notify.json) ---------- */
 /* v187: رنة واحدة نضيفة، مفيش تكرار */
 function fireLoud(title, body) {
+  /* v329: والموبايل على وشه مفيش رنة ولا إشعار — الكارت بيفضل مستني في القايمة */
+  if (faceMuted()) return;
   try { localStorage.setItem('matloub.lastFire', String(Date.now())); } catch (e) {}
   try {
     if (isAndroidApp() && window.Mataloub && window.Mataloub.notify) window.Mataloub.notify(title, body);
@@ -4144,7 +4146,7 @@ async function mtIngestOne(name, mime, b64) {
 function notifyFileSaved(name, where) {
   const body = 'الملف اتحفظ: ' + (name || 'ملف') + ' — ' + (where || 'تقدر تفتحه من المكتبة أو من تنزيلات التليفون');
   try {
-    if (!isAndroidApp() && 'Notification' in window && Notification.permission === 'granted') new Notification('الملف اتحفظ', { body: body, tag: 'matloub-file' });
+    if (!isAndroidApp() && !faceMuted() && 'Notification' in window && Notification.permission === 'granted') new Notification('الملف اتحفظ', { body: body, tag: 'matloub-file' });
   } catch (e) {}
   snack(body, null);
 }
@@ -6179,7 +6181,7 @@ function notifyStudyDone(title) {
   const body = 'خلصت ' + STUDY_MIN + ' دقيقة مذاكرة' + (title ? ' على ' + title : '');
   try {
     if (isAndroidApp() && window.Mataloub && window.Mataloub.notify) window.Mataloub.notify('مذاكرة', body);
-    else if ('Notification' in window && Notification.permission === 'granted') new Notification('مذاكرة', { body: body });
+    else if (!faceMuted() && 'Notification' in window && Notification.permission === 'granted') new Notification('مذاكرة', { body: body });
   } catch (e) {}
   const d = new Date(); const dk = d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate();
   pushNotif({ id: 'study-' + dk, ts: Date.now(), title: 'مذاكرة', body: body, kind: 'info' });
@@ -7989,6 +7991,10 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
         <button type="button" class="btn small ${np.quiet.on ? 'ghost' : 'primary'}" data-act="notif-quiet">${np.quiet.on ? 'اقفلها' : 'شغّلها'}</button>
       </div>
       <div class="set-row" id="quietRow" ${np.quiet.on ? '' : 'hidden'}><label class="field inline"><span>من</span><input type="time" data-notif="quiet-from" readonly value="${esc(np.quiet.from)}"><span>لـ</span><input type="time" data-notif="quiet-to" readonly value="${esc(np.quiet.to)}"></label></div>
+      <div class="set-row">
+        <div><div class="label">اقلب الموبايل على وشه: الإشعارات تطفي</div><div class="sub" id="faceSub">${esc(faceSubText())}</div></div>
+        <button type="button" class="btn small ${faceMuteOn() ? 'ghost' : 'primary'}" data-act="notif-face">${faceMuteOn() ? 'اقفله' : 'شغّله'}</button>
+      </div>
       <div class="set-actions">
         <button type="button" class="btn small ghost" data-act="notif-test">جرّب تنبيه</button>
       </div>
@@ -8944,6 +8950,7 @@ function reminderList(items, now) {
 }
 
 async function showReminder(r) {
+  if (faceMuted()) return;
   const reg = await navigator.serviceWorker.ready;
   await reg.showNotification(r.title, {
     body: r.body,
@@ -9592,7 +9599,79 @@ const NOTIF_DEFAULTS = {
   quiet: { on: false, from: '23:00', to: '07:00' }
 };
 
-let prefs = { theme: 'system', fs: 'md', weekStart: 6, deferDays: 1, notif: null };
+/* ================= v329: الإشعارات تطفي والموبايل على وشه =================
+   بيستخدم حساس الاتجاه اللي المتصفح نفسه بيبعته (deviceorientation).
+   بيشتغل بس والتطبيق مفتوح وقاعد قدامه، وبيتوقف أول ما التطبيق يروح في الخلفية
+   عشان ماياكلش بطارية. لو الجهاز مايبعتش قراءات، الإعداد بيقول كده بوضوح. */
+let faceDownNow = false;
+let faceWatchOn = false;
+let faceSince = 0;
+let faceSupported = null;
+let faceProbe = null;
+
+function faceMuteOn() { return !!prefs.faceMute; }
+function faceMuted() { return faceMuteOn() && faceDownNow; }
+function faceSensorOk() { return typeof window.DeviceOrientationEvent !== 'undefined'; }
+
+function faceSubText() {
+  if (!faceMuteOn()) return 'مقفول';
+  if (faceSupported === false) return 'الجهاز ده مش بيبعت حساس الحركة للمتصفح، فمش هيشتغل هنا';
+  return 'شغال — الإشعارات بتطفي والموبايل على وشه والتطبيق مفتوح';
+}
+
+function facePaintSub() {
+  const s = document.getElementById('faceSub');
+  if (s) s.textContent = faceSubText();
+}
+
+function faceHandler(e) {
+  const beta = Number(e && e.beta);
+  if (!isFinite(beta)) return;
+  if (faceSupported !== true) {
+    faceSupported = true;
+    if (faceProbe) { clearTimeout(faceProbe); faceProbe = null; }
+    facePaintSub();
+  }
+  const now = Date.now();
+  const down = Math.abs(beta) > 150;
+  if (down) {
+    if (!faceSince) faceSince = now;
+    if (!faceDownNow && now - faceSince > 700) { faceDownNow = true; try { notifPaint(); } catch (e) {} }
+  } else {
+    faceSince = 0;
+    if (faceDownNow) { faceDownNow = false; try { notifPaint(); } catch (e) {} }
+  }
+}
+
+function faceWatchStart() {
+  if (faceWatchOn || !faceMuteOn()) return;
+  if (document.visibilityState === 'hidden') return;
+  if (!faceSensorOk()) { faceSupported = false; facePaintSub(); return; }
+  faceWatchOn = true;
+  faceSince = 0;
+  window.addEventListener('deviceorientation', faceHandler, true);
+  if (faceProbe) clearTimeout(faceProbe);
+  faceProbe = setTimeout(function () {
+    faceProbe = null;
+    if (faceSupported === null && faceWatchOn) { faceSupported = false; facePaintSub(); }
+  }, 4000);
+}
+
+function faceWatchStop() {
+  if (!faceWatchOn) return;
+  faceWatchOn = false;
+  window.removeEventListener('deviceorientation', faceHandler, true);
+  if (faceProbe) { clearTimeout(faceProbe); faceProbe = null; }
+  faceSince = 0;
+  if (faceDownNow) { faceDownNow = false; try { notifPaint(); } catch (e) {} }
+}
+
+function faceOnVisibility() {
+  if (document.visibilityState === 'visible') faceWatchStart(); else faceWatchStop();
+}
+document.addEventListener('visibilitychange', faceOnVisibility);
+
+let prefs = { theme: 'system', fs: 'md', weekStart: 6, deferDays: 1, notif: null, faceMute: false };
 
 function notifPrefs() {
   if (!prefs.notif || typeof prefs.notif !== 'object') prefs.notif = JSON.parse(JSON.stringify(NOTIF_DEFAULTS));
@@ -9962,6 +10041,14 @@ document.addEventListener('click', function (event) {
     if (row2) row2.hidden = !np.quiet.on;
     savePrefs({}, { quiet: true });
     pushRemindersToApp();
+    return;
+  }
+  if (act === 'notif-face') {
+    prefs.faceMute = !prefs.faceMute;
+    if (prefs.faceMute) faceWatchStart(); else faceWatchStop();
+    savePrefs({}, { quiet: true });
+    render();
+    snack(prefs.faceMute ? 'تمام — الإشعارات هتطفي والموبايل على وشه' : 'قفلتها — الإشعارات هتشتغل عادي', null);
     return;
   }
   if (act === 'notif-enable') {
@@ -12307,6 +12394,7 @@ async function boot() {
   loadPrefsFast();
   applyUrlParams();
   applyPrefs();
+  try { if (faceMuteOn()) faceWatchStart(); } catch (eFM) {}
   applyLangToPage();
   try { db = await openDB(); } catch (e) { db = null; }
   if (!db) { try { db = await openDB(); } catch (e) { db = null; } }
