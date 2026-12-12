@@ -3,7 +3,10 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v327';
+const BUILD = 'v328';
+/* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
+const FILE_MAX = 80 * 1024 * 1024;
+const IMPORT_MAX = 30 * 1024 * 1024;
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -4032,6 +4035,11 @@ async function clearAppCache() {
 
 async function saveLocalFile(t, f) {
   const key = localKey(t);
+  /* v328: ملف أكبر من الحد مايتحفظش، ورسالة واضحة بدل ما المساحة تتملى */
+  if (f && f.size && f.size > FILE_MAX) {
+    snack('الملف كبير أوي (' + fmtBytes(f.size) + ') — أقصى ' + fmtBytes(FILE_MAX) + '. نزّله على درايف وافتحه من هناك', null);
+    return;
+  }
   try {
     const info = await sniffBlob(f);
     const want = expectedKind(f.name, f.type, t.path);
@@ -6508,9 +6516,10 @@ function matchTopicForFile(s, cid, name) {
 }
 
 async function savePickedFiles(s, cid, files) {
-  let matched = 0, added = 0, skipped = 0;
+  let matched = 0, added = 0, skipped = 0, tooBig = 0;
   if (!Array.isArray(s.topics)) s.topics = [];
   for (let i = 0; i < files.length; i++) {
+    if (files[i] && files[i].size > FILE_MAX) { tooBig++; continue; }
     let t = matchTopicForFile(s, cid, files[i].name);
     if (!t) {
       /* ملف جديد مش موجود في الشجرة: بنعمله جوه الفصل ده */
@@ -6533,7 +6542,7 @@ async function savePickedFiles(s, cid, files) {
   saveStore();
   try { renderReviewSheet(); } catch (e) {}
   render();
-  snack('اتحفظ ' + matched + ' ملف' + (added ? ' · ' + added + ' جديد في الشجرة' : '') + (skipped ? ' · ' + skipped + ' فشل' : ''), null);
+  snack('اتحفظ ' + matched + ' ملف' + (added ? ' · ' + added + ' جديد في الشجرة' : '') + (skipped ? ' · ' + skipped + ' فشل' : '') + (tooBig ? ' · ' + tooBig + ' كبير أوي (أقصى ' + fmtBytes(FILE_MAX) + ')' : ''), null);
   return { matched: matched, added: added, skipped: skipped };
 }
 
@@ -8132,6 +8141,7 @@ function validateBackup(obj) {
 }
 
 function readImportFile(file) {
+  if (file && file.size > IMPORT_MAX) { snack('النسخة دي كبيرة أوي (' + fmtBytes(file.size) + ') — اتأكد إنها نسخة التطبيق', null); return; }
   const reader = new FileReader();
   reader.onload = function () {
     let obj = null;
