@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v325';
+const BUILD = 'v326';
 const APK_VERSION = '1.30';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
@@ -196,6 +196,7 @@ function legacyStore() {
 
 function saveStore() {
   if (!store) return;
+  try { psScheduleSave(); } catch (ePS) {}
   if (db) {
     idbSet(DB_KEY, store).catch(function () {});
   } else {
@@ -854,11 +855,116 @@ function renderHeader() {
   el.btnFilter.classList.toggle('is-on', activeFilterCount() > 0);
 }
 
+
+/* ================= v326: مخزن البيانات الشخصية على درايف =================
+   كل بياناته الشخصية (قايمته، مواعيده، تقدّمه، ملاحظاته) بتتخزن في ملف واحد
+   جوه درايفه هو، بنفس التوكن اللي التطبيق بيستخدمه للنسخ. مفيش أي حاجة شخصية
+   بتتبعت لملف عام. لو مفيش ربط أو مفيش معرّف تطبيق، التطبيق بيشتغل محلي زي الأول. */
+const PS_NAME = 'mataloub-data.json';
+const PS_KEY = 'matloub.privateFileId';
+function psId() { try { return localStorage.getItem(PS_KEY) || ''; } catch (e) { return ''; } }
+function psSetId(v) { try { if (v) localStorage.setItem(PS_KEY, v); } catch (e) {} }
+function psPayload() {
+  return {
+    v: 1,
+    updated: new Date().toISOString(),
+    items: (state.items || []).map(function (it) { return Object.assign({}, it); }),
+    edits: (store && store.edits) || {},
+    removed: (store && store.removed) || [],
+    added: (store && store.added) || [],
+    localItems: (store && store.localItems) || []
+  };
+}
+async function psFind(tok) {
+  if (psId()) return psId();
+  const q = encodeURIComponent("name='" + PS_NAME + "' and trashed=false");
+  const r = await fetch('https://www.googleapis.com/drive/v3/files?q=' + q + '&fields=files(id,name,modifiedTime)&pageSize=5', { headers: { Authorization: 'Bearer ' + tok } });
+  if (!r.ok) throw new Error('list ' + r.status);
+  const j = await r.json();
+  const f = (j.files || [])[0];
+  if (f) { psSetId(f.id); return f.id; }
+  return '';
+}
+async function psRead(tok, id) {
+  const r = await fetch('https://www.googleapis.com/drive/v3/files/' + id + '?alt=media', { headers: { Authorization: 'Bearer ' + tok } });
+  if (!r.ok) throw new Error('read ' + r.status);
+  return r.json();
+}
+async function psWrite(tok) {
+  const body = JSON.stringify(psPayload());
+  const id = await psFind(tok);
+  if (id) {
+    const r = await fetch('https://www.googleapis.com/upload/drive/v3/files/' + id + '?uploadType=media', {
+      method: 'PATCH', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: body
+    });
+    if (!r.ok) throw new Error('write ' + r.status);
+    return id;
+  }
+  const form = new FormData();
+  form.append('metadata', new Blob([JSON.stringify({ name: PS_NAME, mimeType: 'application/json' })], { type: 'application/json' }));
+  form.append('file', new Blob([body], { type: 'application/json' }), PS_NAME);
+  const r2 = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + tok }, body: form
+  });
+  if (!r2.ok) throw new Error('create ' + r2.status);
+  const j2 = await r2.json();
+  psSetId(j2.id);
+  return j2.id;
+}
+let psTimer = null, psBusy = false;
+function psScheduleSave() {
+  try {
+    if (!driveTokenLive()) return;
+    clearTimeout(psTimer);
+    psTimer = setTimeout(function () { psSaveNow(); }, 2500);
+  } catch (e) {}
+}
+async function psSaveNow() {
+  const tok = driveTokenLive();
+  if (!tok || psBusy) return;
+  psBusy = true;
+  try {
+    await psWrite(tok);
+    diagLog('ps', { stage: 'saved' });
+  } catch (e) {
+    diagLog('ps', { stage: 'save-fail', m: String((e && e.message) || e).slice(0, 40) });
+  }
+  psBusy = false;
+}
+async function psLoadOnBoot() {
+  const tok = driveTokenLive();
+  if (!tok) return false;
+  try {
+    const id = await psFind(tok);
+    if (!id) return false;
+    const doc = await psRead(tok, id);
+    if (!doc || !Array.isArray(doc.items)) return false;
+    store = store || emptyStore();
+    store.edits = Object.assign({}, doc.edits || {}, store.edits || {});
+    store.removed = doc.removed || store.removed || [];
+    store.added = doc.added || store.added || [];
+    store.localItems = doc.localItems || store.localItems || [];
+    applyBase(doc.items, { updated: doc.updated || '', fetchedAt: Date.now(), source: 'drive', offline: false });
+    diagLog('ps', { stage: 'loaded', items: doc.items.length });
+    return true;
+  } catch (e) {
+    diagLog('ps', { stage: 'load-fail', m: String((e && e.message) || e).slice(0, 40) });
+    return false;
+  }
+}
+
 function lastUpdateText() {
   const meta = (store && store.meta) || {};
   if (meta.offline) return T('آخر تحديث: نسخة محفوظة على الجهاز', 'Last update: saved copy on this device');
-  if (!meta.fetchedAt) return 'بيحمّل…';
-  const d = new Date(meta.fetchedAt);
+  if (!meta.fetchedAt && !meta.updated) return 'بيحمّل…';
+  /* v326: نعرض وقت تعديل البيانات نفسها لو موجود، مش وقت السحب بس */
+  let d = new Date(meta.fetchedAt || Date.now());
+  try {
+    if (meta.updated) {
+      const du = new Date(meta.updated);
+      if (!isNaN(du.getTime())) d = du;
+    }
+  } catch (e) {}
   const today = sameDay(d, new Date());
   return T('آخر تحديث: ', 'Last update: ') + (today ? T('النهاردة ', 'Today ') + ampm(d) : fmtDay(d) + ' ' + ampm(d));
 }
@@ -7229,11 +7335,15 @@ function driveLoadGis() {
 }
 async function driveConnect() {
   const cfg = driveCfg();
-  if (!cfg.clientId) { snack('حط معرّف التطبيق الأول', null); return; }
+  /* v326: معرّف التطبيق ممكن ييجي من config.json المنشور، فمش محتاج يتكتب على التليفون */
+  if (!cfg.clientId && window.__cfg && window.__cfg.googleClientId) driveSaveCfg({ clientId: window.__cfg.googleClientId });
+  const cfg2 = driveCfg();
+  if (!cfg2.clientId) { snack('معرّف تطبيق جوجل مش متسجل لسه', null); return; }
+  const cfgUse = cfg2;
   try { await driveLoadGis(); } catch (e) { snack('مش قادر أوصل لجوجل — اتأكد من النت', null); return; }
   try {
     const client = google.accounts.oauth2.initTokenClient({
-      client_id: cfg.clientId,
+      client_id: cfgUse.clientId,
       scope: 'https://www.googleapis.com/auth/drive.file',
       callback: function (resp) {
         if (resp && resp.access_token) {
@@ -7712,6 +7822,14 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
     </div>
 
 `}
+    <div class="section-label">بياناتي الشخصية</div>
+    <div class="set-card">
+      <div class="set-row">
+        <div><div class="label">${driveTokenLive() ? 'مربوطة بجوجل درايف' : 'مش مربوطة بجوجل درايف'}</div><div class="sub">${esc(lastUpdateText())} · ${driveTokenLive() ? 'بتتحدّث من الملف الخاص في درايفك' : 'بياناتك على الجهاز بس لحد ما تربط'}</div></div>
+        ${driveTokenLive() ? '' : '<button type="button" class="btn small primary" data-act="drive-connect">اربط</button>'}
+      </div>
+    </div>
+
     <div class="section-label">النسخ والمزامنة</div>
     <div class="set-card">
       <div class="set-row tap-row" data-act="sync-open">
@@ -12054,6 +12172,11 @@ function applyUrlParams() {
 }
 
 async function boot() {
+  try {
+    const rc = await fetch('./config.json?t=' + Date.now(), { cache: 'no-store' });
+    if (rc.ok) window.__cfg = await rc.json();
+  } catch (eCfg) {}
+  try { if (driveTokenLive()) await psLoadOnBoot(); } catch (ePSB) {}
   try { seedLocalExams(); } catch (eSE) {}
   try { const bB = document.getElementById('buildBadge'); if (bB) bB.textContent = BUILD; } catch (eB) {}
   stripBust();
