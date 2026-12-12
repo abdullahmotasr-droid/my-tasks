@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v346';
+const BUILD = 'v347';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -8056,9 +8056,19 @@ function aboutPageHtml() {
     + (u.avail ? '<div class="set-actions"><button type="button" class="btn primary" data-act="update-apply">حدّث لـ ' + esc(u.avail) + '</button></div>' : '')
     + '<div class="set-actions"><button type="button" class="btn ' + (u.avail ? 'ghost' : 'primary') + '" data-act="update-check">' + (u.busy ? 'بيفحص…' : 'افحص التحديث') + '</button></div>'
     + '<div class="set-actions"><button type="button" class="btn ghost" data-act="apk-download">نزّل التطبيق (APK)</button></div>'
+    + installSettingsHtml()
     + relAnswersHtml()
     + '<div class="set-card"><div class="set-row"><div class="sub">التطبيق بيتثبت من ملف APK على الأندرويد. لو نزّلته من المتصفح، افتح الملف ووافق على التثبيت — ملفاتك ونسختك بتفضل زي ما هي.</div></div></div>';
 }
+/* v347: زرار تثبيت حقيقي في الإعدادات — اللي قفل سطر التثبيت يلاقي طريقة من غير ما يدور */
+function installSettingsHtml() {
+  if (isAndroidApp() || isStandalone()) {
+    return '<div class="set-card"><div class="set-row"><div><div class="label">التطبيق على الشاشة الرئيسية</div>'
+      + '<div class="sub">التطبيق متثبت بالفعل — بتفتحه من الأيقونة زي أي تطبيق تاني</div></div></div></div>';
+  }
+  return '<div class="set-actions"><button type="button" class="btn primary" data-act="install">ثبّت التطبيق على الشاشة الرئيسية</button></div>';
+}
+
 function paintAboutPage() {
   const b = document.getElementById('aboutScroll');
   if (!b || !ui.aboutPage) return;
@@ -8156,10 +8166,7 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
         <div><div class="label">شريط الإشعارات فوق</div><div class="sub">${prefs.stripOn === false ? 'مقفول — الإشعارات بتتجمع في الجرس، والسطر مش بيظهر' : 'شغال — بيظهر أول إشعار لسه مقروءش'}</div></div>
         <button type="button" class="btn small ${prefs.stripOn === false ? 'primary' : 'ghost'}" data-act="strip-restore">${prefs.stripOn === false ? 'شغّله' : 'اقفله'}</button>
       </div>
-      <div class="set-row">
-        <div><div class="label">سطر تثبيت التطبيق</div><div class="sub">${prefs.hideInstall ? 'مقفول — السطر مش بيظهر في آخر القايمة' : 'شغال — بيظهر في آخر القايمة'}</div></div>
-        <button type="button" class="btn small ${prefs.hideInstall ? 'primary' : 'ghost'}" data-act="install-restore">${prefs.hideInstall ? 'شغّله' : 'اقفله'}</button>
-      </div>
+
       <div class="set-actions">
         <button type="button" class="btn small ghost" data-act="notif-test">جرّب تنبيه</button>
       </div>
@@ -9038,7 +9045,7 @@ window.addEventListener('appinstalled', function () {
 });
 
 async function doInstall() {
-  if (!deferredPrompt) { snack('افتح اللينك في كروم عشان تقدر تثبته', null); return; }
+  if (!deferredPrompt) { snack('المتصفح ده مابيعرضش التثبيت — افتح اللينك في كروم واختار «إضافة إلى الشاشة الرئيسية»', null); return; }
   deferredPrompt.prompt();
   try { await deferredPrompt.userChoice; } catch (e) {}
   deferredPrompt = null;
@@ -10182,7 +10189,6 @@ document.addEventListener('click', function (event) {
   if (act === 'install') { doInstall(); return; }
   if (act === 'install-hide') { ui.installBannerHidden = true; savePrefs({ hideInstall: true }); render(); return; }
   if (act === 'strip-restore') { savePrefs({ stripOn: true }, { quiet: true }); try { notifPaint(); } catch (e) {} render(); return; }
-  if (act === 'install-restore') { ui.installBannerHidden = false; savePrefs({ hideInstall: false }); render(); return; }
   if (act === 'refresh-now') { refreshNow(true); return; }
   if (act === 'about-open') { pushPageHistory(); ui.aboutPage = true; render(); return; }
   if (act === 'about-close') { closePageNow(true); return; }
