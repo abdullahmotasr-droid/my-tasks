@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v356';
+const BUILD = 'v357';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -887,7 +887,7 @@ const el = {
 };
 
 /* v227: حلقة النسبة بتطلع من صفر لأول مرة، وبعد كده بتتحرك بالتدرج لما الرقم يتغير */
-const RING_C = 125.66;
+const RING_C = 188.5;
 let ringShown = false;
 function countUpTo(node, to, ms, suffix) {
   if (!node) return;
@@ -1418,19 +1418,58 @@ function loadMapCounts() {
     const d = parseDue(i.due);
     return !!d && sameDay(startOfDay(d), startOfDay(new Date()));
   }).length;
-  return { total: total, essential: essential, today: today };
+  /* v357: رموش الشكل = كل مهام النهاردة (اللي خلص واللي لسه)، والملوّن منها اللي خلص */
+  const dueToday = items.filter(function (i) {
+    const d = parseDue(i.due);
+    return !!d && sameDay(startOfDay(d), startOfDay(new Date()));
+  });
+  const todayDone = dueToday.filter(function (i) { return i.done; }).length;
+  return { total: total, essential: essential, today: today, todayTotal: dueToday.length, todayDone: todayDone };
+}
+
+/* v357: الرموش بتطلع من حرف الدايرة لفوق، مايلة لبره ومقوّسة، وبتقصر لما العدد يزيد
+   عشان الخمسة كلهم يدخلوا. عددها = مهام النهاردة (بحد أقصى ٥)، والملوّن = اللي خلص. */
+function shapeLashes(n, done) {
+  const box = document.getElementById('shLashes');
+  if (!box) return;
+  const N = Math.max(0, Math.min(5, n || 0));
+  if (!N) { box.innerHTML = ''; return; }
+  const cx = 50, cy = 57, r0 = 27.5;
+  const gapDeg = 22;                       /* المسافة بين رمش والتاني */
+  const len = 20.0 - 2.0 * (N - 1);        /* الرموش بتقصر مع زيادة العدد */
+  let out = '';
+  for (let i = 0; i < N; i++) {
+    const a = -90 + (i - (N - 1) / 2) * gapDeg;
+    const ar = a * Math.PI / 180;
+    const sign = Math.cos(ar) < 0 ? -1 : 1;
+    const x1 = cx + r0 * Math.cos(ar), y1 = cy + r0 * Math.sin(ar);
+    const a2 = (a + sign * 10) * Math.PI / 180;
+    const x2 = x1 + len * Math.cos(a2), y2 = y1 + len * Math.sin(a2);
+    let nx = Math.cos(a2 + Math.PI / 2), ny = Math.sin(a2 + Math.PI / 2);
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    if ((mx - cx) * nx + (my - cy) * ny < 0) { nx = -nx; ny = -ny; }
+    const qx = mx + nx * 2.2, qy = my + ny * 2.2;
+    out += '<path class="sh-lash' + (i < done ? ' is-on' : '') + '" d="M ' + x1.toFixed(2) + ' ' + y1.toFixed(2)
+        + ' Q ' + qx.toFixed(2) + ' ' + qy.toFixed(2) + ' ' + x2.toFixed(2) + ' ' + y2.toFixed(2) + '"/>';
+  }
+  box.innerHTML = out;
 }
 
 function renderCountRing() {
   const c = loadMapCounts();
-  const num = document.getElementById('ringCountNum');
-  const fg = document.getElementById('ringCountFg');
+  const tot = document.getElementById('cpTotal');
   const ess = document.getElementById('cpEssential');
   const tod = document.getElementById('cpToday');
-  if (num) num.textContent = String(c.total);
-  if (fg) fg.style.strokeDashoffset = '0';
+  const q = document.getElementById('shQuarterFg');
+  if (tot) tot.textContent = String(c.total);
   if (ess) ess.textContent = String(c.essential);
   if (tod) tod.textContent = String(c.today);
+  shapeLashes(c.todayTotal, c.todayDone);
+  if (q) {
+    const p = c.todayTotal ? Math.round((c.todayDone / c.todayTotal) * 100) : 0;
+    q.setAttribute('stroke-dasharray', p + ' 100');
+    q.style.display = p ? '' : 'none';
+  }
 }
 
 function countPopPaint() {
@@ -10317,7 +10356,7 @@ document.addEventListener('click', function (event) {
     countPopPaint();
     return;
   }
-  if (act === 'goal-open') { openSheet('goal'); return; }
+  if (act === 'goal-open') { if (ui.countPop) { ui.countPop = false; countPopPaint(); } openSheet('goal'); return; }
   if (act === 'notif-enable') {
     if (isAndroidApp() && window.Mataloub.askNotifications) { window.Mataloub.askNotifications(); snack('فعّلنا التنبيهات جوه التطبيق', null); pushRemindersToApp(); }
     else enableNotifications();

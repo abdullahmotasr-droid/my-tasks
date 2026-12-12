@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' https:; frame-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
-<meta name="build" content="v356">
+<meta name="build" content="v357">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>المطلوب مني</title>
 <meta name="theme-color" content="#f6f1ec" media="(prefers-color-scheme: light)">
@@ -17,8 +17,8 @@
 <meta name="apple-mobile-web-app-title" content="المطلوب مني">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preload" href="./fonts/plex-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./fonts.css?v=356">
-<link rel="stylesheet" href="./style.css?v=356">
+<link rel="stylesheet" href="./fonts.css?v=357">
+<link rel="stylesheet" href="./style.css?v=357">
 </head>
 <body>
 <div class="splash" id="splash" aria-hidden="true">
@@ -32,24 +32,22 @@
   <header class="topbar no-anim" id="topbar">
     <div class="tb-row no-anim">
       <div class="tb-rings">
-        <button type="button" class="ring" id="ring" data-act="goal-open" aria-label="هدف النهاردة">
-          <svg viewBox="0 0 48 48" aria-hidden="true">
-            <circle class="ring-bg" cx="24" cy="24" r="20"></circle>
-            <circle class="ring-fg" id="ringFg" cx="24" cy="24" r="20"></circle>
+        <button type="button" class="shape" id="ringCount" data-act="count-open" aria-label="التقدّم ومهام النهاردة">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <g class="sh-lashes" id="shLashes"></g>
+            <path class="sh-quarter" d="M 77.6 84.6 A 39 39 0 0 1 22.4 84.6"></path>
+            <path class="sh-quarter-fg" id="shQuarterFg" pathLength="100" stroke-dasharray="0 100" d="M 77.6 84.6 A 39 39 0 0 1 22.4 84.6"></path>
+            <g class="sh-ring" transform="rotate(-90 50 57)">
+              <circle class="ring-bg" cx="50" cy="57" r="30"></circle>
+              <circle class="ring-fg" id="ringFg" cx="50" cy="57" r="30"></circle>
+            </g>
+            <text class="sh-pct" id="ringPct" x="50" y="64">0%</text>
           </svg>
-          <span id="ringPct">0%</span>
-        </button>
-        <button type="button" class="ring ring-count" id="ringCount" data-act="count-open" aria-label="عدد المهام">
-          <svg viewBox="0 0 48 48" aria-hidden="true">
-            <circle class="ring-bg" cx="24" cy="24" r="20"></circle>
-            <circle class="ring-fg" id="ringCountFg" cx="24" cy="24" r="20"></circle>
-          </svg>
-          <span id="ringCountNum">0</span>
         </button>
       </div>
       <div class="tb-text">
         <h1>المطلوب مني</h1>
-        <div class="tb-date"><span id="tbDate"></span><span class="build-badge" id="buildBadge">v356</span></div>
+        <div class="tb-date"><span id="tbDate"></span><span class="build-badge" id="buildBadge">v357</span></div>
         <button type="button" class="tb-last" id="tbLast" data-act="refresh-now" aria-label="حدّث القائمة من النت"><span class="spin" aria-hidden="true"></span><span class="tb-last-text" id="tbLastText">بيحمّل…</span></button>
       </div>
       <div class="tb-end">
@@ -74,8 +72,12 @@
   </header>
 
   <div class="count-pop" id="countPop" hidden>
-    <div class="cp-item"><span class="cp-lbl">الأساسية</span><span class="cp-num" id="cpEssential">0</span></div>
-    <div class="cp-item"><span class="cp-lbl">اليومية</span><span class="cp-num" id="cpToday">0</span></div>
+    <div class="cp-row">
+      <div class="cp-item"><span class="cp-lbl">عدد المهام</span><span class="cp-num" id="cpTotal">0</span></div>
+      <div class="cp-item"><span class="cp-lbl">الأساسية</span><span class="cp-num" id="cpEssential">0</span></div>
+      <div class="cp-item"><span class="cp-lbl">اليومية</span><span class="cp-num" id="cpToday">0</span></div>
+    </div>
+    <button type="button" class="cp-goal" data-act="goal-open">هدف النهاردة</button>
   </div>
   <div class="nstrip" id="notifStrip" hidden></div>
 
@@ -213,7 +215,7 @@
   </div>
   <div class="sp-body" id="settingsScroll"></div>
 </div>
-<script src="./app.js?v=356"></script>
-<script src="./sw-reg.js?v=356"></script>
+<script src="./app.js?v=357"></script>
+<script src="./sw-reg.js?v=357"></script>
 </body>
 </html>
