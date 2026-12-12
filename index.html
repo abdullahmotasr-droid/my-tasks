@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' https:; frame-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
-<meta name="build" content="v340">
+<meta name="build" content="v341">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>المطلوب مني</title>
 <meta name="theme-color" content="#f6f1ec" media="(prefers-color-scheme: light)">
@@ -17,8 +17,8 @@
 <meta name="apple-mobile-web-app-title" content="المطلوب مني">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preload" href="./fonts/plex-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./fonts.css?v=340">
-<link rel="stylesheet" href="./style.css?v=340">
+<link rel="stylesheet" href="./fonts.css?v=341">
+<link rel="stylesheet" href="./style.css?v=341">
 </head>
 <body>
 <div class="splash" id="splash" aria-hidden="true">
@@ -31,33 +31,36 @@
 
   <header class="topbar no-anim" id="topbar">
     <div class="tb-row no-anim">
-      <div class="ring" id="ring" role="img" aria-label="نسبة اللي خلص من القايمة">
-        <svg viewBox="0 0 48 48">
-          <circle class="ring-bg" cx="24" cy="24" r="20"></circle>
-          <circle class="ring-fg" id="ringFg" cx="24" cy="24" r="20"></circle>
-        </svg>
-        <span id="ringPct">0%</span>
+      <div class="tb-rings">
+        <button type="button" class="ring" id="ring" data-act="goal-open" aria-label="هدف النهاردة">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <circle class="ring-bg" cx="24" cy="24" r="20"></circle>
+            <circle class="ring-fg" id="ringFg" cx="24" cy="24" r="20"></circle>
+          </svg>
+          <span id="ringPct">0%</span>
+        </button>
+        <div class="ring ring-load is-easy" id="ringLoad" role="img" aria-label="حمل اليوم">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <circle class="ring-bg" cx="24" cy="24" r="20"></circle>
+            <circle class="ring-fg" id="ringLoadFg" cx="24" cy="24" r="20"></circle>
+          </svg>
+        </div>
       </div>
       <div class="tb-text">
         <h1>المطلوب مني</h1>
-        <div class="tb-date" id="tbDate"></div>
-        <span class="build-badge" id="buildBadge">v340</span>
+        <div class="tb-date"><span id="tbDate"></span><span class="build-badge" id="buildBadge">v341</span></div>
+        <button type="button" class="tb-last" id="tbLast" data-act="refresh-now" aria-label="حدّث القائمة من النت"><span class="spin" aria-hidden="true"></span><span class="tb-last-text" id="tbLastText">بيحمّل…</span></button>
       </div>
       <div class="tb-end">
-        <button type="button" class="icon-btn" id="btnNotif" data-act="notif-open-page" aria-label="الإشعارات">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 3 .6 4.6 1.6 5.8.5.6.1 1.7-.7 1.7H5.1c-.8 0-1.2-1.1-.7-1.7C5.4 13.6 6 12 6 9z"></path><path d="M9.5 19a2.5 2.5 0 0 0 5 0"></path></svg>
-          <span class="nbadge" id="notifBadge" hidden></span>
-        </button>
-      </div>
-    </div>
-    <div class="tb-sub no-anim">
-      <button type="button" class="tb-last" id="tbLast" data-act="refresh-now" aria-label="حدّث القائمة من النت"><span class="spin" aria-hidden="true"></span><span class="tb-last-text" id="tbLastText">بيحمّل…</span></button>
-      <div class="tb-actions">
         <button type="button" class="icon-btn" id="btnSearch" aria-label="بحث">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>
         </button>
         <button type="button" class="icon-btn" id="btnFilter" aria-label="فلتر">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"></path></svg>
+        </button>
+        <button type="button" class="icon-btn" id="btnNotif" data-act="notif-open-page" aria-label="الإشعارات">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 3 .6 4.6 1.6 5.8.5.6.1 1.7-.7 1.7H5.1c-.8 0-1.2-1.1-.7-1.7C5.4 13.6 6 12 6 9z"></path><path d="M9.5 19a2.5 2.5 0 0 0 5 0"></path></svg>
+          <span class="nbadge" id="notifBadge" hidden></span>
         </button>
       </div>
     </div>
@@ -205,7 +208,7 @@
   </div>
   <div class="sp-body" id="settingsScroll"></div>
 </div>
-<script src="./app.js?v=340"></script>
-<script src="./sw-reg.js?v=340"></script>
+<script src="./app.js?v=341"></script>
+<script src="./sw-reg.js?v=341"></script>
 </body>
 </html>

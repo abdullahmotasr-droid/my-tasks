@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v340';
+const BUILD = 'v341';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -953,6 +953,38 @@ function renderHeader() {
   }
   updateRefreshLabel();
   el.btnFilter.classList.toggle('is-on', activeFilterCount() > 0);
+  setLoadRing();
+}
+
+/* v341: دايرة حمل اليوم — نسبة ضغط من أمس والنهاردة وبكرة. مفيش كلام حواليها:
+   لونها هو اللي بيقول سهل (أخضر) / متوسط (برتقالي) / صعب (أحمر). */
+function loadToday() {
+  const now = startOfDay(new Date());
+  const tmr = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const open = state.items.filter(function (i) { return !i.done; });
+  let late = 0, today = 0, tmrN = 0;
+  open.forEach(function (i) {
+    const d = parseDue(i.due);
+    if (!d) return;
+    if (d < now) late++;
+    else if (sameDay(d, now)) today++;
+    else if (sameDay(d, tmr)) tmrN++;
+  });
+  const score = today + late * 0.5 + tmrN * 0.4;
+  const pct = Math.max(0, Math.min(100, Math.round((score / 8) * 100)));
+  const level = score <= 2 ? 'easy' : (score <= 5 ? 'mid' : 'hard');
+  return { pct: pct, level: level, late: late, today: today, tmr: tmrN };
+}
+
+function setLoadRing() {
+  const fg = document.getElementById('ringLoadFg');
+  const box = document.getElementById('ringLoad');
+  if (!fg || !box) return;
+  const L = loadToday();
+  fg.style.strokeDashoffset = String(RING_C * (1 - L.pct / 100));
+  box.classList.remove('is-easy', 'is-mid', 'is-hard');
+  box.classList.add(L.level === 'mid' ? 'is-mid' : (L.level === 'hard' ? 'is-hard' : 'is-easy'));
+  box.setAttribute('aria-label', 'حمل اليوم: ' + (L.level === 'mid' ? 'متوسط' : (L.level === 'hard' ? 'صعب' : 'سهل')));
 }
 
 
@@ -1375,7 +1407,8 @@ function viewToday() {
   const today = dueTodayItems(open);
   const tKey = isoDate(startOfDay(new Date()));
   const todayDone = ((doneMapCache || {})[tKey] || []).length;
-  let html = installBanner() + toolbarHtml() + studyNudgeHtml();
+  /* v341: كارت الهدف اتشال من أول الشاشة — الدايرة فوق بقت بتقول التقدّم، والكارت في صفحة الهدف */
+  let html = installBanner() + toolbarHtml();
   if (today.length || todayDone) {
     html += '<div class="day-head-row"><div class="section-label">النهاردة<span class="count">' + today.length + '</span></div>' + dayDoneChip(tKey) + '</div>';
     html += dayDoneList(tKey);
@@ -3753,26 +3786,14 @@ function notifPageHtml() {
 function notifStripHtml() {
   const un = notifLoad().filter(function (x) { return !x.read; });
   if (!un.length) return '';
-  /* v247: الطابور بيمشي لوحده — اللي بعده بياخد مكان اللي خلص، مش رسالة «في إشعارات تانية» معلقة */
+  /* v341: سطر واحد رفيع — اللي بعده بيتشاف من الجرس، عشان الشاشة الأولى تفضل للشغل */
   const hi = un.filter(function (x) { return x.priority === 'high'; })[0] || un[0] || null;
-  const rest = un.length - (hi ? 1 : 0);
-  let h = '';
-  if (hi) {
-    /* v243: الكارت كله بيفتح — مفيش زرار «افتح» لوحده، والزرار اللي جواه (تم/×) بياخد ضغطته لوحده */
-    h += '<div class="ns-hi" role="button" tabindex="0" data-act="notif-row" data-id="' + esc(hi.id) + '">'
-      + '<span class="ns-ic">' + notifIcon(hi.kind) + '</span>'
-      + '<span class="ns-txt"><span class="ns-title">' + esc(hi.title) + '</span>'
-      + (hi.body ? '<span class="ns-body">' + esc(hi.body) + '</span>' : '') + '</span>'
-      + '<button type="button" class="ns-x" data-act="notif-read" data-id="' + esc(hi.id) + '" aria-label="' + T('شيله من فوق', 'Dismiss') + '">×</button>'
-      + '</div>';
-  }
-  if (rest > 0) {
-    const label = LANG === 'en'
-      ? rest + (rest === 1 ? ' other notification' : ' other notifications')
-      : (rest === 1 ? 'إشعار تاني' : rest === 2 ? 'إشعارين تانيين' : rest + ' إشعارات تانية');
-    h += '<button type="button" class="ns-more" data-act="notif-open-page">' + esc(label) + ' ‹</button>';
-  }
-  return h;
+  if (!hi) return '';
+  return '<div class="ns-slim">'
+    + '<span class="ns-ic">' + notifIcon(hi.kind) + '</span>'
+    + '<button type="button" class="ns-one" data-act="notif-row" data-id="' + esc(hi.id) + '">' + esc(String(hi.title || '')) + '</button>'
+    + '<button type="button" class="ns-x" data-act="notif-read" data-id="' + esc(hi.id) + '" aria-label="' + T('شيله من فوق', 'Dismiss') + '">×</button>'
+    + '</div>';
 }
 function notifPaint() {
   const badge = document.getElementById('notifBadge');
@@ -9629,6 +9650,24 @@ window.addEventListener('online', function () { vnFlush(); });
 
 function renderSheet() {
   if (!ui.sheet) return;
+  if (ui.sheet === 'goal') {
+    const goal = dailyGoal();
+    const done = todayDoneCount();
+    const pct = Math.min(100, Math.round((done / goal) * 100));
+    const streak = streakDays();
+    const line = done >= goal ? 'خلصت هدف النهاردة' : (done ? 'فاضل ' + (goal - done) + ' على هدف النهاردة' : 'هدف النهاردة ' + goal + ' حاجات');
+    const sub = streak > 1 ? 'سلسلة ' + streak + ' أيام ورا بعض' : 'أول حاجة النهاردة بتبدأ السلسلة';
+    el.sheet.innerHTML = `
+      <div class="sheet-grab"></div>
+      <h2>هدف النهاردة</h2>
+      <div class="goal-card${done >= goal ? ' is-done' : ''}">
+        <div class="goal-row"><div class="goal-num">${done}<span>/${goal}</span></div>
+        <div class="goal-txt"><b>${esc(line)}</b><small>${esc(sub)}</small></div></div>
+        <div class="goal-bar"><i style="width:${pct}%"></i></div>
+      </div>
+      <div class="sheet-actions"><button type="button" class="btn ghost" data-act="sheet-close">تمام</button></div>`;
+    return;
+  }
   if (ui.sheet === 'voice') {
     const st = ui.voiceState || 'idle';
     const rec = st === 'rec';
@@ -10203,6 +10242,7 @@ document.addEventListener('click', function (event) {
     snack(prefs.faceMute ? 'تمام — الإشعارات هتطفي والموبايل على وشه' : 'قفلتها — الإشعارات هتشتغل عادي', null);
     return;
   }
+  if (act === 'goal-open') { openSheet('goal'); return; }
   if (act === 'notif-enable') {
     if (isAndroidApp() && window.Mataloub.askNotifications) { window.Mataloub.askNotifications(); snack('فعّلنا التنبيهات جوه التطبيق', null); pushRemindersToApp(); }
     else enableNotifications();
