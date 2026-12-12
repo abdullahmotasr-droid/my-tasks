@@ -1,10 +1,12 @@
-const CACHE = 'matloub-v334';
+const CACHE = 'matloub-v335';
+/* v335: رقم النسخة بيتاخد من اسم الكاش — عشان الملفات المحفوظة دايمًا تبقى بنفس نسخة الصفحة */
+const BUILD_NUM = CACHE.replace('matloub-v', '');
 const ASSETS = [
   './',
   './index.html',
-  './app.js?v=327',
-  './style.css?v=327',
-  './fonts.css?v=327',
+  './app.js?v=' + BUILD_NUM,
+  './style.css?v=' + BUILD_NUM,
+  './fonts.css?v=' + BUILD_NUM,
   './manifest.json',
   './tasks.json',
   './review.json',
@@ -69,21 +71,41 @@ function isShellRequest(request, url) {
 // network-first: a reload always gets the current build when there is a network,
 // and the cache is only the offline fallback.
 function shellFetch(request, url) {
+  const nav = (request.mode === 'navigate');
+  /* v335: ملفات الهيكل المربوطة بنسخة (?v=) بتتخدم من الكاش فورًا — رقم النسخة في الرابط
+     بيضمن إنها مابتبقاش قديمة. الصفحة نفسها: الشبكة الأول بمهلة قصيرة وبعدها الكاش،
+     عشان الفتح مايستناش شبكة ضعيفة. */
+  if (!nav) {
+    return caches.open(CACHE).then(function (cache) {
+      return cache.match(request).then(function (hit) {
+        if (hit) {
+          fetch(request, { cache: 'no-store' }).then(function (res) {
+            if (res && res.ok) cache.put(request, res.clone());
+          }).catch(function () {});
+          return hit;
+        }
+        return fetch(request, { cache: 'no-store' }).then(function (res) {
+          if (res && res.ok) cache.put(request, res.clone());
+          return res;
+        }).catch(function () {
+          return cache.match(request).then(function (c2) {
+            return c2 || new Response('', { status: 504, statusText: 'offline' });
+          });
+        });
+      });
+    });
+  }
   const key = new Request(url.origin + url.pathname);
   return caches.open(CACHE).then(function (cache) {
-    const to = (request.mode === 'navigate') ? NAV_TIMEOUT : SHELL_TIMEOUT;
-    return withTimeout(fetch(request, { cache: 'no-store' }), to).then(function (res) {
+    return withTimeout(fetch(request, { cache: 'no-store' }), NAV_TIMEOUT).then(function (res) {
       if (res && res.ok) cache.put(key, res.clone());
       return res;
     }).catch(function () {
       return cache.match(key, { ignoreSearch: true }).then(function (cached) {
         if (cached) return cached;
-        if (request.mode === 'navigate') {
-          return cache.match('./index.html', { ignoreSearch: true }).then(function (idx) {
-            return idx || new Response('', { status: 504, statusText: 'offline' });
-          });
-        }
-        return new Response('', { status: 504, statusText: 'offline' });
+        return cache.match('./index.html', { ignoreSearch: true }).then(function (idx) {
+          return idx || new Response('', { status: 504, statusText: 'offline' });
+        });
       });
     });
   });
