@@ -1836,15 +1836,18 @@ body.overlay-open #viewerTools { display: none !important; }
   .tb-last { font-size: 9px; }
 }
 
-/* v353: بلوك الرسمة — دايرة في النص وتلات عناوين حواليها */
-.loadmap { display: grid; grid-template-columns: 1fr auto 1fr; grid-template-areas: ". top ." "side mid ." ". bot ."; align-items: center; justify-items: center; gap: 0 10px; padding: 10px 12px 12px; margin: 4px 0 10px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-1); }
-.lm-cell { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
-.lm-top { grid-area: top; }
-.lm-side { grid-area: side; }
-.lm-mid { grid-area: mid; }
-.lm-bot { grid-area: bot; }
+/* v354: دايرة عدد المهام — مطوية صغيرة، ولما تتفتح تكبر ويظهر تحتها الأساسية واليومية */
+.loadmap { display: flex; flex-direction: column; align-items: center; margin: 4px 0 10px; padding: 8px 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-1); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.loadmap:active { background: var(--card-2); }
+.lm-ringwrap { position: relative; width: 34px; height: 34px; display: grid; place-items: center; transition: width .18s var(--ease), height .18s var(--ease); }
+.loadmap.is-open .lm-ringwrap { width: 62px; height: 62px; }
+.lm-circle { width: 100%; height: 100%; display: block; }
+.lm-circle circle { fill: none; stroke: var(--accent); stroke-width: 3.4; opacity: .6; transition: stroke-width .18s var(--ease); }
+.loadmap.is-open .lm-circle circle { stroke-width: 2.6; }
+.lm-total { position: absolute; font-size: 12px; font-weight: 700; color: var(--ink); line-height: 1; transition: font-size .18s var(--ease); }
+.loadmap.is-open .lm-total { font-size: 17px; }
+.lm-extra { display: flex; gap: 26px; max-height: 0; opacity: 0; overflow: hidden; transition: max-height .18s var(--ease), opacity .15s var(--ease), margin-top .18s var(--ease); }
+.loadmap.is-open .lm-extra { max-height: 60px; opacity: 1; margin-top: 8px; }
+.lm-item { display: flex; flex-direction: column; align-items: center; gap: 1px; }
 .lm-lbl { font-size: 10.5px; color: var(--ink-3); font-weight: 600; white-space: nowrap; }
 .lm-num { font-size: 15px; font-weight: 700; color: var(--ink); line-height: 1.1; }
-.lm-arw { width: 11px; height: 11px; fill: none; stroke: var(--ink-3); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
-.lm-circle { width: 62px; height: 62px; }
-.lm-circle circle { fill: none; stroke: var(--accent); stroke-width: 3; opacity: .55; }

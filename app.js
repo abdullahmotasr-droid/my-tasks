@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v353';
+const BUILD = 'v354';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1406,7 +1406,8 @@ function studyNudgeHtml() {
     + '<div class="goal-txt"><b>' + esc(line) + '</b><small>' + esc(sub) + '</small></div></div>'
     + '<div class="goal-bar"><i style="width:' + pct + '%"></i></div></div>';
 }
-/* v353: الرسمة اللي عملها بإيده — دايرة في النص وتلات أسهم لعناوين وأرقام */
+/* v354: الرسمة بقت قابلة للفتح والقفل — دايرة صغيرة فيها عدد المهام،
+   ولما يدوس عليها بتكبر ويظهر تحتها الأساسية واليومية. الحالة بتتحفظ. */
 function loadMapCounts() {
   const items = state.items || [];
   const total = items.length;
@@ -1421,17 +1422,13 @@ function loadMapCounts() {
 
 function loadMapHtml() {
   const c = loadMapCounts();
-  const arrow = function (dir) {
-    const d = dir === 'up' ? 'M6 11V3M2.6 6.4L6 3l3.4 3.4'
-      : dir === 'down' ? 'M6 1v8M2.6 5.6L6 9l3.4-3.4'
-      : 'M1 6h8M5.6 2.6L9 6 5.6 9.4';
-    return '<svg class="lm-arw ' + dir + '" viewBox="0 0 12 12" aria-hidden="true"><path d="' + d + '"></path></svg>';
-  };
-  return '<div class="loadmap">'
-    + '<div class="lm-cell lm-top"><span class="lm-lbl">عدد المهام</span><span class="lm-num">' + c.total + '</span>' + arrow('up') + '</div>'
-    + '<div class="lm-cell lm-side"><span class="lm-lbl">الأساسية</span><span class="lm-num">' + c.essential + '</span>' + arrow('right') + '</div>'
-    + '<div class="lm-cell lm-mid"><svg class="lm-circle" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="24"></circle></svg></div>'
-    + '<div class="lm-cell lm-bot">' + arrow('down') + '<span class="lm-lbl">اليومية</span><span class="lm-num">' + c.today + '</span></div>'
+  const open = !!prefs.mapOpen;
+  return '<div class="loadmap' + (open ? ' is-open' : '') + '" data-act="loadmap-toggle" role="button" tabindex="0" aria-expanded="' + (open ? 'true' : 'false') + '" aria-label="' + T('أرقام المهام', 'Task counts') + '">'
+    + '<div class="lm-ringwrap"><svg class="lm-circle" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27"></circle></svg><span class="lm-total">' + c.total + '</span></div>'
+    + '<div class="lm-extra">'
+    + '<div class="lm-item"><span class="lm-lbl">الأساسية</span><span class="lm-num">' + c.essential + '</span></div>'
+    + '<div class="lm-item"><span class="lm-lbl">اليومية</span><span class="lm-num">' + c.today + '</span></div>'
+    + '</div>'
     + '</div>';
 }
 
@@ -10300,6 +10297,15 @@ document.addEventListener('click', function (event) {
     savePrefs({}, { quiet: true });
     render();
     snack(prefs.faceMute ? 'تمام — الإشعارات هتطفي والموبايل على وشه' : 'قفلتها — الإشعارات هتشتغل عادي', null);
+    return;
+  }
+  if (act === 'loadmap-toggle') {
+    const box = btn.closest('.loadmap');
+    if (!box) return;
+    const open = !box.classList.contains('is-open');
+    box.classList.toggle('is-open', open);
+    box.setAttribute('aria-expanded', open ? 'true' : 'false');
+    savePrefs({ mapOpen: open }, { quiet: true });
     return;
   }
   if (act === 'goal-open') { openSheet('goal'); return; }
