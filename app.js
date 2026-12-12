@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v339';
+const BUILD = 'v340';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -8016,7 +8016,7 @@ function aboutPageHtml() {
   const u = updState();
   return ''
     + '<div class="set-card">'
-    + '<div class="set-row"><div><div class="label">نسخة الويب</div><div class="sub">' + esc(BUILD) + ' · القائمة ' + esc(listDateText(meta.updated)) + '</div></div></div>'
+    + '<div class="set-row"><div><div class="label">نسخة الويب</div><div class="sub">' + esc(BUILD) + (listDateText(meta.updated) ? ' · تاريخ ملف البيانات: ' + esc(listDateText(meta.updated)) : '') + '</div></div></div>'
     + '<div class="set-row"><div><div class="label">نسخة التطبيق (APK)</div><div class="sub">' + esc(apkVersionLine()) + '</div></div></div>'
     + '<div class="set-row"><div><div class="label">آخر سحب للقائمة من النت</div><div class="sub">' + esc(lastPullRowText()) + '</div></div></div>'
     + (dataEditText() ? '<div class="set-row"><div><div class="label">آخر تعديل في ملف القائمة نفسه</div><div class="sub">' + esc(dataEditText()) + ' · ده وقت ما الملف اتعدّل، مش وقت آخر سحب</div></div></div>' : '')
