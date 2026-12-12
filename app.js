@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v337';
+const BUILD = 'v338';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1074,10 +1074,13 @@ function lastUpdateText() {
 /* وقت تعديل ملف البيانات نفسه (الحقل اللي جوه tasks.json) — منفصل عن وقت السحب */
 function dataEditText() {
   const meta = (store && store.meta) || {};
-  if (!meta.updated) return '';
-  const d = new Date(meta.updated);
+  const raw = meta.updated;
+  if (!raw) return '';
+  const d = new Date(raw);
   if (isNaN(d.getTime())) return '';
-  return fmtDay(d) + ' ' + ampm(d);
+  /* لو الملف مكتوب فيه تاريخ من غير ساعة، منعرضش ساعة من عندنا */
+  const dateOnly = !/[T:]/.test(String(raw));
+  return dateOnly ? fmtDay(d) : fmtDay(d) + ' ' + ampm(d);
 }
 
 function renderTabs() {
