@@ -1,4 +1,4 @@
-const CACHE = 'matloub-v343';
+const CACHE = 'matloub-v356';
 /* v335: رقم النسخة بيتاخد من اسم الكاش — عشان الملفات المحفوظة دايمًا تبقى بنفس نسخة الصفحة */
 const BUILD_NUM = CACHE.replace('matloub-v', '');
 const ASSETS = [
