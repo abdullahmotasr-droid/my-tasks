@@ -91,14 +91,15 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   transition: border-color .2s var(--ease);
 }
 .topbar.is-scrolled { border-bottom-color: var(--line); }
-.tb-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.tb-text { min-width: 0; flex: 1 1 auto; }
+.tb-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow: hidden; flex-wrap: nowrap; }
+.tb-text { min-width: 0; flex: 1 1 0%; overflow: hidden; }
 .tb-end { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
-.tb-text h1 { margin: 0; font-size: 1.08rem; font-weight: 700; letter-spacing: -.2px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tb-date { color: var(--ink-2); font-size: .66rem; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 5px; }
-.tb-date .build-badge { font-size: .5rem; padding: 1px 3px; margin: 0; flex: 0 0 auto; line-height: 1.5; }
+.tb-text h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.2px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; max-width: 100%; }
+.tb-date { color: var(--ink-2); font-size: 10.5px; margin-top: 1px; display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; }
+.tb-date > #tbDate { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tb-date .build-badge { font-size: 8px; padding: 1px 3px; margin: 0; flex: 0 0 auto; line-height: 1.5; }
 .tb-sub { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; }
-.tb-last { color: var(--ink-3); font-size: .6rem; display: inline-flex; align-items: center; gap: 5px; background: transparent; border: 0; padding: 0; margin-top: 1px; font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tb-last { color: var(--ink-3); font-size: 9.5px; display: inline-flex; align-items: center; gap: 5px; background: transparent; border: 0; padding: 0; margin-top: 1px; font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tb-last .spin { display: none; }
 .tb-last.is-loading { color: var(--accent); }
 .tb-last.is-loading .spin { display: inline-block; }
@@ -110,7 +111,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .pull-ind.is-visible { opacity: 1; }
 .pull-ind.is-ready { color: var(--accent); font-weight: 600; }
 .tb-actions { display: flex; gap: 4px; }
-.tb-rings { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; }
+.tb-rings { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; min-width: 0; }
 .topbar .icon-btn { width: 32px; height: 32px; border-radius: 10px; }
 .icon-btn {
   width: 38px; height: 38px; border-radius: 12px; flex: 0 0 auto;
@@ -121,7 +122,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .icon-btn:active { transform: scale(.94); }
 .icon-btn.is-on { background: var(--accent-soft); color: var(--accent); }
 
-.ring { position: relative; width: 38px; height: 38px; flex: 0 0 auto; padding: 0; border: 0; background: transparent; font: inherit; color: inherit; display: block; -webkit-tap-highlight-color: transparent; }
+.ring { position: relative; width: 38px; height: 38px; flex: 0 0 38px; min-width: 38px; max-width: 38px; padding: 0; border: 0; background: transparent; font: inherit; color: inherit; display: block; -webkit-tap-highlight-color: transparent; }
 button.ring { cursor: pointer; }
 button.ring:active { transform: scale(.96); }
 .ring svg { display: block; width: 38px; height: 38px; transform: rotate(-90deg); }
