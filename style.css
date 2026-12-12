@@ -123,11 +123,15 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .icon-btn:active { transform: scale(.94); }
 .icon-btn.is-on { background: var(--accent-soft); color: var(--accent); }
 
-.ring { position: relative; width: 30px; height: 30px; flex: 0 0 30px; min-width: 30px; max-width: 30px; padding: 0; border: 0; background: transparent; font: inherit; color: inherit; display: block; -webkit-tap-highlight-color: transparent; }
+/* v351: دايرة التقدّم ٤٠ (الأساسية) وحمل اليوم ٢٦ تحتها */
+.ring { position: relative; width: 40px; height: 40px; flex: 0 0 40px; min-width: 40px; max-width: 40px; padding: 0; border: 0; background: transparent; font: inherit; color: inherit; display: block; -webkit-tap-highlight-color: transparent; }
 button.ring { cursor: pointer; }
 button.ring:active { transform: scale(.96); }
-.ring svg { display: block; width: 30px; height: 30px; transform: rotate(-90deg); }
-.ring circle { fill: none; stroke-width: 5; }
+.ring svg { display: block; width: 40px; height: 40px; transform: rotate(-90deg); }
+.ring-load { width: 26px; height: 26px; flex: 0 0 26px; min-width: 26px; max-width: 26px; }
+.ring-load svg { width: 26px; height: 26px; }
+.ring-load circle { stroke-width: 5.5; }
+.ring circle { fill: none; stroke-width: 4.2; }
 .ring-bg { stroke: var(--line); }
 .ring-fg {
   stroke: var(--accent);
@@ -138,7 +142,7 @@ button.ring:active { transform: scale(.96); }
 }
 .ring span {
   position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center;
-  font-size: 9px; font-weight: 700; color: var(--ink-2);
+  font-size: 11px; font-weight: 700; color: var(--ink-2);
 }
 /* v341: دايرة حمل اليوم — لونها هو اللي بيقول سهل/متوسط/صعب، من غير أي كلام */
 .ring-load .ring-fg { stroke: var(--ok); transition: stroke-dashoffset .5s var(--ease), stroke .3s var(--ease); }
