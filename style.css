@@ -111,7 +111,8 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .pull-ind.is-visible { opacity: 1; }
 .pull-ind.is-ready { color: var(--accent); font-weight: 600; }
 .tb-actions { display: flex; gap: 4px; }
-.tb-rings { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; min-width: 0; }
+/* v350: الدايرتين فوق بعض في عمود على يمين الهيدر */
+.tb-rings { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; flex: 0 0 auto; }
 .topbar .icon-btn { width: 32px; height: 32px; border-radius: 10px; }
 .icon-btn {
   width: 38px; height: 38px; border-radius: 12px; flex: 0 0 auto;
@@ -122,11 +123,11 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .icon-btn:active { transform: scale(.94); }
 .icon-btn.is-on { background: var(--accent-soft); color: var(--accent); }
 
-.ring { position: relative; width: 38px; height: 38px; flex: 0 0 38px; min-width: 38px; max-width: 38px; padding: 0; border: 0; background: transparent; font: inherit; color: inherit; display: block; -webkit-tap-highlight-color: transparent; }
+.ring { position: relative; width: 30px; height: 30px; flex: 0 0 30px; min-width: 30px; max-width: 30px; padding: 0; border: 0; background: transparent; font: inherit; color: inherit; display: block; -webkit-tap-highlight-color: transparent; }
 button.ring { cursor: pointer; }
 button.ring:active { transform: scale(.96); }
-.ring svg { display: block; width: 38px; height: 38px; transform: rotate(-90deg); }
-.ring circle { fill: none; stroke-width: 4.2; }
+.ring svg { display: block; width: 30px; height: 30px; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 5; }
 .ring-bg { stroke: var(--line); }
 .ring-fg {
   stroke: var(--accent);
@@ -137,7 +138,7 @@ button.ring:active { transform: scale(.96); }
 }
 .ring span {
   position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center;
-  font-size: 11px; font-weight: 700; color: var(--ink-2);
+  font-size: 9px; font-weight: 700; color: var(--ink-2);
 }
 /* v341: دايرة حمل اليوم — لونها هو اللي بيقول سهل/متوسط/صعب، من غير أي كلام */
 .ring-load .ring-fg { stroke: var(--ok); transition: stroke-dashoffset .5s var(--ease), stroke .3s var(--ease); }
@@ -1830,6 +1831,6 @@ body.overlay-open #viewerTools { display: none !important; }
   .tb-date { font-size: 9.5px; }
   .tb-date .build-badge { display: none; }
   .topbar .icon-btn { width: 30px; height: 30px; }
-  .tb-rings { gap: 12px; }
+  .tb-rings { gap: 6px; }
   .tb-last { font-size: 9px; }
 }
