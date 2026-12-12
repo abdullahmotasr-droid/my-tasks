@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v344';
+const BUILD = 'v345';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -755,6 +755,8 @@ function wdName(d) { return (LANG === 'en' ? WEEKDAYS_EN : WEEKDAYS)[d.getDay()]
 function moName(m) { return (LANG === 'en' ? MONTHS_EN : MONTHS)[m]; }
 function fmtDay(d) { return wdName(d) + ' ' + d.getDate() + ' ' + moName(d.getMonth()); }
 function fmtFull(d) { return wdName(d) + ' ' + d.getDate() + ' ' + moName(d.getMonth()) + ' ' + d.getFullYear(); }
+/* v345: نسخة قصيرة لتاريخ الهيدر — السنة مش محتاجة تاخد عرض على الموبايل */
+function fmtHeaderDate(d) { return wdName(d) + ' ' + d.getDate() + ' ' + moName(d.getMonth()); }
 function listDateText(v) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v == null ? '' : v));
   if (!m) return String(v == null ? '' : v) || '—';
@@ -940,7 +942,7 @@ function setRing(pct, hasData) {
 }
 
 function renderHeader() {
-  el.tbDate.textContent = fmtFull(new Date());
+  el.tbDate.textContent = fmtHeaderDate(new Date());
   const total = state.items.length;
   const done = state.items.filter(function (i) { return i.done; }).length;
   const pct = total ? Math.round((done / total) * 100) : 0;
