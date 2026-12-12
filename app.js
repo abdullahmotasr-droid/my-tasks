@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v329';
+const BUILD = 'v330';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -9605,7 +9605,7 @@ const NOTIF_DEFAULTS = {
    عشان ماياكلش بطارية. لو الجهاز مايبعتش قراءات، الإعداد بيقول كده بوضوح. */
 let faceDownNow = false;
 let faceWatchOn = false;
-let faceSince = 0;
+let faceDownTimer = null;
 let faceSupported = null;
 let faceProbe = null;
 
@@ -9624,6 +9624,8 @@ function facePaintSub() {
   if (s) s.textContent = faceSubText();
 }
 
+/* v330: التأكيد بمؤقت مش بحدث تاني — بعض الأجهزة (وبعض المتصفحات) بتبعت قراءة
+   واحدة بس لما الوضع يتغير، فلو استنينا قراءة تانية الإشعارات مكانت هتطفي أبدًا. */
 function faceHandler(e) {
   const beta = Number(e && e.beta);
   if (!isFinite(beta)) return;
@@ -9632,13 +9634,16 @@ function faceHandler(e) {
     if (faceProbe) { clearTimeout(faceProbe); faceProbe = null; }
     facePaintSub();
   }
-  const now = Date.now();
   const down = Math.abs(beta) > 150;
   if (down) {
-    if (!faceSince) faceSince = now;
-    if (!faceDownNow && now - faceSince > 700) { faceDownNow = true; try { notifPaint(); } catch (e) {} }
+    if (!faceDownNow && !faceDownTimer) {
+      faceDownTimer = setTimeout(function () {
+        faceDownTimer = null;
+        if (!faceDownNow) { faceDownNow = true; try { notifPaint(); } catch (e) {} }
+      }, 700);
+    }
   } else {
-    faceSince = 0;
+    if (faceDownTimer) { clearTimeout(faceDownTimer); faceDownTimer = null; }
     if (faceDownNow) { faceDownNow = false; try { notifPaint(); } catch (e) {} }
   }
 }
@@ -9648,7 +9653,6 @@ function faceWatchStart() {
   if (document.visibilityState === 'hidden') return;
   if (!faceSensorOk()) { faceSupported = false; facePaintSub(); return; }
   faceWatchOn = true;
-  faceSince = 0;
   window.addEventListener('deviceorientation', faceHandler, true);
   if (faceProbe) clearTimeout(faceProbe);
   faceProbe = setTimeout(function () {
@@ -9662,7 +9666,7 @@ function faceWatchStop() {
   faceWatchOn = false;
   window.removeEventListener('deviceorientation', faceHandler, true);
   if (faceProbe) { clearTimeout(faceProbe); faceProbe = null; }
-  faceSince = 0;
+  if (faceDownTimer) { clearTimeout(faceDownTimer); faceDownTimer = null; }
   if (faceDownNow) { faceDownNow = false; try { notifPaint(); } catch (e) {} }
 }
 
