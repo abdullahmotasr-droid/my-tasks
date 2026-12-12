@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v345';
+const BUILD = 'v346';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -3791,6 +3791,8 @@ function notifPageHtml() {
   return h;
 }
 function notifStripHtml() {
+  /* v346: لو الشريط مقفول من × أو من الإعدادات، مفيش شريط — الإشعارات بتفضل في الجرس */
+  if (prefs.stripOn === false) return '';
   const un = notifLoad().filter(function (x) { return !x.read; });
   if (!un.length) return '';
   /* v341: سطر واحد رفيع — اللي بعده بيتشاف من الجرس، عشان الشاشة الأولى تفضل للشغل */
@@ -8150,6 +8152,14 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
         <div><div class="label">اقلب الموبايل على وشه: الإشعارات تطفي</div><div class="sub" id="faceSub">${esc(faceSubText())}</div></div>
         <button type="button" class="btn small ${faceMuteOn() ? 'ghost' : 'primary'}" data-act="notif-face">${faceMuteOn() ? 'اقفله' : 'شغّله'}</button>
       </div>
+      <div class="set-row">
+        <div><div class="label">شريط الإشعارات فوق</div><div class="sub">${prefs.stripOn === false ? 'مقفول — الإشعارات بتتجمع في الجرس، والسطر مش بيظهر' : 'شغال — بيظهر أول إشعار لسه مقروءش'}</div></div>
+        <button type="button" class="btn small ${prefs.stripOn === false ? 'primary' : 'ghost'}" data-act="strip-restore">${prefs.stripOn === false ? 'شغّله' : 'اقفله'}</button>
+      </div>
+      <div class="set-row">
+        <div><div class="label">سطر تثبيت التطبيق</div><div class="sub">${prefs.hideInstall ? 'مقفول — السطر مش بيظهر في آخر القايمة' : 'شغال — بيظهر في آخر القايمة'}</div></div>
+        <button type="button" class="btn small ${prefs.hideInstall ? 'primary' : 'ghost'}" data-act="install-restore">${prefs.hideInstall ? 'شغّله' : 'اقفله'}</button>
+      </div>
       <div class="set-actions">
         <button type="button" class="btn small ghost" data-act="notif-test">جرّب تنبيه</button>
       </div>
@@ -10022,7 +10032,12 @@ document.addEventListener('click', function (event) {
   if (act === 'notif-close-page') { closeNotifs(); return; }
   if (act === 'notif-row') { openNotifRow(id); return; }
   if (act === 'notif-del') { notifDel(id); return; }
-  if (act === 'notif-read') { notifMarkRead(id); return; }
+  if (act === 'notif-read') {
+    /* v346: × بيقفل الشريط بس — الإشعار بيفضل في الجرس، والسويتش بيرجّعه زي ما كان */
+    savePrefs({ stripOn: false }, { quiet: true });
+    try { notifPaint(); } catch (e) {}
+    return;
+  }
   if (act === 'rel-ans') {
     const nidR = btn.getAttribute('data-nid');
     const valR = btn.getAttribute('data-val');
@@ -10166,6 +10181,8 @@ document.addEventListener('click', function (event) {
   if (act === 'pref-defer') { savePrefs({ deferDays: Number(btn.getAttribute('data-val')) }); render(true); return; }
   if (act === 'install') { doInstall(); return; }
   if (act === 'install-hide') { ui.installBannerHidden = true; savePrefs({ hideInstall: true }); render(); return; }
+  if (act === 'strip-restore') { savePrefs({ stripOn: true }, { quiet: true }); try { notifPaint(); } catch (e) {} render(); return; }
+  if (act === 'install-restore') { ui.installBannerHidden = false; savePrefs({ hideInstall: false }); render(); return; }
   if (act === 'refresh-now') { refreshNow(true); return; }
   if (act === 'about-open') { pushPageHistory(); ui.aboutPage = true; render(); return; }
   if (act === 'about-close') { closePageNow(true); return; }
