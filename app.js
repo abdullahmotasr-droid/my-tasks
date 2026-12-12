@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v331';
+const BUILD = 'v332';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -9616,7 +9616,7 @@ function faceSensorOk() { return typeof window.DeviceOrientationEvent !== 'undef
 function faceSubText() {
   if (!faceMuteOn()) return 'مقفول';
   if (faceSupported === false) return 'الجهاز ده مش بيبعت حساس الحركة للمتصفح، فمش هيشتغل هنا';
-  return 'شغال — الإشعارات بتطفي والموبايل على وشه والتطبيق مفتوح';
+  return 'شغال — بيشتغل والتطبيق مفتوح بس';
 }
 
 function facePaintSub() {
@@ -12432,6 +12432,7 @@ async function boot() {
   if (store && store.prefs) Object.assign(prefs, store.prefs);
   applyUrlParams();
   applyPrefs();
+  try { if (faceMuteOn()) faceWatchStart(); } catch (eFM2) {}
   try {
     const s = await idbGet(DB_SAFETY);
     if (s && s.savedAt) safetyInfo = { savedAt: s.savedAt };
