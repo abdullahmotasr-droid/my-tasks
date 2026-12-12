@@ -83,7 +83,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   position: sticky;
   top: 0;
   z-index: 30;
-  padding: calc(env(safe-area-inset-top) + 7px) 14px 7px;
+  padding: calc(env(safe-area-inset-top) + 6px) 14px 6px;
   background: color-mix(in srgb, var(--bg) 88%, transparent);
   backdrop-filter: saturate(1.4) blur(14px);
   -webkit-backdrop-filter: saturate(1.4) blur(14px);
@@ -91,7 +91,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   transition: border-color .2s var(--ease);
 }
 .topbar.is-scrolled { border-bottom-color: var(--line); }
-.tb-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow: hidden; flex-wrap: nowrap; }
+.tb-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
 .tb-text { min-width: 0; flex: 1 1 0%; overflow: hidden; }
 .tb-end { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
 .tb-text h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.2px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; max-width: 100%; }
@@ -123,15 +123,12 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .icon-btn:active { transform: scale(.94); }
 .icon-btn.is-on { background: var(--accent-soft); color: var(--accent); }
 
-/* v351: دايرة التقدّم ٤٠ (الأساسية) وحمل اليوم ٢٦ تحتها */
-.ring { position: relative; width: 40px; height: 40px; flex: 0 0 40px; min-width: 40px; max-width: 40px; padding: 0; border: 0; background: transparent; font: inherit; color: inherit; display: block; -webkit-tap-highlight-color: transparent; }
+/* v352: مقاسات الدايرتين زي v350 (٣٠/٣٠) لحد ما يتأكد */
+.ring { position: relative; width: 30px; height: 30px; flex: 0 0 30px; min-width: 30px; max-width: 30px; padding: 0; border: 0; background: transparent; font: inherit; color: inherit; display: block; -webkit-tap-highlight-color: transparent; }
 button.ring { cursor: pointer; }
 button.ring:active { transform: scale(.96); }
-.ring svg { display: block; width: 40px; height: 40px; transform: rotate(-90deg); }
-.ring-load { width: 26px; height: 26px; flex: 0 0 26px; min-width: 26px; max-width: 26px; }
-.ring-load svg { width: 26px; height: 26px; }
-.ring-load circle { stroke-width: 5.5; }
-.ring circle { fill: none; stroke-width: 4.2; }
+.ring svg { display: block; width: 30px; height: 30px; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 5; }
 .ring-bg { stroke: var(--line); }
 .ring-fg {
   stroke: var(--accent);
@@ -142,7 +139,7 @@ button.ring:active { transform: scale(.96); }
 }
 .ring span {
   position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center;
-  font-size: 11px; font-weight: 700; color: var(--ink-2);
+  font-size: 9px; font-weight: 700; color: var(--ink-2);
 }
 /* v341: دايرة حمل اليوم — لونها هو اللي بيقول سهل/متوسط/صعب، من غير أي كلام */
 .ring-load .ring-fg { stroke: var(--ok); transition: stroke-dashoffset .5s var(--ease), stroke .3s var(--ease); }
