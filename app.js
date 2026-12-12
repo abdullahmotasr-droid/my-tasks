@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v352';
+const BUILD = 'v353';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1406,6 +1406,35 @@ function studyNudgeHtml() {
     + '<div class="goal-txt"><b>' + esc(line) + '</b><small>' + esc(sub) + '</small></div></div>'
     + '<div class="goal-bar"><i style="width:' + pct + '%"></i></div></div>';
 }
+/* v353: الرسمة اللي عملها بإيده — دايرة في النص وتلات أسهم لعناوين وأرقام */
+function loadMapCounts() {
+  const items = state.items || [];
+  const total = items.length;
+  const essential = items.filter(function (i) { return !i.done && (i.priority || 'normal') === 'high'; }).length;
+  const today = items.filter(function (i) {
+    if (i.done) return false;
+    const d = parseDue(i.due);
+    return !!d && sameDay(startOfDay(d), startOfDay(new Date()));
+  }).length;
+  return { total: total, essential: essential, today: today };
+}
+
+function loadMapHtml() {
+  const c = loadMapCounts();
+  const arrow = function (dir) {
+    const d = dir === 'up' ? 'M6 11V3M2.6 6.4L6 3l3.4 3.4'
+      : dir === 'down' ? 'M6 1v8M2.6 5.6L6 9l3.4-3.4'
+      : 'M1 6h8M5.6 2.6L9 6 5.6 9.4';
+    return '<svg class="lm-arw ' + dir + '" viewBox="0 0 12 12" aria-hidden="true"><path d="' + d + '"></path></svg>';
+  };
+  return '<div class="loadmap">'
+    + '<div class="lm-cell lm-top"><span class="lm-lbl">عدد المهام</span><span class="lm-num">' + c.total + '</span>' + arrow('up') + '</div>'
+    + '<div class="lm-cell lm-side"><span class="lm-lbl">الأساسية</span><span class="lm-num">' + c.essential + '</span>' + arrow('right') + '</div>'
+    + '<div class="lm-cell lm-mid"><svg class="lm-circle" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="24"></circle></svg></div>'
+    + '<div class="lm-cell lm-bot">' + arrow('down') + '<span class="lm-lbl">اليومية</span><span class="lm-num">' + c.today + '</span></div>'
+    + '</div>';
+}
+
 function viewToday() {
   doneMapCache = doneDayMap();
   const open = filtered().filter(function (i) { return !i.done; });
@@ -1413,7 +1442,8 @@ function viewToday() {
   const tKey = isoDate(startOfDay(new Date()));
   const todayDone = ((doneMapCache || {})[tKey] || []).length;
   /* v341: كارت الهدف اتشال من أول الشاشة — الدايرة فوق بقت بتقول التقدّم، والكارت في صفحة الهدف */
-  let html = toolbarHtml();
+  /* v353: الرسمة أول المحتوى تحت الهيدر */
+  let html = loadMapHtml() + toolbarHtml();
   if (today.length || todayDone) {
     html += '<div class="day-head-row"><div class="section-label">النهاردة<span class="count">' + today.length + '</span></div>' + dayDoneChip(tKey) + '</div>';
     html += dayDoneList(tKey);

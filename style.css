@@ -1835,3 +1835,16 @@ body.overlay-open #viewerTools { display: none !important; }
   .tb-rings { gap: 6px; }
   .tb-last { font-size: 9px; }
 }
+
+/* v353: بلوك الرسمة — دايرة في النص وتلات عناوين حواليها */
+.loadmap { display: grid; grid-template-columns: 1fr auto 1fr; grid-template-areas: ". top ." "side mid ." ". bot ."; align-items: center; justify-items: center; gap: 0 10px; padding: 10px 12px 12px; margin: 4px 0 10px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-1); }
+.lm-cell { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
+.lm-top { grid-area: top; }
+.lm-side { grid-area: side; }
+.lm-mid { grid-area: mid; }
+.lm-bot { grid-area: bot; }
+.lm-lbl { font-size: 10.5px; color: var(--ink-3); font-weight: 600; white-space: nowrap; }
+.lm-num { font-size: 15px; font-weight: 700; color: var(--ink); line-height: 1.1; }
+.lm-arw { width: 11px; height: 11px; fill: none; stroke: var(--ink-3); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
+.lm-circle { width: 62px; height: 62px; }
+.lm-circle circle { fill: none; stroke: var(--accent); stroke-width: 3; opacity: .55; }
