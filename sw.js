@@ -1,4 +1,4 @@
-const CACHE = 'matloub-v333';
+const CACHE = 'matloub-v334';
 const ASSETS = [
   './',
   './index.html',
@@ -23,6 +23,9 @@ const ASSETS = [
 ];
 
 const SHELL_TIMEOUT = 6000;
+/* v334: فتح التطبيق مايستناش شبكة ضعيفة أكتر من كده — بعدها بيفتح من المحفوظ فورًا
+   والتحديث بيكمّل في الخلفية (لو الشبكة سريعة، الصفحة الجديدة بتيجي عادي زي الأول). */
+const NAV_TIMEOUT = 1200;
 
 // محرّك عرض الـPDF مش بيتغير مع كل نسخة، فبيتخزن في كاش لوحده ومش بيتمسح مع التحديث:
 // كده مش بينزل تاني ٣ ميجا كل مرة على نت ضعيف.
@@ -68,7 +71,8 @@ function isShellRequest(request, url) {
 function shellFetch(request, url) {
   const key = new Request(url.origin + url.pathname);
   return caches.open(CACHE).then(function (cache) {
-    return withTimeout(fetch(request, { cache: 'no-store' }), SHELL_TIMEOUT).then(function (res) {
+    const to = (request.mode === 'navigate') ? NAV_TIMEOUT : SHELL_TIMEOUT;
+    return withTimeout(fetch(request, { cache: 'no-store' }), to).then(function (res) {
       if (res && res.ok) cache.put(key, res.clone());
       return res;
     }).catch(function () {
