@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v384';
+const BUILD = 'v385';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -10620,7 +10620,7 @@ function renderSheet() {
       }).join('') + '</div>' : ''}
       ${movesHtml(it)}
       <div class="dt-acts">
-        <button type="button" class="btn primary" data-act="dt-edit">تعديل</button>
+        <button type="button" class="btn primary dt-edit-btn" data-act="dt-edit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>تعديل</span></button>
         <div class="dt-acts-row">
           <button type="button" class="btn ghost" data-act="defer-open" data-id="${esc(it.id)}">اتأجل</button>
           <button type="button" class="btn ghost" data-act="sheet-close">تمام</button>
