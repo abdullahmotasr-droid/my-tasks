@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v364';
+const BUILD = 'v365';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -13580,7 +13580,11 @@ const dlDead = Object.create(null);
 function dlRender() {
   let panel = document.getElementById('dlPanel');
   const ids = Object.keys(dlState);
-  if (!ids.length) { if (panel) panel.hidden = true; return; }
+  if (!ids.length) {
+    if (panel) panel.hidden = true;
+    try { document.body.classList.remove('has-dl'); document.body.style.removeProperty('--dl-pad'); } catch (eC) {}
+    return;
+  }
   if (!panel) {
     panel = document.createElement('div');
     panel.id = 'dlPanel';
@@ -13595,8 +13599,8 @@ function dlRender() {
     const tot = d.total > 0 ? ' من ' + (Math.round(d.total / 104857.6) / 10) : '';
     const label = d.state === 'pause' ? 'واقف مؤقت' : (d.state === 'cancel' ? 'بيلغي…' : 'بينزل');
     return '<div class="dl-row">'
-      + '<div class="dl-top"><span class="dl-name">' + esc(d.name || 'ملف') + '</span><span class="dl-pct">' + (d.total > 0 ? pct + '%' : '') + '</span>'
-      + '<button type="button" class="dl-x" data-act="dl-dismiss" data-id="' + esc(id) + '" aria-label="شيل الكارت">✕</button></div>'
+      + '<div class="dl-top"><button type="button" class="dl-x" data-act="dl-dismiss" data-id="' + esc(id) + '" aria-label="شيل الكارت">✕</button>'
+      + '<span class="dl-name">' + esc(d.name || 'ملف') + '</span><span class="dl-pct">' + (d.total > 0 ? pct + '%' : '') + '</span></div>'
       + '<div class="dl-bar"><i style="width:' + (d.total > 0 ? Math.max(2, pct) : 8) + '%"></i></div>'
       + '<div class="dl-meta">' + label + ' · ' + mb + ' ميجا' + tot + '</div>'
       + '<div class="dl-acts">'
@@ -13606,6 +13610,13 @@ function dlRender() {
       + '<button type="button" class="btn small ghost" data-act="dl-cancel" data-id="' + esc(id) + '">إلغاء</button>'
       + '</div></div>';
   }).join('');
+  /* v365: الكارت عايم فوق المحتوى، فلازم نسيب مساحة تحته عشان اللي تحت القايمة
+     (ومنه الملاحظات) يفضل ممكن توصله بالسكرول بدل ما يختفي وراه. */
+  try {
+    const h = panel.offsetHeight || 0;
+    document.body.style.setProperty('--dl-pad', (h + 96) + 'px');
+    document.body.classList.add('has-dl');
+  } catch (eH) {}
 }
 window.mtDl = function (id, name, got, total, state) {
   if (!id) return;

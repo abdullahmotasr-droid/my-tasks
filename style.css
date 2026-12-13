@@ -1909,3 +1909,11 @@ body:not(.is-viewer) #viewerWrap { display: none !important; }
 .tt-now-bar { height: 6px; margin: 9px 0 5px; border-radius: 99px; background: var(--bg-soft); overflow: hidden; }
 .tt-now-bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); transition: width .4s ease; }
 .tt-now-meta { display: flex; align-items: center; justify-content: space-between; font-size: .72rem; font-weight: 700; color: var(--ink-2); }
+
+/* v365: X التنزيل اتشال على اليمين وشكله بقى مختلف عن شرائح المهام اللي وراه */
+.dl-top { align-items: center; }
+.dl-x { order: -1; flex: 0 0 auto; margin-inline-end: 8px; width: 22px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: transparent; color: var(--ink-3); font: inherit; font-size: .74rem; line-height: 1; }
+.dl-x:active { background: var(--bg-soft); }
+.dl-pct { margin-inline-start: 8px; }
+/* v365: مساحة تحت المحتوى قد كارت التحميل، عشان اللي تحت القايمة مايتغطاش */
+body.has-dl #view, body.has-dl .sheet { padding-bottom: var(--dl-pad, 280px); }
