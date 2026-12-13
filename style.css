@@ -2405,3 +2405,15 @@ body.is-viewer .snackbar { z-index: 260; }
 .gr-link > span { flex: 1 1 auto; min-width: 0; }
 .gr-link > b { flex: 0 0 auto; margin-right: 8px; font-weight: 800; color: var(--accent); font-size: .74rem; }
 .dt-chip.grade-link { border: 0; font-family: inherit; background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+
+/* v409: الاتجاه التاني — أعلى درجة ممكنة والمجموع المتوقع */
+.gr-what { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.gr-what .gr-line { margin-bottom: 8px; }
+.gr-what .gr-line input { flex: 0 0 90px; min-width: 0; width: 90px; }
+.gr-sl { flex: 0 0 auto; color: var(--ink-3); font-size: .8rem; }
+.gr-what-out { font-size: .8rem; line-height: 1.9; color: var(--ink-2); }
+.gr-what-out b { font-weight: 800; color: var(--ink); }
+.gr-what-hint { color: var(--ink-3); font-size: .74rem; }
+.gr-what-max { margin-top: 4px; font-size: .74rem; line-height: 1.9; color: var(--ink-3); }
+.gr-what-max b { font-weight: 800; color: var(--ink-2); }
+.gr-g { display: inline-block; min-width: 22px; padding: 0 6px; border-radius: 7px; color: #fff; font-size: .74rem; font-weight: 800; text-align: center; }

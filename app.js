@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v408';
+const BUILD = 'v409';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -2726,6 +2726,49 @@ function needParts(id, target) {
   const extra = tRow.min >= 50 ? 'وكمان لازم تجيب 30% على الأقل في التحريري عشان تنجح في المادة.' : '';
   return { v: v, note: note, extra: extra, nd: nd, tRow: tRow };
 }
+function whatIfParts(id, pct) {
+  const st = subjGrade(id);
+  const g = gradeOf(id);
+  const wF = Number(g.weights.final) || 0;
+  const finalRow = st.rows.filter(function (r) { return r.k === 'final'; })[0];
+  const have = st.contrib - (finalRow ? finalRow.got : 0);
+  const tw = st.totalWeight || 0;
+  const fullPct = tw ? ((have + wF) / tw) * 100 : null;
+  const out = {
+    wF: wF, have: have,
+    fullPct: fullPct,
+    fullGrade: fullPct == null ? null : gradeFor(fullPct),
+    expPct: null, expGrade: null, exp: null
+  };
+  if (pct != null && pct !== '' && isFinite(pct) && wF && tw) {
+    const v = Math.max(0, Math.min(100, Number(pct)));
+    const got = (v / 100) * wF;
+    const t2 = ((have + got) / tw) * 100;
+    out.exp = v;
+    out.expPct = t2;
+    out.expGrade = gradeFor(t2);
+  }
+  return out;
+}
+function grGradeChip(gr) {
+  if (!gr) return '—';
+  return '<b class="gr-g" style="background:' + gradeColor(gr.l) + '">' + esc(gr.l) + '</b>';
+}
+function whatIfHtml(id) {
+  const g = gradeOf(id);
+  const w = whatIfParts(id, g.whatIf);
+  if (!w.wF) return '';
+  const out = (w.expPct == null)
+    ? '<span class="gr-what-hint">اكتب نسبة الفاينل المتوقعة عشان تشوف المجموع والتقدير.</span>'
+    : 'المجموع هيبقى <b>' + fmtPct(w.expPct) + '</b> والتقدير ' + grGradeChip(w.expGrade);
+  return '<div class="gr-what">'
+    + '<div class="gr-line"><span>لو جبت في الفاينل</span>'
+    + '<input id="grWhatIf" type="number" min="0" max="100" step="1" inputmode="numeric" value="' + (w.exp == null ? '' : w.exp) + '" placeholder="مثلاً 70">'
+    + '<span class="gr-sl">%</span></div>'
+    + '<div class="gr-what-out">' + out + '</div>'
+    + '<div class="gr-what-max">ولو جبت الدرجة الكاملة (' + (Math.round(w.wF * 10) / 10) + ' من ' + (Math.round(w.wF * 10) / 10) + '): المجموع <b>' + fmtPct(w.fullPct) + '</b> والتقدير ' + grGradeChip(w.fullGrade) + '</div>'
+    + '</div>';
+}
 function giQuizRowHtml(q) {
   return '<input class="gi-ti" dir="auto" value="' + esc(q.title || '') + '" placeholder="كويز" data-q-id="' + esc(q.id) + '" data-q-field="title">'
     + '<input class="gi-in" type="number" value="' + (q.score === '' || q.score === undefined || q.score === null ? '' : q.score) + '" placeholder="الدرجة" data-q-id="' + esc(q.id) + '" data-q-field="score">'
@@ -2752,6 +2795,13 @@ function patchGradeNums() {
   const q5 = el.sheet.querySelector('.gr-need-note'); if (q5) q5.textContent = parts.note;
   const q6 = el.sheet.querySelector('.gr-need-extra');
   if (q6) { q6.textContent = parts.extra || ''; q6.style.display = parts.extra ? '' : 'none'; }
+  const w = whatIfParts(e.id, gradeOf(e.id).whatIf);
+  const q7 = el.sheet.querySelector('.gr-what-out');
+  if (q7) q7.innerHTML = (w.expPct == null)
+    ? '<span class="gr-what-hint">اكتب نسبة الفاينل المتوقعة عشان تشوف المجموع والتقدير.</span>'
+    : 'المجموع هيبقى <b>' + fmtPct(w.expPct) + '</b> والتقدير ' + grGradeChip(w.expGrade);
+  const q8 = el.sheet.querySelector('.gr-what-max');
+  if (q8 && w.wF) q8.innerHTML = 'ولو جبت الدرجة الكاملة (' + (Math.round(w.wF * 10) / 10) + ' من ' + (Math.round(w.wF * 10) / 10) + '): المجموع <b>' + fmtPct(w.fullPct) + '</b> والتقدير ' + grGradeChip(w.fullGrade);
 }
 function gpaCalc() {
   const rows = [];
@@ -2872,7 +2922,7 @@ function gradeOnTaskDone(it, done) {
 }
 function sheetCountsFromReview() {
   const out = {};
-  const rev = revData();
+  const rev = reviewState();
   (rev.subjects || []).forEach(function (s) {
     const e = subjOf(s.course) || subjOf(s.title) ||
       subjReg().filter(function (x) { return normTitle(x.title) === normTitle(s.title) })[0];
@@ -11116,6 +11166,13 @@ document.addEventListener('change', function (event) {
     return;
   }
   if (t && t.id === 'grTarget') { ui.grTarget = t.value; patchGradeNums(); return; }
+  if (t && t.id === 'grWhatIf') {
+    const gW = gradeOf(ui.editingId);
+    const raw = String(t.value || '').trim();
+    gW.whatIf = raw === '' ? null : Math.max(0, Math.min(100, parseFloat(raw)));
+    saveStore(); patchGradeNums();
+    return;
+  }
   if (t && t.getAttribute && t.getAttribute('data-act') === 'gr-sheet-count') {
     const gS = gradeOf(ui.editingId);
     const n = Math.max(0, Math.min(30, parseInt(t.value, 10) || 0));
@@ -11747,6 +11804,7 @@ function renderSheet() {
         </div>
         <div class="gr-need-note">${esc(np.note)}</div>
         <div class="gr-need-note gr-need-extra"${np.extra ? '' : ' style="display:none"'}>${esc(np.extra || '')}</div>
+        ${whatIfHtml(e.id)}
       </div>`;
     return;
   }
