@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v447';
+const BUILD = 'v448';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -9342,6 +9342,7 @@ async function driveConnect() {
     const client = google.accounts.oauth2.initTokenClient({
       client_id: cfgUse.clientId,
       scope: 'https://www.googleapis.com/auth/drive.file',
+      prompt: '',
       callback: function (resp) {
         if (resp && resp.access_token) {
           driveSaveCfg({ token: resp.access_token, exp: Date.now() + ((resp.expires_in || 3600) * 1000), at: Date.now() });
@@ -12589,6 +12590,15 @@ document.addEventListener('visibilitychange', faceOnVisibility);
 
 let prefs = { theme: 'system', fs: 'md', weekStart: 6, deferDays: 1, notif: null, faceMute: false, trashDays: 15 };
 let cfgPromise = Promise.resolve();
+/* v448: لو ربط درايف قبل كده والـtoken خلص، بنجدده بهدوء من غير ما يوافق تاني */
+function driveAutoRenew() {
+  try {
+    const c = driveCfg();
+    if (!c || !c.clientId || !c.at) return;
+    if (driveTokenLive()) return;
+    driveConnect();
+  } catch (e) {}
+}
 
 function notifPrefs() {
   if (!prefs.notif || typeof prefs.notif !== 'object') prefs.notif = JSON.parse(JSON.stringify(NOTIF_DEFAULTS));
@@ -13243,6 +13253,7 @@ document.addEventListener('click', function (event) {
     return;
   }
   if (act === 'drive-open-page') {
+    driveAutoRenew();
     pushPageHistory();
     ui.drivePage = true;
     const stD = drvState();
