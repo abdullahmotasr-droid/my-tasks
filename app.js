@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v407';
+const BUILD = 'v408';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -2662,7 +2662,8 @@ function grBodyHtml(id, k) {
     const n = Math.max(0, parseInt(g.sheets.count, 10) || 0);
     return '<div class="gr-line"><span>عدد الشيتات</span><input id="grSheetCount" type="number" min="0" max="30" value="' + n + '" data-act="gr-sheet-count"></div>'
       + grChipsHtml(id)
-      + '<div class="gr-hint">كل شيت بتعلّمه ✓ بياخد نصيبه من الوزن، واللي ما اتسلّمش نصيبه بيروح.</div>';
+      + '<div class="gr-hint">كل شيت بتعلّمه ✓ بياخد نصيبه من الوزن، واللي ما اتسلّمش نصيبه بيروح.</div>'
+      + grLinksHtml(id, 'sheet');
   }
   if (k === 'quiz') {
     return '<div class="gr-mode"><button type="button" data-act="gr-quizmode" data-v="best" class="' + (g.quizMode === 'best' ? 'is-on' : '') + '">أعلى درجة تحل محل التانية</button>'
@@ -2671,7 +2672,8 @@ function grBodyHtml(id, k) {
       + '<div id="grQuizList">' + (g.quizzes.length ? g.quizzes.map(function (q) {
           return '<div class="gi-row" data-qrow="' + esc(q.id) + '">' + giQuizRowHtml(q) + '</div>';
         }).join('') : '<div class="mg-empty-line">مفيش كويزات.</div>') + '</div>'
-      + '<button type="button" class="gr-addbtn wide" data-act="gr-quiz-add">+ كويز</button>';
+      + '<button type="button" class="gr-addbtn wide" data-act="gr-quiz-add">+ كويز</button>'
+      + grLinksHtml(id, 'quiz');
   }
   const m = g.marks[k] || {};
   return '<div class="gi-row"><input class="gi-in" type="number" placeholder="الدرجة" value="' + (m.score === undefined || m.score === null ? '' : m.score) + '" data-mk="' + k + '" data-mk-field="score">'
@@ -2765,6 +2767,219 @@ function gpaCalc() {
   });
   const gpa = crSum ? ptsSum / crSum : null;
   return { rows: rows, gpa: gpa, credits: crSum, honors: (gpa != null && gpa >= 3 && allPass) };
+}
+
+/* ===== v408: ربط المهام بالدرجات ===== */
+const GRADE_EVIDENCE = [
+  { re: /تصنيع/, task: /إنتاج/, done: true },
+  { re: /دوائر/, slot: 5, done: true }
+];
+function arNum(s) {
+  return String(s == null ? '' : s).replace(/[٠-٩]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); });
+}
+function taskGradeKind(it) {
+  if (!it) return null;
+  const t = arNum(it.title || '');
+  const k = it.kind || '';
+  if (/فاينل|final/i.test(t)) return 'final';
+  if (/ميد|midterm|mid/i.test(t)) return 'mid';
+  if (/معمل|عملي|\blab\b|practical/i.test(t)) return 'practical';
+  if (k === 'quiz' || /كويز|quiz/i.test(t)) return 'quiz';
+  if (/مشروع|project/i.test(t)) return 'project';
+  if (/شيت|sheet/i.test(t)) return 'sheet';
+  return null;
+}
+function sheetNoOf(title) {
+  const t = arNum(title || '');
+  const m = t.match(/(?:شيت|sheet)\s*\[?\s*(\d{1,2})/i);
+  return m ? parseInt(m[1], 10) : null;
+}
+function gradeLinks() {
+  if (!store.gradeLinks || typeof store.gradeLinks !== 'object') store.gradeLinks = {};
+  return store.gradeLinks;
+}
+function taskLink(it) { return it ? (gradeLinks()[it.id] || null) : null; }
+function ensureSheetSlot(subjId, it) {
+  const g = gradeOf(subjId);
+  const links = gradeLinks();
+  const cur = links[it.id];
+  const n = sheetNoOf(it.title);
+  let slot = (cur && typeof cur.slot === 'number') ? cur.slot : null;
+  let count = Math.max(0, parseInt(g.sheets.count, 10) || 0);
+  if (slot == null || slot >= count) {
+    if (n) { slot = n - 1; if (count < n) g.sheets.count = n; }
+    else {
+      const used = {};
+      for (const tid in links) {
+        const L = links[tid];
+        if (L && L.s === subjId && L.t === 'sheet' && typeof L.slot === 'number' && tid !== it.id) used[L.slot] = 1;
+      }
+      let free = -1;
+      const upto = Math.max(count, 1);
+      for (let i = 0; i < upto; i++) { if (!used[i]) { free = i; break; } }
+      if (free < 0) { g.sheets.count = count + 1; free = g.sheets.count - 1; }
+      slot = free;
+    }
+  }
+  if (!Array.isArray(g.sheets.done)) g.sheets.done = [];
+  while (g.sheets.done.length < g.sheets.count) g.sheets.done.push(false);
+  links[it.id] = { s: subjId, t: 'sheet', n: n, slot: slot };
+  return { g: g, slot: slot };
+}
+function ensureQuiz(subjId, it) {
+  const g = gradeOf(subjId);
+  const links = gradeLinks();
+  const cur = links[it.id];
+  let q = (cur && cur.q) ? g.quizzes.filter(function (x) { return x.id === cur.q; })[0] : null;
+  if (!q) {
+    q = g.quizzes.filter(function (x) { return normTitle(x.title) === normTitle(it.title) })[0];
+    if (!q) {
+      q = { id: 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), title: it.title || 'كويز', score: '', max: '' };
+      g.quizzes.push(q);
+    }
+  }
+  links[it.id] = { s: subjId, t: 'quiz', q: q.id };
+  return { g: g, q: q };
+}
+function gradeOnTaskDone(it, done) {
+  if (!it || !store) return;
+  const type = taskGradeKind(it);
+  if (!type) return;
+  const e = subjOf(it.course);
+  if (!e) return;
+  if (type === 'sheet') {
+    const r = ensureSheetSlot(e.id, it);
+    r.g.sheets.done[r.slot] = !!done;
+  } else if (type === 'quiz') {
+    if (done) ensureQuiz(e.id, it);
+    else {
+      const L = taskLink(it);
+      if (L && L.q) {
+        const g = gradeOf(e.id);
+        const q = g.quizzes.filter(function (x) { return x.id === L.q })[0];
+        const empty = q && (q.score === '' || q.score == null) && (q.max === '' || q.max == null);
+        if (empty) {
+          g.quizzes = g.quizzes.filter(function (x) { return x.id !== L.q; });
+          delete gradeLinks()[it.id];
+        }
+      }
+    }
+  } else if (!taskLink(it)) {
+    gradeLinks()[it.id] = { s: e.id, t: type };
+  }
+  saveStore();
+  try { if (ui.sheet === 'subj-grade' && ui.editingId === e.id) renderSheet(); } catch (eG) {}
+}
+function sheetCountsFromReview() {
+  const out = {};
+  const rev = revData();
+  (rev.subjects || []).forEach(function (s) {
+    const e = subjOf(s.course) || subjOf(s.title) ||
+      subjReg().filter(function (x) { return normTitle(x.title) === normTitle(s.title) })[0];
+    if (!e) return;
+    let n = out[e.id] || 0;
+    (s.topics || []).forEach(function (t) {
+      if (!t || t.kind !== 'sheet') return;
+      const no = sheetNoOf(t.title) || sheetNoOf(t.path || '');
+      if (no && no > n) n = no;
+    });
+    out[e.id] = n;
+  });
+  return out;
+}
+function gradeSeedPass() {
+  if (!store || !state.items || !state.items.length) return 0;
+  if (store.meta && store.meta.gradeSeedV1) return 0;
+  let touched = 0;
+  const counts = sheetCountsFromReview();
+  subjReg().forEach(function (e) {
+    const g = gradeOf(e.id);
+    let n = counts[e.id] || 0;
+    state.items.forEach(function (it) {
+      if (taskGradeKind(it) !== 'sheet') return;
+      const s = subjOf(it.course);
+      if (!s || s.id !== e.id) return;
+      const no = sheetNoOf(it.title);
+      if (no && no > n) n = no;
+    });
+    const cur = Math.max(0, parseInt(g.sheets.count, 10) || 0);
+    if (n > cur) { g.sheets.count = n; touched++; }
+  });
+  state.items.forEach(function (it) {
+    const type = taskGradeKind(it);
+    if (!type) return;
+    const e = subjOf(it.course);
+    if (!e) return;
+    if (type === 'sheet') {
+      const r = ensureSheetSlot(e.id, it);
+      if (it.done) r.g.sheets.done[r.slot] = true;
+    } else if (type === 'quiz') {
+      if (it.done) ensureQuiz(e.id, it);
+      else if (!taskLink(it)) gradeLinks()[it.id] = { s: e.id, t: 'quiz' };
+    } else if (!taskLink(it)) gradeLinks()[it.id] = { s: e.id, t: type };
+  });
+  GRADE_EVIDENCE.forEach(function (ev) {
+    const e = subjReg().filter(function (x) { return ev.re.test(x.title) })[0];
+    if (!e) return;
+    const g = gradeOf(e.id);
+    if (ev.slot) {
+      const idx = ev.slot - 1;
+      if ((parseInt(g.sheets.count, 10) || 0) < ev.slot) g.sheets.count = ev.slot;
+      if (!Array.isArray(g.sheets.done)) g.sheets.done = [];
+      while (g.sheets.done.length < g.sheets.count) g.sheets.done.push(false);
+      g.sheets.done[idx] = !!ev.done;
+      touched++;
+    }
+    if (ev.task) {
+      const it = state.items.filter(function (x) {
+        const sx = subjOf(x.course);
+        return sx && sx.id === e.id && ev.task.test(x.title || '');
+      })[0];
+      if (it) {
+        const r = ensureSheetSlot(e.id, it);
+        r.g.sheets.done[r.slot] = !!ev.done;
+        touched++;
+      }
+    }
+  });
+  if (!store.meta) store.meta = {};
+  store.meta.gradeSeedV1 = 1;
+  saveStore();
+  return touched;
+}
+function grLinksHtml(id, type) {
+  const links = gradeLinks();
+  const rows = [];
+  for (const tid in links) {
+    const L = links[tid];
+    if (!L || L.s !== id) continue;
+    if (type && L.t !== type) continue;
+    const it = find(tid);
+    if (!it) continue;
+    let what = GRADE_TYPE_LABEL[L.t] || '';
+    if (L.t === 'sheet' && typeof L.slot === 'number') what = 'شيت ' + (L.slot + 1);
+    rows.push('<div class="gr-link"><span dir="auto">' + esc(it.title) + '</span><b>' + esc(what) + (it.done ? ' ✓' : '') + '</b></div>');
+  }
+  if (!rows.length) return '';
+  return '<div class="gr-links"><small>مهام مربوطة</small>' + rows.join('') + '</div>';
+}
+function gradeLinkChipHtml(it) {
+  const L = taskLink(it);
+  const type = L ? L.t : taskGradeKind(it);
+  if (!type) return '';
+  const e = L ? subjById(L.s) : subjOf(it.course);
+  if (!e) return '';
+  const g = gradeOf(e.id);
+  let what = GRADE_TYPE_LABEL[type] || '';
+  let state = '';
+  if (type === 'sheet' && L && typeof L.slot === 'number') {
+    what = 'شيت ' + (L.slot + 1);
+    state = (g.sheets.done || [])[L.slot] ? ' · متسلّم ✓' : ' · لسه';
+  } else if (type === 'quiz' && L && L.q) {
+    const q = g.quizzes.filter(function (x) { return x.id === L.q })[0];
+    state = (q && q.score !== '' && q.score != null && q.max !== '' && q.max != null) ? ' · درجة محفوظة' : ' · مستنية الدرجة';
+  }
+  return '<button type="button" class="dt-chip grade-link" data-act="dt-grade" data-id="' + esc(e.id) + '">درجات: ' + esc(what) + esc(state) + '</button>';
 }
 function fmtPct(v) { return v == null ? '—' : (Math.round(v * 10) / 10) + '%'; }
 
@@ -10631,6 +10846,7 @@ function setDone(id, done, animateCard) {
   if (done) doneLogAdd(it); else doneLogRemove(it.id);
   logBump(done ? 1 : -1);
   persist();
+  try { gradeOnTaskDone(it, done); } catch (eGD) {}
   if (animateCard && done) {
     const card = el.view.querySelector('.card[data-id="' + id + '"]');
     if (card) {
@@ -10647,6 +10863,7 @@ function setDone(id, done, animateCard) {
     if (before.done) doneLogAdd(cur); else doneLogRemove(cur.id);
     logBump(before.done ? 1 : -1);
     persist();
+    try { gradeOnTaskDone(cur, before.done); } catch (eGU) {}
     render();
   });
 }
@@ -11437,6 +11654,7 @@ function renderSheet() {
         <span class="dt-chip">${esc(KINDS[it.kind] || 'مهمة')}</span>
         <span class="dt-chip">أولوية ${esc(PRIOS[it.priority || 'normal'])}</span>
         ${it.src === 'assistant' ? '<span class="dt-chip asst">من المساعد</span>' : ''}
+        ${gradeLinkChipHtml(it)}
       </div>
       ${blocks.length ? '<div class="dt-blocks">' + blocks.map(function (b) {
         return '<div class="dt-block dt-b-' + b[0] + '"><span class="dt-bi"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[b[0]] + '</svg></span>'
@@ -14083,6 +14301,7 @@ document.addEventListener('click', function (event) {
   if (act === 'whatsnew-open') { openSheet('whatsnew'); return; }
   if (act === 'scale-reset') { store.gradeScale = DEFAULT_SCALE.slice(); saveStore(); render(); snack('رجعت للجدول المبدئي', null); return; }
   if (act === 'grade-open') { openSheet('subj-grade', btn.getAttribute('data-id')); return; }
+  if (act === 'dt-grade') { openSheet('subj-grade', btn.getAttribute('data-id')); return; }
   if (act === 'gr-weights') { openSheet('grade-weights', ui.editingId); return; }
   if (act === 'gr-open') {
     const k = btn.getAttribute('data-k');
@@ -14860,6 +15079,7 @@ async function boot() {
       try { subjMergePass(); } catch (eMR) {}
       try { subjCleanupPass(); } catch (eCR) {}
       try { creditsSeedPass(); } catch (eCS) {}
+      try { gradeSeedPass(); } catch (eGS) {}
       reconcileSessions(); startTicker();
       if (hasNav) restoreNavWhenReady(navRaw, 0);
       else render();

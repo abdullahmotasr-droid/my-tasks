@@ -2397,3 +2397,11 @@ body.is-viewer .snackbar { z-index: 260; }
 .gc-body { padding: 4px 0 14px; }
 .gc-body .gr-line { margin-bottom: 10px; }
 .gr-hint { font-size: .72rem; line-height: 1.7; color: var(--ink-3); margin-top: 8px; }
+
+/* v408: مهام مربوطة بالدرجات */
+.gr-links { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.gr-links > small { display: block; font-size: .7rem; font-weight: 700; color: var(--ink-3); margin-bottom: 5px; }
+.gr-link { display: flex; align-items: center; justify-content: space-between; padding: 5px 0; font-size: .78rem; color: var(--ink-2); }
+.gr-link > span { flex: 1 1 auto; min-width: 0; }
+.gr-link > b { flex: 0 0 auto; margin-right: 8px; font-weight: 800; color: var(--accent); font-size: .74rem; }
+.dt-chip.grade-link { border: 0; font-family: inherit; background: var(--accent-soft); color: var(--accent); font-weight: 700; }
