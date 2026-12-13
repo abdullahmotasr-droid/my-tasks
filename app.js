@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v357';
+const BUILD = 'v358';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1427,32 +1427,64 @@ function loadMapCounts() {
   return { total: total, essential: essential, today: today, todayTotal: dueToday.length, todayDone: todayDone };
 }
 
-/* v357: الرموش بتطلع من حرف الدايرة لفوق، مايلة لبره ومقوّسة، وبتقصر لما العدد يزيد
-   عشان الخمسة كلهم يدخلوا. عددها = مهام النهاردة (بحد أقصى ٥)، والملوّن = اللي خلص. */
-function shapeLashes(n, done) {
-  const box = document.getElementById('shLashes');
+/* v358: الرموش بقت أفقية — بترقد على قمة الدايرة وتميل لبره، مش واقفة لفوق.
+   عددها = مهام النهاردة (بحد أقصى ٥)، والملوّن = اللي خلص، وبتقصر لما العدد يزيد
+   عشان الخمسة كلهم يدخلوا. */
+function shapeLashes(n, done, host) {
+  const box = host || document.getElementById('shLashes');
   if (!box) return;
   const N = Math.max(0, Math.min(5, n || 0));
   if (!N) { box.innerHTML = ''; return; }
-  const cx = 50, cy = 57, r0 = 27.5;
-  const gapDeg = 22;                       /* المسافة بين رمش والتاني */
-  const len = 20.0 - 2.0 * (N - 1);        /* الرموش بتقصر مع زيادة العدد */
+  const cx = 50, cy = 57, r1 = 30.5;      /* حرف الدايرة */
+  const gapDeg = 22;                      /* المسافة بين رمش والتاني */
+  const leanDeg = 26;                     /* ميل الرمش لفوق عن حرف الدايرة */
+  const bow = 1.8;                        /* تقويسة الرمش */
+  const len = 16 - 1.5 * (N - 1);         /* الطول بينزل لما العدد يزيد */
   let out = '';
   for (let i = 0; i < N; i++) {
     const a = -90 + (i - (N - 1) / 2) * gapDeg;
     const ar = a * Math.PI / 180;
-    const sign = Math.cos(ar) < 0 ? -1 : 1;
-    const x1 = cx + r0 * Math.cos(ar), y1 = cy + r0 * Math.sin(ar);
-    const a2 = (a + sign * 10) * Math.PI / 180;
-    const x2 = x1 + len * Math.cos(a2), y2 = y1 + len * Math.sin(a2);
-    let nx = Math.cos(a2 + Math.PI / 2), ny = Math.sin(a2 + Math.PI / 2);
-    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
-    if ((mx - cx) * nx + (my - cy) * ny < 0) { nx = -nx; ny = -ny; }
-    const qx = mx + nx * 2.2, qy = my + ny * 2.2;
-    out += '<path class="sh-lash' + (i < done ? ' is-on' : '') + '" d="M ' + x1.toFixed(2) + ' ' + y1.toFixed(2)
-        + ' Q ' + qx.toFixed(2) + ' ' + qy.toFixed(2) + ' ' + x2.toFixed(2) + ' ' + y2.toFixed(2) + '"/>';
+    const bx = cx + r1 * Math.cos(ar), by = cy + r1 * Math.sin(ar);
+    const tan = a < -90.01 ? a - 90 : (a > -89.99 ? a + 90 : 0);
+    const td = tan * Math.PI / 180;
+    const dx = Math.cos(td), dy = Math.sin(td);
+    const ang = Math.atan2(dy, dx) + (dx < 0 ? 1 : -1) * leanDeg * Math.PI / 180;
+    const ux = Math.cos(ang), uy = Math.sin(ang);
+    const ex = bx + ux * len, ey = by + uy * len;
+    const qx = (bx + ex) / 2, qy = (by + ey) / 2 - bow;
+    out += '<path class="sh-lash' + (i < done ? ' is-on' : '') + '" d="M ' + bx.toFixed(2) + ' ' + by.toFixed(2)
+        + ' Q ' + qx.toFixed(2) + ' ' + qy.toFixed(2) + ' ' + ex.toFixed(2) + ' ' + ey.toFixed(2) + '"/>';
   }
   box.innerHTML = out;
+}
+
+/* v358: نفس شكل الهيدر بس بحجم كبير جوه نافذة الإحصائيات */
+function shapeSvgHtml(pfx) {
+  return '<svg viewBox="0 0 100 100" aria-hidden="true">'
+    + '<g id="' + pfx + 'Lashes"></g>'
+    + '<path class="sh-quarter" d="M 77.6 84.6 A 39 39 0 0 1 22.4 84.6"></path>'
+    + '<path class="sh-quarter-fg" id="' + pfx + 'Quarter" pathLength="100" stroke-dasharray="0 100" d="M 77.6 84.6 A 39 39 0 0 1 22.4 84.6"></path>'
+    + '<g class="sh-ring" transform="rotate(-90 50 57)">'
+    + '<circle class="ring-bg" cx="50" cy="57" r="30"></circle>'
+    + '<circle class="ring-fg" id="' + pfx + 'Ring" cx="50" cy="57" r="30"></circle>'
+    + '</g>'
+    + '<text class="sh-pct" id="' + pfx + 'Pct" x="50" y="64">0%</text>'
+    + '</svg>';
+}
+
+function paintMapShape() {
+  const c = loadMapCounts();
+  const box = document.getElementById('msLashes');
+  if (!box) return;
+  shapeLashes(c.todayTotal, c.todayDone, box);
+  const pct = c.total ? Math.round((c.total - (state.items || []).filter(function (i) { return !i.done; }).length) / c.total * 100) : 0;
+  const ring = document.getElementById('msRing');
+  if (ring) { ring.style.strokeDasharray = String(RING_C); ring.style.strokeDashoffset = String(RING_C * (1 - pct / 100)); }
+  const t = document.getElementById('msPct');
+  if (t) t.textContent = pct + '%';
+  const q = document.getElementById('msQuarter');
+  const qp = c.todayTotal ? Math.round((c.todayDone / c.todayTotal) * 100) : 0;
+  if (q) { q.setAttribute('stroke-dasharray', qp + ' 100'); q.style.display = qp ? '' : 'none'; }
 }
 
 function renderCountRing() {
@@ -9450,6 +9482,32 @@ function closeChapterPage() {
   renderReviewSheet();
 }
 
+/* v358: الدايرة بتكبر وتستقر جوه نافذة الإحصائيات (FLIP) — نفس شكلها بالظبط */
+function openMapStats() {
+  const from = document.getElementById('ringCount');
+  const r0 = from ? from.getBoundingClientRect() : null;
+  openSheet('mapstats');
+  if (el.sheet) el.sheet.scrollTop = 0;
+  const t = document.getElementById('msShape');
+  if (!t || !r0 || !r0.width) return;
+  t.style.transition = 'none';
+  t.style.opacity = '0';
+  setTimeout(function () {
+    if (!t.isConnected) return;
+    const r1 = t.getBoundingClientRect();
+    if (!r1.width) return;
+    const sc = r0.width / r1.width;
+    const dx = (r0.left + r0.width / 2) - (r1.left + r1.width / 2);
+    const dy = (r0.top + r0.height / 2) - (r1.top + r1.height / 2);
+    t.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + sc.toFixed(3) + ')';
+    requestAnimationFrame(function () {
+      t.style.transition = 'transform .46s cubic-bezier(.2,.8,.25,1), opacity .24s ease';
+      t.style.transform = 'translate(0px,0px) scale(1)';
+      t.style.opacity = '1';
+    });
+  }, 340);
+}
+
 function openSheet(kind, id) {
   ui.sheet = kind;
   ui.reviewChapter = null;
@@ -9769,6 +9827,24 @@ function renderSheet() {
         <div class="goal-bar"><i style="width:${pct}%"></i></div>
       </div>
       <div class="sheet-actions"><button type="button" class="btn ghost" data-act="sheet-close">تمام</button></div>`;
+    return;
+  }
+  if (ui.sheet === 'mapstats') {
+    const c = loadMapCounts();
+    el.sheet.innerHTML = `
+      <div class="sheet-grab"></div>
+      <div class="ms-hero"><div class="ms-shape" id="msShape">${shapeSvgHtml('ms')}</div></div>
+      <div class="ms-rows">
+        <div class="ms-row"><span>عدد المهام</span><b>${c.total}</b></div>
+        <div class="ms-row"><span>الأساسية</span><b>${c.essential}</b></div>
+        <div class="ms-row"><span>النهاردة</span><b>${c.today}</b></div>
+        <div class="ms-row"><span>خلصت من مهام النهاردة</span><b>${c.todayDone} من ${c.todayTotal}</b></div>
+      </div>
+      <div class="sheet-actions">
+        <button type="button" class="btn primary" data-act="goal-open">هدف النهاردة</button>
+        <button type="button" class="btn ghost" data-act="sheet-close">تم</button>
+      </div>`;
+    paintMapShape();
     return;
   }
   if (ui.sheet === 'voice') {
@@ -10351,11 +10427,7 @@ document.addEventListener('click', function (event) {
     snack(prefs.faceMute ? 'تمام — الإشعارات هتطفي والموبايل على وشه' : 'قفلتها — الإشعارات هتشتغل عادي', null);
     return;
   }
-  if (act === 'count-open') {
-    ui.countPop = !ui.countPop;
-    countPopPaint();
-    return;
-  }
+  if (act === 'count-open') { openMapStats(); return; }
   if (act === 'goal-open') { if (ui.countPop) { ui.countPop = false; countPopPaint(); } openSheet('goal'); return; }
   if (act === 'notif-enable') {
     if (isAndroidApp() && window.Mataloub.askNotifications) { window.Mataloub.askNotifications(); snack('فعّلنا التنبيهات جوه التطبيق', null); pushRemindersToApp(); }
