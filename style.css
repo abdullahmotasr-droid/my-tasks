@@ -1985,3 +1985,13 @@ body.is-viewer.vw-hide-page .sheet-wrap { display: none !important; }
 /* ---------- v372: نافذة «اللي خلص» ---------- */
 #sheet h2 .count { margin-inline-start: 8px; }
 .done-sheet-h { display: flex; align-items: center; justify-content: space-between; margin: 0 0 10px; }
+
+/* ---------- v373: التسجيل الصوتي ---------- */
+.vn-clip { margin: 10px 0 4px; }
+.vn-clip audio { width: 100%; }
+.vn-clip small { display: block; margin-top: 4px; font-size: .7rem; color: var(--ink-3); }
+.vn-saved { margin: 12px 0 4px; }
+.vn-saved > b { display: block; font-size: .74rem; color: var(--ink-3); margin-bottom: 6px; }
+.vn-row { display: flex; align-items: center; width: 100%; text-align: start; padding: 8px 10px; margin-bottom: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-soft); color: var(--ink-2); font-family: inherit; font-size: .76rem; }
+.vn-play { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; margin-inline-end: 8px; font-size: .7rem; }
+.vn-meta { flex: 1 1 auto; min-width: 0; }

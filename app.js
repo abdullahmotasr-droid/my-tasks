@@ -3,11 +3,11 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v372';
+const BUILD = 'v373';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
-const APK_VERSION = '1.32';
+const APK_VERSION = '1.33';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
 /* ================= v214: التطبيق يصلّح نفسه لو الصفحة أو الملفات من نسخة قديمة في الكاش ================= */
@@ -3823,6 +3823,7 @@ async function driveSeedQueue() {
     for (let i = 0; i < ents.length; i++) {
       const k = ents[i].key;
       if (!k || ids[k]) continue;
+      if (k.indexOf('voice:') === 0) continue;   /* v373: التسجيلات مش بتترفع تلقائي */
       if (!autoBkPending[k]) { autoBkPending[k] = 1; added++; }
     }
     if (added) bkPendingSave();
@@ -10008,7 +10009,92 @@ window.__mtVoice = function (text, err) {
   if (!t) { vnUi('err', '', vnErrMsg('empty')); return; }
   vnUi('done', t, '');
 };
+/* ================= v373: تسجيل صوتي بيشتغل فعلًا =================
+   Web Speech/native مش موجودين على موباه (مفيش باك عربي)، فالتسجيل كان بيقف عند
+   «التعرف على الكلام مش شغال». دلوقتي بنسجّل بـMediaRecorder، ونحفظ المقطع في
+   المكتبة على الجهاز، ونعرضه يتسمع. النص بيتكتب بالإيد — مفيش طريق مسدود ولا صوت بيضيع. */
+let vnRec = null, vnChunks = [];
+function vnClipKey(id) { return 'voice:' + id; }
+function vnSavedList() { try { return JSON.parse(localStorage.getItem('matloub.voiceSaved') || '[]') || []; } catch (e) { return []; } }
+function vnSavedSave(a) { try { localStorage.setItem('matloub.voiceSaved', JSON.stringify(a.slice(0, 12))); } catch (e) {} }
+function vnCanRecord() { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder); }
+async function vnRecordStart() {
+  ui.voiceErr = '';
+  if (!vnCanRecord()) {
+    /* جهاز قديم/متصفح من غير MediaRecorder: بنجرّب المسار القديم بدل ما نسدّ الطريق */
+    try { if (window.Mataloub && window.Mataloub.startVoice) { ui.voiceState = 'rec'; renderSheet(); window.Mataloub.startVoice(); return; } } catch (e) {}
+    vnUi('err', '', 'التسجيل مش مدعوم على الجهاز ده. اكتب اللي عايزه في المربع تحت — مش هيضيع حاجة.');
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    vnChunks = [];
+    const mr = new MediaRecorder(stream);
+    vnRec = mr;
+    mr.ondataavailable = function (e) { if (e.data && e.data.size) vnChunks.push(e.data); };
+    mr.onstop = function () {
+      try { stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e2) {} }); } catch (e1) {}
+      vnRec = null;
+      const type = (vnChunks[0] && vnChunks[0].type) || 'audio/webm';
+      const blob = new Blob(vnChunks, { type: type });
+      vnChunks = [];
+      if (!blob.size) { vnUi('err', '', 'التسجيل طلع فاضي. جرّب تاني أو اكتب النص.'); return; }
+      vnKeepClip(blob);
+    };
+    mr.start();
+    ui.voiceState = 'rec';
+    renderSheet();
+  } catch (e) {
+    const nm = String((e && e.name) || '');
+    const msg = nm === 'NotAllowedError' || nm === 'SecurityError'
+      ? 'المايك مرفوض. فعّل إذن الميكروفون للتطبيق من إعدادات الموبايل، أو اكتب النص في المربع.'
+      : 'مقدرتش أفتح المايك (' + (nm || 'error') + '). اكتب النص في المربع — مش هيضيع حاجة.';
+    vnUi('err', '', msg);
+  }
+}
+function vnStopRec() {
+  try { if (vnRec && vnRec.state !== 'inactive') { vnRec.stop(); return; } } catch (e) {}
+  vnRec = null;
+  ui.voiceState = 'idle';
+  renderSheet();
+}
+async function vnKeepClip(blob) {
+  const id = 'v' + Date.now();
+  let saved = false;
+  try { await filePut(vnClipKey(id), blob); saved = true; } catch (e) {}
+  const list = vnSavedList();
+  list.unshift({ id: id, at: Date.now(), size: blob.size, saved: saved });
+  vnSavedSave(list);
+  if (ui.voiceClipUrl) { try { URL.revokeObjectURL(ui.voiceClipUrl); } catch (e) {} }
+  ui.voiceClipUrl = URL.createObjectURL(blob);
+  ui.voiceClipId = id;
+  ui.voiceState = 'done';
+  ui.voiceErr = '';
+  renderSheet();
+  snack(saved ? 'التسجيل اتحفظ على الجهاز' : 'التسجيل جاهز — اسمعه واكتب اللي قلته', null);
+}
+async function vnPlayClip(id) {
+  try {
+    const blob = await new Promise(function (res, rej) {
+      const tx = db.transaction(DB_FILES, 'readonly');
+      const rq = tx.objectStore(DB_FILES).get(vnClipKey(id));
+      rq.onsuccess = function () { res(rq.result || null); };
+      rq.onerror = function () { rej(rq.error); };
+    });
+    if (!blob) { snack('التسجيل ده مش موجود على الجهاز', null); return; }
+    const u = URL.createObjectURL(blob);
+    const au = new Audio(u);
+    au.onended = function () { try { URL.revokeObjectURL(u); } catch (e) {} };
+    au.play().catch(function () { snack('مقدرتش أشغّل التسجيل', null); });
+  } catch (e) { snack('مقدرتش أشغل التسجيل', null); }
+}
 function vnStart() {
+  if (ui.voiceState === 'rec' && vnRec) { vnStopRec(); return; }
+  vnRecordStart();
+  return;
+  /* المسار القديم (Web Speech) تحت — بيتنفّذ بس لو vnCanRecord رجّع false في vnRecordStart */
+}
+function vnStartLegacy() {
   ui.voiceErr = '';
   ui.voiceState = 'rec';
   renderSheet();
@@ -10113,9 +10199,19 @@ function renderSheet() {
     el.sheet.innerHTML = `
       <div class="sheet-grab"></div>
       <h2>سجّل وأنا أضيفها</h2>
-      <div class="note-box"><b>اتكلم عادي</b>الكلام بيتحول لنص على جهازك، مفيش صوت بيطلع من الموبايل. راجع النص قبل ما تبعته وأنا أضيفه بالتفاصيل في القائمة.</div>
+      <div class="note-box"><b>اتكلم عادي</b>التسجيل بيتحفظ على جهازك وتقدر تسمعه في أي وقت. تحويل الصوت لنص بالعربي مش متاح على الموبايل ده، فاكتب اللي قلته في المربع تحت وأنا أضيفه — التسجيل نفسه مش بيضيع.</div>
       <button type="button" class="btn primary vn-mic${rec ? ' is-rec' : ''}" data-act="voice-start"><svg viewBox="0 0 24 24" aria-hidden="true" class="vn-ic"><path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3z" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>${rec ? 'بسمعك… اتكلم' : 'ابدأ التسجيل'}</span></button>
       ${ui.voiceErr ? `<div class="vn-err">${esc(ui.voiceErr)}</div>` : ''}
+      ${ui.voiceClipUrl ? `<div class="vn-clip"><audio controls src="${esc(ui.voiceClipUrl)}"></audio><small>التسجيل الأخير — اسمعه واكتب اللي قلته تحت</small></div>` : ''}
+      ${(function () {
+        const list = vnSavedList();
+        if (!list.length) return '';
+        return '<div class="vn-saved"><b>تسجيلاتك على الجهاز</b>' + list.slice(0, 5).map(function (c) {
+          const d = new Date(c.at);
+          return '<button type="button" class="vn-row" data-act="voice-play" data-id="' + esc(c.id) + '"><span class="vn-play">▶</span>'
+            + '<span class="vn-meta">' + esc(fmtDay(d) + ' ' + ampm(d)) + ' · ' + Math.max(1, Math.round((c.size || 0) / 1024)) + ' كيلو</span></button>';
+        }).join('') + '</div>';
+      })()}
       <label class="field"><span>النص</span><textarea id="vn-text" rows="3" placeholder="هيظهر هنا اللي هتقوله…">${esc(txt)}</textarea></label>
       <div class="sheet-actions">
         <button type="button" class="btn primary" data-act="voice-send"${txt.trim() ? '' : ' disabled'}>ابعت</button>
@@ -12536,6 +12632,7 @@ document.addEventListener('click', function (event) {
   if (act === 'open') { openSheet('form', id); return; }
   if (act === 'voice-open') { ui.voiceState = 'idle'; ui.voiceText = ''; ui.voiceErr = ''; openSheet('voice'); return; }
   if (act === 'voice-start') { vnStart(); return; }
+  if (act === 'voice-play') { vnPlayClip(btn.getAttribute('data-id')); return; }
   if (act === 'voice-send') {
     const ta = document.getElementById('vn-text');
     const t = ((ta ? ta.value : ui.voiceText) || '').trim();
