@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v437';
+const BUILD = 'v438';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -12010,9 +12010,11 @@ function renderSheet() {
       else if (rc.doneAt) bits.push(rc.doneAt);
       const meta = bits.length ? bits.join(' · ') : (on ? 'متسلّم' : 'لسه متسلّمش');
       const num = (i + 1 < 10) ? ('0' + (i + 1)) : String(i + 1);
+      const defT = 'شيت ' + (i + 1);
+      const ownT = (rc.title && rc.title.trim() && rc.title.trim() !== defT) ? rc.title.trim() : '';
       return '<button type="button" class="shcard' + (on ? ' is-on' : '') + '" data-act="gr-sheet-open" data-i="' + i + '">'
         + '<span class="shcard-top"><b class="shcard-n" dir="ltr">' + num + '</b><span class="shcard-dot">' + (on ? '✓' : '') + '</span></span>'
-        + '<span class="shcard-t">' + esc(rc.title || ('شيت ' + (i + 1))) + '</span>'
+        + (ownT ? '<span class="shcard-t">' + esc(ownT) + '</span>' : '')
         + '<span class="shcard-m">' + esc(meta) + '</span></button>';
     }).join('');
     el.sheet.innerHTML = `

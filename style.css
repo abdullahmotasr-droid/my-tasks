@@ -2584,3 +2584,7 @@ body.is-viewer .snackbar { z-index: 260; }
 .pg-head-btns, .ss-head-btns { flex: 0 0 auto; }
 .pg-head .pg-back, .ss-head .pg-back { width: auto; min-width: 34px; padding: 0 14px; white-space: nowrap; }
 .pg-head .pg-edit, .ss-head .pg-edit { white-space: nowrap; }
+
+/* v438: كارت الشيت — رقم كبير فوق وحالة تحت، مفيش تكرار */
+.shcard-m { margin-top: auto; }
+.shcard-t { margin-top: 2px; }
