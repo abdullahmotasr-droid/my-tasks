@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v374';
+const BUILD = 'v375';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -10245,14 +10245,14 @@ function renderSheet() {
       <div class="dt-rows">${rows.map(function (r) {
         return '<div class="dt-row"><span class="dt-k">' + r[0] + '</span><b class="dt-v">' + r[1] + '</b></div>';
       }).join('')}</div>
-      <div class="sheet-files"><h3>${esc(T('ملفاتها', 'Its files'))}</h3>${taskFilesHtml(it.course)}</div>
       <div class="dt-acts">
         <button type="button" class="btn primary" data-act="dt-edit">تعديل</button>
         <div class="dt-acts-row">
           <button type="button" class="btn ghost" data-act="toggle" data-id="${esc(it.id)}">${it.done ? 'شيل التعليم' : 'علّم خلص'}</button>
           <button type="button" class="btn ghost" data-act="sheet-close">تمام</button>
         </div>
-      </div>`;
+      </div>
+      <div class="sheet-files"><h3>${esc(T('ملفاتها', 'Its files'))}</h3>${taskFilesHtml(it.course)}</div>`;
     return;
   }
   if (ui.sheet === 'form') {

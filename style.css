@@ -2012,3 +2012,7 @@ body.is-viewer.vw-hide-page .sheet-wrap { display: none !important; }
 .dt-acts .btn { width: 100%; }
 .dt-acts-row { display: flex; gap: 10px; }
 .dt-acts-row .btn { flex: 1; }
+/* v375: عنوان التفاصيل يبدأ من اليمين، وزرار التعديل قبل قسم الملفات */
+.dt-title { text-align: start; }
+.dt-acts { margin: 14px 0 6px; }
+.sheet-files { margin-top: 6px; }
