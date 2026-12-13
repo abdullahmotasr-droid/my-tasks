@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v444';
+const BUILD = 'v445';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -11581,7 +11581,7 @@ window.__mtVoice = function (text, err) {
    Web Speech/native مش موجودين على موباه (مفيش باك عربي)، فالتسجيل كان بيقف عند
    «التعرف على الكلام مش شغال». دلوقتي بنسجّل بـMediaRecorder، ونحفظ المقطع في
    المكتبة على الجهاز، ونعرضه يتسمع. النص بيتكتب بالإيد — مفيش طريق مسدود ولا صوت بيضيع. */
-let vnRec = null, vnChunks = [], vnTick = null, vnRecStart = 0;
+let vnRec = null, vnChunks = [], vnTick = null, vnRecStart = 0, vnTries = 0;
 function vnMMSS(s) { s = Math.max(0, Math.round(s || 0)); return (s < 600 ? '0' : '') + Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
 function vnClipKey(id) { return 'voice:' + id; }
 function vnSavedList() { try { return JSON.parse(localStorage.getItem('matloub.voiceSaved') || '[]') || []; } catch (e) { return []; } }
@@ -11597,6 +11597,7 @@ async function vnRecordStart() {
   }
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    vnTries = 0;
     vnChunks = [];
     /* v442: تسجيل خفيف — 24 كيلوبت أوبوس بدل 126 الافتراضي (٥ أضعاف أصغر)،
        وبحد أقصى ٣ دقايق عشان مايتحولش لملف ضخم على تليفون ضعيف. */
@@ -11634,7 +11635,19 @@ async function vnRecordStart() {
     renderSheet();
   } catch (e) {
     const nm = String((e && e.name) || '');
-    const msg = nm === 'NotAllowedError' || nm === 'SecurityError'
+    const denied = (nm === 'NotAllowedError' || nm === 'SecurityError');
+    /* v445: في تطبيق الأندرويد أول طلب بيتبعت لنظام الموبايل ويرجع مرفوض في نفس اللحظة،
+       فالطلب التاني بينجح لو هو وافق. بنجرّب تاني لوحدنا بدل ما نعرض رسالة رفض كاذبة. */
+    if (denied && vnTries < 1) {
+      vnTries++;
+      ui.voiceState = 'opening'; ui.voiceErr = '';
+      try { if (ui.sheet === 'voice') renderSheet(); } catch (e2) {}
+      await new Promise(function (r) { setTimeout(r, 900); });
+      vnRecordStart();
+      return;
+    }
+    vnTries = 0;
+    const msg = denied
       ? 'المايك مرفوض. فعّل إذن الميكروفون للتطبيق من إعدادات الموبايل، أو اكتب النص في المربع.'
       : 'مقدرتش أفتح المايك (' + (nm || 'error') + '). اكتب النص في المربع — مش هيضيع حاجة.';
     vnUi('err', '', msg);
@@ -11751,6 +11764,43 @@ async function vnFlush() {
 }
 window.addEventListener('online', function () { vnFlush(); });
 
+/* v445: رجع من إعدادات الموبايل؟ نتأكد من الإذن لوحدنا ونشيل رسالة الرفض من غير reload */
+function vnMicState() {
+  return new Promise(function (res) {
+    try {
+      if (!navigator.permissions || !navigator.permissions.query) { res('unknown'); return; }
+      navigator.permissions.query({ name: 'microphone' }).then(function (s) { res(s && s.state ? s.state : 'unknown'); })
+        .catch(function () { res('unknown'); });
+    } catch (e) { res('unknown'); }
+  });
+}
+async function vnRecheckMic() {
+  if (ui.sheet !== 'voice') return;
+  if (!ui.voiceErr || !/المايك مرفوض/.test(ui.voiceErr)) return;
+  const st = await vnMicState();
+  if (st === 'granted') {
+    ui.voiceErr = '';
+    ui.voiceState = 'idle';
+    try { renderSheet(); } catch (e) {}
+    snack('إذن المايك اتفعّل — دوس ابدأ التسجيل', null);
+    return;
+  }
+  /* الإذن ممكن يبقى متفعّل من غير ما المتصفح يقول — بنجرّب المايك نفسه مرة واحدة بهدوء */
+  if (st !== 'denied') {
+    try {
+      const s2 = await navigator.mediaDevices.getUserMedia({ audio: true });
+      try { s2.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+      ui.voiceErr = '';
+      ui.voiceState = 'idle';
+      try { renderSheet(); } catch (e) {}
+    } catch (e) {}
+  }
+}
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'visible') { setTimeout(vnRecheckMic, 350); }
+});
+window.addEventListener('focus', function () { setTimeout(vnRecheckMic, 350); });
+
 function renderSheet() {
   if (!ui.sheet) return;
   if (ui.sheet === 'goal') {
@@ -11817,10 +11867,13 @@ function renderSheet() {
       <div class="sheet-grab"></div>
       <h2>سجّل وأنا أضيفها</h2>
       <div class="note-box"><b>اتكلم عادي</b>التسجيل بيتحفظ على جهازك وتقدر تسمعه في أي وقت. تحويل الصوت لنص بالعربي مش متاح على الموبايل ده، فاكتب اللي قلته في المربع تحت وأنا أضيفه — التسجيل نفسه مش بيضيع.</div>
-      <button type="button" class="btn primary vn-mic${rec ? ' is-rec' : ''}" data-act="voice-start"><svg viewBox="0 0 24 24" aria-hidden="true" class="vn-ic"><path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3z" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span id="vnMicLabel">${rec ? 'بسمعك… اتكلم' : 'ابدأ التسجيل'}</span></button>
+      <button type="button" class="btn primary vn-mic${rec ? ' is-rec' : ''}" data-act="voice-start"><svg viewBox="0 0 24 24" aria-hidden="true" class="vn-ic"><path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3z" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span id="vnMicLabel">${rec ? 'بسمعك… اتكلم' : (st === 'opening' ? 'بفتح المايك…' : 'ابدأ التسجيل')}</span></button>
       ${rec ? '<div class="vn-timer" id="vnTimer">بيسجّل · بيقف لوحده عند 03:00</div>' : ''}
       ${st === 'saving' ? '<div class="vn-timer">بيتحفظ على الجهاز…</div>' : ''}
-      ${ui.voiceErr ? `<div class="vn-err">${esc(ui.voiceErr)}</div>` : ''}
+      ${ui.voiceErr ? `<div class="vn-err">${esc(ui.voiceErr)}</div>
+        ${/المايك مرفوض/.test(ui.voiceErr) ? '<div class="vn-fix"><button type="button" class="btn ghost" data-act="voice-retry">جرّب المايك تاني</button>'
+          + ((window.Mataloub && window.Mataloub.openAppSettings) ? '<button type="button" class="btn ghost" data-act="voice-settings">افتح إعدادات التطبيق</button>' : '')
+          + '</div>' : ''}` : ''}
       ${ui.voiceClipUrl ? `<div class="vn-clip"><audio controls src="${esc(ui.voiceClipUrl)}"></audio><small>التسجيل الأخير — اسمعه واكتب اللي قلته تحت</small></div>` : ''}
       ${(function () {
         const list = vnSavedList();
@@ -15047,6 +15100,12 @@ document.addEventListener('click', function (event) {
   }
   if (act === 'voice-open') { ui.voiceState = 'idle'; ui.voiceText = ''; ui.voiceErr = ''; openSheet('voice'); return; }
   if (act === 'voice-start') { vnStart(); return; }
+  if (act === 'voice-retry') { ui.voiceErr = ''; vnTries = 0; vnRecordStart(); return; }
+  if (act === 'voice-settings') {
+    try { if (window.Mataloub && window.Mataloub.openAppSettings) { window.Mataloub.openAppSettings(); return; } } catch (e) {}
+    snack('افتح إعدادات الموبايل ← التطبيقات ← المطلوب مني ← الأذونات ← الميكروفون', null);
+    return;
+  }
   if (act === 'voice-play') { vnPlayClip(btn.getAttribute('data-id')); return; }
   if (act === 'voice-send') {
     const ta = document.getElementById('vn-text');

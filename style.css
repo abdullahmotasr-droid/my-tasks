@@ -2610,3 +2610,8 @@ button.rc-cell.rc-wide { width: 100%; display: flex; }
 
 /* v442: تسجيل الصوت — مؤقّت وحالة حفظ */
 .vn-timer { margin: 8px 2px 0; font-size: .74rem; font-weight: 700; color: var(--ink-3); text-align: center; }
+
+/* v445: زراير إصلاح إذن المايك */
+.vn-fix { display: flex; margin: 8px 0 2px; }
+.vn-fix .btn { flex: 1; }
+.vn-fix .btn + .btn { margin-right: 8px; }
