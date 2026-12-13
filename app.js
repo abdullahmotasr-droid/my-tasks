@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v402';
+const BUILD = 'v403';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -2637,6 +2637,50 @@ function needInFinal(subjId, targetPct) {
     already: needFinal <= 0,
     examRule: targetPct >= 50 ? 30 : 0
   };
+}
+
+function gcRowsHtml(id) {
+  return subjGrade(id).rows.map(function (r) {
+    const val = r.has ? (Math.round(r.got * 10) / 10) : '—';
+    return '<div class="gc-row' + (r.has ? '' : ' is-empty') + '">'
+      + '<span class="gc-l">' + esc(r.label) + '<small>' + esc(r.extra) + '</small></span>'
+      + '<span class="gc-v"><b>' + val + '</b><span>/' + r.max + '</span></span></div>';
+  }).join('');
+}
+function gradeSideHtml(id) {
+  const e = subjById(id); if (!e) return '';
+  const st = subjGrade(id);
+  return '<span class="gr-chip big" style="--sc:' + esc(e.color || subjectColor(e.title)) + '">' + (st.grade ? esc(st.grade.l) : '—') + '</span>'
+    + '<small>' + (st.grade ? st.grade.pts.toFixed(2) + ' نقطة' : 'لسه مفيش درجات')
+    + (e.credits ? ' · ' + e.credits + (e.creditsEst ? ' (تقديري)' : '') + ' ساعة' : '') + '</small>';
+}
+function needParts(id, target) {
+  const tRow = gradeScale().filter(function (x) { return x.l === target; })[0] || gradeScale()[0];
+  const nd = needInFinal(id, tRow.min);
+  const v = !nd ? '—' : (nd.already ? 'خلاص جبته' : (nd.impossible ? 'مش ممكن' : Math.round(nd.need * 10) / 10 + '%'));
+  const note = !nd ? 'حدد وزن الفاينل الأول.'
+    : (nd.impossible ? 'المطلوب أكبر من 100% — مش في المتناول.'
+      : (nd.already ? 'الدرجة المطلوبة اتعدت خلاص، الفاينل زيادة.'
+        : 'في الفاينل (من 100%)' + (nd.examRule ? '، وبشرط 30% على الأقل في التحريري عشان تنجح' : '')));
+  return { v: v, note: note, nd: nd, tRow: tRow };
+}
+function giQuizRowHtml(q) {
+  return '<input class="gi-ti" dir="auto" value="' + esc(q.title || '') + '" placeholder="كويز" data-q-id="' + esc(q.id) + '" data-q-field="title">'
+    + '<input class="gi-in" type="number" value="' + (q.score === '' || q.score === undefined ? '' : (Number(q.score) || 0)) + '" placeholder="الدرجة" data-q-id="' + esc(q.id) + '" data-q-field="score">'
+    + '<span class="gi-sl">/</span>'
+    + '<input class="gi-in" type="number" value="' + (q.max === '' || q.max === undefined ? '' : (Number(q.max) || 0)) + '" placeholder="من" data-q-id="' + esc(q.id) + '" data-q-field="max">'
+    + '<button type="button" class="gi-x" data-act="gr-quiz-del" data-id="' + esc(q.id) + '">×</button>';
+}
+function patchGradeNums() {
+  if (ui.sheet !== 'subj-grade' || !el.sheet) return;
+  const e = subjById(ui.editingId); if (!e) return;
+  const st = subjGrade(e.id);
+  const q1 = el.sheet.querySelector('.gc-list'); if (q1) q1.innerHTML = gcRowsHtml(e.id);
+  const q2 = el.sheet.querySelector('.gr-sum-main b'); if (q2) q2.textContent = fmtPct(st.coursePct);
+  const q3 = el.sheet.querySelector('.gr-sum-side'); if (q3) q3.innerHTML = gradeSideHtml(e.id);
+  const parts = needParts(e.id, ui.grTarget || 'B');
+  const q4 = el.sheet.querySelector('.gr-need-v'); if (q4) q4.textContent = parts.v;
+  const q5 = el.sheet.querySelector('.gr-need-note'); if (q5) q5.textContent = parts.note;
 }
 function gpaCalc() {
   const rows = [];
@@ -11377,50 +11421,6 @@ function renderSheet() {
       <div class="sheet-actions"><button type="button" class="btn primary" data-act="sheet-close">تمام</button></div>`;
     return;
   }
-function gcRowsHtml(id) {
-  return subjGrade(id).rows.map(function (r) {
-    const val = r.has ? (Math.round(r.got * 10) / 10) : '—';
-    return '<div class="gc-row' + (r.has ? '' : ' is-empty') + '">'
-      + '<span class="gc-l">' + esc(r.label) + '<small>' + esc(r.extra) + '</small></span>'
-      + '<span class="gc-v"><b>' + val + '</b><span>/' + r.max + '</span></span></div>';
-  }).join('');
-}
-function gradeSideHtml(id) {
-  const e = subjById(id); if (!e) return '';
-  const st = subjGrade(id);
-  return '<span class="gr-chip big" style="--sc:' + esc(e.color || subjectColor(e.title)) + '">' + (st.grade ? esc(st.grade.l) : '—') + '</span>'
-    + '<small>' + (st.grade ? st.grade.pts.toFixed(2) + ' نقطة' : 'لسه مفيش درجات')
-    + (e.credits ? ' · ' + e.credits + (e.creditsEst ? ' (تقديري)' : '') + ' ساعة' : '') + '</small>';
-}
-function needParts(id, target) {
-  const tRow = gradeScale().filter(function (x) { return x.l === target; })[0] || gradeScale()[0];
-  const nd = needInFinal(id, tRow.min);
-  const v = !nd ? '—' : (nd.already ? 'خلاص جبته' : (nd.impossible ? 'مش ممكن' : Math.round(nd.need * 10) / 10 + '%'));
-  const note = !nd ? 'حدد وزن الفاينل الأول.'
-    : (nd.impossible ? 'المطلوب أكبر من 100% — مش في المتناول.'
-      : (nd.already ? 'الدرجة المطلوبة اتعدت خلاص، الفاينل زيادة.'
-        : 'في الفاينل (من 100%)' + (nd.examRule ? '، وبشرط 30% على الأقل في التحريري عشان تنجح' : '')));
-  return { v: v, note: note, nd: nd, tRow: tRow };
-}
-function giQuizRowHtml(q) {
-  return '<input class="gi-ti" dir="auto" value="' + esc(q.title || '') + '" placeholder="كويز" data-q-id="' + esc(q.id) + '" data-q-field="title">'
-    + '<input class="gi-in" type="number" value="' + (q.score === '' || q.score === undefined ? '' : (Number(q.score) || 0)) + '" placeholder="الدرجة" data-q-id="' + esc(q.id) + '" data-q-field="score">'
-    + '<span class="gi-sl">/</span>'
-    + '<input class="gi-in" type="number" value="' + (q.max === '' || q.max === undefined ? '' : (Number(q.max) || 0)) + '" placeholder="من" data-q-id="' + esc(q.id) + '" data-q-field="max">'
-    + '<button type="button" class="gi-x" data-act="gr-quiz-del" data-id="' + esc(q.id) + '">×</button>';
-}
-function patchGradeNums() {
-  if (ui.sheet !== 'subj-grade' || !el.sheet) return;
-  const e = subjById(ui.editingId); if (!e) return;
-  const st = subjGrade(e.id);
-  const q1 = el.sheet.querySelector('.gc-list'); if (q1) q1.innerHTML = gcRowsHtml(e.id);
-  const q2 = el.sheet.querySelector('.gr-sum-main b'); if (q2) q2.textContent = fmtPct(st.coursePct);
-  const q3 = el.sheet.querySelector('.gr-sum-side'); if (q3) q3.innerHTML = gradeSideHtml(e.id);
-  const parts = needParts(e.id, ui.grTarget || 'B');
-  const q4 = el.sheet.querySelector('.gr-need-v'); if (q4) q4.textContent = parts.v;
-  const q5 = el.sheet.querySelector('.gr-need-note'); if (q5) q5.textContent = parts.note;
-}
-
   if (ui.sheet === 'subj-grade') {
     const e = subjById(ui.editingId);
     if (!e) { el.sheet.innerHTML = '<div class="sheet-grab"></div><h2>المادة مش موجودة</h2>'; return; }
