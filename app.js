@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v359';
+const BUILD = 'v360';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1159,6 +1159,8 @@ function cardHtml(it, index) {
         <div class="card-meta">
           <span>${esc(whenText(it))}</span>
           ${it.place ? '<span>· ' + esc(it.place) + '</span>' : ''}
+          ${it.moved === 'out' ? '<span class="mv-pill out">اتنقلت</span>' : ''}
+          ${it.moved === 'in' ? '<span class="mv-pill in">منقولة</span>' : ''}
           ${late ? '<span class="late">متأخر</span>' : ''}
         </div>
         ${it.note ? '<div class="card-note">' + esc(it.note) + '</div>' : ''}
@@ -1435,7 +1437,7 @@ function shapeLashes(n, done, host) {
   if (!box) return;
   const N = Math.max(0, Math.min(5, n || 0));
   if (!N) { box.innerHTML = ''; return; }
-  const cx = 50, cy = 57, r1 = 32.5;      /* حرف الدايرة من بره */
+  const cx = 50, cy = 57, r1 = 38.5;      /* بعيد عن حرف الدايرة بمسافة باينة */
   const gapDeg = 24;                      /* المسافة بين رمش والتاني */
   const leanDeg = 28;                     /* ميل الرمش لفوق */
   const bow = 1.8;                        /* تقويسة الرمش */
@@ -9428,6 +9430,81 @@ function setDone(id, done, animateCard) {
   });
 }
 
+/* v360: الحاجة اللي بتتأجل لسبب مش في إيده (كويز، أوفيس آورز) مابقتش تتضاف من جديد:
+   الأصل بيفضل في يومه متعلّم «اتنقلت»، ونسخة منه بتنزل الأسبوع اللي بعده في يوم المادة
+   بتاعها متعلّمة «منقولة». */
+const TT_DAY_NUM = { sat: 6, sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5 };
+function courseDayNum(course) {
+  const name = String(course || '').trim().toLowerCase();
+  if (!name) return -1;
+  const keys = ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'];
+  for (let i = 0; i < keys.length; i++) {
+    const slots = TT_GRID[keys[i]] || [];
+    for (let j = 0; j < slots.length; j++) {
+      if (String(slots[j].s || '').trim().toLowerCase() === name) return TT_DAY_NUM[keys[i]];
+    }
+  }
+  return -1;
+}
+function courseStartTime(course) {
+  const name = String(course || '').trim().toLowerCase();
+  if (!name) return '';
+  const keys = ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'];
+  for (let i = 0; i < keys.length; i++) {
+    const slots = TT_GRID[keys[i]] || [];
+    for (let j = 0; j < slots.length; j++) {
+      if (String(slots[j].s || '').trim().toLowerCase() === name) return slots[j].from || '';
+    }
+  }
+  return '';
+}
+/* تاريخ النقل: نفس يوم المادة في الأسبوع اللي بعد أسبوع العنصر */
+function moveTargetFor(it) {
+  const base = startOfDay(parseDue(it.due) || new Date());
+  const wk = Number(prefs && prefs.weekStart != null ? prefs.weekStart : 6);
+  const back = ((base.getDay() - wk) % 7 + 7) % 7;
+  const wkStart = addDays(base, -back + 7);          /* بداية الأسبوع اللي بعده */
+  let day = courseDayNum(it.course);
+  if (day < 0) day = base.getDay();
+  const off = ((day - wk) % 7 + 7) % 7;
+  const target = addDays(wkStart, off);
+  const withTime = hasTime(it.due);
+  const t = withTime ? hhmm(parseDue(it.due)) : courseStartTime(it.course);
+  if (t) {
+    const p2 = t.split(':');
+    target.setHours(Number(p2[0]) || 0, Number(p2[1]) || 0, 0, 0);
+  }
+  return { date: target, withTime: !!t };
+}
+function markMoved(id) {
+  const it = find(id);
+  if (!it) return;
+  if (!it.due) { snack('الحاجة دي ملهاش يوم تتعلّم عليه', null); return; }
+  const wasOut = it.moved || '';
+  const mt = moveTargetFor(it);
+  const copy = Object.assign({}, it);
+  copy.id = uid();
+  copy.due = isoDue(mt.date, mt.withTime);
+  copy.end = '';
+  copy.done = false;
+  copy.moved = 'in';
+  copy.movedFrom = it.due;
+  copy.movedOf = it.id;
+  delete copy.fresh;
+  it.moved = 'out';
+  state.items.push(copy);
+  persist();
+  closeSheet();
+  render(true);
+  snack('اتنقلت لـ ' + fmtDay(mt.date), function () {
+    const cur = find(it.id);
+    if (cur) { if (wasOut) cur.moved = wasOut; else delete cur.moved; }
+    state.items = state.items.filter(function (x) { return x.id !== copy.id; });
+    persist();
+    render();
+  });
+}
+
 function deferTo(id, target) {
   const it = find(id);
   if (!it) return;
@@ -9887,6 +9964,7 @@ function renderSheet() {
       </div>
       <label class="field"><span>مكان أو ملاحظة</span><input id="f-note" value="${esc(d.note)}" placeholder="قاعة، أو ملاحظة قصيرة" autocomplete="off"></label>
       ${it ? '<div class="sheet-files"><h3>' + T('ملفاتها', 'Its files') + '</h3>' + taskFilesHtml(d.course) + '</div>' : ''}
+      ${it && it.due ? `<button type="button" class="btn ghost mv-btn" data-act="mark-moved" data-id="${esc(it.id)}">اتنقلت لسبب مش في إيدي (كويز / أوفيس آورز)</button>` : ''}
       <div class="sheet-actions">
         <button type="button" class="btn primary" data-act="save"${d.title.trim() ? '' : ' disabled'}>${it ? 'احفظ' : 'أضف'}</button>
         <button type="button" class="btn ghost" data-act="sheet-close">إلغاء</button>
@@ -10304,6 +10382,7 @@ document.addEventListener('click', function (event) {
     return;
   }
   if (act === 'save') { saveForm(); return; }
+  if (act === 'mark-moved') { markMoved(btn.getAttribute('data-id')); return; }
   if (act === 'delete-ask') { ui.confirmDelete = true; renderSheet(); return; }
   if (act === 'delete-now') { deleteItem(ui.editingId); return; }
   if (act === 'prio') { captureDraft(); ui.draft.priority = btn.getAttribute('data-p'); renderSheet(); return; }

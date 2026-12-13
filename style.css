@@ -1879,3 +1879,9 @@ body.overlay-open #viewerTools { display: none !important; }
 .tt-prayer { margin: 4px 2px; gap: 8px; opacity: .85; }
 .tt-prayer-t { font-size: .63rem; font-weight: 600; color: #9c8f82; background: transparent; border: 0; border-radius: 0; padding: 0 6px; letter-spacing: .1px; }
 .tt-prayer-l { height: 1px; opacity: .8; }
+
+/* ---------- v360: علامة الحاجة اللي اتنقلت ---------- */
+.mv-pill { font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+.mv-pill.out { color: #8a7a6a; background: rgba(120, 100, 80, .12); }
+.mv-pill.in { color: var(--accent); background: var(--accent-soft); }
+.mv-btn { width: 100%; margin: 6px 0 10px; font-size: .82rem; }
