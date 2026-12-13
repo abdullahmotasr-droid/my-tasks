@@ -2067,3 +2067,21 @@ body.is-viewer.vw-hide-page .sheet-wrap { display: none !important; }
 .dt-fi svg { width: 14px; height: 14px; }
 .dt-files-card .sf-row { background: var(--card); }
 .dt-files-n { margin-inline-start: auto; font-size: .72rem; font-weight: 800; color: var(--ink-3); background: var(--card); border-radius: 999px; padding: 1px 8px; }
+
+/* ---------- v380: سجل التنقلات + شيت اتأجل ---------- */
+.dt-moves { border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; background: var(--card); margin-bottom: 12px; }
+.dt-moves-head { display: flex; align-items: center; gap: 8px; padding: 2px 2px 8px; }
+.dt-moves-head b { font-size: .84rem; font-weight: 800; color: var(--ink); }
+.dt-moves-head span { margin-inline-start: auto; font-size: .72rem; font-weight: 800; color: var(--ink-3); background: var(--bg-soft); border-radius: 999px; padding: 1px 8px; }
+.dt-move-list { position: relative; padding-inline-start: 6px; }
+.dt-move { position: relative; display: flex; gap: 10px; padding: 6px 0; }
+.dt-move:not(:last-child)::before { content: ''; position: absolute; inset-inline-start: 5px; top: 20px; bottom: -6px; width: 2px; background: var(--line); }
+.dt-dot { flex: 0 0 auto; width: 12px; height: 12px; border-radius: 999px; background: var(--bg-soft); border: 2px solid var(--line); margin-top: 5px; }
+.dt-move:last-child .dt-dot { background: var(--accent); border-color: var(--accent); }
+.dt-mv-t { display: flex; flex-direction: column; gap: 1px; }
+.dt-mv-t b { font-size: .88rem; font-weight: 700; color: var(--ink); }
+.dt-mv-t small { font-size: .72rem; color: var(--ink-3); }
+.df-week { width: 100%; }
+.df-hint { font-size: .74rem; line-height: 1.7; color: var(--ink-3); margin: 8px 2px 0; }
+.df-or { display: flex; align-items: center; gap: 10px; margin: 14px 0 10px; color: var(--ink-3); font-size: .74rem; }
+.df-or::before, .df-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
