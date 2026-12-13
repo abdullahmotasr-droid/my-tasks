@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v441';
+const BUILD = 'v442';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -11564,7 +11564,8 @@ window.__mtVoice = function (text, err) {
    Web Speech/native مش موجودين على موباه (مفيش باك عربي)، فالتسجيل كان بيقف عند
    «التعرف على الكلام مش شغال». دلوقتي بنسجّل بـMediaRecorder، ونحفظ المقطع في
    المكتبة على الجهاز، ونعرضه يتسمع. النص بيتكتب بالإيد — مفيش طريق مسدود ولا صوت بيضيع. */
-let vnRec = null, vnChunks = [];
+let vnRec = null, vnChunks = [], vnTick = null, vnRecStart = 0;
+function vnMMSS(s) { s = Math.max(0, Math.round(s || 0)); return (s < 600 ? '0' : '') + Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
 function vnClipKey(id) { return 'voice:' + id; }
 function vnSavedList() { try { return JSON.parse(localStorage.getItem('matloub.voiceSaved') || '[]') || []; } catch (e) { return []; } }
 function vnSavedSave(a) { try { localStorage.setItem('matloub.voiceSaved', JSON.stringify(a.slice(0, 12))); } catch (e) {} }
@@ -11580,10 +11581,29 @@ async function vnRecordStart() {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     vnChunks = [];
-    const mr = new MediaRecorder(stream);
+    /* v442: تسجيل خفيف — 24 كيلوبت أوبوس بدل 126 الافتراضي (٥ أضعاف أصغر)،
+       وبحد أقصى ٣ دقايق عشان مايتحولش لملف ضخم على تليفون ضعيف. */
+    let mr = null;
+    try {
+      mr = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 24000 });
+    } catch (eOpt) {
+      try { mr = new MediaRecorder(stream, { audioBitsPerSecond: 24000 }); }
+      catch (eOpt2) { mr = new MediaRecorder(stream); }
+    }
     vnRec = mr;
+    vnRecStart = Date.now();
+    if (vnTick) { clearInterval(vnTick); vnTick = null; }
+    vnTick = setInterval(function () {
+      const secs = Math.floor((Date.now() - vnRecStart) / 1000);
+      const lbl = document.getElementById('vnMicLabel');
+      if (lbl) lbl.textContent = 'بسمعك… ' + vnMMSS(secs);
+      const tm = document.getElementById('vnTimer');
+      if (tm) tm.textContent = 'بيسجّل ' + vnMMSS(secs) + ' · بيقف لوحده عند 03:00';
+      if (secs >= 180) { try { clearInterval(vnTick); } catch (e3) {} vnTick = null; vnStopRec(); }
+    }, 500);
     mr.ondataavailable = function (e) { if (e.data && e.data.size) vnChunks.push(e.data); };
     mr.onstop = function () {
+      try { if (vnTick) { clearInterval(vnTick); vnTick = null; } } catch (e0) {}
       try { stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e2) {} }); } catch (e1) {}
       vnRec = null;
       const type = (vnChunks[0] && vnChunks[0].type) || 'audio/webm';
@@ -11611,8 +11631,13 @@ function vnStopRec() {
 }
 async function vnKeepClip(blob) {
   const id = 'v' + Date.now();
+  /* v442: الحفظ بيبان على الشاشة — «بيتحفظ» وبعدها «اتحفظ»، ولو فشل بيقول السبب */
+  ui.voiceState = 'saving';
+  ui.voiceErr = '';
+  try { if (ui.sheet === 'voice') renderSheet(); } catch (e) {}
   let saved = false;
-  try { await filePut(vnClipKey(id), blob); saved = true; } catch (e) {}
+  const t0 = Date.now();
+  try { await filePut(vnClipKey(id), blob); saved = true; } catch (e) { ui.voiceErr = 'مقدرتش أحفظ التسجيل على الجهاز (يمكن المساحة مليت). جرّب تسجيل أقصر.'; }
   const list = vnSavedList();
   list.unshift({ id: id, at: Date.now(), size: blob.size, saved: saved });
   vnSavedSave(list);
@@ -11620,9 +11645,9 @@ async function vnKeepClip(blob) {
   ui.voiceClipUrl = URL.createObjectURL(blob);
   ui.voiceClipId = id;
   ui.voiceState = 'done';
-  ui.voiceErr = '';
+  if (saved) ui.voiceErr = '';
   renderSheet();
-  snack(saved ? 'التسجيل اتحفظ على الجهاز' : 'التسجيل جاهز — اسمعه واكتب اللي قلته', null);
+  snack(saved ? ('التسجيل اتحفظ (' + Math.max(1, Math.round(blob.size / 1024)) + ' كيلو في ' + Math.max(1, Math.round((Date.now() - t0) / 100) / 10) + ' ثانية)') : 'التسجيل جاهز — اسمعه واكتب اللي قلته', null);
 }
 async function vnPlayClip(id) {
   try {
@@ -11678,17 +11703,32 @@ async function vnFlush() {
   for (let i = a.length - 1; i >= 0; i--) {
     const n = a[i];
     if (!n || n.sent) continue;
-    try {
-      const res = await fetch(u, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'note', key: syncKeyGet(), device: dev, id: n.id, text: n.text, at: n.at })
-      });
-      const txt = await res.text();
-      let j = null;
-      try { j = JSON.parse(txt); } catch (e) {}
-      if (res.ok && j && j.ok) { n.sent = true; changed = true; }
-    } catch (e) { break; }
+    /* v442: كل محاولة ليها سقف ١٥ ثانية، و٣ محاولات، وبعدها الحالة «فشل» —
+       عشان مايفضلش حاجة عالقة على «بيتبعت» للأبد. */
+    let ok = false;
+    for (let attempt = 1; attempt <= 3 && !ok; attempt++) {
+      try {
+        const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        const timer = setTimeout(function () { try { if (ctl) ctl.abort(); } catch (eA) {} }, 15000);
+        let res = null;
+        try {
+          res = await fetch(u, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'note', key: syncKeyGet(), device: dev, id: n.id, text: n.text, at: n.at }),
+            signal: ctl ? ctl.signal : undefined
+          });
+        } finally { clearTimeout(timer); }
+        const txt = await res.text();
+        let j = null;
+        try { j = JSON.parse(txt); } catch (e) {}
+        if (res.ok && j && j.ok) { n.sent = true; n.state = 'sent'; ok = true; changed = true; }
+        else if (attempt === 3) { n.state = 'failed'; changed = true; }
+      } catch (e) {
+        if (attempt === 3) { n.state = 'failed'; changed = true; }
+        else { await new Promise(function (r) { setTimeout(r, 700 * attempt); }); }
+      }
+    }
   }
   if (changed) vnSave(a);
 }
@@ -11760,7 +11800,9 @@ function renderSheet() {
       <div class="sheet-grab"></div>
       <h2>سجّل وأنا أضيفها</h2>
       <div class="note-box"><b>اتكلم عادي</b>التسجيل بيتحفظ على جهازك وتقدر تسمعه في أي وقت. تحويل الصوت لنص بالعربي مش متاح على الموبايل ده، فاكتب اللي قلته في المربع تحت وأنا أضيفه — التسجيل نفسه مش بيضيع.</div>
-      <button type="button" class="btn primary vn-mic${rec ? ' is-rec' : ''}" data-act="voice-start"><svg viewBox="0 0 24 24" aria-hidden="true" class="vn-ic"><path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3z" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>${rec ? 'بسمعك… اتكلم' : 'ابدأ التسجيل'}</span></button>
+      <button type="button" class="btn primary vn-mic${rec ? ' is-rec' : ''}" data-act="voice-start"><svg viewBox="0 0 24 24" aria-hidden="true" class="vn-ic"><path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3z" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span id="vnMicLabel">${rec ? 'بسمعك… اتكلم' : 'ابدأ التسجيل'}</span></button>
+      ${rec ? '<div class="vn-timer" id="vnTimer">بيسجّل · بيقف لوحده عند 03:00</div>' : ''}
+      ${st === 'saving' ? '<div class="vn-timer">بيتحفظ على الجهاز…</div>' : ''}
       ${ui.voiceErr ? `<div class="vn-err">${esc(ui.voiceErr)}</div>` : ''}
       ${ui.voiceClipUrl ? `<div class="vn-clip"><audio controls src="${esc(ui.voiceClipUrl)}"></audio><small>التسجيل الأخير — اسمعه واكتب اللي قلته تحت</small></div>` : ''}
       ${(function () {

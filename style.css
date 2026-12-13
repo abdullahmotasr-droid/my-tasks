@@ -2607,3 +2607,6 @@ button.rc-file .rc-go { position: static; transform: none; margin-right: 8px; }
 /* v441: خانة الملف المربوطة بعرض الصفحة زي باقي الخانات */
 button.rc-cell.rc-wide { width: 100%; display: flex; }
 .rc-cell.rc-wide > b { padding-left: 26px; }
+
+/* v442: تسجيل الصوت — مؤقّت وحالة حفظ */
+.vn-timer { margin: 8px 2px 0; font-size: .74rem; font-weight: 700; color: var(--ink-3); text-align: center; }
