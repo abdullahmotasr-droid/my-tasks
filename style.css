@@ -2243,3 +2243,8 @@ body.is-viewer .snackbar { z-index: 260; }
 .cl-row .cl-name { flex: 1 1 auto; font-size: .88rem; font-weight: 700; }
 .cl-row { flex-wrap: wrap; }
 .cl-pal { flex: 1 1 100%; }
+/* v393: الاسم واللون والساعات في سطر واحد */
+.cl-row { flex-wrap: wrap; align-items: center; }
+.cl-row .cl-name { flex: 1 1 0; min-width: 0; }
+.cl-row .cl-swatch { order: 0; }
+.cl-row .cl-cred-in { order: 0; }
