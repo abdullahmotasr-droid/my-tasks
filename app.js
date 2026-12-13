@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v414';
+const BUILD = 'v415';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -2870,9 +2870,9 @@ function ensureSheetSlot(subjId, it, auto) {
   let slot = (cur && typeof cur.slot === 'number') ? cur.slot : null;
   let count = Math.max(0, parseInt(g.sheets.count, 10) || 0);
   if (!n && !allowAuto) slot = null;
-  if (allowAuto && (slot == null || slot >= count)) {
-    if (n) { slot = n - 1; if (count < n) g.sheets.count = n; }
-    else {
+  if (n && (slot == null || slot >= count)) { slot = n - 1; if (count < n) g.sheets.count = n; }
+  else if (allowAuto && (slot == null || slot >= count)) {
+    {
       const used = {};
       for (const tid in links) {
         const L = links[tid];
@@ -2953,7 +2953,7 @@ function sheetCountsFromReview() {
 }
 function gradeSeedPass() {
   if (!store || !state.items || !state.items.length) return 0;
-  if (store.meta && store.meta.gradeSeedV2) return 0;
+  if (store.meta && store.meta.gradeSeedV3) return 0;
   let touched = 0;
   const counts = sheetCountsFromReview();
   subjReg().forEach(function (e) {
@@ -3008,6 +3008,7 @@ function gradeSeedPass() {
   if (!store.meta) store.meta = {};
   store.meta.gradeSeedV1 = 1;
   store.meta.gradeSeedV2 = 1;
+  store.meta.gradeSeedV3 = 1;
   saveStore();
   return touched;
 }
