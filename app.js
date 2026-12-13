@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v397';
+const BUILD = 'v398';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -115,9 +115,9 @@ function subjRegBuild() {
     subjAliases()[key] = e.id;
   });
   if (!store.meta) store.meta = {};
-  store.meta.regV1 = 1;
+  if (state.items && state.items.length) store.meta.regV1 = 1;
   try { saveStore(); } catch (e) {}
-  try { subjMergePass(); } catch (eM) {}
+  try { if (state.items && state.items.length) subjMergePass(); } catch (eM) {}
 }
 /* v394: دمج «فاينل X» مع «X» في سجل واحد من غير ما يضيع حاجة */
 function subjWords(t) {
@@ -128,6 +128,7 @@ function subjWords(t) {
 
 function subjMergePass() {
   subjRegBuild();
+  if (!state.items || !state.items.length) return 0;
   if (store.meta && store.meta.mergeV1 >= 2) return 0;
   const re = /^(?:فاينل|فينال|فاينال)\s+(.+)$/;
   let changed = 0;
@@ -14289,7 +14290,6 @@ async function boot() {
   } catch (e) {}
   if (!store) store = emptyStore();
   if (store && store.base.length) state.items = mergeItems(store.base);
-  try { subjRegBuild(); } catch (eSR) {}
   try { trashPurge(); } catch (eTP) {}
   try { localStorage.removeItem(NAV_KEY); } catch (e) {}
   const navRaw = navStoreGet(NAV_KEY);
@@ -14300,7 +14300,9 @@ async function boot() {
   try { document.documentElement.classList.remove('is-booting'); } catch (e) {}
   netBootGuess();
   loadTasks().then(function () {
+    try { subjRegBuild(); } catch (eSR) {}
     loadReview().then(function () {
+      try { subjMergePass(); } catch (eMR) {}
       reconcileSessions(); startTicker();
       if (hasNav) restoreNavWhenReady(navRaw, 0);
       else render();
