@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v423';
+const BUILD = 'v424';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -11990,7 +11990,7 @@ function renderSheet() {
     el.sheet.innerHTML = `
       <div class="sheet-grab"></div>
       <div class="ss-head"><h2>الشيتات · ${esc(e.title)}</h2><button type="button" class="ss-tab" data-act="gr-back-subj">رجوع</button></div>
-      <div class="ss-score">${row ? '<b dir="ltr">' + grValTxt(row) + '/' + row.max + '</b><small>' + esc(row.extra) + '</small>' : ''}</div>
+      <div class="ss-score">${row ? '<b dir="ltr">' + grValTxt(row) + '/' + row.max + '</b><small>' + esc(String(row.extra || '').split(' = ')[0]) + '</small>' : ''}</div>
       <div class="gr-line"><span>عدد الشيتات</span><input id="grSheetCount" type="number" min="0" max="40" value="${n}" data-act="gr-sheet-count"></div>
       <div class="ss-list">${list || '<div class="mg-empty-line">حدد عدد الشيتات الأول.</div>'}</div>
       <div class="sheet-actions"><button type="button" class="btn ghost" data-act="gr-back-subj">تمام</button></div>`;
@@ -12036,7 +12036,7 @@ function renderSheet() {
     el.sheet.innerHTML = `
       <div class="sheet-grab"></div>
       <div class="ss-head"><h2>الكويزات · ${esc(e.title)}</h2><button type="button" class="ss-tab" data-act="gr-back-subj">رجوع</button></div>
-      <div class="ss-score">${row ? '<b dir="ltr">' + grValTxt(row) + '/' + row.max + '</b><small>' + esc(row.extra) + '</small>' : ''}</div>
+      <div class="ss-score">${row ? '<b dir="ltr">' + grValTxt(row) + '/' + row.max + '</b><small>' + esc(String(row.extra || '').split(' = ')[0]) + '</small>' : ''}</div>
       <div class="gr-mode"><button type="button" data-act="gr-quizmode" data-v="best" class="${g.quizMode === 'best' ? 'is-on' : ''}">أعلى درجة تحل محل التانية</button>
         <button type="button" data-act="gr-quizmode" data-v="all" class="${g.quizMode !== 'best' ? 'is-on' : ''}">كل كويز بدرجته</button></div>
       <div class="ss-list">${list || '<div class="mg-empty-line">مفيش كويزات لسه.</div>'}</div>
