@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v430';
+const BUILD = 'v431';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -2826,13 +2826,11 @@ function patchGradeNums() {
   if (t2) t2.innerHTML = (st.grade ? grGradeChip(st.grade) : '—')
     + '<small>' + (st.gradeActive ? 'المتاح لحد دلوقتي ' + isoTxt(fmtPct(st.soFarPct) + ' (' + st.gradeActive.l + ')') : 'لسه مفيش درجات') + '</small>';
   const halves = el.sheet.querySelectorAll('.ss-half');
-  if (halves && halves.length === 2) {
-    const cwB = halves[0].querySelector('b'), fB = halves[1].querySelector('b');
+  if (halves && halves.length) {
+    const cwB = halves[0].querySelector('b');
     if (cwB) cwB.textContent = (st.cwAny ? Math.round(st.cwScore * 10) / 10 : '—') + ' / 50';
-    if (fB) fB.textContent = (st.fHas ? Math.round(st.fScore * 10) / 10 : '—') + ' / 50';
-    const ci = halves[0].querySelector('.ss-bar i'), fi = halves[1].querySelector('.ss-bar i');
+    const ci = halves[0].querySelector('.ss-bar i');
     if (ci) ci.style.width = (st.cwAny ? Math.min(100, (st.cwScore / CW_MAX) * 100) : 0) + '%';
-    if (fi) fi.style.width = (st.fHas ? Math.min(100, (st.fScore / FINAL_MAX) * 100) : 0) + '%';
   }
   const parts = needParts(e.id, ui.grTarget || 'B');
   const q4 = el.sheet.querySelector('.gr-need-v'); if (q4) q4.textContent = parts.v;
@@ -11928,10 +11926,6 @@ function renderSheet() {
           <div class="ss-half-h"><span>أعمال السنة</span><b dir="ltr">${(stS.cwAny ? Math.round(stS.cwScore * 10) / 10 : '—')} / 50</b></div>
           <div class="ss-bar"><i style="width:${cwP}%"></i></div>
         </div>
-        <div class="ss-half">
-          <div class="ss-half-h"><span>الفاينل</span><b dir="ltr">${(stS.fHas ? Math.round(stS.fScore * 10) / 10 : '—')} / 50</b></div>
-          <div class="ss-bar is-final"><i style="width:${fP}%"></i></div>
-        </div>
         <div class="gr-sec"><div class="gc-list">${rowsSum}</div></div>`;
       return;
     }
@@ -11979,10 +11973,6 @@ function renderSheet() {
       <div class="ss-half">
         <div class="ss-half-h"><span>أعمال السنة</span><b dir="ltr">${(st.cwAny ? Math.round(st.cwScore * 10) / 10 : '—')} / 50</b></div>
         <div class="ss-bar"><i style="width:${cwPct}%"></i></div>
-      </div>
-      <div class="ss-half">
-        <div class="ss-half-h"><span>الفاينل</span><b dir="ltr">${(st.fHas ? Math.round(st.fScore * 10) / 10 : '—')} / 50</b></div>
-        <div class="ss-bar is-final"><i style="width:${fPct}%"></i></div>
       </div>
       <div class="gr-sec">
         <div class="gr-sec-h"><b>المكوّنات</b><button type="button" class="gr-wbtn" data-act="gr-weights">الأوزان</button></div>
