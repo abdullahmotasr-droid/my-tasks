@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v395';
+const BUILD = 'v396';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -11141,12 +11141,9 @@ function renderSheet() {
       <div class="sheet-grab"></div>
       <div class="trv-banner"><span class="trv-chip">${esc(TRASH_LABEL[e.type] || 'حاجة')}</span><span>في السلة · فاضل ${left} يوم</span></div>
       ${body}
-      <div class="dt-acts">
+      <div class="dt-acts dt-acts-one">
         <button type="button" class="btn primary" data-act="trash-restore" data-id="${esc(e.id)}">رجّع</button>
-        <div class="dt-acts-row">
-          <button type="button" class="btn ghost" data-act="trash-del" data-id="${esc(e.id)}">امسح نهائي</button>
-          <button type="button" class="btn ghost" data-act="sheet-close">تمام</button>
-        </div>
+        <button type="button" class="btn ghost dt-del-btn" data-act="trash-del" data-id="${esc(e.id)}">امسح نهائي</button>
       </div>`;
     setTimeout(function () { try { hydrateNoteImages(); } catch (eH) {} }, 30);
     return;
