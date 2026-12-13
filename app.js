@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v405';
+const BUILD = 'v406';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -11467,9 +11467,9 @@ function renderSheet() {
         ${['mid', 'practical', 'project', 'final'].map(function (t) {
           const m = g.marks[t] || {};
           return '<div class="gi-row"><span class="gi-t">' + esc(GRADE_TYPE_LABEL[t]) + '</span>'
-            + '<input class="gi-in" type="number" value="' + (m.score === undefined ? '' : (Number(m.score) || 0)) + '" placeholder="الدرجة" data-mk="' + t + '" data-mk-field="score">'
+            + '<input class="gi-in" type="number" value="' + (m.score === undefined || m.score === null ? '' : m.score) + '" placeholder="الدرجة" data-mk="' + t + '" data-mk-field="score">'
             + '<span class="gi-sl">/</span>'
-            + '<input class="gi-in" type="number" value="' + (m.max === undefined ? '' : (Number(m.max) || 0)) + '" placeholder="من" data-mk="' + t + '" data-mk-field="max"></div>';
+            + '<input class="gi-in" type="number" value="' + (m.max === undefined || m.max === null ? '' : m.max) + '" placeholder="من" data-mk="' + t + '" data-mk-field="max"></div>';
         }).join('')}
       </div>
       <div class="gr-sec"><b>محتاج كام في الفاينل؟</b>
