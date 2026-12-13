@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v445';
+const BUILD = 'v446';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -3126,9 +3126,11 @@ function gradesStatsHtml() {
   const totalCredits = subjReg().reduce(function (a, e) { return a + (Number(e.credits) || 0); }, 0);
   const gpaNote = (g.gpa == null) ? 'لسه مفيش درجات'
     : (g.partial > 0 ? 'مبدئي — على أساس إن الفاينل صفر' : 'كل المواد مكتملة');
+  /* v446: الساعات هي الرقم البارز، والـGPA تفصيلة صغيرة تحته */
+  const gpaTxt = ((g.gpa == null || (g.complete === 0 && g.partial > 0)) ? '—' : g.gpa.toFixed(2));
   const head = '<div class="section-label">درجاتك</div>'
-    + '<div class="gpa-card' + (g.partial > 0 ? ' is-partial' : '') + '"><div class="gpa-num">' + ((g.gpa == null || (g.complete === 0 && g.partial > 0)) ? '—' : g.gpa.toFixed(2)) + '<span>GPA</span></div>'
-    + '<div class="gpa-meta"><b>' + totalCredits + ' ساعة</b>'
+    + '<div class="gpa-card' + (g.partial > 0 ? ' is-partial' : '') + '"><div class="gpa-num">' + totalCredits + '<span>ساعة</span></div>'
+    + '<div class="gpa-meta"><b>GPA ' + gpaTxt + '</b>'
     + '<small>' + (g.honors ? 'مرتبة الشرف: أيوه' : 'مرتبة الشرف: لسه') + '</small></div></div>';
   if (!g.rows.length) {
     return head
