@@ -2012,7 +2012,57 @@ body.is-viewer.vw-hide-page .sheet-wrap { display: none !important; }
 .dt-acts .btn { width: 100%; }
 .dt-acts-row { display: flex; gap: 10px; }
 .dt-acts-row .btn { flex: 1; }
-/* v375: عنوان التفاصيل يبدأ من اليمين، وزرار التعديل قبل قسم الملفات */
+/* v375/v377: تنسيق شاشة التفاصيل */
 .sheet h2.dt-title { text-align: start; }
 .dt-acts { margin: 14px 0 6px; }
 .sheet-files { margin-top: 6px; }
+
+/* ---------- v377: إضافة كذا حاجة من نص (لصق) ---------- */
+.imp-link { display: block; width: 100%; margin: -6px 0 12px; padding: 6px; background: transparent; border: 0; color: var(--accent); font-family: inherit; font-size: .8rem; font-weight: 600; }
+.imp-count { font-size: .78rem; color: var(--ink-2); margin: 2px 2px 8px; font-weight: 600; }
+.imp-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: start; padding: 10px 12px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); font-family: inherit; }
+.imp-row.is-on { border-color: var(--accent); background: var(--accent-soft); }
+.imp-row.is-has { opacity: .55; }
+.imp-box-ic { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: #fff; }
+.imp-row.is-on .imp-box-ic { background: var(--accent); border-color: var(--accent); }
+.imp-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.imp-txt b { font-size: .9rem; font-weight: 700; overflow-wrap: anywhere; }
+.imp-txt small { font-size: .74rem; color: var(--ink-2); }
+.imp-has { font-size: .7rem; color: var(--ink-3); font-weight: 700; }
+.imp-note { font-size: .8rem; line-height: 1.7; color: #8f3a1c; background: #fbeee4; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+.imp-undo { width: 100%; margin-top: 8px; }
+.tag.asst { color: #5b4b8a; background: rgba(120, 100, 200, .14); }
+
+
+/* ---------- v377: شاشة تفاصيل الحاجة — تصميم كارت + شرائح ---------- */
+.dt-hero { position: relative; margin: 0 0 12px; padding: 14px 14px 14px 16px; border-right: 5px solid var(--sc, var(--accent)); border-radius: 16px; background: var(--bg-soft); }
+.dt-hero-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.dt-pill { font-size: .68rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; color: var(--ink-2); background: var(--card); border: 1px solid var(--line); }
+.dt-pill.is-done { color: #1f7a4d; background: rgba(52, 168, 110, .14); border-color: transparent; }
+.dt-pill.is-late { color: #a33a2e; background: rgba(200, 60, 50, .12); border-color: transparent; }
+.dt-pill.prio { color: #a33a2e; background: rgba(200, 60, 50, .10); border-color: transparent; }
+.dt-hero .dt-title { margin: 0 0 10px; font-size: 1.16rem; line-height: 1.5; font-weight: 800; color: var(--ink); text-align: start; word-break: break-word; overflow-wrap: anywhere; }
+.dt-when { display: flex; align-items: center; gap: 6px; font-size: .84rem; color: var(--ink-2); }
+.dt-when svg { width: 16px; height: 16px; flex: 0 0 auto; opacity: .8; }
+.dt-when b { color: var(--ink); font-weight: 800; }
+.dt-when span { color: var(--ink-2); }
+.dt-when.is-late, .dt-when.is-late b, .dt-when.is-late span { color: #a33a2e; }
+.dt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 2px 14px; }
+.dt-chip { font-size: .72rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; color: var(--ink-2); background: var(--bg-soft); }
+.dt-chip.sub { color: #fff; background: var(--sc, var(--accent)); }
+.dt-chip.asst { color: #5b4b8a; background: rgba(120, 100, 200, .14); }
+.dt-blocks { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.dt-block { display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.dt-bi { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 9px; display: flex; align-items: center; justify-content: center; color: var(--accent); background: var(--accent-soft); }
+.dt-bi svg { width: 15px; height: 15px; }
+.dt-bt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dt-bt small { font-size: .7rem; color: var(--ink-3); font-weight: 700; }
+.dt-bt b { font-size: .9rem; font-weight: 600; color: var(--ink); line-height: 1.6; overflow-wrap: anywhere; }
+.dt-b-done .dt-bi { color: #1f7a4d; background: rgba(52, 168, 110, .14); }
+.dt-b-asst .dt-bi { color: #5b4b8a; background: rgba(120, 100, 200, .14); }
+.dt-files-card { border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; background: var(--bg-soft); }
+.dt-files-head { display: flex; align-items: center; gap: 8px; padding: 2px 2px 8px; }
+.dt-files-head b { font-size: .84rem; font-weight: 800; color: var(--ink); }
+.dt-fi { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--accent); background: var(--card); }
+.dt-fi svg { width: 14px; height: 14px; }
+.dt-files-card .sf-row { background: var(--card); }

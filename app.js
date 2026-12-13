@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v376';
+const BUILD = 'v377';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1133,6 +1133,144 @@ function doneWhenText(it) {
   if (!d || isNaN(d.getTime())) return 'خلصت';
   return 'خلصت ' + (sameDay(d, new Date()) ? ampm(d) : fmtDay(d) + ' ' + ampm(d));
 }
+
+/* ================= v377: إضافة كذا حاجة من نص (لصق من أي مساعد) ================= */
+function impHash(str) {
+  let h = 5381;
+  const t = String(str || '');
+  for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+  return 'asst-' + h.toString(36);
+}
+function impPri(s) {
+  const t = String(s || '').trim().toLowerCase();
+  if (!t) return 'normal';
+  if (t === 'high' || t === 'عالية' || t === 'عاليه' || t === 'مهم' || t === 'مهمة') return 'high';
+  if (t === 'low' || t === 'منخفضة' || t === 'منخفضه') return 'low';
+  return 'normal';
+}
+function impKind(s) {
+  const t = String(s || '').trim().toLowerCase();
+  if (!t) return 'task';
+  if (t === 'exam' || t === 'امتحان') return 'exam';
+  if (t === 'quiz' || t === 'كويز') return 'quiz';
+  if (t === 'submit' || t === 'تسليم') return 'submit';
+  return 'task';
+}
+function impWhen(s) {
+  const t = String(s || '').trim();
+  if (!t) return '';
+  const m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?$/);
+  if (m) {
+    const d = m[1] + '-' + pad(Number(m[2])) + '-' + pad(Number(m[3]));
+    return m[4] ? d + 'T' + pad(Number(m[4])) + ':' + m[5] : d;
+  }
+  const tm = t.match(/(\d{1,2}):(\d{2})/);
+  const day = /بكرة|بكره/.test(t) ? 1 : (/النهاردة|النهارده/.test(t) ? 0 : null);
+  if (day === null) return '';
+  const n = new Date();
+  n.setDate(n.getDate() + day);
+  const d = isoDate(n);
+  return tm ? d + 'T' + pad(Number(tm[1])) + ':' + tm[2] : d;
+}
+function parseImportText(txt) {
+  const raw = String(txt || '').trim();
+  const out = [];
+  if (!raw) return out;
+  if (raw.charAt(0) === '[' || raw.charAt(0) === '{') {
+    let data = null;
+    try { data = JSON.parse(raw); } catch (e) { return out; }
+    const arr = Array.isArray(data) ? data : (data && Array.isArray(data.tasks) ? data.tasks : []);
+    arr.forEach(function (o) {
+      if (!o || typeof o !== 'object') return;
+      const title = String(o.title || o.name || '').trim();
+      if (!title) return;
+      const due = impWhen(o.when || o.due || '') || (o.date ? impWhen(String(o.date) + (o.time ? ' ' + o.time : '')) : '');
+      out.push({
+        title: title, due: due, course: String(o.course || o.subject || '').trim(),
+        note: String(o.note || '').trim(), priority: impPri(o.priority), kind: impKind(o.kind)
+      });
+    });
+  } else {
+    raw.split(/\r?\n/).forEach(function (line) {
+      const l = line.trim().replace(/^[-*•]\s+/, '');
+      if (!l) return;
+      const parts = l.split('|').map(function (x) { return x.trim(); });
+      const title = parts[0];
+      if (!title) return;
+      out.push({
+        title: title, due: impWhen(parts[1] || ''), course: parts[2] || '',
+        note: parts[3] || '', priority: impPri(parts[4] || ''), kind: impKind(parts[5] || '')
+      });
+    });
+  }
+  return out.map(function (o) {
+    o.id = impHash(o.title + '|' + o.due + '|' + o.course);
+    return o;
+  });
+}
+function impAlready(o) {
+  return !!find(o.id);
+}
+function impPaintPreview() {
+  const box = document.getElementById('impPreview');
+  if (!box) return;
+  const list = parseImportText(ui.importText || '');
+  const sel = ui.importSel || {};
+  if (!list.length) {
+    box.innerHTML = (ui.importText || '').trim()
+      ? '<div class="imp-note">مش قادر أقرا الصيغة دي. كل سطر: العنوان | التاريخ والساعة | المادة | ملاحظة</div>'
+      : '';
+    impPaintAddBtn();
+    return;
+  }
+  const fresh = list.filter(function (o) { return !impAlready(o); });
+  box.innerHTML = '<div class="imp-count">' + fresh.length + ' حاجة هتتضاف' +
+    (list.length > fresh.length ? ' · ' + (list.length - fresh.length) + ' موجودة أصلاً' : '') + '</div>'
+    + list.map(function (o, i) {
+      const has = impAlready(o);
+      const on = !has && sel[o.id] !== false;
+      return '<button type="button" class="imp-row' + (on ? ' is-on' : '') + (has ? ' is-has' : '') + '"'
+        + (has ? ' disabled' : ' data-act="imp-toggle" data-id="' + esc(o.id) + '"') + '>'
+        + '<span class="imp-box-ic">' + (has ? '✓' : (on ? '✓' : '')) + '</span>'
+        + '<span class="imp-txt"><b dir="auto">' + esc(o.title) + '</b><small>' + esc(impMeta(o)) + '</small></span>'
+        + (has ? '<span class="imp-has">موجودة</span>' : '') + '</button>';
+    }).join('');
+  impPaintAddBtn();
+}
+function impMeta(o) {
+  const bits = [];
+  if (o.due) bits.push(whenText({ due: o.due }));
+  if (o.course) bits.push(o.course);
+  if (o.kind && o.kind !== 'task') bits.push(KINDS[o.kind] || '');
+  if (o.priority !== 'normal') bits.push(PRIOS[o.priority]);
+  if (o.note) bits.push(o.note);
+  return bits.filter(Boolean).join(' · ') || 'من غير ميعاد';
+}
+function impPaintAddBtn() {
+  const b = document.getElementById('impAdd');
+  if (!b) return;
+  const list = parseImportText(ui.importText || '');
+  const sel = ui.importSel || {};
+  const n = list.filter(function (o) { return !impAlready(o) && sel[o.id] !== false; }).length;
+  b.textContent = n ? ('أضيف ' + n) : 'أضيف';
+  b.disabled = !n;
+}
+function impUndoIds(ids) {
+  const set = {};
+  (ids || []).forEach(function (x) { set[x] = true; });
+  state.items = state.items.filter(function (it) { return !set[it.id]; });
+  if (store && store.meta && store.meta.lastImport) {
+    store.meta.lastImport.ids = store.meta.lastImport.ids.filter(function (x) { return !set[x]; });
+  }
+  persist();
+  render(true);
+}
+function impSelected() {
+  const list = parseImportText(ui.importText || '');
+  const sel = ui.importSel || {};
+  return list.filter(function (o) { return !impAlready(o) && sel[o.id] !== false; });
+}
+
 function cardHtml(it, index) {
   const color = subjectColor(it.course);
   const late = isLate(it);
@@ -1162,6 +1300,7 @@ function cardHtml(it, index) {
         ${it.note ? '<div class="card-note">' + esc(it.note) + '</div>' : ''}
         <div class="chips">
           ${event ? '<span class="tag event">موعد</span>' : ''}
+          ${it.src === 'assistant' ? '<span class="tag asst">من المساعد</span>' : ''}
           ${it.course ? '<span class="tag subject">' + esc(it.course) + '</span>' : ''}
           ${it.kind && KINDS[it.kind] ? '<span class="tag kind">' + esc(KINDS[it.kind]) + '</span>' : ''}
           ${event && it.source ? '<span class="tag kind">' + esc(it.source) + '</span>' : ''}
@@ -9789,6 +9928,13 @@ function closeSheet() {
   closeSheetNow();
 }
 
+document.addEventListener('input', function (event) {
+  const t = event.target;
+  if (!t || t.id !== 'impText') return;
+  ui.importText = t.value;
+  impPaintPreview();
+});
+
 document.addEventListener('change', function (event) {
   const t = event.target;
   if (!t || t.id !== 'drvFile') return;
@@ -10220,31 +10366,68 @@ function renderSheet() {
       </div>`;
     return;
   }
+  if (ui.sheet === 'text-import') {
+    const lastIds = (store && store.meta && store.meta.lastImport && store.meta.lastImport.ids) || [];
+    const aliveLast = lastIds.filter(function (idI) { return !!find(idI); });
+    el.sheet.innerHTML = `
+      <div class="sheet-grab"></div>
+      <h2>إضافة من نص</h2>
+      <div class="note-box"><b>الصق هنا اللي وصل لك</b>كل سطر حاجة: <b>العنوان | التاريخ والساعة | المادة | ملاحظة</b>. ولو وصلك JSON من أي مساعد تاني، الصقه زي ما هو. كل حاجة بتتضاف بتتوسم «من المساعد» وتقدر ترجعها بزرار واحد.</div>
+      <label class="field"><span>النص</span><textarea id="impText" rows="5" placeholder="تسليم شيت 7 | 2026-12-15 14:30 | فيزياء | مع مجموعة 2">${esc(ui.importText || '')}</textarea></label>
+      <div id="impPreview"></div>
+      <div class="sheet-actions">
+        <button type="button" class="btn primary" id="impAdd" data-act="imp-add" disabled>أضيف</button>
+        <button type="button" class="btn ghost" data-act="sheet-close">إلغاء</button>
+      </div>
+      ${aliveLast.length ? '<button type="button" class="btn ghost imp-undo" data-act="imp-undo">تراجع عن آخر استيراد (' + aliveLast.length + ')</button>' : ''}`;
+    impPaintPreview();
+    return;
+  }
   if (ui.sheet === 'detail') {
     const it = ui.editingId ? find(ui.editingId) : null;
     if (!it) { el.sheet.innerHTML = '<div class="sheet-grab"></div><h2>الحاجة مش موجودة</h2><div class="sheet-actions"><button type="button" class="btn ghost" data-act="sheet-close">تمام</button></div>'; return; }
-    const dd = parseDue(it.due);
+    const dDue = parseDue(it.due);
     const endTxt = it.end ? hhmm(new Date(it.end)) : '';
-    const rows = [];
-    rows.push(['الميعاد', esc(whenText(it)) + (endTxt ? ' — ' + esc(endTxt) : '')]);
-    if (it.course) rows.push(['المادة', '<span class="dt-course">' + esc(it.course) + '</span>']);
-    rows.push(['النوع', esc(KINDS[it.kind] || 'مهمة')]);
-    rows.push(['الأولوية', esc(PRIOS[it.priority || 'normal'])]);
-    if (it.place) rows.push(['المكان', esc(it.place)]);
-    if (it.note) rows.push(['ملاحظة', esc(it.note)]);
-    if (it.done) rows.push(['خلصت في', esc(doneWhenText(it))]);
-    else if (isLate(it)) rows.push(['الحالة', 'متأخرة']);
-    const stateCls = it.done ? ' is-done' : (isLate(it) ? ' is-late' : '');
-    const stateTxt = it.done ? (doneWhenText(it) || 'خلصت') : (isLate(it) ? 'متأخرة' : 'مفتوحة');
+    const late = isLate(it);
+    const sc = subjectColor(it.course);
+    const stateCls = it.done ? ' is-done' : (late ? ' is-late' : '');
+    const stateTxt = it.done ? 'خلصت' : (late ? 'متأخرة' : 'مفتوحة');
+    const whenMain = dDue ? whenText(it).split(' · ')[0] : 'من غير ميعاد';
+    const whenTime = dDue ? [whenText(it).split(' · ')[1], endTxt].filter(Boolean).join(' — ') : '';
+    const blocks = [];
+    if (it.place) blocks.push(['place', 'المكان', it.place]);
+    if (it.note) blocks.push(['note', 'ملاحظة', it.note]);
+    if (it.done) blocks.push(['done', 'خلصت في', doneWhenText(it)]);
+    if (it.src === 'assistant') blocks.push(['asst', 'المصدر', 'اتضافت من المساعد']);
+    const ICO = {
+      place: '<path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"/>',
+      note: '<path d="M6 4h9l3 3v13H6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 10h6M9 14h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
+      done: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+      asst: '<path d="M12 4l1.9 4.1 4.6.6-3.4 3.1.9 4.5L12 14.2 8 16.3l.9-4.5L5.5 8.7l4.6-.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>'
+    };
     el.sheet.innerHTML = `
       <div class="sheet-grab"></div>
-      <div class="dt-head">
-        <span class="dt-state${stateCls}">${esc(stateTxt)}</span>
+      <div class="dt-hero" style="--sc:${sc}">
+        <div class="dt-hero-top">
+          <span class="dt-pill${stateCls}">${esc(stateTxt)}</span>
+          ${it.priority === 'high' ? '<span class="dt-pill prio">أولوية عالية</span>' : ''}
+        </div>
         <h2 class="dt-title">${esc(it.title)}</h2>
+        <div class="dt-when${late ? ' is-late' : ''}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 7.6V12l3 1.9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <b>${esc(whenMain)}</b>${whenTime ? '<span>' + esc(whenTime) + '</span>' : ''}
+        </div>
       </div>
-      <div class="dt-rows">${rows.map(function (r) {
-        return '<div class="dt-row"><span class="dt-k">' + r[0] + '</span><b class="dt-v">' + r[1] + '</b></div>';
-      }).join('')}</div>
+      <div class="dt-chips">
+        ${it.course ? '<span class="dt-chip sub" style="--sc:' + sc + '">' + esc(it.course) + '</span>' : ''}
+        <span class="dt-chip">${esc(KINDS[it.kind] || 'مهمة')}</span>
+        <span class="dt-chip">أولوية ${esc(PRIOS[it.priority || 'normal'])}</span>
+        ${it.src === 'assistant' ? '<span class="dt-chip asst">من المساعد</span>' : ''}
+      </div>
+      ${blocks.length ? '<div class="dt-blocks">' + blocks.map(function (b) {
+        return '<div class="dt-block dt-b-' + b[0] + '"><span class="dt-bi"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[b[0]] + '</svg></span>'
+          + '<div class="dt-bt"><small>' + b[1] + '</small><b dir="auto">' + esc(b[2]) + '</b></div></div>';
+      }).join('') + '</div>' : ''}
       <div class="dt-acts">
         <button type="button" class="btn primary" data-act="dt-edit">تعديل</button>
         <div class="dt-acts-row">
@@ -10252,7 +10435,10 @@ function renderSheet() {
           <button type="button" class="btn ghost" data-act="sheet-close">تمام</button>
         </div>
       </div>
-      <div class="sheet-files"><h3>${esc(T('ملفاتها', 'Its files'))}</h3>${taskFilesHtml(it.course)}</div>`;
+      <div class="dt-files-card">
+        <div class="dt-files-head"><span class="dt-fi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h6l2 2h8v9a1 1 0 0 1-1 1H4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span><b>ملفات المادة</b></div>
+        ${taskFilesHtml(it.course)}
+      </div>`;
     return;
   }
   if (ui.sheet === 'form') {
@@ -10264,6 +10450,7 @@ function renderSheet() {
       <div class="sheet-grab"></div>
       <h2>${it ? 'تعديل' : 'حاجة جديدة'}</h2>
       <button type="button" class="btn ghost vn-open" data-act="voice-open"><svg viewBox="0 0 24 24" aria-hidden="true" class="vn-ic"><path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3z" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>سجّل بالصوت بدل ما تكتب</span></button>
+      <button type="button" class="imp-link" data-act="text-import-open">أو إضافة كذا حاجة من نص (لصق من أي مساعد)</button>
       <label class="field"><span>الحاجة</span><input id="f-title" value="${esc(d.title)}" placeholder="مثال: تسليم شيت 7" autocomplete="off"></label>
       <label class="field"><span>المادة</span><select id="f-course">
         ${courses.map(function (c) { return `<option value="${esc(c)}"${d.course === c ? ' selected' : ''}>${esc(c)}</option>`; }).join('')}
@@ -12667,6 +12854,47 @@ document.addEventListener('click', function (event) {
   }
   if (act === 'open') { openSheet('detail', id); return; }
   if (act === 'dt-edit') { openSheet('form', ui.editingId); return; }
+  if (act === 'text-import-open') { ui.importText = ''; ui.importSel = {}; openSheet('text-import'); return; }
+  if (act === 'imp-toggle') {
+    const idI = btn.getAttribute('data-id');
+    if (!ui.importSel) ui.importSel = {};
+    ui.importSel[idI] = ui.importSel[idI] === false ? true : false;
+    impPaintPreview();
+    return;
+  }
+  if (act === 'imp-add') {
+    const picked = impSelected();
+    if (!picked.length) return;
+    const made = [];
+    picked.forEach(function (o) {
+      if (find(o.id)) return;
+      state.items.push({
+        id: o.id, title: o.title, course: o.course, due: o.due, end: '', place: '',
+        note: o.note, kind: o.kind, priority: o.priority, done: false,
+        src: 'assistant', srcAt: new Date().toISOString()
+      });
+      made.push(o.id);
+    });
+    if (!made.length) { snack('كلها موجودة أصلاً', null); return; }
+    if (!store.meta) store.meta = {};
+    store.meta.lastImport = { ids: made, at: new Date().toISOString() };
+    persist();
+    closeSheet();
+    render(true);
+    snack(made.length === 1 ? 'اتضافت حاجة من المساعد' : ('اتضافت ' + made.length + ' حاجات من المساعد'), function () {
+      impUndoIds(made);
+    });
+    return;
+  }
+  if (act === 'imp-undo') {
+    const idsU = (store && store.meta && store.meta.lastImport && store.meta.lastImport.ids) || [];
+    const alive = idsU.filter(function (idU) { return !!find(idU); });
+    if (!alive.length) { snack('مفيش حاجة أترجع', null); return; }
+    impUndoIds(alive);
+    snack('ترجع ' + alive.length + ' حاجة', null);
+    renderSheet();
+    return;
+  }
   if (act === 'voice-open') { ui.voiceState = 'idle'; ui.voiceText = ''; ui.voiceErr = ''; openSheet('voice'); return; }
   if (act === 'voice-start') { vnStart(); return; }
   if (act === 'voice-play') { vnPlayClip(btn.getAttribute('data-id')); return; }
