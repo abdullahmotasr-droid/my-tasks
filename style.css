@@ -2174,3 +2174,15 @@ body.is-viewer .snackbar { z-index: 260; }
 .ms-cell { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 14px; background: var(--bg-soft); }
 .ms-cell small { font-size: .7rem; color: var(--ink-3); }
 .ms-cell b { font-size: 1.02rem; font-weight: 800; color: var(--ink); }
+
+/* v387: الأزرار في عمود الشيت كانت بتتسطح لأن .btn عنده flex:1 (flex-basis بيغلب height في العمود) */
+.dt-acts .btn { flex: 0 0 auto; width: 100%; }
+.dt-acts-row .btn { flex: 1 1 0; height: 44px; }
+
+/* ---------- v388: صف أزرار التفاصيل (أيقونات + نص) ونافذة التقدّم الموحّدة ---------- */
+.dt-acts-one { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+.dt-acts-one .dt-ico-btn { flex: 0 0 52px; width: 52px; height: 48px; padding: 0; border-radius: 13px; }
+.dt-acts-one .dt-ico-btn svg { width: 19px; height: 19px; }
+.dt-acts-one .btn:not(.dt-ico-btn) { flex: 1 1 0; height: 48px; }
+.dt-del-btn { color: #a33a2e !important; }
+.ms-goal { margin-top: 6px; }

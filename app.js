@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v386';
+const BUILD = 'v387';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1800,7 +1800,6 @@ function viewToday() {
   const todayDone = ((doneMapCache || {})[tKey] || []).length;
   /* v341: كارت الهدف اتشال من أول الشاشة — الدايرة فوق بقت بتقول التقدّم، والكارت في صفحة الهدف */
   let html = toolbarHtml();
-  html += mapStatsCardHtml();
   if (today.length || todayDone) {
     html += '<div class="day-head-row"><div class="section-label">النهاردة<span class="count">' + today.length + '</span></div>' + dayDoneChip(tKey) + '</div>';
     html += dayDoneList(tKey);
@@ -10535,6 +10534,18 @@ function renderSheet() {
         <div class="ms-row"><span>النهاردة</span><b>${c.today}</b></div>
         <div class="ms-row"><span>خلصت من مهام النهاردة</span><b>${c.todayDone} من ${c.todayTotal}</b></div>
       </div>
+      ${(function () {
+        const goal = dailyGoal();
+        const done = todayDoneCount();
+        const pct = Math.min(100, Math.round((done / goal) * 100));
+        const streak = streakDays();
+        const line = done >= goal ? 'خلصت هدف النهاردة' : (done ? 'فاضل ' + (goal - done) + ' على هدف النهاردة' : 'هدف النهاردة ' + goal + ' حاجات');
+        const sub = streak > 1 ? 'سلسلة ' + streak + ' أيام ورا بعض' : 'أول حاجة النهاردة بتبدأ السلسلة';
+        return '<div class="goal-card' + (done >= goal ? ' is-done' : '') + ' ms-goal">'
+          + '<div class="goal-row"><div class="goal-num">' + done + '<span>/' + goal + '</span></div>'
+          + '<div class="goal-txt"><b>' + esc(line) + '</b><small>' + esc(sub) + '</small></div></div>'
+          + '<div class="goal-bar"><i style="width:' + pct + '%"></i></div></div>';
+      })()}
 `;
     paintMapShape();
     return;
@@ -10629,12 +10640,11 @@ function renderSheet() {
           + '<div class="dt-bt"><small>' + b[1] + '</small><b dir="auto">' + esc(b[2]) + '</b></div></div>';
       }).join('') + '</div>' : ''}
       ${movesHtml(it)}
-      <div class="dt-acts">
-        <button type="button" class="btn primary dt-edit-btn" data-act="dt-edit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>تعديل</span></button>
-        <div class="dt-acts-row">
-          <button type="button" class="btn ghost" data-act="defer-open" data-id="${esc(it.id)}">اتأجل</button>
-          <button type="button" class="btn ghost" data-act="sheet-close">تمام</button>
-        </div>
+      <div class="dt-acts dt-acts-one">
+        <button type="button" class="btn primary dt-ico-btn" data-act="dt-edit" aria-label="تعديل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="1.9"/></svg></button>
+        <button type="button" class="btn ghost dt-ico-btn dt-del-btn" data-act="dt-del" data-id="${esc(it.id)}" aria-label="حذف"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button type="button" class="btn ghost" data-act="defer-open" data-id="${esc(it.id)}">اتأجل</button>
+        <button type="button" class="btn ghost" data-act="sheet-close">تمام</button>
       </div>
       ${relFilesList(it).length ? '<div class="dt-files-card">'
         + '<div class="dt-files-head"><span class="dt-fi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h6l2 2h8v9a1 1 0 0 1-1 1H4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span><b>ملفات ليها علاقة</b><span class="dt-files-n">' + relFilesList(it).length + '</span></div>'
@@ -11268,7 +11278,7 @@ document.addEventListener('click', function (event) {
     snack(prefs.faceMute ? 'تمام — الإشعارات هتطفي والموبايل على وشه' : 'قفلتها — الإشعارات هتشتغل عادي', null);
     return;
   }
-  if (act === 'count-open') { return; }
+  if (act === 'count-open') { openMapStats(); return; }
   if (act === 'goal-open') { if (ui.countPop) { ui.countPop = false; countPopPaint(); } openSheet('goal'); return; }
   if (act === 'notif-enable') {
     /* v367: بقى سويتش بيبيّن الحالة. لو مسموح بالفعل، التغيير بيتعمل من إعدادات النظام. */
@@ -11757,6 +11767,7 @@ document.addEventListener('click', function (event) {
       snack(T('اتمسحوا كلهم', 'All cleared'), null);
       return;
     }
+    if (op0 === 'del-item' && key0) { deleteItem(key0); return; }
     if (op0 === 'do-note-merge' && key0) {
       const bits = key0.split('|');
       const sidM = bits[0], tidM = bits[1] || null, srcM = bits[2], dstM = bits[3];
@@ -13112,6 +13123,11 @@ document.addEventListener('click', function (event) {
   if (act === 'open') { openSheet('detail', id); return; }
   if (act === 'dt-edit') { openSheet('form', ui.editingId); return; }
   if (act === 'whatsnew-open') { openSheet('whatsnew'); return; }
+  if (act === 'dt-del') {
+    const itD0 = find(btn.getAttribute('data-id') || ui.editingId);
+    openModal({ kind: 'confirm', title: 'مسح الحاجة', text: (itD0 ? itD0.title : '') + ' — هتتشال من القايمة، وتقدر ترجعها من «تراجع» بعد المسح.', yes: 'امسح', op: 'del-item', key: btn.getAttribute('data-id') || ui.editingId || '' });
+    return;
+  }
   if (act === 'defer-open') { openSheet('defer', btn.getAttribute('data-id') || ui.editingId); return; }
   if (act === 'defer-week') { markMoved(ui.editingId); return; }
   if (act === 'defer-pick') {
