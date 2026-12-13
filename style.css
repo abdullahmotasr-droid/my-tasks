@@ -2085,3 +2085,13 @@ body.is-viewer.vw-hide-page .sheet-wrap { display: none !important; }
 .df-hint { font-size: .74rem; line-height: 1.7; color: var(--ink-3); margin: 8px 2px 0; }
 .df-or { display: flex; align-items: center; gap: 10px; margin: 14px 0 10px; color: var(--ink-3); font-size: .74rem; }
 .df-or::before, .df-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+
+/* ---------- v381: شيت إيه الجديد ---------- */
+.upd-txt { background: transparent; border: 0; font-family: inherit; color: inherit; font-size: inherit; text-align: start; padding: 0; flex: 1; min-width: 0; }
+.wn-load, .wn-empty { font-size: .84rem; color: var(--ink-2); padding: 14px 2px; }
+.wn-ver { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; background: var(--card); }
+.wn-ver-h { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.wn-ver-h b { font-size: .88rem; font-weight: 800; color: var(--ink); }
+.wn-new { font-size: .66rem; font-weight: 800; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 8px; }
+.wn-list { margin: 0; padding-inline-start: 18px; }
+.wn-list li { font-size: .84rem; line-height: 1.8; color: var(--ink-2); margin-bottom: 2px; }

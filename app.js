@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v380';
+const BUILD = 'v381';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -666,6 +666,30 @@ function autoUpdTick(force) {
   } catch (e) {}
 }
 
+/* v381: «إيه الجديد» — ملاحظات كل نسخة في notes.json */
+function vNum(v) { return Number(String(v || '').replace(/[^\d]/g, '')) || 0; }
+function wnLoad() {
+  const body = document.getElementById('wnBody');
+  if (!body) return;
+  fetch('notes.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (data) {
+    const cur = vNum(BUILD);
+    const keys = Object.keys(data || {}).map(function (k) { return { k: k, n: vNum(k) }; })
+      .filter(function (o) { return o.n > cur; })
+      .sort(function (a, b) { return b.n - a.n; });
+    const b2 = document.getElementById('wnBody');
+    if (!b2) return;
+    if (!keys.length) { b2.innerHTML = '<div class="wn-empty">مفيش تفاصيل مكتوبة للنسخة دي.</div>'; return; }
+    b2.innerHTML = keys.map(function (o) {
+      const items = Array.isArray(data[o.k]) ? data[o.k] : [];
+      return '<div class="wn-ver"><div class="wn-ver-h"><b>' + esc(o.k) + '</b>'
+        + (o.n === vNum(updState().avail) ? '<span class="wn-new">اللي جاي</span>' : '') + '</div>'
+        + '<ul class="wn-list">' + items.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>';
+    }).join('');
+  }).catch(function () {
+    const b3 = document.getElementById('wnBody');
+    if (b3) b3.innerHTML = '<div class="wn-empty">مش قادر أجيب التفاصيل دلوقتي (يمكن مفيش نت). التحديث نفسه شغال من الزرار.</div>';
+  });
+}
 function paintUpdateBar() {
   const u = updState();
   const bar = document.getElementById('updBar');
@@ -682,7 +706,7 @@ function paintUpdateBar() {
     if (tabbar && tabbar.parentNode) tabbar.parentNode.insertBefore(node, tabbar);
     else shell.appendChild(node);
   }
-  node.innerHTML = '<span class="upd-txt">في نسخة جديدة · <b>' + esc(u.avail) + '</b></span>'
+  node.innerHTML = '<button type="button" class="upd-txt" data-act="whatsnew-open">في نسخة جديدة · <b>' + esc(u.avail) + '</b> · إيه الجديد؟</button>'
     + '<button type="button" class="upd-go" data-act="update-apply">حدّث</button>'
     + '<button type="button" class="upd-x" data-act="update-dismiss" aria-label="بعدين">×</button>';
 }
@@ -10567,6 +10591,20 @@ function renderSheet() {
         + relFilesHtml(it) + '</div>' : ''}`;
     return;
   }
+  if (ui.sheet === 'whatsnew') {
+    const uW = updState();
+    el.sheet.innerHTML = `
+      <div class="sheet-grab"></div>
+      <h2>إيه الجديد</h2>
+      <div class="m-sub">${uW.avail ? 'النسخة الجديدة ' + esc(uW.avail) + ' — النسخة اللي عندك ' + esc(BUILD) : 'النسخة اللي عندك ' + esc(BUILD) + ' هي الأحدث'}</div>
+      <div id="wnBody"><div class="wn-load">بجيب التفاصيل…</div></div>
+      <div class="sheet-actions">
+        ${uW.avail ? '<button type="button" class="btn primary" data-act="update-apply">حدّث لـ ' + esc(uW.avail) + '</button>' : ''}
+        <button type="button" class="btn ghost" data-act="sheet-close">بعدين</button>
+      </div>`;
+    wnLoad();
+    return;
+  }
   if (ui.sheet === 'defer') {
     const itD = ui.editingId ? find(ui.editingId) : null;
     if (!itD) { el.sheet.innerHTML = '<div class="sheet-grab"></div><h2>الحاجة مش موجودة</h2><div class="sheet-actions"><button type="button" class="btn ghost" data-act="sheet-close">تمام</button></div>'; return; }
@@ -13002,6 +13040,7 @@ document.addEventListener('click', function (event) {
   }
   if (act === 'open') { openSheet('detail', id); return; }
   if (act === 'dt-edit') { openSheet('form', ui.editingId); return; }
+  if (act === 'whatsnew-open') { openSheet('whatsnew'); return; }
   if (act === 'defer-open') { openSheet('defer', btn.getAttribute('data-id') || ui.editingId); return; }
   if (act === 'defer-week') { markMoved(ui.editingId); return; }
   if (act === 'defer-pick') {
