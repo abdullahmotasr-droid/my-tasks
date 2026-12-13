@@ -2186,3 +2186,22 @@ body.is-viewer .snackbar { z-index: 260; }
 .dt-acts-one .btn:not(.dt-ico-btn) { flex: 1 1 0; height: 48px; }
 .dt-del-btn { color: #a33a2e !important; }
 .ms-goal { margin-top: 6px; }
+
+/* ---------- v388: سلة المحذوفات ---------- */
+.tr-set { border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; background: var(--card); margin: 2px 0 12px; }
+.tr-set-t { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.tr-set-t b { font-size: .9rem; font-weight: 800; color: var(--ink); }
+.tr-set-t small { font-size: .74rem; color: var(--ink-3); }
+.tr-seg { margin-bottom: 8px; }
+.tr-custom { display: flex; align-items: center; gap: 8px; }
+.tr-custom input { flex: 1; height: 40px; padding: 0 12px; border-radius: 11px; border: 1px solid var(--line); background: var(--bg-soft); color: var(--ink); font-family: inherit; font-size: .9rem; }
+.tr-custom-btn { flex: 0 0 auto; height: 40px; padding: 0 14px; border-radius: 11px; border: 0; background: var(--accent); color: var(--accent-ink); font-family: inherit; font-size: .82rem; font-weight: 700; }
+.tr-list { display: flex; flex-direction: column; gap: 10px; }
+.tr-item { border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; background: var(--card); }
+.tr-main { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; }
+.tr-chip { align-self: flex-start; font-size: .68rem; font-weight: 800; color: var(--ink-2); background: var(--bg-soft); border-radius: 999px; padding: 2px 9px; margin-bottom: 2px; }
+.tr-main b { font-size: .92rem; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.tr-main small { font-size: .74rem; color: var(--ink-3); }
+.tr-acts { display: flex; gap: 8px; }
+.tr-restore { flex: 1 1 0; height: 42px; border-radius: 12px; border: 0; background: var(--accent); color: var(--accent-ink); font-family: inherit; font-size: .86rem; font-weight: 800; }
+.tr-drop { flex: 1 1 0; height: 42px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: #a33a2e; font-family: inherit; font-size: .82rem; font-weight: 700; }

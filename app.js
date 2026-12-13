@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v387';
+const BUILD = 'v388';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -7649,6 +7649,112 @@ function settingsParts() {
   return out;
 }
 /* v169: الإعدادات بقت خمس أبواب بدل ١٢ باب، وكل باب فيه كل حاجة تخصه */
+/* ================= v388: سلة المحذوفات =================
+   أي حاجة بتتمسح (مهمة، ملاحظة، مادة، فصل، ملف) بتتحفظ هنا بمحتواها، وتقدر ترجعها،
+   وبتتمسح نهائي بعد المدة (15 يوم افتراضي، وتتغير من الإعدادات). */
+function trashDays() {
+  const n = parseInt(prefs.trashDays, 10);
+  return (isNaN(n) || n < 1) ? 15 : Math.min(365, n);
+}
+function trashList() {
+  if (!store.trash || !Array.isArray(store.trash)) store.trash = [];
+  return store.trash;
+}
+const TRASH_LABEL = { task: 'مهمة', note: 'ملاحظة', subject: 'مادة', chapter: 'فصل', file: 'ملف' };
+function trashAdd(type, name, payload, ctx) {
+  const list = trashList();
+  list.unshift({
+    id: 'tr' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+    type: type, name: String(name || 'بدون اسم'),
+    at: new Date().toISOString(), payload: payload, ctx: ctx || {}
+  });
+  if (list.length > 300) list.length = 300;
+  saveStore();
+}
+function trashDaysLeft(e) {
+  const end = new Date(e.at).getTime() + trashDays() * 86400000;
+  return Math.max(0, Math.ceil((end - Date.now()) / 86400000));
+}
+function trashPurge() {
+  if (!store || !Array.isArray(store.trash) || !store.trash.length) return 0;
+  const cut = Date.now() - trashDays() * 86400000;
+  const before = store.trash.length;
+  store.trash = store.trash.filter(function (e) { return new Date(e.at).getTime() >= cut; });
+  const gone = before - store.trash.length;
+  if (gone) saveStore();
+  return gone;
+}
+function trashRestore(id) {
+  const list = trashList();
+  const i = list.map(function (e) { return e.id; }).indexOf(id);
+  if (i < 0) return false;
+  const e = list[i];
+  try {
+    if (e.type === 'task') {
+      if (find(e.payload.id)) return false;
+      state.items.push(e.payload);
+      persist();
+    } else if (e.type === 'note') {
+      const s = reviewSubject(e.ctx.sid);
+      if (!s) return false;
+      const arr = noteListFor(s, e.ctx.tid || null);
+      if (!arr) return false;
+      arr.push(e.payload);
+      try { notesChanged(s.id, e.ctx.tid || null); } catch (eN) {}
+      saveStore();
+    } else if (e.type === 'subject') {
+      if (!store.review) store.review = { seeded: true, subjects: [], noteMap: {} };
+      if (!Array.isArray(store.review.subjects)) store.review.subjects = [];
+      store.review.subjects.push(e.payload);
+      saveStore();
+    } else if (e.type === 'chapter' || e.type === 'file') {
+      const s = reviewSubject(e.ctx.sid);
+      if (!s) return false;
+      if (!Array.isArray(s.topics)) s.topics = [];
+      s.topics.push(e.payload.topic);
+      (e.payload.kids || []).forEach(function (k) { s.topics.push(k); });
+      saveStore();
+    } else return false;
+  } catch (err) { return false; }
+  list.splice(i, 1);
+  saveStore();
+  render();
+  return true;
+}
+function trashDrop(id) {
+  const list = trashList();
+  const i = list.map(function (e) { return e.id; }).indexOf(id);
+  if (i < 0) return;
+  list.splice(i, 1);
+  saveStore();
+  render();
+}
+function trashPageHtml() {
+  trashPurge();
+  const list = trashList();
+  const days = trashDays();
+  const head = '<div class="tr-set">'
+    + '<div class="tr-set-t"><b>بتتمسح نهائي بعد</b><small>أي حاجة في السلة بتتشال لوحدها بعد المدة دي</small></div>'
+    + '<div class="seg tr-seg">'
+    + [15, 30].map(function (d) { return '<button type="button" data-act="trash-days" data-v="' + d + '" class="' + (days === d ? 'is-on' : '') + '">' + d + ' يوم</button>'; }).join('')
+    + '</div>'
+    + '<div class="tr-custom"><input id="trashDaysInput" type="number" min="1" max="365" value="' + days + '" inputmode="numeric"><button type="button" class="tr-custom-btn" data-act="trash-days-set">خلّيها</button></div>'
+    + '</div>';
+  if (!list.length) return head + '<div class="mg-empty"><b>السلة فاضية</b><small>أي حاجة تمسحها هتلاقيها هنا وتقدر ترجّعها.</small></div>';
+  return head + '<div class="tr-list">' + list.map(function (e) {
+    const left = trashDaysLeft(e);
+    const when = fmtDay(new Date(e.at));
+    return '<div class="tr-item">'
+      + '<div class="tr-main"><span class="tr-chip">' + esc(TRASH_LABEL[e.type] || 'حاجة') + '</span>'
+      + '<b dir="auto">' + esc(e.name) + '</b>'
+      + '<small>اتمسحت ' + esc(when) + ' · فاضل ' + left + (left === 1 ? ' يوم' : ' يوم') + '</small></div>'
+      + '<div class="tr-acts">'
+      + '<button type="button" class="tr-restore" data-act="trash-restore" data-id="' + esc(e.id) + '">رجّع</button>'
+      + '<button type="button" class="tr-drop" data-act="trash-del" data-id="' + esc(e.id) + '" aria-label="امسح نهائي">امسح نهائي</button>'
+      + '</div></div>';
+  }).join('') + '</div>';
+}
+
 function settingsGroups() {
   /* v362: الأبواب بقت مربوطة بعنوان القسم نفسه مش برقمه (secN).
      الأرقام كانت بتتزحّح كل ما قسم يتضاف، فقسم «التخطيط» كان بيختفي خالص
@@ -7658,6 +7764,7 @@ function settingsGroups() {
     { id: 'grp-plan', title: T('خطة اليوم', "Today's plan"), sub: T('بداية الأسبوع والتأجيل الافتراضي', 'Week start and default postpone'), parts: ['التخطيط'] },
     { id: 'grp-files', title: T('المواد والملفات', 'Subjects & files'), sub: T('المواد والفصول والمساحة اللي على الجهاز', 'Subjects, chapters and space on the phone'), parts: ['المواد والملفات', 'إدارة التخزين'] },
     { id: 'grp-data', title: T('بياناتك', 'Your data'), sub: T('درايف والمزامنة والنسخ الاحتياطي', 'Drive, sync and backup'), parts: ['بياناتي الشخصية', 'النسخ والمزامنة', 'النسخ الاحتياطي', 'البيانات'] },
+    { id: 'grp-trash', title: T('سلة المحذوفات', 'Trash'), sub: T('اللي اتمسح — ترجّعه أو تمسحه نهائي', 'Deleted items — restore or purge'), parts: [] },
     { id: 'grp-app', title: T('التطبيق', 'App'), sub: T('الحساب والإصدار والتشخيص', 'Account, version and diagnostics'), parts: ['التطبيق', 'الحساب', 'الحساب الجامعي'] }
   ];
 }
@@ -7818,6 +7925,7 @@ function groupPageHtml(g) {
     if (title === 'بياناتي الشخصية') html += driveRowHtml();
   });
   /* v362: التشخيص بقى في آخر باب التطبيق — مش أول حاجة، ومش مكرر في باب الملفات */
+  if (g.id === 'grp-trash') { html += trashPageHtml(); }
   if (g.id === 'grp-app') { html += aboutRowHtml(); html += diagRowHtml(); html += watchRowHtml(); html += closedTestRowHtml(); html += filesDiagHtml(); diagRefreshEstimate(); }
   return html;
 }
@@ -10882,7 +10990,7 @@ function faceOnVisibility() {
 }
 document.addEventListener('visibilitychange', faceOnVisibility);
 
-let prefs = { theme: 'system', fs: 'md', weekStart: 6, deferDays: 1, notif: null, faceMute: false };
+let prefs = { theme: 'system', fs: 'md', weekStart: 6, deferDays: 1, notif: null, faceMute: false, trashDays: 15 };
 let cfgPromise = Promise.resolve();
 
 function notifPrefs() {
@@ -11004,6 +11112,7 @@ function deleteItem(id) {
   if (!it) return;
   const index = state.items.indexOf(it);
   const copy = Object.assign({}, it);
+  trashAdd('task', it.title, copy, {});
   state.items.splice(index, 1);
   persist();
   closeSheet();
@@ -11768,6 +11877,7 @@ document.addEventListener('click', function (event) {
       return;
     }
     if (op0 === 'del-item' && key0) { deleteItem(key0); return; }
+    if (op0 === 'trash-drop' && key0) { trashDrop(key0); render(); snack('اتمسح نهائي', null); return; }
     if (op0 === 'do-note-merge' && key0) {
       const bits = key0.split('|');
       const sidM = bits[0], tidM = bits[1] || null, srcM = bits[2], dstM = bits[3];
@@ -11787,7 +11897,11 @@ document.addEventListener('click', function (event) {
       if (s2) {
         const list = noteListFor(s2, tid2) || [];
         const i = list.map(function (n) { return String(n.id); }).indexOf(String(nid2));
-        if (i >= 0) list.splice(i, 1);
+        if (i >= 0) {
+          const goneN = list[i];
+          trashAdd('note', (goneN.text || 'ملاحظة'), Object.assign({}, goneN), { sid: s2.id, tid: tid2 });
+          list.splice(i, 1);
+        }
         notesChanged(s2.id);
       }
       snack('اتمسحت الملاحظة', null);
@@ -11798,6 +11912,7 @@ document.addEventListener('click', function (event) {
       const i = arr.map(function (x) { return x.id; }).indexOf(key0);
       if (i >= 0) {
         const gone = arr[i];
+        trashAdd('subject', gone.title, JSON.parse(JSON.stringify(gone)), {});
         (gone.topics || []).forEach(function (t) { try { const k = localKey(t); if (k) fileDel(k); } catch (e) {} });
         arr.splice(i, 1);
         saveStore();
@@ -11813,6 +11928,7 @@ document.addEventListener('click', function (event) {
       if (s2 && t2) {
         const kids = childrenOf(s2, t2.id);
         const all = kids.concat([t2]);
+        trashAdd(kids.length ? 'chapter' : 'file', t2.title, { topic: JSON.parse(JSON.stringify(t2)), kids: JSON.parse(JSON.stringify(kids)) }, { sid: s2.id });
         all.forEach(function (x) {
           try { const k = localKey(x); if (k) { fileDel(k); const m2 = localFilesMap(); delete m2[k]; } } catch (e) {}
         });
@@ -13123,6 +13239,28 @@ document.addEventListener('click', function (event) {
   if (act === 'open') { openSheet('detail', id); return; }
   if (act === 'dt-edit') { openSheet('form', ui.editingId); return; }
   if (act === 'whatsnew-open') { openSheet('whatsnew'); return; }
+  if (act === 'trash-restore') {
+    const ok = trashRestore(btn.getAttribute('data-id'));
+    snack(ok ? 'رجع تاني' : 'مقدرتش أرجّعه — يمكن أصله اتمسح', null);
+    render();
+    return;
+  }
+  if (act === 'trash-del') {
+    const eid = btn.getAttribute('data-id');
+    const e = trashList().filter(function (x) { return x.id === eid; })[0];
+    askConfirm({ title: 'امسح نهائي؟', text: '«' + (e ? e.name : '') + '» هتتشال خالص ومش هينفع ترجعها.', yes: 'امسح نهائي', op: 'trash-drop', key: eid });
+    return;
+  }
+  if (act === 'trash-days') { savePrefs({ trashDays: Number(btn.getAttribute('data-v')) || 15 }); render(); return; }
+  if (act === 'trash-days-set') {
+    const inp = document.getElementById('trashDaysInput');
+    const v = inp ? parseInt(inp.value, 10) : NaN;
+    if (isNaN(v) || v < 1 || v > 365) { snack('اكتب رقم من 1 لـ365', null); return; }
+    savePrefs({ trashDays: v });
+    render();
+    snack('بقيت ' + v + ' يوم', null);
+    return;
+  }
   if (act === 'dt-del') {
     const itD0 = find(btn.getAttribute('data-id') || ui.editingId);
     openModal({ kind: 'confirm', title: 'مسح الحاجة', text: (itD0 ? itD0.title : '') + ' — هتتشال من القايمة، وتقدر ترجعها من «تراجع» بعد المسح.', yes: 'امسح', op: 'del-item', key: btn.getAttribute('data-id') || ui.editingId || '' });
