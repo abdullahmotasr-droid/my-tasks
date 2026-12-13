@@ -2148,3 +2148,7 @@ body.is-viewer.vw-hide-page .sheet-wrap { display: none !important; }
 .mg-empty small { font-size: .8rem; color: var(--ink-3); line-height: 1.7; }
 .mg-empty-btn { margin-top: 8px; }
 .mg-hint { margin-top: 10px; }
+/* v383: الأزرار جوه الأولوية كانت بتتقص في العرض الضيق */
+.fm-prio .seg { display: flex; }
+.fm-prio .seg button { flex: 1 1 0; min-width: 0; padding: 0 6px; font-size: .72rem; white-space: nowrap; }
+.fm-row { gap: 8px; }
