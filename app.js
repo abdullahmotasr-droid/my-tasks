@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v385';
+const BUILD = 'v386';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1673,6 +1673,18 @@ function studyNudgeHtml() {
 }
 /* v354: الرسمة بقت قابلة للفتح والقفل — دايرة صغيرة فيها عدد المهام،
    ولما يدوس عليها بتكبر ويظهر تحتها الأساسية واليومية. الحالة بتتحفظ. */
+function mapStatsCardHtml() {
+  const c = loadMapCounts();
+  const rows = [
+    ['عدد المهام', c.total],
+    ['الأساسية', c.essential],
+    ['النهاردة', c.today],
+    ['خلصت من مهام النهاردة', c.todayDone + ' من ' + c.todayTotal]
+  ];
+  return '<div class="ms-card">' + rows.map(function (r) {
+    return '<div class="ms-cell"><small>' + r[0] + '</small><b>' + r[1] + '</b></div>';
+  }).join('') + '</div>';
+}
 function loadMapCounts() {
   const items = state.items || [];
   const total = items.length;
@@ -1788,6 +1800,7 @@ function viewToday() {
   const todayDone = ((doneMapCache || {})[tKey] || []).length;
   /* v341: كارت الهدف اتشال من أول الشاشة — الدايرة فوق بقت بتقول التقدّم، والكارت في صفحة الهدف */
   let html = toolbarHtml();
+  html += mapStatsCardHtml();
   if (today.length || todayDone) {
     html += '<div class="day-head-row"><div class="section-label">النهاردة<span class="count">' + today.length + '</span></div>' + dayDoneChip(tKey) + '</div>';
     html += dayDoneList(tKey);
@@ -10522,10 +10535,7 @@ function renderSheet() {
         <div class="ms-row"><span>النهاردة</span><b>${c.today}</b></div>
         <div class="ms-row"><span>خلصت من مهام النهاردة</span><b>${c.todayDone} من ${c.todayTotal}</b></div>
       </div>
-      <div class="sheet-actions">
-        <button type="button" class="btn primary" data-act="goal-open">هدف النهاردة</button>
-        <button type="button" class="btn ghost" data-act="sheet-close">تم</button>
-      </div>`;
+`;
     paintMapShape();
     return;
   }
@@ -11258,7 +11268,7 @@ document.addEventListener('click', function (event) {
     snack(prefs.faceMute ? 'تمام — الإشعارات هتطفي والموبايل على وشه' : 'قفلتها — الإشعارات هتشتغل عادي', null);
     return;
   }
-  if (act === 'count-open') { openMapStats(); return; }
+  if (act === 'count-open') { return; }
   if (act === 'goal-open') { if (ui.countPop) { ui.countPop = false; countPopPaint(); } openSheet('goal'); return; }
   if (act === 'notif-enable') {
     /* v367: بقى سويتش بيبيّن الحالة. لو مسموح بالفعل، التغيير بيتعمل من إعدادات النظام. */

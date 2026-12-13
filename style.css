@@ -2168,3 +2168,9 @@ body.is-viewer .snackbar { z-index: 260; }
 .dt-edit-btn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 50px; border-radius: 14px; font-size: .95rem; font-weight: 800; box-shadow: 0 6px 16px rgba(160, 70, 40, .18); }
 .dt-edit-btn svg { width: 17px; height: 17px; }
 .dt-acts-row .btn { height: 44px; border-radius: 12px; font-size: .86rem; }
+
+/* ---------- v386: أرقام التقدّم بقت على الصفحة، ومفيش أزرار في الشيت ---------- */
+.ms-card { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 2px 0 12px; }
+.ms-cell { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 14px; background: var(--bg-soft); }
+.ms-cell small { font-size: .7rem; color: var(--ink-3); }
+.ms-cell b { font-size: 1.02rem; font-weight: 800; color: var(--ink); }
