@@ -2603,3 +2603,7 @@ button.rc-band .rc-band-t { flex: 1; }
 .rc-go { font-style: normal; position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--accent); font-weight: 800; font-size: .95rem; }
 button.rc-file { width: 100%; display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--line); font-family: inherit; text-align: right; position: relative; }
 button.rc-file .rc-go { position: static; transform: none; margin-right: 8px; }
+
+/* v441: خانة الملف المربوطة بعرض الصفحة زي باقي الخانات */
+button.rc-cell.rc-wide { width: 100%; display: flex; }
+.rc-cell.rc-wide > b { padding-left: 26px; }
