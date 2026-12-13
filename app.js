@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v428';
+const BUILD = 'v429';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -11908,7 +11908,35 @@ function renderSheet() {
   if (ui.sheet === 'subj-grade') {
     const e = subjById(ui.editingId);
     if (!e) { el.sheet.innerHTML = '<div class="sheet-grab"></div><h2>المادة مش موجودة</h2>'; return; }
-    if (ui.grMode === 'summary') {
+    if (ui.grMode === 'sum') {
+      const stS = subjGrade(e.id);
+      const cwP = stS.cwAny ? Math.min(100, ((stS.cwScore || 0) / CW_MAX) * 100) : 0;
+      const fP = stS.fHas ? Math.min(100, ((stS.fScore || 0) / FINAL_MAX) * 100) : 0;
+      const rowsSum = stS.rows.map(function (r) {
+        return '<div class="gc-row' + (r.has ? '' : ' is-empty') + '"><span class="gc-l">' + esc(r.label) + '<small>' + esc(String(r.extra || '').split(' = ')[0]) + '</small></span>'
+          + '<span class="gc-v" dir="ltr"><b>' + grValTxt(r) + '</b><span>/' + r.max + '</span></span></div>';
+      }).join('');
+      el.sheet.innerHTML = `
+        <div class="sheet-grab"></div>
+        <div class="ss-head"><span class="ss-hero"><span class="sj-dot big" style="background:${esc(e.color || subjectColor(e.title))}"></span><b class="ss-title">${esc(e.title)}</b></span>
+          <span class="ss-head-btns"><button type="button" class="ss-tab" data-act="gr-mode" data-v="detail">رجوع</button><button type="button" class="ss-tab" data-act="gr-mode" data-v="list">ملخص</button></span></div>
+        <div class="ss-total">
+          <div class="ss-total-n"><b>${fmtPct(stS.coursePct)}</b><small>من 100</small></div>
+          <div class="ss-total-g">${stS.grade ? grGradeChip(stS.grade) : '—'}</div>
+        </div>
+        <div class="ss-half">
+          <div class="ss-half-h"><span>أعمال السنة</span><b dir="ltr">${(stS.cwAny ? Math.round(stS.cwScore * 10) / 10 : '—')} / 50</b></div>
+          <div class="ss-bar"><i style="width:${cwP}%"></i></div>
+        </div>
+        <div class="ss-half">
+          <div class="ss-half-h"><span>الفاينل</span><b dir="ltr">${(stS.fHas ? Math.round(stS.fScore * 10) / 10 : '—')} / 50</b></div>
+          <div class="ss-bar is-final"><i style="width:${fP}%"></i></div>
+        </div>
+        <div class="gr-sec"><div class="gc-list">${rowsSum}</div></div>
+        <div class="sheet-actions"><button type="button" class="btn ghost" data-act="gr-mode" data-v="detail">رجوع</button></div>`;
+      return;
+    }
+    if (ui.grMode === 'list') {
       const gg = gpaCalc();
       const byId = {};
       gg.rows.forEach(function (r) { byId[r.id] = r; });
@@ -11943,7 +11971,7 @@ function renderSheet() {
       <div class="sheet-grab"></div>
       <div class="ss-head">
         <span class="ss-hero"><span class="sj-dot big" style="background:${esc(e.color || subjectColor(e.title))}"></span><b class="ss-title">${esc(e.title)}</b>${e.credits ? '<span class="sj-hrs">' + e.credits + (e.creditsEst ? ' تقديري' : '') + ' ساعة</span>' : ''}</span>
-        <button type="button" class="ss-tab" data-act="gr-mode" data-v="summary">ملخص</button>
+        <span class="ss-head-btns"><button type="button" class="ss-tab" data-act="gr-mode" data-v="sum">تفاصيل</button><button type="button" class="ss-tab" data-act="gr-mode" data-v="list">ملخص</button></span>
       </div>
       <div class="ss-total">
         <div class="ss-total-n"><b>${fmtPct(st.coursePct)}</b><small>من 100 (لو الفاينل صفر)</small></div>
@@ -14684,7 +14712,12 @@ document.addEventListener('click', function (event) {
   if (act === 'gr-back-subj') { openSheet('subj-grade', ui.editingId); return; }
   if (act === 'gr-back-sheets') { openSheet('gr-sheets', ui.editingId); return; }
   if (act === 'gr-back-quizzes') { openSheet('gr-quizzes', ui.editingId); return; }
-  if (act === 'gr-mode') { ui.grMode = btn.getAttribute('data-v') === 'summary' ? 'summary' : 'detail'; renderSheet(); return; }
+  if (act === 'gr-mode') {
+    const vM = btn.getAttribute('data-v');
+    ui.grMode = (vM === 'list' || vM === 'sum') ? vM : 'detail';
+    renderSheet();
+    return;
+  }
   if (act === 'gr-pick') { ui.grMode = 'detail'; ui.editingId = btn.getAttribute('data-id'); renderSheet(); return; }
   if (act === 'gr-weights') { openSheet('grade-weights', ui.editingId); return; }
   if (act === 'gr-open') {
