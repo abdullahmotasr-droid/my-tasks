@@ -2222,3 +2222,15 @@ body.is-viewer .snackbar { z-index: 260; }
 .cl-cred { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .cl-cred span { font-size: .74rem; color: var(--ink-3); flex: 1 1 auto; }
 .cl-cred input { flex: 0 0 84px; height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-soft); color: var(--ink); font-family: inherit; font-size: .88rem; text-align: center; }
+
+/* v390: صفوف الألوان بقت مضغوطة — البالِت بيظهر للمادة اللي تدوس عليها بس */
+.cl-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line); }
+.cl-sub:first-of-type .cl-row:first-child { border-top: 0; }
+.cl-row.is-open { padding-bottom: 6px; }
+.cl-swatch { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 10px; border: 1px solid var(--line); background: transparent; padding: 3px; }
+.cl-swatch i { display: block; width: 100%; height: 100%; border-radius: 7px; }
+.cl-cred-in { flex: 0 0 58px; height: 34px; padding: 0 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-soft); color: var(--ink); font-family: inherit; font-size: .84rem; text-align: center; }
+.cl-pal { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0 2px; }
+.cl-auto { height: 24px; padding: 0 10px; border-radius: 999px; border: 1px dashed var(--line); background: transparent; color: var(--ink-2); font-family: inherit; font-size: .72rem; font-weight: 700; }
+.cl-sub { border-top: 1px solid var(--line); padding: 2px 0; }
+.cl-sub:first-of-type { border-top: 0; }
