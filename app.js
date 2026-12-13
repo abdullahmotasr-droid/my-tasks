@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v420';
+const BUILD = 'v421';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -2737,7 +2737,7 @@ function gradeBasisHtml(id) {
   const st = subjGrade(id);
   if (st.soFarPct == null) return 'لسه مفيش مكوّن فيه درجة، فمفيش نسبة تتحسب.';
   return 'النسبة دي على المتاح لحد دلوقتي. المجموع = أعمال السنة (من 50) + الفاينل (من 50): '
-    + isoTxt(fmtPct(st.coursePct)) + (st.grade ? ' (' + isoTxt(st.grade.l) + ')' : '') + ' على أساس إن الفاينل صفر.';
+    + (st.grade ? isoTxt(fmtPct(st.coursePct) + ' (' + st.grade.l + ')') : isoTxt(fmtPct(st.coursePct))) + ' على أساس إن الفاينل صفر.';
 }
 function needParts(id, target) {
   const tRow = gradeScale().filter(function (x) { return x.l === target; })[0] || gradeScale()[0];
@@ -2824,7 +2824,7 @@ function patchGradeNums() {
   if (t1) t1.textContent = fmtPct(st.coursePct);
   const t2 = el.sheet.querySelector('.ss-total-g');
   if (t2) t2.innerHTML = (st.grade ? grGradeChip(st.grade) : '—')
-    + '<small>' + (st.gradeActive ? 'المتاح لحد دلوقتي ' + isoTxt(fmtPct(st.soFarPct)) + ' (' + isoTxt(st.gradeActive.l) + ')' : 'لسه مفيش درجات') + '</small>';
+    + '<small>' + (st.gradeActive ? 'المتاح لحد دلوقتي ' + isoTxt(fmtPct(st.soFarPct) + ' (' + st.gradeActive.l + ')') : 'لسه مفيش درجات') + '</small>';
   const halves = el.sheet.querySelectorAll('.ss-half');
   if (halves && halves.length === 2) {
     const cwB = halves[0].querySelector('b'), fB = halves[1].querySelector('b');
@@ -11870,8 +11870,8 @@ function renderSheet() {
         <button type="button" class="ss-tab" data-act="gr-mode" data-v="summary">ملخص</button>
       </div>
       <div class="ss-total">
-        <div class="ss-total-n"><b>${fmtPct(st.coursePct)}</b><small>من 100 · على أساس إن الفاينل صفر</small></div>
-        <div class="ss-total-g">${st.grade ? grGradeChip(st.grade) : '—'}<small>${st.gradeActive ? 'المتاح لحد دلوقتي ' + isoTxt(fmtPct(st.soFarPct)) + ' (' + isoTxt(st.gradeActive.l) + ')' : 'لسه مفيش درجات'}</small></div>
+        <div class="ss-total-n"><b>${fmtPct(st.coursePct)}</b><small>من 100 (لو الفاينل صفر)</small></div>
+        <div class="ss-total-g">${st.grade ? grGradeChip(st.grade) : '—'}<small>${st.gradeActive ? 'المتاح لحد دلوقتي ' + isoTxt(fmtPct(st.soFarPct) + ' (' + st.gradeActive.l + ')') : 'لسه مفيش درجات'}</small></div>
       </div>
       <div class="ss-half">
         <div class="ss-half-h"><span>أعمال السنة</span><b dir="ltr">${(st.cwAny ? Math.round(st.cwScore * 10) / 10 : '—')} / 50</b></div>
