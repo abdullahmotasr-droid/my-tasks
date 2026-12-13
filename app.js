@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v413';
+const BUILD = 'v414';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -2696,9 +2696,8 @@ function gradeSideHtml(id) {
   const gr = st.gradeActive;
   const r1 = Math.round(st.enteredWeight * 10) / 10, r2 = Math.round(st.totalWeight * 10) / 10;
   return '<span class="gr-chip big" dir="ltr" style="--sc:' + (gr ? gradeColor(gr.l) : '#b3a79c') + '">' + (gr ? esc(gr.l) : '—') + '</span>'
-    + '<small>' + (gr ? gr.pts.toFixed(2) + ' نقطة' : 'لسه مفيش درجات')
-    + ' · المتاح ' + r1 + ' من ' + r2
-    + (e.credits ? ' · ' + e.credits + (e.creditsEst ? ' (تقديري)' : '') + ' ساعة' : '') + '</small>';
+    + '<small>' + (gr ? gr.pts.toFixed(2) + ' نقطة' : 'لسه مفيش درجات') + '</small>'
+    + '<small>المتاح ' + r1 + ' من ' + r2 + '</small>';
 }
 function gradeBasisHtml(id) {
   const st = subjGrade(id);
@@ -11800,7 +11799,7 @@ function renderSheet() {
     const np = needParts(e.id, target);
     el.sheet.innerHTML = `
       <div class="sheet-grab"></div>
-      <div class="sj-hero"><span class="sj-dot big" style="background:${esc(e.color || subjectColor(e.title))}"></span><h2 class="dt-title">${esc(e.title)}</h2></div>
+      <div class="sj-hero"><span class="sj-dot big" style="background:${esc(e.color || subjectColor(e.title))}"></span><h2 class="dt-title">${esc(e.title)}</h2>${e.credits ? '<span class="sj-hrs">' + e.credits + (e.creditsEst ? ' تقديري' : '') + ' ساعة</span>' : ''}</div>
       <div class="gr-sum">
         <div class="gr-sum-main"><b>${fmtPct(st.soFarPct)}</b><small>على المتاح لحد دلوقتي</small></div>
         <div class="gr-sum-side">${gradeSideHtml(e.id)}</div>
@@ -11832,7 +11831,7 @@ function renderSheet() {
     const al = (e.aliases || []).filter(Boolean);
     el.sheet.innerHTML = `
       <div class="sheet-grab"></div>
-      <div class="sj-hero"><span class="sj-dot big" style="background:${esc(e.color || subjectColor(e.title))}"></span><h2 class="dt-title">${esc(e.title)}</h2></div>
+      <div class="sj-hero"><span class="sj-dot big" style="background:${esc(e.color || subjectColor(e.title))}"></span><h2 class="dt-title">${esc(e.title)}</h2>${e.credits ? '<span class="sj-hrs">' + e.credits + (e.creditsEst ? ' تقديري' : '') + ' ساعة</span>' : ''}</div>
       <label class="field"><span>اسم المادة</span><input id="subjName" type="text" value="${esc(e.title)}" autocomplete="off"></label>
       <div class="field"><span>الساعات المعتمدة</span>
         <div class="hrs-box">
