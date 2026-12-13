@@ -2615,3 +2615,11 @@ button.rc-cell.rc-wide { width: 100%; display: flex; }
 .vn-fix { display: flex; margin: 8px 0 2px; }
 .vn-fix .btn { flex: 1; }
 .vn-fix .btn + .btn { margin-right: 8px; }
+
+/* v447: نظام تصميم واحد — الـGPA بارز والساعات تفصيلة، ومقاسات موحدة */
+.gpa-meta b { font-size: .78rem; font-weight: 800; }
+.gpa-num { font-size: 2.1rem; }
+.section-label { font-size: .7rem; font-weight: 800; color: var(--ink-3); letter-spacing: .02em; margin: 18px 2px 9px; }
+.section-label .count { font-size: .68rem; font-weight: 800; color: var(--ink-3); background: var(--bg-soft); border-radius: 999px; padding: 2px 8px; margin-right: 6px; }
+.card { border-radius: 18px; }
+.btn { border-radius: 14px; font-weight: 800; }
