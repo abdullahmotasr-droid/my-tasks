@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v381';
+const BUILD = 'v382';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -7466,72 +7466,106 @@ function mngRow(o) {
     + '</div>';
 }
 
-function mngPageHtml() {
-  if (!ui.__mngRestored) { ui.__mngRestored = true; mngRestore(); }
+function mngCounts(s) {
+  const tops = Array.isArray(s && s.topics) ? s.topics : [];
+  let chap = 0, files = 0;
+  const roots = tops.filter(function (t) { return t && !t.parentId; });
+  roots.forEach(function (t) {
+    const kids = tops.filter(function (k) { return k && k.parentId === t.id; });
+    if (kids.length) { chap++; files += kids.length; } else files++;
+  });
+  return { chap: chap, files: files };
+}
+function mngMatch(q, txt) {
+  if (!q) return true;
+  return String(txt || '').toLowerCase().indexOf(q) >= 0;
+}
+function mngListHtml() {
   const subs = mngSubjects();
   const openSet = mngOpenSet();
   if (!ui.mngChap || typeof ui.mngChap !== 'object') ui.mngChap = {};
   const chapOpen = ui.mngChap;
-  const addSub = '<div class="m-sub">موادك، وتحت كل مادة الفصول والملفات اللي فيها. «+» تضيف فصل، و«⋯» تغيّر الاسم أو تمسح.</div>'
-    + '<div class="tree-add"><input class="m-input" id="mngNewSub" type="text" placeholder="اسم مادة جديدة" autocomplete="off">'
-    + '<button type="button" class="tr-addbtn" data-act="mng-sub-add">أضف مادة</button></div>';
-  if (!subs.length) return addSub + '<div class="st-empty">مفيش مواد لسه. اكتب اسم مادة فوق واضغط «+ مادة».</div>';
-
-  return addSub + '<div class="tree">' + subs.map(function (s) {
+  const q = String(ui.mngQ || '').trim().toLowerCase();
+  if (!subs.length) {
+    return '<div class="mg-empty"><b>مفيش مواد لسه</b><small>ابدأ بمادة واحدة، وبعدها ضيف تحتها الفصول والملفات.</small>'
+      + '<button type="button" class="btn primary mg-empty-btn" data-act="mng-sub-new">+ مادة جديدة</button></div>';
+  }
+  const html = subs.map(function (s) {
     const tops = Array.isArray(s.topics) ? s.topics : [];
-    const isOpen = !!openSet[s.id];
-    const head = mngRow({
-      kind: 'sub', title: s.title, sub: tops.length + ' عنصر', ico: MNG_ICO_FOLDER,
-      hasKids: true, open: isOpen, mainAct: 'mng-toggle',
-      mainData: ' data-subject="' + esc(s.id) + '"',
-      plusAct: 'mng-chap-new', plusData: ' data-subject="' + esc(s.id) + '"',
-      menuAct: 'mng-menu', menuData: ' data-subject="' + esc(s.id) + '" data-kind="sub"',
-      cls: 'tr-sub'
-    });
-    if (!isOpen) return '<div class="tr-branch">' + head + '</div>';
-
+    const c = mngCounts(s);
+    const hitSub = mngMatch(q, s.title);
     const roots = tops.filter(function (t) { return !t.parentId; });
-    const body = roots.map(function (t) {
+    const looseFiles = [];
+    const chapHit = function (t) {
       const kids = tops.filter(function (k) { return k.parentId === t.id; });
-      const isFile = (!!srcUrl(s, t) || !!t.srcKey) && !kids.length;
-      if (isFile) {
-        return mngRow({
-          kind: 'file', title: t.title, sub: hasLocal(t) ? 'محفوظ على الجهاز' : 'ملف', ico: MNG_ICO_FILE,
-          hasKids: false, open: false,
-          mainAct: 'mng-open-file',
-          mainData: ' data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '"',
-          menuAct: 'mng-menu', menuData: ' data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '" data-kind="file"',
-          cls: 'tr-file'
-        });
+      return mngMatch(q, t.title) || kids.some(function (k) { return mngMatch(q, k.title); });
+    };
+    if (q && !hitSub && !roots.some(chapHit) && !looseFiles.some(function (f) { return mngMatch(q, f.title); })) return '';
+    const isOpen = !!openSet[s.id] || (!!q && !hitSub);
+    const head = '<div class="mg-sub-head">'
+      + '<button type="button" class="mg-row" data-act="mng-toggle" data-subject="' + esc(s.id) + '">'
+      + '<span class="mg-ico">' + MNG_ICO_FOLDER + '</span>'
+      + '<span class="mg-txt"><b dir="auto">' + esc(s.title) + '</b>'
+      + '<small>' + c.chap + ' فصول · ' + c.files + ' ملفات</small></span>'
+      + '<span class="tr-chev' + (isOpen ? ' is-open' : '') + '">' + MNG_ICO_CHEV + '</span></button>'
+      + '<button type="button" class="mg-add-chap" data-act="mng-chap-new" data-subject="' + esc(s.id) + '">+ فصل</button>'
+      + '<button type="button" class="mg-more" data-act="mng-menu" data-subject="' + esc(s.id) + '" data-kind="sub" aria-label="خيارات">⋯</button>'
+      + '</div>';
+    if (!isOpen) return '<div class="mg-sub">' + head + '</div>';
+    const fileRow = function (sid, t) {
+      return '<button type="button" class="mg-file" data-act="mng-open-file" data-subject="' + esc(sid) + '" data-topic="' + esc(t.id) + '">'
+        + '<span class="mg-fico">' + MNG_ICO_FILE + '</span>'
+        + '<span class="mg-txt"><b dir="auto">' + esc(t.title || 'ملف') + '</b><small>' + (hasLocal(t) ? 'محفوظ على الجهاز' : 'ملف') + '</small></span>'
+        + '<span class="mg-open">افتح</span></button>'
+        + '<button type="button" class="mg-more" data-act="mng-menu" data-subject="' + esc(sid) + '" data-topic="' + esc(t.id) + '" data-kind="file" aria-label="خيارات">⋯</button>';
+    };
+    const body = [];
+    roots.forEach(function (t) {
+      const kids = tops.filter(function (k) { return k.parentId === t.id; });
+      if (!kids.length) {
+        if (q && !hitSub && !mngMatch(q, t.title)) return;
+        body.push('<div class="mg-file-row">' + fileRow(s.id, t) + '</div>');
+        return;
       }
-      const cOpen = !!chapOpen[t.id];
-      const cHead = mngRow({
-        kind: 'chap', title: t.title, sub: kids.length + ' ملف', ico: MNG_ICO_FOLDER,
-        hasKids: true, open: cOpen, mainAct: 'mng-chap-toggle',
-        mainData: ' data-topic="' + esc(t.id) + '"',
-        plusAct: 'mng-file-add', plusData: ' data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '"',
-        menuAct: 'mng-menu', menuData: ' data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '" data-kind="chap"',
-        cls: 'tr-chap'
-      });
-      const cBody = cOpen
-        ? '<div class="tr-kids">'
-          + (kids.length ? kids.map(function (k) {
-              return mngRow({
-                kind: 'file', title: k.title, sub: hasLocal(k) ? 'محفوظ على الجهاز' : 'ملف', ico: MNG_ICO_FILE,
-                hasKids: false, open: false,
-                mainAct: 'mng-open-file',
-                mainData: ' data-subject="' + esc(s.id) + '" data-topic="' + esc(k.id) + '"',
-                menuAct: 'mng-menu', menuData: ' data-subject="' + esc(s.id) + '" data-topic="' + esc(k.id) + '" data-kind="file"',
-                cls: 'tr-file'
-              });
-            }).join('') : '<div class="tr-empty">مفيش ملفات في الفصل ده</div>')
-          + '</div>'
-        : '';
-      return '<div class="tr-branch tr-chap-branch">' + cHead + cBody + '</div>';
-    }).join('');
-
-    return '<div class="tr-branch is-open">' + head + '<div class="tr-kids">' + (body || '<div class="tr-empty">المادة فاضية</div>') + '</div></div>';
-  }).join('') + '</div>';
+      if (q && !hitSub && !mngMatch(q, t.title) && !kids.some(function (k) { return mngMatch(q, k.title); })) return;
+      const cOpen = !!chapOpen[t.id] || (!!q && !mngMatch(q, t.title));
+      body.push('<div class="mg-chap">'
+        + '<div class="mg-chap-head">'
+        + '<button type="button" class="mg-row mg-row-chap" data-act="mng-chap-toggle" data-topic="' + esc(t.id) + '">'
+        + '<span class="tr-chev' + (cOpen ? ' is-open' : '') + '">' + MNG_ICO_CHEV + '</span>'
+        + '<span class="mg-txt"><b dir="auto">' + esc(t.title) + '</b><small>' + kids.length + ' ملف</small></span></button>'
+        + '<button type="button" class="mg-add-file" data-act="mng-file-add" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">+ ملف</button>'
+        + '<button type="button" class="mg-more" data-act="mng-menu" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '" data-kind="chap" aria-label="خيارات">⋯</button>'
+        + '</div>'
+        + (cOpen ? '<div class="mg-files">' + (kids.length
+            ? kids.filter(function (k) { return mngMatch(q, k.title) || mngMatch(q, t.title); }).map(function (k) { return '<div class="mg-file-row">' + fileRow(s.id, k) + '</div>'; }).join('')
+            : '<div class="mg-empty-line">مفيش ملفات في الفصل ده — «+ ملف» يضيف.</div>') + '</div>' : '')
+        + '</div>');
+    });
+    looseFiles.forEach(function (f) {
+      if (q && !mngMatch(q, f.title) && !hitSub) return;
+      body.push('<div class="mg-file-row">' + fileRow(s.id, f) + '</div>');
+    });
+    return '<div class="mg-sub is-open">' + head + '<div class="mg-body">' + (body.length ? body.join('') : '<div class="mg-empty-line">المادة فاضية — «+ فصل» يبدأ.</div>') + '</div></div>';
+  }).join('');
+  return html || '<div class="mg-empty"><b>مفيش نتايج</b><small>جرّب كلمة تانية.</small></div>';
+}
+function mngPaintList() {
+  const box = document.getElementById('mgList');
+  if (box) { box.innerHTML = mngListHtml(); trDom(box); }
+}
+function mngPageHtml() {
+  if (!ui.__mngRestored) { ui.__mngRestored = true; mngRestore(); }
+  const subs = mngSubjects();
+  let chap = 0, files = 0;
+  subs.forEach(function (s) { const c = mngCounts(s); chap += c.chap; files += c.files; });
+  return '<div class="mg-sum">'
+    + '<div class="mg-sum-txt"><b>' + subs.length + ' مواد</b><small>' + (chap ? chap + ' فصول · ' : '') + files + ' ملف</small></div>'
+    + '<button type="button" class="btn primary mg-add" data-act="mng-sub-new">+ مادة جديدة</button>'
+    + '</div>'
+    + '<div class="mg-search"><input id="mngSearch" type="text" placeholder="دوّر على مادة أو فصل أو ملف" autocomplete="off" value="' + esc(ui.mngQ || '') + '"></div>'
+    + '<div class="mg-list" id="mgList">' + mngListHtml() + '</div>'
+    + '<div class="m-sub mg-hint">«+ فصل» جوه المادة، و«+ ملف» جوه الفصل. «⋯» يغيّر الاسم أو يمسح.</div>';
 }
 
 async function addPhotosToNote(s, tid, note, files) {
@@ -10080,6 +10114,7 @@ function closeSheet() {
 
 document.addEventListener('input', function (event) {
   const t = event.target;
+  if (t && t.id === 'mngSearch') { ui.mngQ = t.value; mngPaintList(); return; }
   if (!t || t.id !== 'impText') return;
   ui.importText = t.value;
   impPaintPreview();
@@ -10591,6 +10626,17 @@ function renderSheet() {
         + relFilesHtml(it) + '</div>' : ''}`;
     return;
   }
+  if (ui.sheet === 'mng-add') {
+    el.sheet.innerHTML = `
+      <div class="sheet-grab"></div>
+      <h2>مادة جديدة</h2>
+      <label class="field"><span>اسم المادة</span><input class="m-input" id="mngNewSub" type="text" placeholder="مثال: فيزياء" autocomplete="off"></label>
+      <div class="sheet-actions">
+        <button type="button" class="btn primary" data-act="mng-sub-add">أضف المادة</button>
+        <button type="button" class="btn ghost" data-act="sheet-close">إلغاء</button>
+      </div>`;
+    return;
+  }
   if (ui.sheet === 'whatsnew') {
     const uW = updState();
     el.sheet.innerHTML = `
@@ -10630,27 +10676,35 @@ function renderSheet() {
     const it = ui.editingId ? find(ui.editingId) : null;
     const courses = coursesInData();
     if (d.course && courses.indexOf(d.course) < 0) courses.push(d.course);
+    const relForForm = it ? relFilesList({ course: d.course, title: d.title, note: d.note }) : [];
     el.sheet.innerHTML = `
       <div class="sheet-grab"></div>
-      <h2>${it ? 'تعديل' : 'حاجة جديدة'}</h2>
-      <button type="button" class="btn ghost vn-open" data-act="voice-open"><svg viewBox="0 0 24 24" aria-hidden="true" class="vn-ic"><path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3z" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>سجّل بالصوت بدل ما تكتب</span></button>
-      <button type="button" class="imp-link" data-act="text-import-open">أو إضافة كذا حاجة من نص (لصق من أي مساعد)</button>
-      <label class="field"><span>الحاجة</span><input id="f-title" value="${esc(d.title)}" placeholder="مثال: تسليم شيت 7" autocomplete="off"></label>
-      <label class="field"><span>المادة</span><select id="f-course">
-        ${courses.map(function (c) { return `<option value="${esc(c)}"${d.course === c ? ' selected' : ''}>${esc(c)}</option>`; }).join('')}
-      </select></label>
-      <div class="fieldrow">
+      <div class="fm-head">
+        <span class="fm-kicker">${it ? 'تعديل' : 'جديدة'}</span>
+        <h2>${it ? 'عدّل الحاجة' : 'حاجة جديدة'}</h2>
+      </div>
+      <label class="field fm-title"><span>الحاجة</span><input id="f-title" value="${esc(d.title)}" placeholder="مثال: تسليم شيت 7" autocomplete="off"></label>
+      <div class="fm-row">
+        <label class="field fm-grow"><span>المادة</span><select id="f-course">
+          ${courses.map(function (c) { return `<option value="${esc(c)}"${d.course === c ? ' selected' : ''}>${esc(c)}</option>`; }).join('')}
+        </select></label>
+        <div class="field fm-prio"><span>الأولوية</span>
+          <div class="seg">${['high', 'normal', 'low'].map(function (p) {
+            return `<button type="button" data-act="prio" data-p="${p}" class="${d.priority === p ? 'is-on' : ''}">${PRIOS[p]}</button>`;
+          }).join('')}</div>
+        </div>
+      </div>
+      <div class="fieldrow fm-dates">
         <label class="field"><span>التاريخ</span><input type="date" id="f-date" readonly value="${esc(d.date)}"></label>
         <label class="field"><span>الساعة</span><input type="time" id="f-time" readonly value="${esc(d.time)}"></label>
       </div>
-      <div class="field"><span>الأولوية</span>
-        <div class="seg">${['high', 'normal', 'low'].map(function (p) {
-          return `<button type="button" data-act="prio" data-p="${p}" class="${d.priority === p ? 'is-on' : ''}">${PRIOS[p]}</button>`;
-        }).join('')}</div>
-      </div>
       <label class="field"><span>مكان أو ملاحظة</span><input id="f-note" value="${esc(d.note)}" placeholder="قاعة، أو ملاحظة قصيرة" autocomplete="off"></label>
-      ${it && relFilesList({ course: d.course, title: d.title, note: d.note }).length ? '<div class="sheet-files"><h3>' + T('ملفاتها', 'Its files') + '</h3>' + relFilesHtml({ course: d.course, title: d.title, note: d.note }) + '</div>' : ''}
+      <button type="button" class="fm-voice" data-act="voice-open"><svg viewBox="0 0 24 24" aria-hidden="true" class="vn-ic"><path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3z" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>سجّل بالصوت بدل ما تكتب</span></button>
+      ${relForForm.length ? '<div class="dt-files-card fm-files">'
+        + '<div class="dt-files-head"><span class="dt-fi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h6l2 2h8v9a1 1 0 0 1-1 1H4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span><b>ملفات ليها علاقة</b><span class="dt-files-n">' + relForForm.length + '</span></div>'
+        + relFilesHtml({ course: d.course, title: d.title, note: d.note }) + '</div>' : ''}
       ${it && it.due ? `<button type="button" class="btn ghost mv-btn" data-act="mark-moved" data-id="${esc(it.id)}">اتنقلت لسبب مش في إيدي (كويز / أوفيس آورز)</button>` : ''}
+      <button type="button" class="imp-link" data-act="text-import-open">أو إضافة كذا حاجة من نص (لصق من أي مساعد)</button>
       <div class="sheet-actions">
         <button type="button" class="btn primary" data-act="save"${d.title.trim() ? '' : ' disabled'}>${it ? 'احفظ' : 'أضف'}</button>
         <button type="button" class="btn ghost" data-act="sheet-close">إلغاء</button>
@@ -12345,6 +12399,7 @@ document.addEventListener('click', function (event) {
     render();
     return;
   }
+  if (act === 'mng-sub-new') { openSheet('mng-add'); return; }
   if (act === 'mng-sub-add') {
     const inp = document.getElementById('mngNewSub');
     const v = inp ? inp.value.trim() : '';
@@ -12356,6 +12411,7 @@ document.addEventListener('click', function (event) {
     store.review.subjects.push({ id: 's' + Date.now().toString(36), title: v, examAt: '', topics: [] });
     saveStore();
     render();
+    if (ui.sheet === 'mng-add') closeSheet();
     snack('اتضافت المادة: ' + v, null);
     return;
   }
