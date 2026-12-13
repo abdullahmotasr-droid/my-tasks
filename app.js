@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v370';
+const BUILD = 'v371';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -776,7 +776,9 @@ function whenText(it) {
   else if (diff < 0) label = fmtDay(d);
   else if (diff < 7) label = fmtDay(d);
   else label = fmtDay(d);
-  return label + (hasTime(it.due) ? ' · ' + hhmm(d) : '');
+  /* v371: الميعاد اللي ساعته 00:00 مش ساعة حقيقية — مانعرضهاش */
+  const showTime = hasTime(it.due) && !(d.getHours() === 0 && d.getMinutes() === 0);
+  return label + (showTime ? ' · ' + hhmm(d) : '');
 }
 function isLate(it) {
   const d = parseDue(it.due);
@@ -1124,6 +1126,13 @@ function renderTabs() {
   el.fab.hidden = (ui.tab === 'stats' || ui.tab === 'settings' || ui.tab === 'review' || ui.tab === 'timetable');
 }
 
+/* v371: الكارت اللي خلص — وقت الخلاص الحقيقي بدل 00:00، وعنوان كامل بيلف بدل ما يتقص. */
+function doneWhenText(it) {
+  const raw = it.doneAt;
+  const d = raw ? new Date(raw) : null;
+  if (!d || isNaN(d.getTime())) return 'خلصت';
+  return 'خلصت ' + (sameDay(d, new Date()) ? ampm(d) : fmtDay(d) + ' ' + ampm(d));
+}
 function cardHtml(it, index) {
   const color = subjectColor(it.course);
   const late = isLate(it);
@@ -1143,7 +1152,8 @@ function cardHtml(it, index) {
           ${it.fresh ? '<span class="fresh">جديد</span>' : ''}
         </div>
         <div class="card-meta">
-          <span>${esc(whenText(it))}</span>
+          ${it.done ? '<span class="done-when">' + esc(doneWhenText(it)) + '</span>' : ''}
+          <span${it.done ? ' class="done-due"' : ''}>${esc(whenText(it))}</span>
           ${it.place ? '<span>· ' + esc(it.place) + '</span>' : ''}
           ${it.moved === 'out' ? '<span class="mv-pill out">اتنقلت</span>' : ''}
           ${it.moved === 'in' ? '<span class="mv-pill in">منقولة</span>' : ''}

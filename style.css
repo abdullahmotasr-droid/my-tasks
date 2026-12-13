@@ -1788,6 +1788,13 @@ body.is-viewer #viewerWrap {
   z-index: auto; display: flex; flex-direction: column;
   width: 100%; height: 100vh; min-height: 100vh;
 }
+/* v371: العارض ليه خلفيته الغامقة بنفسه — مفيش أي حاجة من الصفحة اللي وراه تبان،
+   لا في الفواصل بين الصفحات ولا في حواف الشاشة ولا حوالين الشرائط. */
+body.is-viewer { background: var(--bg) !important; }
+body.is-viewer #viewerWrap { background: var(--bg); }
+body.is-viewer .viewer-bar { background: var(--card); }
+body.is-viewer .viewer-body { background: var(--bg); }
+body.is-viewer .viewer-tools { background: var(--card); }
 
 /* v314: كارت «جرّب تاني» بقى عمود واحد بعرض كامل — الأزرار كانت بتتراكب فوق بعض وفوق نص الصفحة */
 .vw-none-acts { flex-direction: column; align-items: stretch; gap: 8px; }
@@ -1964,3 +1971,13 @@ body.has-dl #view, body.has-dl .sheet { padding-bottom: var(--dl-pad, 280px); }
 .vw-study.is-run { background: var(--accent); border-color: var(--accent); color: #fff; font-variant-numeric: tabular-nums; }
 /* صفحة الملف اللي فتحنا منها العارض ماتفضلش معروضة فوق الورق */
 body.is-viewer.vw-hide-page .sheet-wrap { display: none !important; }
+
+/* ---------- v371: كارت «خلصت» — عنوان كامل بيلف، وقت خلاص حقيقي، وشكل مهدّي ---------- */
+.card.is-done { background: var(--bg-soft); }
+.card.is-done .card-title { text-decoration-thickness: 1.5px; }
+.card.is-done .card-main { min-width: 0; }
+.card.is-done .card-title { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.card-meta .done-when { color: var(--ok); font-weight: 700; }
+.card-meta .done-due { color: var(--ink-3); }
+.card.is-done .chips { opacity: .8; }
+.day-done-list .card-wrap { box-shadow: none; }
