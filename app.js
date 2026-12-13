@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v358';
+const BUILD = 'v359';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1427,33 +1427,32 @@ function loadMapCounts() {
   return { total: total, essential: essential, today: today, todayTotal: dueToday.length, todayDone: todayDone };
 }
 
-/* v358: الرموش بقت أفقية — بترقد على قمة الدايرة وتميل لبره، مش واقفة لفوق.
-   عددها = مهام النهاردة (بحد أقصى ٥)، والملوّن = اللي خلص، وبتقصر لما العدد يزيد
-   عشان الخمسة كلهم يدخلوا. */
+/* v359: الرموش أفقية ومتمركزة على قمة الدايرة — كل رمش في نص مكانه بالظبط،
+   فالمجموعة متناظرة على محور النص من ١ لحد ٥ (والرمش الواحد بيبقى شرطة أفقية في النص).
+   عددها = مهام النهاردة (بحد أقصى ٥)، والملوّن = اللي خلص، وبتقصر لما العدد يزيد. */
 function shapeLashes(n, done, host) {
   const box = host || document.getElementById('shLashes');
   if (!box) return;
   const N = Math.max(0, Math.min(5, n || 0));
   if (!N) { box.innerHTML = ''; return; }
-  const cx = 50, cy = 57, r1 = 30.5;      /* حرف الدايرة */
-  const gapDeg = 22;                      /* المسافة بين رمش والتاني */
-  const leanDeg = 26;                     /* ميل الرمش لفوق عن حرف الدايرة */
+  const cx = 50, cy = 57, r1 = 32.5;      /* حرف الدايرة من بره */
+  const gapDeg = 24;                      /* المسافة بين رمش والتاني */
+  const leanDeg = 28;                     /* ميل الرمش لفوق */
   const bow = 1.8;                        /* تقويسة الرمش */
-  const len = 16 - 1.5 * (N - 1);         /* الطول بينزل لما العدد يزيد */
+  const len = 17 - 1.5 * (N - 1);         /* الطول بينزل لما العدد يزيد */
   let out = '';
   for (let i = 0; i < N; i++) {
     const a = -90 + (i - (N - 1) / 2) * gapDeg;
     const ar = a * Math.PI / 180;
     const bx = cx + r1 * Math.cos(ar), by = cy + r1 * Math.sin(ar);
-    const tan = a < -90.01 ? a - 90 : (a > -89.99 ? a + 90 : 0);
-    const td = tan * Math.PI / 180;
-    const dx = Math.cos(td), dy = Math.sin(td);
-    const ang = Math.atan2(dy, dx) + (dx < 0 ? 1 : -1) * leanDeg * Math.PI / 180;
-    const ux = Math.cos(ang), uy = Math.sin(ang);
-    const ex = bx + ux * len, ey = by + uy * len;
-    const qx = (bx + ex) / 2, qy = (by + ey) / 2 - bow;
-    out += '<path class="sh-lash' + (i < done ? ' is-on' : '') + '" d="M ' + bx.toFixed(2) + ' ' + by.toFixed(2)
-        + ' Q ' + qx.toFixed(2) + ' ' + qy.toFixed(2) + ' ' + ex.toFixed(2) + ' ' + ey.toFixed(2) + '"/>';
+    const side = a > -89.99 ? 1 : (a < -90.01 ? -1 : 0);
+    const ux = side === 0 ? 1 : side * Math.cos(leanDeg * Math.PI / 180);
+    const uy = side === 0 ? 0 : -Math.sin(leanDeg * Math.PI / 180);
+    const x1 = bx - ux * len / 2, y1 = by - uy * len / 2;
+    const x2 = bx + ux * len / 2, y2 = by + uy * len / 2;
+    const qx = (x1 + x2) / 2, qy = (y1 + y2) / 2 - bow;
+    out += '<path class="sh-lash' + (i < done ? ' is-on' : '') + '" d="M ' + x1.toFixed(2) + ' ' + y1.toFixed(2)
+        + ' Q ' + qx.toFixed(2) + ' ' + qy.toFixed(2) + ' ' + x2.toFixed(2) + ' ' + y2.toFixed(2) + '"/>';
   }
   box.innerHTML = out;
 }
