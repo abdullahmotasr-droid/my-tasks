@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v439';
+const BUILD = 'v440';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -12091,7 +12091,7 @@ function renderSheet() {
       </button>
       <div class="rc-cell rc-wide"><span>الملف</span><input class="rc-in" type="text" dir="auto" value="${esc(rc.file || '')}" placeholder="اسم الملف" data-sf="file" data-i="${i}"></div>
       <div class="rc-grid">
-        <div class="rc-cell"><span>الدرجة</span><span class="rc-inline"><input class="rc-in rc-in-s" type="number" inputmode="decimal" value="${rc.score == null ? '' : esc(rc.score)}" placeholder="—" data-sf="score" data-i="${i}"><i>/</i><input class="rc-in rc-in-s" type="number" inputmode="decimal" value="${rc.max == null ? '' : esc(rc.max)}" placeholder="من" data-sf="max" data-i="${i}"></span></div>
+        <div class="rc-cell"><span>الدرجة</span><div class="rc-inline"><input class="rc-in rc-in-s" type="number" inputmode="decimal" value="${rc.score == null ? '' : esc(rc.score)}" placeholder="—" data-sf="score" data-i="${i}"><i>/</i><input class="rc-in rc-in-s" type="number" inputmode="decimal" value="${rc.max == null ? '' : esc(rc.max)}" placeholder="من" data-sf="max" data-i="${i}"></div></div>
         <div class="rc-cell"><span>اتعمل امتى</span><input class="rc-in" type="date" value="${esc(rc.doneAt || '')}" data-sf="doneAt" data-i="${i}"></div>
         <div class="rc-cell"><span>اتسلّم امتى</span><input class="rc-in" type="date" value="${esc(rc.subAt || '')}" data-sf="subAt" data-i="${i}"></div>
         <div class="rc-cell"><span>ملاحظة</span><input class="rc-in" type="text" dir="auto" value="${esc(rc.note || '')}" placeholder="أي حاجة عن الشيت" data-sf="note" data-i="${i}"></div>
@@ -14735,7 +14735,22 @@ document.addEventListener('click', function (event) {
   if (act === 'gr-sheet-open') { ui.grEdit = false; ui.grSheet = Number(btn.getAttribute('data-i')) || 0; openSheet('gr-sheet-one', ui.editingId); return; }
   if (act === 'gr-quiz-open') { ui.grEdit = false; ui.grQuiz = btn.getAttribute('data-id'); openSheet('gr-quiz-one', ui.editingId); return; }
   if (act === 'gr-edit') { ui.grEdit = true; renderSheet(); return; }
-  if (act === 'gr-edit-done') { ui.grEdit = false; renderSheet(); return; }
+  if (act === 'gr-edit-done') {
+    const shE = document.getElementById('sheet');
+    const gE = gradeOf(ui.editingId);
+    if (shE && gE) {
+      const recsE = grEnsureSheetRecs(gE);
+      const insE = shE.querySelectorAll('[data-sf]');
+      for (let kE = 0; kE < insE.length; kE++) {
+        const elE = insE[kE];
+        const iE = Number(elE.getAttribute('data-i')) || 0;
+        if (!recsE[iE]) recsE[iE] = {};
+        recsE[iE][elE.getAttribute('data-sf')] = elE.value;
+      }
+      saveStore();
+    }
+    ui.grEdit = false; renderSheet(); return;
+  }
   if (act === 'gr-back-subj') { openSheet('subj-grade', ui.editingId); return; }
   if (act === 'gr-back-sheets') { openSheet('gr-sheets', ui.editingId); return; }
   if (act === 'gr-back-quizzes') { openSheet('gr-quizzes', ui.editingId); return; }
