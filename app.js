@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v373';
+const BUILD = 'v374';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1355,7 +1355,7 @@ function suggestionsHtml() {
     const it = r.item;
     return '<div class="sug-row">'
       + '<button type="button" class="mini ok" data-act="toggle" data-id="' + esc(it.id) + '" aria-label="خلص">✓</button>'
-      + '<div class="sug-main"><div class="sug-title">' + esc(it.title) + '</div>'
+      + '<div class="sug-main" data-act="open" data-id="' + esc(it.id) + '"><div class="sug-title">' + esc(it.title) + '</div>'
       + '<div class="sug-meta">' + esc(whenText(it)) + (it.course ? ' · ' + esc(it.course) : '') + ' · ' + esc(T(r.why, EN_MAP[r.why] || r.why)) + '</div></div>'
       + '<button type="button" class="mini" data-act="sug-dismiss" data-id="' + esc(it.id) + '" aria-label="شيل الاقتراح">×</button>'
       + '</div>';
@@ -9589,6 +9589,7 @@ function setDone(id, done, animateCard) {
       setTimeout(function () { render(); }, 360);
     } else render();
   } else render();
+  try { if (ui.sheet === 'detail') renderSheet(); } catch (eDT) {}
   snack(done ? 'تمام، اتعلّم خلص' : 'رجع للجدول', function () {
     const cur = find(id);
     if (!cur) return;
@@ -10216,6 +10217,41 @@ function renderSheet() {
       <div class="sheet-actions">
         <button type="button" class="btn primary" data-act="voice-send"${txt.trim() ? '' : ' disabled'}>ابعت</button>
         <button type="button" class="btn ghost" data-act="sheet-close">إلغاء</button>
+      </div>`;
+    return;
+  }
+  if (ui.sheet === 'detail') {
+    const it = ui.editingId ? find(ui.editingId) : null;
+    if (!it) { el.sheet.innerHTML = '<div class="sheet-grab"></div><h2>الحاجة مش موجودة</h2><div class="sheet-actions"><button type="button" class="btn ghost" data-act="sheet-close">تمام</button></div>'; return; }
+    const dd = parseDue(it.due);
+    const endTxt = it.end ? hhmm(new Date(it.end)) : '';
+    const rows = [];
+    rows.push(['الميعاد', esc(whenText(it)) + (endTxt ? ' — ' + esc(endTxt) : '')]);
+    if (it.course) rows.push(['المادة', '<span class="dt-course">' + esc(it.course) + '</span>']);
+    rows.push(['النوع', esc(KINDS[it.kind] || 'مهمة')]);
+    rows.push(['الأولوية', esc(PRIOS[it.priority || 'normal'])]);
+    if (it.place) rows.push(['المكان', esc(it.place)]);
+    if (it.note) rows.push(['ملاحظة', esc(it.note)]);
+    if (it.done) rows.push(['خلصت في', esc(doneWhenText(it))]);
+    else if (isLate(it)) rows.push(['الحالة', 'متأخرة']);
+    const stateCls = it.done ? ' is-done' : (isLate(it) ? ' is-late' : '');
+    const stateTxt = it.done ? (doneWhenText(it) || 'خلصت') : (isLate(it) ? 'متأخرة' : 'مفتوحة');
+    el.sheet.innerHTML = `
+      <div class="sheet-grab"></div>
+      <div class="dt-head">
+        <span class="dt-state${stateCls}">${esc(stateTxt)}</span>
+        <h2 class="dt-title">${esc(it.title)}</h2>
+      </div>
+      <div class="dt-rows">${rows.map(function (r) {
+        return '<div class="dt-row"><span class="dt-k">' + r[0] + '</span><b class="dt-v">' + r[1] + '</b></div>';
+      }).join('')}</div>
+      <div class="sheet-files"><h3>${esc(T('ملفاتها', 'Its files'))}</h3>${taskFilesHtml(it.course)}</div>
+      <div class="dt-acts">
+        <button type="button" class="btn primary" data-act="dt-edit">تعديل</button>
+        <div class="dt-acts-row">
+          <button type="button" class="btn ghost" data-act="toggle" data-id="${esc(it.id)}">${it.done ? 'شيل التعليم' : 'علّم خلص'}</button>
+          <button type="button" class="btn ghost" data-act="sheet-close">تمام</button>
+        </div>
       </div>`;
     return;
   }
@@ -12629,7 +12665,8 @@ document.addEventListener('click', function (event) {
     }
     setDone(id, !(cur && cur.done), true); return;
   }
-  if (act === 'open') { openSheet('form', id); return; }
+  if (act === 'open') { openSheet('detail', id); return; }
+  if (act === 'dt-edit') { openSheet('form', ui.editingId); return; }
   if (act === 'voice-open') { ui.voiceState = 'idle'; ui.voiceText = ''; ui.voiceErr = ''; openSheet('voice'); return; }
   if (act === 'voice-start') { vnStart(); return; }
   if (act === 'voice-play') { vnPlayClip(btn.getAttribute('data-id')); return; }

@@ -1995,3 +1995,20 @@ body.is-viewer.vw-hide-page .sheet-wrap { display: none !important; }
 .vn-row { display: flex; align-items: center; width: 100%; text-align: start; padding: 8px 10px; margin-bottom: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-soft); color: var(--ink-2); font-family: inherit; font-size: .76rem; }
 .vn-play { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; margin-inline-end: 8px; font-size: .7rem; }
 .vn-meta { flex: 1 1 auto; min-width: 0; }
+
+/* ---------- v374: شاشة تفاصيل الحاجة — البيانات الأول، والتعديل زرار ---------- */
+.dt-head { margin: 0 0 12px; }
+.dt-state { display: inline-block; font-size: .72rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; color: var(--ink-2); background: var(--bg-soft); margin-bottom: 8px; }
+.dt-state.is-done { color: #1f7a4d; background: rgba(52, 168, 110, .14); }
+.dt-state.is-late { color: #a33a2e; background: rgba(200, 60, 50, .12); }
+.dt-title { margin: 0; font-size: 1.14rem; line-height: 1.5; font-weight: 800; color: var(--ink); word-break: break-word; overflow-wrap: anywhere; }
+.dt-rows { margin: 12px 0 2px; }
+.dt-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 11px 2px; border-top: 1px solid var(--line); font-size: .9rem; }
+.dt-row:first-child { border-top: 0; }
+.dt-k { flex: 0 0 auto; color: var(--ink-3); font-size: .82rem; padding-top: 2px; }
+.dt-v { font-weight: 700; color: var(--ink); text-align: left; word-break: break-word; overflow-wrap: anywhere; }
+.dt-course { color: var(--accent); }
+.dt-acts { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.dt-acts .btn { width: 100%; }
+.dt-acts-row { display: flex; gap: 10px; }
+.dt-acts-row .btn { flex: 1; }
