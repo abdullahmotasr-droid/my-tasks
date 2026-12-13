@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v365';
+const BUILD = 'v366';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1761,6 +1761,16 @@ function prayerFetch(ds) {
     return null;
   });
 }
+/* v366: يوم فيه أكتر من صلاتين بين أول وآخر محاضرة — بنعرضهم في سطر واحد جنب بعض
+   بدل ما كل واحدة تاخد خط لوحدها وتاكل مساحة. صلاتين أو أقل زي ما هما. */
+function ttPrayerRowHtml(list) {
+  const chips = list.map(function (p) {
+    const hh = Math.floor(p.m / 60), mm = p.m % 60;
+    const nm = String(PRAYER_NAMES[p.k] || p.k).replace(/^صلاة\s*/, '');
+    return '<span class="tt-prayer-chip">' + esc(nm) + ' ' + pad(hh) + ':' + pad(mm) + '</span>';
+  }).join('');
+  return '<div class="tt-prayer-row">' + chips + '</div>';
+}
 function ttDividerHtml(k, minutes) {
   const hh = Math.floor(minutes / 60), mm = minutes % 60;
   return '<div class="tt-prayer"><span class="tt-prayer-l"></span>'
@@ -1827,12 +1837,20 @@ function viewTimetable() {
     cards = '<div class="tt-slot is-gap"><div class="tt-main"><div class="tt-subj">مفيش محاضرات في اليوم ده</div><div class="tt-meta">يوم فاضي.</div></div></div>';
   } else {
     let di = 0;
+    const manyP = prayers.length > 2;
+    const pRow = manyP ? ttPrayerRowHtml(prayers) : '';
+    let pRowDone = false;
+    const emitP = function (p) {
+      if (manyP) { if (!pRowDone) { cards += pRow; pRowDone = true; } }
+      else cards += ttDividerHtml(p.k, p.m);
+    };
     for (let ci = 0; ci < cardArr.length; ci++) {
       const startM = ttMinutes(slots[ci].from);
-      while (di < prayers.length && prayers[di].m <= startM) { cards += ttDividerHtml(prayers[di].k, prayers[di].m); di++; }
+      while (di < prayers.length && prayers[di].m <= startM) { emitP(prayers[di]); di++; }
       cards += cardArr[ci];
     }
-    while (di < prayers.length) { cards += ttDividerHtml(prayers[di].k, prayers[di].m); di++; }
+    while (di < prayers.length) { emitP(prayers[di]); di++; }
+    if (manyP && !pRowDone) cards += pRow;
   }
   const evHtml = evs.length ? evs.map(function (e) {
     return '<div class="tt-ev"><b>' + esc(e.kind) + '</b><span>' + esc(e.s) + '</span><small>' + esc(e.all ? 'طول اليوم' : (e.from + (e.to ? ' – ' + e.to : '')) + (e.p ? ' · ' + e.p : '')) + '</small></div>';
@@ -3188,12 +3206,13 @@ function reviewSyncHtml() {
   rev.subjects.forEach(function (s) {
     (s.topics || []).forEach(function (t) { if (t.srcKey) fromFile++; });
   });
+  /* v366: النص بقى قصير عشان يفضل في سطر واحد جنب الزرار (كان بيكسر سطرين). */
   let text;
-  if (sync.error) text = 'آخر تحديث للمواضيع: فشل · ' + sync.error;
+  if (sync.error) text = 'آخر تحديث: فشل · ' + sync.error;
   else if (!sync.at) text = 'لسه مجبتش مواضيع من الملف';
   else {
     const d = new Date(sync.at);
-    text = 'آخر تحديث للمواضيع: ' + (sameDay(d, new Date()) ? ampm(d) : fmtDay(d) + ' ' + ampm(d)) + ' · ' + fromFile + ' عنصر من الملف';
+    text = 'آخر تحديث: ' + (sameDay(d, new Date()) ? ampm(d) : fmtDay(d) + ' ' + ampm(d)) + ' · ' + fromFile + ' عنصر';
   }
   return '<div class="rev-sync"><span class="rev-sync-text">' + esc(text) + '</span>'
     + '<button type="button" class="mini add" data-act="review-refresh">تحديث المواضيع</button></div>';
@@ -12142,6 +12161,19 @@ document.addEventListener('click', function (event) {
   }
   /* v362: الإلغاء والـ X بيشيلوا الكارت من الشاشة فورًا، من غير ما يستنّوا رد من الشبكة.
      الأول كان الكارت بيفضل «بيلغي…» للأبد على نت ضعيف. */
+  if (act === 'dl-dismiss-all') {
+    /* v366: الـ X الواحد بيشيل الكارت كله ويلغي اللي بينزل فيه. */
+    const allIds = Object.keys(dlState);
+    allIds.forEach(function (idA) {
+      dlDead[idA] = 1;
+      try { if (window.Mataloub && window.Mataloub.dlCancel) window.Mataloub.dlCancel(idA); } catch (eA) {}
+    });
+    allIds.forEach(function (idA) { delete dlState[idA]; });
+    try { ui.pendingOpen = null; } catch (eP2) {}
+    dlRender();
+    if (allIds.length > 1) snack('اتشالوا ' + allIds.length + ' تنزيلات', null);
+    return;
+  }
   if (act === 'dl-cancel' || act === 'dl-dismiss') {
     const idD = btn.getAttribute('data-id');
     if (!idD) return;
@@ -12868,8 +12900,8 @@ const EN_PAT = [
   [/^سكشن · (.+)$/, 'Section · $1'],
   [/^لاب · (.+)$/, 'Lab · $1'],
   [/^محاضرة · (.+)$/, 'Lecture · $1'],
-  [/^آخر تحديث للمواضيع: (.+?) · (\d+) عنصر من الملف$/, 'Topics last updated: $1 · $2 items from the file'],
-  [/^آخر تحديث للمواضيع: (.+)$/, 'Topics last updated: $1'],
+  [/^آخر تحديث: (.+?) · (\d+) عنصر$/, 'Last updated: $1 · $2 items'],
+  [/^آخر تحديث: (.+)$/, 'Last updated: $1'],
   [/^النهاردة · (.+)$/, 'Today · $1'],
   [/^بكرة · (.+)$/, 'Tomorrow · $1'],
   [/^امبارح · (.+)$/, 'Yesterday · $1'],
@@ -13592,15 +13624,17 @@ function dlRender() {
     document.body.appendChild(panel);
   }
   panel.hidden = false;
-  panel.innerHTML = ids.map(function (id) {
+  /* v366: الـ X بقى واحد للكارت كله بدل واحد لكل ملف — الملف نفسه لسه فيه إلغاء. */
+  panel.innerHTML = '<div class="dl-head"><span class="dl-title">' + (ids.length > 1 ? 'التنزيلات · ' + ids.length : 'التنزيل') + '</span>'
+    + '<button type="button" class="dl-x" data-act="dl-dismiss-all" aria-label="شيل الكارت">✕</button></div>'
+    + ids.map(function (id) {
     const d = dlState[id];
     const pct = d.total > 0 ? Math.min(100, Math.round(d.got * 100 / d.total)) : 0;
     const mb = Math.round(d.got / 104857.6) / 10;
     const tot = d.total > 0 ? ' من ' + (Math.round(d.total / 104857.6) / 10) : '';
     const label = d.state === 'pause' ? 'واقف مؤقت' : (d.state === 'cancel' ? 'بيلغي…' : 'بينزل');
     return '<div class="dl-row">'
-      + '<div class="dl-top"><button type="button" class="dl-x" data-act="dl-dismiss" data-id="' + esc(id) + '" aria-label="شيل الكارت">✕</button>'
-      + '<span class="dl-name">' + esc(d.name || 'ملف') + '</span><span class="dl-pct">' + (d.total > 0 ? pct + '%' : '') + '</span></div>'
+      + '<div class="dl-top"><span class="dl-name">' + esc(d.name || 'ملف') + '</span><span class="dl-pct">' + (d.total > 0 ? pct + '%' : '') + '</span></div>'
       + '<div class="dl-bar"><i style="width:' + (d.total > 0 ? Math.max(2, pct) : 8) + '%"></i></div>'
       + '<div class="dl-meta">' + label + ' · ' + mb + ' ميجا' + tot + '</div>'
       + '<div class="dl-acts">'

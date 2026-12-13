@@ -1917,3 +1917,16 @@ body:not(.is-viewer) #viewerWrap { display: none !important; }
 .dl-pct { margin-inline-start: 8px; }
 /* v365: مساحة تحت المحتوى قد كارت التحميل، عشان اللي تحت القايمة مايتغطاش */
 body.has-dl #view, body.has-dl .sheet { padding-bottom: var(--dl-pad, 280px); }
+
+/* v366: رأس كارت التنزيلات — الـ X واحد للكارت كله.
+   من غير flex gap ومن غير margin-inline-* لأن WebView بتاعه Chrome 66 مابيعرفهمش. */
+.dl-head { display: flex; align-items: center; justify-content: space-between; padding: 0 0 4px; margin: 0 0 2px; border-bottom: 1px solid var(--line); }
+.dl-head .dl-x { order: 0; margin: 0; }
+.dl-title { font-size: .78rem; font-weight: 800; color: var(--ink-2); }
+/* v366: صلوات اليوم في سطر واحد لما يزيدوا عن اتنين */
+.tt-prayer-row { display: flex; flex-wrap: wrap; justify-content: center; margin: 8px 0; }
+.tt-prayer-chip { font-size: .62rem; font-weight: 700; color: #7a6a58; background: var(--card, #fff); border: 1px dashed var(--line, #e3d9d1); border-radius: 999px; padding: 2px 7px; white-space: nowrap; margin: 3px 0 3px 5px; }
+/* v366: شريط تحديث المواضيع — النص والزرار جنب بعض في سطر واحد */
+.rev-sync { display: flex; align-items: center; padding: 6px 10px; margin: 0 0 10px; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 12px; }
+.rev-sync-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .7rem; color: var(--ink-3); }
+.rev-sync .mini.add { flex: 0 0 auto; margin: 0 0 0 8px; padding: 0 11px; min-height: 0; height: 28px; line-height: 28px; border-radius: 999px; font-size: .7rem; }
