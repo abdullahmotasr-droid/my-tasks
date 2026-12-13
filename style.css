@@ -2417,3 +2417,7 @@ body.is-viewer .snackbar { z-index: 260; }
 .gr-what-max { margin-top: 4px; font-size: .74rem; line-height: 1.9; color: var(--ink-3); }
 .gr-what-max b { font-weight: 800; color: var(--ink-2); }
 .gr-g { display: inline-block; min-width: 22px; padding: 0 6px; border-radius: 7px; color: #fff; font-size: .74rem; font-weight: 800; text-align: center; }
+
+/* v411: النسبة على المتاح لحد دلوقتي */
+.gr-basis { font-size: .72rem; line-height: 1.8; color: var(--ink-3); margin: -4px 2px 12px; }
+.gr-sec-sub { font-size: .7rem; font-weight: 700; color: var(--ink-3); }

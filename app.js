@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v410';
+const BUILD = 'v411';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -2620,6 +2620,7 @@ function subjGrade(subjId) {
     soFarPct: entered ? (total / entered) * 100 : null
   };
   out.grade = out.coursePct == null ? null : gradeFor(out.coursePct);
+  out.gradeActive = out.soFarPct == null ? null : gradeFor(out.soFarPct);
   return out;
 }
 function needInFinal(subjId, targetPct) {
@@ -2692,9 +2693,19 @@ function gradeColor(l) {
 function gradeSideHtml(id) {
   const e = subjById(id); if (!e) return '';
   const st = subjGrade(id);
-  return '<span class="gr-chip big" style="--sc:' + (st.grade ? gradeColor(st.grade.l) : '#b3a79c') + '">' + (st.grade ? esc(st.grade.l) : '—') + '</span>'
-    + '<small>' + (st.grade ? st.grade.pts.toFixed(2) + ' نقطة' : 'لسه مفيش درجات')
+  const gr = st.gradeActive;
+  const r1 = Math.round(st.enteredWeight * 10) / 10, r2 = Math.round(st.totalWeight * 10) / 10;
+  return '<span class="gr-chip big" style="--sc:' + (gr ? gradeColor(gr.l) : '#b3a79c') + '">' + (gr ? esc(gr.l) : '—') + '</span>'
+    + '<small>' + (gr ? gr.pts.toFixed(2) + ' نقطة' : 'لسه مفيش درجات')
+    + ' · المتاح ' + r1 + ' من ' + r2 + ' وزن'
     + (e.credits ? ' · ' + e.credits + (e.creditsEst ? ' (تقديري)' : '') + ' ساعة' : '') + '</small>';
+}
+function gradeBasisHtml(id) {
+  const st = subjGrade(id);
+  if (st.soFarPct == null) return 'لسه مفيش مكوّن فيه درجة، فمفيش نسبة تتحسب.';
+  const g = st.grade;
+  return 'النسبة دي على المتاح لحد دلوقتي. لو حسبناها على الـ100 كاملة: ' + fmtPct(st.coursePct)
+    + (g ? ' (' + esc(g.l) + ')' : '') + '.';
 }
 function needParts(id, target) {
   const tRow = gradeScale().filter(function (x) { return x.l === target; })[0] || gradeScale()[0];
@@ -2788,8 +2799,9 @@ function patchGradeNums() {
     const sm = acc.querySelector('.gc-l small');
     if (sm) sm.textContent = r.extra;
   });
-  const q2 = el.sheet.querySelector('.gr-sum-main b'); if (q2) q2.textContent = fmtPct(st.coursePct);
+  const q2 = el.sheet.querySelector('.gr-sum-main b'); if (q2) q2.textContent = fmtPct(st.soFarPct);
   const q3 = el.sheet.querySelector('.gr-sum-side'); if (q3) q3.innerHTML = gradeSideHtml(e.id);
+  const q9 = el.sheet.querySelector('.gr-basis'); if (q9) q9.textContent = gradeBasisHtml(e.id);
   const parts = needParts(e.id, ui.grTarget || 'B');
   const q4 = el.sheet.querySelector('.gr-need-v'); if (q4) q4.textContent = parts.v;
   const q5 = el.sheet.querySelector('.gr-need-note'); if (q5) q5.textContent = parts.note;
@@ -11790,16 +11802,17 @@ function renderSheet() {
       <div class="sheet-grab"></div>
       <div class="sj-hero"><span class="sj-dot big" style="background:${esc(e.color || subjectColor(e.title))}"></span><h2 class="dt-title">${esc(e.title)}</h2></div>
       <div class="gr-sum">
-        <div class="gr-sum-main"><b>${fmtPct(st.coursePct)}</b><small>المجموع الموزون</small></div>
+        <div class="gr-sum-main"><b>${fmtPct(st.soFarPct)}</b><small>على المتاح لحد دلوقتي</small></div>
         <div class="gr-sum-side">${gradeSideHtml(e.id)}</div>
       </div>
+      <div class="gr-basis">${esc(gradeBasisHtml(e.id))}</div>
       <div class="gr-sec">
         <div class="gr-sec-h"><b>المكوّنات</b><button type="button" class="gr-wbtn" data-act="gr-weights">الأوزان</button></div>
         <div class="gc-list">${st.rows.map(function (r) { return gcAccHtml(r); }).join('')}</div>
         <div class="gr-hint">دوس على أي مكوّن يفتح تفاصيله لوحده.</div>
       </div>
       <div class="gr-sec">
-        <b>محتاج كام في الفاينل؟</b>
+        <b>محتاج كام في الفاينل؟ <span class="gr-sec-sub">(على الـ100 كاملة)</span></b>
         <div class="gr-need">
           <select id="grTarget">${gradeScale().map(function (x) {
             return '<option value="' + esc(x.l) + '"' + (x.l === target ? ' selected' : '') + '>' + esc(x.l) + ' (' + x.min + '%+)</option>';
