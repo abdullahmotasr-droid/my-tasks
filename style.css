@@ -2352,12 +2352,12 @@ body.is-viewer .snackbar { z-index: 260; }
 .gc-v span { font-size: .76rem; color: var(--ink-3); }
 .gr-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .gr-line span { font-size: .84rem; color: var(--ink-2); }
-.gr-line input { flex: 0 0 84px; height: 38px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-soft); color: var(--ink); font-family: inherit; font-size: .9rem; text-align: center; }
+.gr-line input { flex: 0 0 84px; min-width: 0; width: 84px; height: 38px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-soft); color: var(--ink); font-family: inherit; font-size: .9rem; text-align: center; }
 .sh-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .sh-chip { height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-soft); color: var(--ink-2); font-family: inherit; font-size: .78rem; font-weight: 700; }
 .sh-chip.is-on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.gi-ti { flex: 1; min-width: 0; height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-soft); color: var(--ink); font-family: inherit; font-size: .84rem; }
-.gi-in { flex: 0 0 62px; height: 38px; padding: 0 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-soft); color: var(--ink); font-family: inherit; font-size: .86rem; text-align: center; }
+.gi-ti { flex: 1 1 40px; min-width: 0; width: auto; height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-soft); color: var(--ink); font-family: inherit; font-size: .84rem; }
+.gi-in { flex: 0 0 62px; min-width: 0; width: 62px; height: 38px; padding: 0 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-soft); color: var(--ink); font-family: inherit; font-size: .86rem; text-align: center; }
 .gi-sl { flex: 0 0 auto; color: var(--ink-3); font-size: .82rem; }
 .gr-addbtn.wide { width: 100%; margin-top: 10px; }
 .gr-wsum { margin-top: 10px; font-size: .8rem; font-weight: 700; color: #a33a2e; }
