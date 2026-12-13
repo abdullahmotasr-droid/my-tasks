@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v426';
+const BUILD = 'v427';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -3125,19 +3125,21 @@ function fmtPct(v) { return v == null ? '—' : (Math.round(v * 10) / 10) + '%';
 
 function gradesStatsHtml() {
   const g = gpaCalc();
+  const totalCredits = subjReg().reduce(function (a, e) { return a + (Number(e.credits) || 0); }, 0);
+  const gpaNote = (g.gpa == null) ? 'لسه مفيش درجات'
+    : (g.partial > 0 ? 'مبدئي — على أساس إن الفاينل صفر' : 'كل المواد مكتملة');
+  const head = '<div class="section-label">درجاتك</div>'
+    + '<div class="gpa-card' + (g.partial > 0 ? ' is-partial' : '') + '"><div class="gpa-num">' + ((g.gpa == null || (g.complete === 0 && g.partial > 0)) ? '—' : g.gpa.toFixed(2)) + '<span>GPA</span></div>'
+    + '<div class="gpa-meta"><b>' + totalCredits + ' ساعة مسجلة</b><small>' + gpaNote + '</small>'
+    + '<small>' + (g.credits ? 'منها ' + g.credits + ' ساعة بدرجات' : 'لسه مفيش ساعات بدرجات') + '</small>'
+    + '<small>' + (g.honors ? 'مرتبة الشرف: أيوه' : 'مرتبة الشرف: لسه') + '</small></div></div>';
   if (!g.rows.length) {
-    return '<div class="section-label">درجاتك</div>'
+    return head
       + '<div class="note-box"><b>لسه مفيش درجات</b>افتح مادة من تحت وابدأ تدخل درجاتك — الشيتات والكويزات والميد، والنظام هيحسبلك المجموع والتقدير والـGPA.</div>'
       + '<div class="gr-list">' + subjReg().slice(0, 12).map(function (e) {
           return '<button type="button" class="gr-row" data-act="grade-open" data-id="' + esc(e.id) + '"><span class="gr-t">' + esc(e.title) + '</span><span class="gr-go">‹</span></button>';
         }).join('') + '</div>';
   }
-  const gpaNote = (g.gpa == null) ? 'لسه مفيش درجات'
-    : (g.partial > 0 ? 'مبدئي — على أساس إن الفاينل صفر' : 'كل المواد مكتملة');
-  const head = '<div class="section-label">درجاتك</div>'
-    + '<div class="gpa-card' + (g.partial > 0 ? ' is-partial' : '') + '"><div class="gpa-num">' + ((g.gpa == null || (g.complete === 0 && g.partial > 0)) ? '—' : g.gpa.toFixed(2)) + '<span>GPA</span></div>'
-    + '<div class="gpa-meta"><b>' + g.credits + ' ساعة معتمدة</b><small>' + gpaNote + '</small>'
-    + '<small>' + (g.honors ? 'مرتبة الشرف: أيوه' : 'مرتبة الشرف: لسه') + '</small></div></div>';
   const byIdS = {};
   g.rows.forEach(function (r) { byIdS[r.id] = r; });
   const allRows = subjReg().map(function (x) {
