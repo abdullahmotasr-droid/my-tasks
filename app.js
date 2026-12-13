@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v390';
+const BUILD = 'v391';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -7708,30 +7708,29 @@ function settingsParts() {
    وبتتمسح نهائي بعد المدة (15 يوم افتراضي، وتتغير من الإعدادات). */
 /* ================= v389: ألوان المواد والأنواع + الساعات المعتمدة ================= */
 const COLOR_PALETTE = ['#b4552d', '#c2410c', '#a16207', '#4d7c0f', '#15803d', '#0f766e', '#0e7490', '#1d4ed8', '#4338ca', '#6d28d9', '#a21caf', '#be123c', '#78716c', '#334155'];
-function colorSwatchRow(scope, key, cur) {
-  return '<div class="cl-row" data-scope="' + esc(scope) + '" data-key="' + esc(key) + '">'
-    + '<span class="cl-name" dir="auto">' + esc(key) + '</span>'
-    + '<span class="cl-cur" style="background:' + esc(cur || '#c9bdb2') + '"></span>'
-    + '<div class="cl-pal">' + COLOR_PALETTE.map(function (c) {
+function colorSwatchRow(scope, key, cur, withCred) {
+  const openKey = ui.clOpen || '';
+  const me = scope + ':' + key;
+  const isOpen = openKey === me;
+  return '<div class="cl-row' + (isOpen ? ' is-open' : '') + '" data-scope="' + esc(scope) + '" data-key="' + esc(key) + '">'
+    + (withCred ? '<input class="cl-cred-in" type="number" min="0" max="12" step="0.5" value="' + (subjCredits(key) || '') + '" data-cred-for="' + esc(key) + '" placeholder="—" aria-label="ساعات معتمدة">' : '')
+    + '<button type="button" class="cl-swatch" data-act="color-open" data-scope="' + esc(scope) + '" data-key="' + esc(key) + '" aria-label="اللون"><i style="background:' + esc(cur || '#c9bdb2') + '"></i></button>'
+    + '<span class="cl-name" dir="auto">' + esc(scope === 'kind' ? (KINDS[key] || key) : key) + '</span>'
+    + (isOpen ? '<div class="cl-pal">' + COLOR_PALETTE.map(function (c) {
         return '<button type="button" class="cl-dot' + (cur === c ? ' is-on' : '') + '" data-act="color-set" data-scope="' + esc(scope) + '" data-key="' + esc(key) + '" data-hex="' + c + '" style="background:' + c + '" aria-label="' + c + '"></button>';
-      }).join('') + '</div></div>';
+      }).join('') + '<button type="button" class="cl-auto" data-act="color-set" data-scope="' + esc(scope) + '" data-key="' + esc(key) + '" data-hex="">تلقائي</button></div>' : '')
+    + '</div>';
 }
 function colorsPageHtml() {
   const subs = mngSubjects().map(function (s) { return s.title; }).filter(Boolean);
   coursesInData().forEach(function (c) { if (subs.indexOf(c) < 0) subs.push(c); });
   const subRows = subs.length ? subs.map(function (t) {
-    const cred = subjCredits(t);
-    return '<div class="cl-sub">'
-      + colorSwatchRow('subject', t, subjectColor(t))
-      + '<div class="cl-cred"><span>ساعات معتمدة</span>'
-      + '<input type="number" min="0" max="12" step="0.5" value="' + (cred || '') + '" data-cred-for="' + esc(t) + '" placeholder="—">'
-      + '</div></div>';
+    return colorSwatchRow('subject', t, subjectColor(t), true);
   }).join('') : '<div class="mg-empty-line">لسه مفيش مواد. ضيف مادة من «المواد والملفات».</div>';
-  const kindRows = KIND_ORDER.map(function (k) { return colorSwatchRow('kind', k, kindColor(k) || ''); }).join('');
-  return '<div class="cl-sec"><div class="cl-h"><b>ألوان المواد</b><small>اللون بيبان على كارت المهمة وشرائح المادة</small></div>' + subRows + '</div>'
+  const kindRows = KIND_ORDER.map(function (k) { return colorSwatchRow('kind', k, kindColor(k) || '', false); }).join('');
+  return '<div class="cl-sec"><div class="cl-h"><b>ألوان المواد</b><small>دوس على المربع الملون تختار لون. والخانة الصغيرة = الساعات المعتمدة.</small></div>' + subRows + '</div>'
     + '<div class="cl-sec"><div class="cl-h"><b>ألوان الأنواع</b><small>لكل نوع لونه: شيت، كويز، مشروع، ميد، فاينل…</small></div>' + kindRows + '</div>';
 }
-
 function trashDays() {
   const n = parseInt(prefs.trashDays, 10);
   return (isNaN(n) || n < 1) ? 15 : Math.min(365, n);
@@ -7825,9 +7824,9 @@ function trashPageHtml() {
     const left = trashDaysLeft(e);
     const when = fmtDay(new Date(e.at));
     return '<div class="tr-item">'
-      + '<div class="tr-main"><span class="tr-chip">' + esc(TRASH_LABEL[e.type] || 'حاجة') + '</span>'
+      + '<button type="button" class="tr-main" data-act="trash-open" data-id="' + esc(e.id) + '"><span class="tr-chip">' + esc(TRASH_LABEL[e.type] || 'حاجة') + '</span>'
       + '<b dir="auto">' + esc(e.name) + '</b>'
-      + '<small>اتمسحت ' + esc(when) + ' · فاضل ' + left + (left === 1 ? ' يوم' : ' يوم') + '</small></div>'
+      + '<small>اتمسحت ' + esc(when) + ' · فاضل ' + left + ' يوم</small></button>'
       + '<div class="tr-acts">'
       + '<button type="button" class="tr-restore" data-act="trash-restore" data-id="' + esc(e.id) + '">رجّع</button>'
       + '<button type="button" class="tr-drop" data-act="trash-del" data-id="' + esc(e.id) + '" aria-label="امسح نهائي">امسح نهائي</button>'
@@ -10871,6 +10870,79 @@ function renderSheet() {
     wnLoad();
     return;
   }
+  if (ui.sheet === 'trash-view') {
+    const e = trashList().filter(function (x) { return x.id === ui.editingId; })[0];
+    if (!e) {
+      el.sheet.innerHTML = '<div class="sheet-grab"></div><h2>مش موجود في السلة</h2><div class="sheet-actions"><button type="button" class="btn ghost" data-act="sheet-close">تمام</button></div>';
+      return;
+    }
+    const left = trashDaysLeft(e);
+    const pl = e.payload || {};
+    let body = '';
+    if (e.type === 'task') {
+      const it = pl;
+      const sc = subjectColor(it.course);
+      const endTxt = it.end ? hhmm(new Date(it.end)) : '';
+      const late = isLate(it);
+      const blocks = [];
+      if (it.place) blocks.push(['place', 'المكان', it.place]);
+      if (it.note) blocks.push(['note', 'ملاحظة', it.note]);
+      if (it.done) blocks.push(['done', 'خلصت في', doneWhenText(it)]);
+      const rel = relFilesList(it);
+      body = '<div class="dt-hero" style="--sc:' + sc + '">'
+        + '<div class="dt-hero-top"><span class="dt-pill">' + esc(KINDS[it.kind] || 'مهمة') + '</span>'
+        + (it.priority === 'high' ? '<span class="dt-pill prio">أولوية عالية</span>' : '') + '</div>'
+        + '<h2 class="dt-title">' + esc(it.title) + '</h2>'
+        + '<div class="dt-when"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 7.6V12l3 1.9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><b>' + esc(whenText(it)) + '</b>' + (endTxt ? '<span>' + esc(endTxt) + '</span>' : '') + '</div></div>'
+        + '<div class="dt-chips">' + (it.course ? '<span class="dt-chip sub" style="--sc:' + sc + '">' + esc(it.course) + '</span>' : '') + '</div>'
+        + (blocks.length ? '<div class="dt-blocks">' + blocks.map(function (b) {
+            return '<div class="dt-block"><div class="dt-bt"><small>' + b[1] + '</small><b dir="auto">' + esc(b[2]) + '</b></div></div>';
+          }).join('') + '</div>' : '')
+        + (rel.length ? '<div class="dt-files-card"><div class="dt-files-head"><b>ملفات ليها علاقة</b><span class="dt-files-n">' + rel.length + '</span></div>'
+            + rel.map(function (f) { return '<div class="sf-row"><span class="sf-name" dir="auto">' + esc(f.title) + '</span></div>'; }).join('') + '</div>' : '');
+    } else if (e.type === 'note') {
+      const imgs = (Array.isArray(pl.images) && pl.images.length)
+        ? '<div class="nt-imgs">' + pl.images.map(function (k) {
+            return '<span class="nt-img-btn"><img class="nt-img" data-imgkey="' + esc(k) + '" alt=""></span>';
+          }).join('') + '</div>' : '';
+      const where = e.ctx && e.ctx.sid ? (function () {
+        const sub = reviewSubject(e.ctx.sid);
+        const tp = sub && e.ctx.tid ? topicById(sub, e.ctx.tid) : null;
+        return (sub ? sub.title : '') + (tp ? ' · ' + tp.title : '');
+      })() : '';
+      body = '<div class="dt-hero" style="--sc:var(--accent)"><h2 class="dt-title" dir="auto">' + esc(pl.text || 'ملاحظة') + '</h2>'
+        + '<div class="dt-when"><b>' + esc(pl.createdAt ? fmtDay(new Date(pl.createdAt)) : '') + '</b></div></div>'
+        + (where ? '<div class="dt-chips"><span class="dt-chip">' + esc(where) + '</span></div>' : '')
+        + imgs;
+    } else if (e.type === 'subject') {
+      const tops = Array.isArray(pl.topics) ? pl.topics : [];
+      const files = tops.filter(function (t) { return t && (t.path || t.srcKey); });
+      body = '<div class="dt-hero" style="--sc:' + esc(subjectColor(pl.title)) + '"><h2 class="dt-title">' + esc(pl.title || '') + '</h2>'
+        + '<div class="dt-when"><b>' + tops.length + ' عنصر</b><span>' + files.length + ' ملف</span></div></div>'
+        + (files.length ? '<div class="dt-files-card"><div class="dt-files-head"><b>الملفات اللي كانت جواها</b><span class="dt-files-n">' + files.length + '</span></div>'
+            + files.slice(0, 20).map(function (f) { return '<div class="sf-row"><span class="sf-name" dir="auto">' + esc(f.title || 'ملف') + '</span></div>'; }).join('') + '</div>' : '');
+    } else {
+      const kids = Array.isArray(pl.kids) ? pl.kids : [];
+      const one = pl.topic || {};
+      body = '<div class="dt-hero" style="--sc:var(--accent)"><h2 class="dt-title">' + esc(one.title || e.name) + '</h2>'
+        + '<div class="dt-when"><b>' + (kids.length ? kids.length + ' ملف جواه' : 'ملف') + '</b></div></div>'
+        + (kids.length ? '<div class="dt-files-card"><div class="dt-files-head"><b>الملفات</b><span class="dt-files-n">' + kids.length + '</span></div>'
+            + kids.map(function (k) { return '<div class="sf-row"><span class="sf-name" dir="auto">' + esc(k.title || 'ملف') + '</span></div>'; }).join('') + '</div>' : '');
+    }
+    el.sheet.innerHTML = `
+      <div class="sheet-grab"></div>
+      <div class="trv-banner"><span class="trv-chip">${esc(TRASH_LABEL[e.type] || 'حاجة')}</span><span>في السلة · فاضل ${left} يوم</span></div>
+      ${body}
+      <div class="dt-acts">
+        <button type="button" class="btn primary" data-act="trash-restore" data-id="${esc(e.id)}">رجّع</button>
+        <div class="dt-acts-row">
+          <button type="button" class="btn ghost" data-act="trash-del" data-id="${esc(e.id)}">امسح نهائي</button>
+          <button type="button" class="btn ghost" data-act="sheet-close">تمام</button>
+        </div>
+      </div>`;
+    setTimeout(function () { try { hydrateNoteImages(); } catch (eH) {} }, 30);
+    return;
+  }
   if (ui.sheet === 'defer') {
     const itD = ui.editingId ? find(ui.editingId) : null;
     if (!itD) { el.sheet.innerHTML = '<div class="sheet-grab"></div><h2>الحاجة مش موجودة</h2><div class="sheet-actions"><button type="button" class="btn ghost" data-act="sheet-close">تمام</button></div>'; return; }
@@ -13326,16 +13398,25 @@ document.addEventListener('click', function (event) {
   if (act === 'open') { openSheet('detail', id); return; }
   if (act === 'dt-edit') { openSheet('form', ui.editingId); return; }
   if (act === 'whatsnew-open') { openSheet('whatsnew'); return; }
+  if (act === 'color-open') {
+    const me = btn.getAttribute('data-scope') + ':' + btn.getAttribute('data-key');
+    ui.clOpen = (ui.clOpen === me) ? '' : me;
+    render();
+    return;
+  }
   if (act === 'color-set') {
     const sc = btn.getAttribute('data-scope');
     const kk = btn.getAttribute('data-key');
     const hx = btn.getAttribute('data-hex');
+    ui.clOpen = '';
     if (sc === 'kind') setKindColor(kk, hx); else setSubjectColor(kk, hx);
     return;
   }
+  if (act === 'trash-open') { openSheet('trash-view', btn.getAttribute('data-id')); return; }
   if (act === 'trash-restore') {
     const ok = trashRestore(btn.getAttribute('data-id'));
     snack(ok ? 'رجع تاني' : 'مقدرتش أرجّعه — يمكن أصله اتمسح', null);
+    if (ui.sheet === 'trash-view') closeSheet();
     render();
     return;
   }

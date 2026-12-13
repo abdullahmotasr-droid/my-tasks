@@ -2234,3 +2234,8 @@ body.is-viewer .snackbar { z-index: 260; }
 .cl-auto { height: 24px; padding: 0 10px; border-radius: 999px; border: 1px dashed var(--line); background: transparent; color: var(--ink-2); font-family: inherit; font-size: .72rem; font-weight: 700; }
 .cl-sub { border-top: 1px solid var(--line); padding: 2px 0; }
 .cl-sub:first-of-type { border-top: 0; }
+
+/* v391: تفاصيل الحاجة اللي في السلة */
+.tr-main { width: 100%; text-align: start; background: transparent; border: 0; font-family: inherit; padding: 0; }
+.trv-banner { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 8px 12px; border-radius: 12px; background: rgba(200, 60, 50, .09); color: #8f3a1c; font-size: .78rem; font-weight: 700; }
+.trv-chip { background: rgba(200, 60, 50, .16); border-radius: 999px; padding: 2px 9px; font-size: .7rem; }
