@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v425';
+const BUILD = 'v426';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -3135,7 +3135,7 @@ function gradesStatsHtml() {
   const gpaNote = (g.gpa == null) ? 'لسه مفيش درجات'
     : (g.partial > 0 ? 'مبدئي — على أساس إن الفاينل صفر' : 'كل المواد مكتملة');
   const head = '<div class="section-label">درجاتك</div>'
-    + '<div class="gpa-card' + (g.partial > 0 ? ' is-partial' : '') + '"><div class="gpa-num">' + (g.gpa == null ? '—' : g.gpa.toFixed(2)) + '<span>GPA</span></div>'
+    + '<div class="gpa-card' + (g.partial > 0 ? ' is-partial' : '') + '"><div class="gpa-num">' + ((g.gpa == null || (g.complete === 0 && g.partial > 0)) ? '—' : g.gpa.toFixed(2)) + '<span>GPA</span></div>'
     + '<div class="gpa-meta"><b>' + g.credits + ' ساعة معتمدة</b><small>' + gpaNote + '</small>'
     + '<small>' + (g.honors ? 'مرتبة الشرف: أيوه' : 'مرتبة الشرف: لسه') + '</small></div></div>';
   const byIdS = {};
