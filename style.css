@@ -2487,3 +2487,7 @@ body.is-viewer .snackbar { z-index: 260; }
 .ss-dot.is-on { background: var(--accent); color: var(--accent-ink); }
 .ss-status { display: block; width: 100%; margin-bottom: 12px; height: 44px; border-radius: 12px; border: 1px dashed var(--line); background: var(--bg-soft); color: var(--ink-2); font-family: inherit; font-size: .84rem; font-weight: 800; }
 .ss-status.is-on { background: var(--accent); border-style: solid; border-color: var(--accent); color: var(--accent-ink); }
+
+/* v425: الـGPA مايبقاش حكم على مادة لسه مخلصتش */
+.gpa-card.is-partial .gpa-num { opacity: .75; }
+.gpa-card.is-partial .gpa-meta small:first-of-type { color: #a35a1f; font-weight: 700; }

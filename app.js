@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v424';
+const BUILD = 'v425';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -2850,18 +2850,23 @@ function patchGradeNums() {
 }
 function gpaCalc() {
   const rows = [];
-  let ptsSum = 0, crSum = 0, allPass = true;
+  let ptsSum = 0, crSum = 0, allPass = true, partial = 0, complete = 0;
   subjReg().forEach(function (e) {
     const st = subjGrade(e.id);
     if (st.coursePct == null) return;
     const cr = Number(e.credits) || 0;
     const gr = gradeFor(st.coursePct);
-    rows.push({ id: e.id, title: e.title, pct: st.coursePct, grade: gr, credits: cr });
+    rows.push({ id: e.id, title: e.title, pct: st.coursePct, grade: gr, credits: cr, fHas: st.fHas });
     if (st.coursePct < 50) allPass = false;
+    if (st.fHas) complete++; else partial++;
     if (cr > 0) { ptsSum += cr * gr.pts; crSum += cr; }
   });
   const gpa = crSum ? ptsSum / crSum : null;
-  return { rows: rows, gpa: gpa, credits: crSum, honors: (gpa != null && gpa >= 3 && allPass) };
+  return {
+    rows: rows, gpa: gpa, credits: crSum,
+    honors: (gpa != null && gpa >= 3 && allPass),
+    partial: partial, complete: complete
+  };
 }
 
 /* ===== v408: ربط المهام بالدرجات ===== */
@@ -3127,9 +3132,12 @@ function gradesStatsHtml() {
           return '<button type="button" class="gr-row" data-act="grade-open" data-id="' + esc(e.id) + '"><span class="gr-t">' + esc(e.title) + '</span><span class="gr-go">‹</span></button>';
         }).join('') + '</div>';
   }
+  const gpaNote = (g.gpa == null) ? 'لسه مفيش درجات'
+    : (g.partial > 0 ? 'مبدئي — على أساس إن الفاينل صفر' : 'كل المواد مكتملة');
   const head = '<div class="section-label">درجاتك</div>'
-    + '<div class="gpa-card"><div class="gpa-num">' + (g.gpa == null ? '—' : g.gpa.toFixed(2)) + '<span>GPA</span></div>'
-    + '<div class="gpa-meta"><b>' + g.credits + ' ساعة معتمدة</b><small>' + (g.honors ? 'مرتبة الشرف: أيوه' : 'مرتبة الشرف: لسه') + '</small></div></div>';
+    + '<div class="gpa-card' + (g.partial > 0 ? ' is-partial' : '') + '"><div class="gpa-num">' + (g.gpa == null ? '—' : g.gpa.toFixed(2)) + '<span>GPA</span></div>'
+    + '<div class="gpa-meta"><b>' + g.credits + ' ساعة معتمدة</b><small>' + gpaNote + '</small>'
+    + '<small>' + (g.honors ? 'مرتبة الشرف: أيوه' : 'مرتبة الشرف: لسه') + '</small></div></div>';
   const byIdS = {};
   g.rows.forEach(function (r) { byIdS[r.id] = r; });
   const allRows = subjReg().map(function (x) {
