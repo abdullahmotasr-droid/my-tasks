@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v367';
+const BUILD = 'v368';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1764,12 +1764,14 @@ function prayerFetch(ds) {
 /* v366: يوم فيه أكتر من صلاتين بين أول وآخر محاضرة — بنعرضهم في سطر واحد جنب بعض
    بدل ما كل واحدة تاخد خط لوحدها وتاكل مساحة. صلاتين أو أقل زي ما هما. */
 function ttPrayerRowHtml(list) {
-  const chips = list.map(function (p) {
+  /* v368: زي الخط القديم — خط منقّط من الطرفين، وبين كل صلاة والتانية سهم بنفس الخط. */
+  const arrow = '<span class="tt-prayer-arrow" aria-hidden="true"></span>';
+  const items = list.map(function (p) {
     const hh = Math.floor(p.m / 60), mm = p.m % 60;
     const nm = String(PRAYER_NAMES[p.k] || p.k).replace(/^صلاة\s*/, '');
-    return '<span class="tt-prayer-chip">' + esc(nm) + ' ' + pad(hh) + ':' + pad(mm) + '</span>';
-  }).join('');
-  return '<div class="tt-prayer-row">' + chips + '</div>';
+    return '<span class="tt-prayer-t">' + esc(nm) + ' ' + pad(hh) + ':' + pad(mm) + '</span>';
+  });
+  return '<div class="tt-prayer-row">' + items.join(arrow) + '</div>';
 }
 function ttDividerHtml(k, minutes) {
   const hh = Math.floor(minutes / 60), mm = minutes % 60;
