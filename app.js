@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v438';
+const BUILD = 'v439';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -3079,7 +3079,7 @@ function revFilesFor(subjId, needle) {
     const tt = normTitle(t.title || '');
     const pp = normTitle(t.path || '');
     if (q && (tt.indexOf(q) >= 0 || pp.indexOf(q) >= 0)) {
-      out.push({ title: t.title, path: t.path, kind: t.kind });
+      out.push({ id: t.id, title: t.title, path: t.path, kind: t.kind });
     }
   });
   return out;
@@ -12043,6 +12043,19 @@ function renderSheet() {
     const files = revFilesFor(e.id, 'شيت ' + (i + 1));
     const dash = function (v) { return (v === '' || v == null) ? '<span class="rc-none">—</span>' : esc(String(v)); };
     const num = (i + 1 < 10) ? ('0' + (i + 1)) : String(i + 1);
+    /* v439: «الملف» بيفتح الملف نفسه لو مربوط بواحد من فايلاته — ومش بنخترع ملف لو مفيش */
+    const fileHit = (function () {
+      const nm = normTitle(String(rc.file || ''));
+      if (!nm) return null;
+      let hit = files.filter(function (f) {
+        return normTitle(f.title || '') === nm || normTitle(String(f.path || '').split('/').pop()) === nm;
+      })[0];
+      if (!hit && files.length === 1) hit = files[0];
+      return hit || null;
+    })();
+    const fileCell = fileHit
+      ? '<button type="button" class="rc-cell rc-wide rc-link" data-act="gr-file-open" data-subject="' + esc(e.id) + '" data-topic="' + esc(fileHit.id) + '"><span>الملف</span><b dir="auto">' + esc(rc.file || fileHit.title) + '</b><i class="rc-go">←</i></button>'
+      : '<div class="rc-cell rc-wide"><span>الملف</span><b dir="auto">' + (rc.file ? esc(rc.file) : '<span class="rc-none">مفيش ملف لسه</span>') + '</b></div>';
     if (!ui.grEdit) {
       el.sheet.innerHTML = `
         <div class="sheet-grab"></div>
@@ -12054,7 +12067,7 @@ function renderSheet() {
           <span class="rc-band-n" dir="ltr">${num}</span>
           <span class="rc-band-t">${on ? 'متسلّم ✓' : 'لسه متسلّمش'}</span>
         </div>
-        <div class="rc-cell rc-wide"><span>الملف</span><b dir="auto">${dash(rc.file)}</b></div>
+        ${fileCell}
         <div class="rc-grid">
           <div class="rc-cell"><span>الدرجة</span><b dir="ltr">${(rc.score !== '' && rc.score != null) ? esc(rc.score + (Number(rc.max) > 0 ? ' / ' + rc.max : '')) : '<span class="rc-none">—</span>'}</b></div>
           <div class="rc-cell"><span>اتعمل امتى</span><b dir="ltr">${dash(rc.doneAt)}</b></div>
@@ -12062,23 +12075,27 @@ function renderSheet() {
           <div class="rc-cell"><span>ملاحظة</span><b dir="auto">${dash(rc.note)}</b></div>
         </div>
         ${files.length ? '<div class="rc-files"><small>ملفات الشيت من فايلاتك</small>' + files.map(function (f) {
-          return '<div class="rc-file"><span dir="auto">' + esc(f.title) + '</span></div>';
+          return '<button type="button" class="rc-file" data-act="gr-file-open" data-subject="' + esc(e.id) + '" data-topic="' + esc(f.id) + '"><span dir="auto">' + esc(f.title) + '</span><i class="rc-go">←</i></button>';
         }).join('') + '</div>' : ''}`;
       return;
     }
     el.sheet.innerHTML = `
       <div class="sheet-grab"></div>
       <div class="pg-head">
-        <div class="pg-head-l"><small>تعديل · ${esc(e.title)}</small><h2>${esc(rc.title || ('شيت ' + (i + 1)))}</h2></div>
+        <div class="pg-head-l"><small>تعديل · ${esc(e.title)}</small><input class="rc-title-in" type="text" dir="auto" value="${esc(rc.title || '')}" placeholder="شيت ${i + 1}" data-sf="title" data-i="${i}"></div>
         <span class="pg-head-btns"><button type="button" class="pg-edit is-primary" data-act="gr-edit-done">احفظ</button><button type="button" class="pg-back" data-act="gr-back-sheets">إلغاء</button></span>
       </div>
-      <button type="button" class="ss-status${on ? ' is-on' : ''}" data-act="gr-sheet-toggle" data-i="${i}">${on ? 'متسلّم ✓' : 'لسه متسلّمش'} — دوس تغيّر</button>
-      <label class="field"><span>اسم الشيت</span><input class="m-input" type="text" dir="auto" value="${esc(rc.title || '')}" placeholder="شيت ${i + 1}" data-sf="title" data-i="${i}"></label>
-      <label class="field"><span>الملف</span><input class="m-input" type="text" dir="auto" value="${esc(rc.file || '')}" placeholder="اسم الملف" data-sf="file" data-i="${i}"></label>
-      <label class="field"><span>اتعمل امتى</span><input class="m-input" type="date" value="${esc(rc.doneAt || '')}" data-sf="doneAt" data-i="${i}"></label>
-      <label class="field"><span>اتسلّم امتى</span><input class="m-input" type="date" value="${esc(rc.subAt || '')}" data-sf="subAt" data-i="${i}"></label>
-      <div class="gr-line"><span>الدرجة</span><input type="number" value="${rc.score == null ? '' : esc(rc.score)}" placeholder="—" data-sf="score" data-i="${i}"><span class="gr-sl">/</span><input type="number" value="${rc.max == null ? '' : esc(rc.max)}" placeholder="من" data-sf="max" data-i="${i}"></div>
-      <label class="field"><span>ملاحظة</span><input class="m-input" type="text" dir="auto" value="${esc(rc.note || '')}" placeholder="أي حاجة عن الشيت" data-sf="note" data-i="${i}"></label>`;
+      <button type="button" class="rc-band${on ? ' is-on' : ''}" data-act="gr-sheet-toggle" data-i="${i}">
+        <span class="rc-band-n" dir="ltr">${num}</span>
+        <span class="rc-band-t">${on ? 'متسلّم ✓' : 'لسه متسلّمش'}</span>
+      </button>
+      <div class="rc-cell rc-wide"><span>الملف</span><input class="rc-in" type="text" dir="auto" value="${esc(rc.file || '')}" placeholder="اسم الملف" data-sf="file" data-i="${i}"></div>
+      <div class="rc-grid">
+        <div class="rc-cell"><span>الدرجة</span><span class="rc-inline"><input class="rc-in rc-in-s" type="number" inputmode="decimal" value="${rc.score == null ? '' : esc(rc.score)}" placeholder="—" data-sf="score" data-i="${i}"><i>/</i><input class="rc-in rc-in-s" type="number" inputmode="decimal" value="${rc.max == null ? '' : esc(rc.max)}" placeholder="من" data-sf="max" data-i="${i}"></span></div>
+        <div class="rc-cell"><span>اتعمل امتى</span><input class="rc-in" type="date" value="${esc(rc.doneAt || '')}" data-sf="doneAt" data-i="${i}"></div>
+        <div class="rc-cell"><span>اتسلّم امتى</span><input class="rc-in" type="date" value="${esc(rc.subAt || '')}" data-sf="subAt" data-i="${i}"></div>
+        <div class="rc-cell"><span>ملاحظة</span><input class="rc-in" type="text" dir="auto" value="${esc(rc.note || '')}" placeholder="أي حاجة عن الشيت" data-sf="note" data-i="${i}"></div>
+      </div>`;
     return;
   }
   if (ui.sheet === 'gr-quizzes') {
@@ -13310,6 +13327,7 @@ document.addEventListener('click', function (event) {
   if (act === 'crop-save') { snippetToNote(); return; }
   if (act === 'crop-share') { shareCrop(); return; }
   if (act === 'file-open') { openFileFlow(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
+  if (act === 'gr-file-open') { openFileFlow(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
   if (act === 'dl-lib') {
     const sid4 = btn.getAttribute('data-subject'), tid4 = btn.getAttribute('data-topic');
     const s4 = reviewSubject(sid4);
@@ -14798,6 +14816,14 @@ document.addEventListener('click', function (event) {
     gS.sheets.done[iS] = !gS.sheets.done[iS];
     saveStore();
     const onS = !!gS.sheets.done[iS];
+    if (btn.classList.contains('rc-band')) {
+      btn.className = 'rc-band' + (onS ? ' is-on' : '');
+      const bt = btn.querySelector('.rc-band-t');
+      if (bt) bt.textContent = onS ? 'متسلّم ✓' : 'لسه متسلّمش';
+      patchGradeNums();
+      render();
+      return;
+    }
     if (btn.classList.contains('ss-status')) {
       btn.className = 'ss-status' + (onS ? ' is-on' : '');
       btn.textContent = onS ? 'متسلّم ✓ — دوس تغيّر' : 'لسه متسلّمش — دوس تغيّر';

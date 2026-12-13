@@ -2588,3 +2588,18 @@ body.is-viewer .snackbar { z-index: 260; }
 /* v438: كارت الشيت — رقم كبير فوق وحالة تحت، مفيش تكرار */
 .shcard-m { margin-top: auto; }
 .shcard-t { margin-top: 2px; }
+
+/* v439: الفورم بقى صفحة السجل نفسها وهي بتتعدّل */
+.rc-title-in { border: 0; background: transparent; font-family: inherit; font-size: 1.3rem; font-weight: 800; color: var(--ink); padding: 0; margin: 0; width: 100%; text-align: right; letter-spacing: -.2px; }
+.rc-in { border: 0; background: transparent; font-family: inherit; font-size: .9rem; font-weight: 800; color: var(--ink); padding: 0; width: 100%; text-align: right; outline: none; min-height: 22px; }
+.rc-in::placeholder { color: var(--ink-3); font-weight: 600; }
+.rc-inline { display: flex; align-items: center; justify-content: flex-start; }
+.rc-inline .rc-in-s { width: 54px; text-align: center; font-variant-numeric: tabular-nums; }
+.rc-inline i { font-style: normal; color: var(--ink-3); font-weight: 700; margin: 0 8px; }
+button.rc-band { width: 100%; font-family: inherit; text-align: right; -webkit-appearance: none; appearance: none; }
+button.rc-band .rc-band-t { flex: 1; }
+.rc-cell.rc-link { position: relative; border-color: var(--accent); background: var(--accent-soft); font-family: inherit; text-align: right; -webkit-appearance: none; }
+.rc-cell.rc-link > b { color: var(--accent); }
+.rc-go { font-style: normal; position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--accent); font-weight: 800; font-size: .95rem; }
+button.rc-file { width: 100%; display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--line); font-family: inherit; text-align: right; position: relative; }
+button.rc-file .rc-go { position: static; transform: none; margin-right: 8px; }
