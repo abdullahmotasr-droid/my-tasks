@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v378';
+const BUILD = 'v379';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1294,11 +1294,8 @@ function relNums(v) {
   return out;
 }
 const REL_FAM = [
-  ['شيت', 'sheet', 'حل', 'واجب', 'تكليف', 'تمارين', 'سكشن', 'section', 'لاب', 'lab'],
   ['محاضره', 'تسجيل', 'lecture', 'lectures', 'سلايد', 'سلايدز', 'نوتس'],
-  ['باب', 'شابتر', 'فصل', 'وحده', 'chapter', 'unit'],
-  ['مشروع', 'project'],
-  ['كويز', 'امتحان', 'quiz', 'exam', 'ميدتيرم', 'midterm']
+  ['باب', 'شابتر', 'فصل', 'وحده', 'chapter', 'unit']
 ];
 function relFams(tokens) {
   const out = [];
