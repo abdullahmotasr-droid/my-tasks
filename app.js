@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v393';
+const BUILD = 'v394';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -83,6 +83,174 @@ function hexA(hex, a) {
   const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
   return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
 }
+/* ================= v394: سجل المواد — مادة واحدة بالـid لكل الشاشات =================
+   المادة بقت كيان واحد في store.subjects: id + اسم + لون + ساعات + أسماء بديلة.
+   المهام بتشاور على المادة باسمها (course)، والسجل بيترجم الاسم لسجل واحد،
+   فتغيير الاسم أو اللون أو الساعات من مكان واحد بيبان في المهام والمراجعة والإحصائيات. */
+function subjReg() {
+  if (!store) return [];
+  if (!store.subjects || !Array.isArray(store.subjects)) store.subjects = [];
+  return store.subjects;
+}
+function subjAliases() { return store.subjectsAlias || (store.subjectsAlias = {}); }
+function subjRegBuild() {
+  if (!store) return;
+  if (store.meta && store.meta.regV1) return;
+  const reg = subjReg();
+  const seen = Object.create(null);
+  reg.forEach(function (e) { if (e && e.id) seen[e.id] = 1; if (e && e.title) subjAliases()[normTitle(e.title)] = e.id; });
+  (mngSubjects() || []).forEach(function (s) {
+    if (!s || !s.title) return;
+    const key = normTitle(s.title);
+    if (subjAliases()[key]) return;
+    let e = reg.filter(function (x) { return x.id === s.id; })[0];
+    if (!e) { e = { id: s.id, title: s.title, color: '', credits: 0, aliases: [] }; reg.push(e); }
+    subjAliases()[key] = e.id;
+  });
+  coursesInData().forEach(function (c) {
+    const key = normTitle(c);
+    if (!c || subjAliases()[key]) return;
+    const e = { id: 'sub-' + key.replace(/[^a-z0-9\u0621-\u064a]+/g, '-').slice(0, 40), title: c, color: '', credits: 0, aliases: [] };
+    reg.push(e);
+    subjAliases()[key] = e.id;
+  });
+  if (!store.meta) store.meta = {};
+  store.meta.regV1 = 1;
+  try { saveStore(); } catch (e) {}
+  try { subjMergePass(); } catch (eM) {}
+}
+/* v394: دمج «فاينل X» مع «X» في سجل واحد من غير ما يضيع حاجة */
+function subjMergePass() {
+  subjRegBuild();
+  if (store.meta && store.meta.mergeV1) return 0;
+  const re = /^(?:فاينل|فينال|فاينال)\s+(.+)$/;
+  let changed = 0;
+  subjReg().slice().forEach(function (e) {
+    if (!e || !e.title) return;
+    const m = String(e.title).trim().match(re);
+    if (!m) return;
+    const base = String(m[1]).trim();
+    const other = subjReg().filter(function (x) {
+      if (!x || x === e) return false;
+      if (normTitle(x.title) === normTitle(base)) return true;
+      return (x.aliases || []).some(function (a) { return normTitle(a) === normTitle(base); });
+    })[0];
+    if (!other) return;
+    const sE = reviewSubject(e.id), sO = reviewSubject(other.id);
+    const target = sE ? e : (sO ? other : e);
+    const source = target === e ? other : e;
+    const sT = reviewSubject(target.id), sS = reviewSubject(source.id);
+    if (sT && sS && sT !== sS) {
+      if (!Array.isArray(sT.topics)) sT.topics = [];
+      (sS.topics || []).forEach(function (t) { if (t) sT.topics.push(t); });
+      store.review.subjects = (store.review.subjects || []).filter(function (x) { return x.id !== sS.id; });
+    }
+    if (!Array.isArray(target.aliases)) target.aliases = [];
+    [source.title].concat(source.aliases || []).forEach(function (a) {
+      if (!a) return;
+      if (normTitle(a) !== normTitle(target.title) && target.aliases.map(normTitle).indexOf(normTitle(a)) < 0) target.aliases.push(a);
+      subjAliases()[normTitle(a)] = target.id;
+    });
+    if (!target.color && source.color) target.color = source.color;
+    if (!target.credits && source.credits) target.credits = source.credits;
+    subjAliases()[normTitle(target.title)] = target.id;
+    store.subjects = subjReg().filter(function (x) { return x.id !== source.id; });
+    changed++;
+  });
+  if (!store.meta) store.meta = {};
+  store.meta.mergeV1 = 1;
+  if (changed) { try { saveStore(); } catch (e) {} }
+  return changed;
+}
+
+function subjById(id) {
+  return subjReg().filter(function (e) { return e.id === id; })[0] || null;
+}
+function subjOf(name) {
+  if (!name) return null;
+  const id = subjAliases()[normTitle(name)];
+  return id ? subjById(id) : null;
+}
+function subjDisplay(name) {
+  const e = subjOf(name);
+  return e ? e.title : name;
+}
+function subjColorOf(name) {
+  const e = subjOf(name);
+  if (e && e.color) return e.color;
+  return '';
+}
+function subjCreditsOf(name) {
+  const e = subjOf(name);
+  return e && e.credits ? Number(e.credits) : 0;
+}
+function subjSetColor(name, hex) {
+  subjRegBuild();
+  let e = subjOf(name);
+  if (!e) {
+    e = { id: 'sub-' + Date.now().toString(36), title: name, color: '', credits: 0, aliases: [] };
+    subjReg().push(e);
+    subjAliases()[normTitle(name)] = e.id;
+  }
+  e.color = hex || '';
+  saveStore();
+  render();
+}
+function subjSetCredits(name, v) {
+  subjRegBuild();
+  let e = subjOf(name);
+  if (!e) {
+    e = { id: 'sub-' + Date.now().toString(36), title: name, color: '', credits: 0, aliases: [] };
+    subjReg().push(e);
+    subjAliases()[normTitle(name)] = e.id;
+  }
+  const n = parseFloat(v);
+  e.credits = (isFinite(n) && n > 0) ? n : 0;
+  saveStore();
+}
+/* تغيير اسم المادة: بيتغير في السجل وفي كل المهام وفي شجرة المراجعة */
+function subjRename(oldName, newTitle) {
+  const nn = String(newTitle || '').trim();
+  if (!nn) return false;
+  subjRegBuild();
+  const e = subjOf(oldName);
+  const old = String(oldName || '').trim();
+  if (!e) return false;
+  const wasKey = normTitle(e.title);
+  e.title = nn;
+  e.aliases = (e.aliases || []).filter(function (a) { return normTitle(a) !== normTitle(nn); });
+  if (old && normTitle(old) !== normTitle(nn)) e.aliases.push(old);
+  delete subjAliases()[wasKey];
+  subjAliases()[normTitle(nn)] = e.id;
+  (e.aliases || []).forEach(function (a) { subjAliases()[normTitle(a)] = e.id; });
+  const eid = e.id;
+  state.items.forEach(function (it) {
+    if (!it.course) return;
+    if (normTitle(it.course) === normTitle(old)) { it.course = nn; return; }
+    const rid = subjAliases()[normTitle(it.course)];
+    if (rid && rid === eid) it.course = nn;
+  });
+  const s2 = reviewSubject(e.id);
+  if (s2) s2.title = nn;
+  persist();
+  saveStore();
+  render();
+  return true;
+}
+function subjAttachAlias(name, alias) {
+  subjRegBuild();
+  const e = subjOf(name);
+  const a = String(alias || '').trim();
+  if (!e || !a) return false;
+  if (!Array.isArray(e.aliases)) e.aliases = [];
+  if (e.aliases.map(normTitle).indexOf(normTitle(a)) < 0) e.aliases.push(a);
+  subjAliases()[normTitle(a)] = e.id;
+  state.items.forEach(function (it) { if (it.course && normTitle(it.course) === normTitle(a)) it.course = e.title; });
+  persist();
+  saveStore();
+  render();
+  return true;
+}
 function subjColorMap() {
   if (!store) return {};
   if (!store.meta) store.meta = {};
@@ -113,20 +281,17 @@ function kindColor(kind) {
   return m[kind] || '';
 }
 function subjCredits(name) {
+  const rv = subjCreditsOf(name);
+  if (rv) return rv;
   const m = (store && store.meta && store.meta.subjectCredits) || {};
   const v = parseFloat(m[normTitle(name)]);
   return isFinite(v) && v > 0 ? v : 0;
 }
-function setSubjCredits(name, v) {
-  if (!store.meta) store.meta = {};
-  if (!store.meta.subjectCredits || typeof store.meta.subjectCredits !== 'object') store.meta.subjectCredits = {};
-  const k = normTitle(name);
-  const n = parseFloat(v);
-  if (isFinite(n) && n > 0) store.meta.subjectCredits[k] = n; else delete store.meta.subjectCredits[k];
-  saveStore();
-}
+function setSubjCredits(name, v) { subjSetCredits(name, v); }
 function subjectColor(course) {
   if (!course) return '#8a8a8a';
+  const regC = subjColorOf(course);
+  if (regC) return regC;
   const ov = subjColorMap()[normTitle(course)];
   if (ov) return ov;
   if (SUBJECT_COLOR[course]) return SUBJECT_COLOR[course];
@@ -247,6 +412,8 @@ function legacyStore() {
   } catch (e) {}
   return null;
 }
+
+function bootSubjects() { try { subjRegBuild(); } catch (eB) {} }
 
 function saveStore() {
   if (!store) return;
@@ -7708,29 +7875,35 @@ function settingsParts() {
    وبتتمسح نهائي بعد المدة (15 يوم افتراضي، وتتغير من الإعدادات). */
 /* ================= v389: ألوان المواد والأنواع + الساعات المعتمدة ================= */
 const COLOR_PALETTE = ['#b4552d', '#c2410c', '#a16207', '#4d7c0f', '#15803d', '#0f766e', '#0e7490', '#1d4ed8', '#4338ca', '#6d28d9', '#a21caf', '#be123c', '#78716c', '#334155'];
-function colorSwatchRow(scope, key, cur, withCred) {
-  const openKey = ui.clOpen || '';
-  const me = scope + ':' + key;
-  const isOpen = openKey === me;
-  return '<div class="cl-row' + (isOpen ? ' is-open' : '') + '" data-scope="' + esc(scope) + '" data-key="' + esc(key) + '">'
-    + '<span class="cl-name" dir="auto">' + esc(scope === 'kind' ? (KINDS[key] || key) : key) + '</span>'
-    + '<button type="button" class="cl-swatch" data-act="color-open" data-scope="' + esc(scope) + '" data-key="' + esc(key) + '" aria-label="اللون"><i style="background:' + esc(cur || '#c9bdb2') + '"></i></button>'
-    + (withCred ? '<input class="cl-cred-in" type="number" min="0" max="12" step="0.5" value="' + (subjCredits(key) || '') + '" data-cred-for="' + esc(key) + '" placeholder="—" aria-label="ساعات معتمدة">' : '')
-    + (isOpen ? '<div class="cl-pal">' + COLOR_PALETTE.map(function (c) {
-        return '<button type="button" class="cl-dot' + (cur === c ? ' is-on' : '') + '" data-act="color-set" data-scope="' + esc(scope) + '" data-key="' + esc(key) + '" data-hex="' + c + '" style="background:' + c + '" aria-label="' + c + '"></button>';
-      }).join('') + '<button type="button" class="cl-auto" data-act="color-set" data-scope="' + esc(scope) + '" data-key="' + esc(key) + '" data-hex="">تلقائي</button></div>' : '')
-    + '</div>';
+function colorDotsHtml(scope, key, cur) {
+  return '<div class="cl-pal">' + COLOR_PALETTE.map(function (c) {
+    return '<button type="button" class="cl-dot' + (cur === c ? ' is-on' : '') + '" data-act="color-set" data-scope="' + esc(scope) + '" data-key="' + esc(key) + '" data-hex="' + c + '" style="background:' + c + '" aria-label="' + c + '"></button>';
+  }).join('') + '<button type="button" class="cl-auto' + (!cur ? ' is-on' : '') + '" data-act="color-set" data-scope="' + esc(scope) + '" data-key="' + esc(key) + '" data-hex="">تلقائي</button></div>';
 }
 function colorsPageHtml() {
-  const subs = mngSubjects().map(function (s) { return s.title; }).filter(Boolean);
-  coursesInData().forEach(function (c) { if (subs.indexOf(c) < 0) subs.push(c); });
-  const subRows = subs.length ? subs.map(function (t) {
-    return colorSwatchRow('subject', t, subjectColor(t), true);
+  subjRegBuild();
+  try { subjMergePass(); } catch (eM) {}
+  const reg = subjReg().slice().sort(function (a, b) { return String(a.title || '').localeCompare(String(b.title || ''), 'ar'); });
+  const subRows = reg.length ? reg.map(function (e) {
+    const col = e.color || subjectColor(e.title);
+    const cred = e.credits ? (e.credits + ' ساعات') : 'من غير ساعات';
+    const al = (e.aliases || []).length ? ' · ' + ((e.aliases || []).length + 1) + ' أسماء' : '';
+    return '<button type="button" class="sj-card" data-act="subj-edit" data-id="' + esc(e.id) + '">'
+      + '<span class="sj-dot" style="background:' + esc(col) + '"></span>'
+      + '<span class="sj-t"><b dir="auto">' + esc(e.title) + '</b><small>' + esc(cred + al) + '</small></span>'
+      + '<span class="sj-go">‹</span></button>';
   }).join('') : '<div class="mg-empty-line">لسه مفيش مواد. ضيف مادة من «المواد والملفات».</div>';
-  const kindRows = KIND_ORDER.map(function (k) { return colorSwatchRow('kind', k, kindColor(k) || '', false); }).join('');
-  return '<div class="cl-sec"><div class="cl-h"><b>ألوان المواد</b><small>دوس على المربع الملون تختار لون. والخانة الصغيرة = الساعات المعتمدة.</small></div>' + subRows + '</div>'
+  const kindRows = KIND_ORDER.map(function (k) {
+    const kc = kindColor(k);
+    return '<div class="sj-kind"><span class="sj-dot sm" style="background:' + esc(kc || '#c9bdb2') + '"></span>'
+      + '<b>' + esc(KINDS[k] || k) + '</b>'
+      + '<span class="sj-pal">' + colorDotsHtml('kind', k, kc) + '</span></div>';
+  }).join('');
+  return '<div class="cl-sec"><div class="cl-h"><b>المواد</b><small>دوس على أي مادة تغيّر اسمها أو لونها أو ساعاتها — والتغيير بيبان في المهام والمراجعة والإحصائيات</small></div>'
+    + '<div class="sj-list">' + subRows + '</div></div>'
     + '<div class="cl-sec"><div class="cl-h"><b>ألوان الأنواع</b><small>لكل نوع لونه: شيت، كويز، مشروع، ميد، فاينل…</small></div>' + kindRows + '</div>';
 }
+
 function trashDays() {
   const n = parseInt(prefs.trashDays, 10);
   return (isNaN(n) || n < 1) ? 15 : Math.min(365, n);
@@ -10870,6 +11043,24 @@ function renderSheet() {
     wnLoad();
     return;
   }
+  if (ui.sheet === 'subj-edit') {
+    const e = subjById(ui.editingId);
+    if (!e) { el.sheet.innerHTML = '<div class="sheet-grab"></div><h2>المادة مش موجودة</h2><div class="sheet-actions"><button type="button" class="btn ghost" data-act="sheet-close">تمام</button></div>'; return; }
+    const al = (e.aliases || []).filter(Boolean);
+    el.sheet.innerHTML = `
+      <div class="sheet-grab"></div>
+      <div class="sj-hero"><span class="sj-dot big" style="background:${esc(e.color || subjectColor(e.title))}"></span><h2 class="dt-title">${esc(e.title)}</h2></div>
+      <label class="field"><span>اسم المادة</span><input id="subjName" type="text" value="${esc(e.title)}" autocomplete="off"></label>
+      <label class="field"><span>الساعات المعتمدة</span><input id="subjCred" type="number" min="0" max="12" step="0.5" value="${e.credits || ''}" placeholder="—"></label>
+      <div class="cl-h"><b>اللون</b></div>
+      ${colorDotsHtml('subject', e.title, e.color || '')}
+      ${al.length ? '<div class="sj-alias"><small>أسماء بتشاور على نفس المادة</small>' + al.map(function (a) { return '<span class="sj-al">' + esc(a) + '</span>'; }).join('') + '</div>' : ''}
+      <div class="sheet-actions">
+        <button type="button" class="btn primary" data-act="subj-save" data-id="${esc(e.id)}">احفظ</button>
+        <button type="button" class="btn ghost" data-act="sheet-close">تمام</button>
+      </div>`;
+    return;
+  }
   if (ui.sheet === 'trash-view') {
     const e = trashList().filter(function (x) { return x.id === ui.editingId; })[0];
     if (!e) {
@@ -13398,6 +13589,22 @@ document.addEventListener('click', function (event) {
   if (act === 'open') { openSheet('detail', id); return; }
   if (act === 'dt-edit') { openSheet('form', ui.editingId); return; }
   if (act === 'whatsnew-open') { openSheet('whatsnew'); return; }
+  if (act === 'subj-edit') { openSheet('subj-edit', btn.getAttribute('data-id')); return; }
+  if (act === 'subj-save') {
+    const idS = btn.getAttribute('data-id');
+    const eS = subjById(idS);
+    const nameIn = document.getElementById('subjName');
+    const credIn = document.getElementById('subjCred');
+    if (!eS) { closeSheet(); return; }
+    const newName = nameIn ? nameIn.value.trim() : '';
+    if (credIn) subjSetCredits(eS.title, credIn.value);
+    if (newName && normTitle(newName) !== normTitle(eS.title)) subjRename(eS.title, newName);
+    else saveStore();
+    closeSheet();
+    render();
+    snack('اتحفظت', null);
+    return;
+  }
   if (act === 'color-open') {
     const me = btn.getAttribute('data-scope') + ':' + btn.getAttribute('data-key');
     ui.clOpen = (ui.clOpen === me) ? '' : me;
@@ -13409,7 +13616,12 @@ document.addEventListener('click', function (event) {
     const kk = btn.getAttribute('data-key');
     const hx = btn.getAttribute('data-hex');
     ui.clOpen = '';
-    if (sc === 'kind') setKindColor(kk, hx); else setSubjectColor(kk, hx);
+    if (sc === 'kind') setKindColor(kk, hx);
+    else {
+      const eC = subjOf(kk);
+      subjSetColor(eC ? eC.title : kk, hx);
+      if (ui.sheet === 'subj-edit') { renderSheet(); return; }
+    }
     return;
   }
   if (act === 'trash-open') { openSheet('trash-view', btn.getAttribute('data-id')); return; }

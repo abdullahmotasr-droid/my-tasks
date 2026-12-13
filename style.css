@@ -2248,3 +2248,25 @@ body.is-viewer .snackbar { z-index: 260; }
 .cl-row .cl-name { flex: 1 1 0; min-width: 0; }
 .cl-row .cl-swatch { order: 0; }
 .cl-row .cl-cred-in { order: 0; }
+
+/* ---------- v394: صفحة المواد كسجل واحد ---------- */
+.sj-list { display: flex; flex-direction: column; gap: 8px; }
+.sj-card { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); font-family: inherit; text-align: start; color: var(--ink); }
+.sj-dot { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 9px; }
+.sj-dot.sm { width: 16px; height: 16px; border-radius: 6px; }
+.sj-dot.big { width: 34px; height: 34px; border-radius: 11px; }
+.sj-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.sj-t b { font-size: .92rem; font-weight: 700; overflow-wrap: anywhere; }
+.sj-t small { font-size: .72rem; color: var(--ink-3); }
+.sj-go { flex: 0 0 auto; color: var(--ink-3); font-size: 1.1rem; }
+.sj-kind { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line); }
+.sj-kind:first-of-type { border-top: 0; }
+.sj-kind b { font-size: .84rem; font-weight: 700; flex: 0 0 auto; min-width: 58px; }
+.sj-pal { flex: 1 1 100%; }
+.sj-pal .cl-pal { padding: 0; }
+.sj-hero { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
+.sj-hero .dt-title { margin: 0; }
+.sj-alias { margin: 10px 0 4px; display: flex; flex-wrap: wrap; gap: 6px; }
+.sj-alias small { flex: 1 1 100%; font-size: .72rem; color: var(--ink-3); }
+.sj-al { font-size: .74rem; font-weight: 700; color: var(--ink-2); background: var(--bg-soft); border-radius: 999px; padding: 3px 10px; }
+.cl-auto.is-on { border-color: var(--accent); color: var(--accent); }
