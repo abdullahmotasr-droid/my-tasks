@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v433';
+const BUILD = 'v434';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -12078,8 +12078,7 @@ function renderSheet() {
       <label class="field"><span>اتعمل امتى</span><input class="m-input" type="date" value="${esc(rc.doneAt || '')}" data-sf="doneAt" data-i="${i}"></label>
       <label class="field"><span>اتسلّم امتى</span><input class="m-input" type="date" value="${esc(rc.subAt || '')}" data-sf="subAt" data-i="${i}"></label>
       <div class="gr-line"><span>الدرجة</span><input type="number" value="${rc.score == null ? '' : esc(rc.score)}" placeholder="—" data-sf="score" data-i="${i}"><span class="gr-sl">/</span><input type="number" value="${rc.max == null ? '' : esc(rc.max)}" placeholder="من" data-sf="max" data-i="${i}"></div>
-      <label class="field"><span>ملاحظة</span><input class="m-input" type="text" dir="auto" value="${esc(rc.note || '')}" placeholder="أي حاجة عن الشيت" data-sf="note" data-i="${i}"></label>
-      <div class="pg-foot"><button type="button" class="pg-btn" data-act="gr-edit-done">احفظ</button></div>`;
+      <label class="field"><span>ملاحظة</span><input class="m-input" type="text" dir="auto" value="${esc(rc.note || '')}" placeholder="أي حاجة عن الشيت" data-sf="note" data-i="${i}"></label>`;
     return;
   }
   if (ui.sheet === 'gr-quizzes') {

@@ -2576,3 +2576,11 @@ body.is-viewer .snackbar { z-index: 260; }
 .ss-hero > * + * { margin-right: 6px; }
 .ss-head-btns > * + * { margin-right: 6px; }
 .ss-tab { padding: 0 11px; font-size: .72rem; }
+
+/* v434: مفيش زرار يتقطع في هيدر النوافذ */
+.pg-head, .ss-head { flex-wrap: nowrap; }
+.pg-head-l, .ss-hero { flex: 1 1 auto; min-width: 0; }
+.pg-head-l h2, .ss-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-head-btns, .ss-head-btns { flex: 0 0 auto; }
+#sheet { overflow-x: hidden; }
+#sheet .pg-head, #sheet .ss-head { padding-left: 0; padding-right: 0; }
