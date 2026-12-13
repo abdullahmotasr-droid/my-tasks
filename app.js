@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v391';
+const BUILD = 'v392';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -7713,9 +7713,9 @@ function colorSwatchRow(scope, key, cur, withCred) {
   const me = scope + ':' + key;
   const isOpen = openKey === me;
   return '<div class="cl-row' + (isOpen ? ' is-open' : '') + '" data-scope="' + esc(scope) + '" data-key="' + esc(key) + '">'
-    + (withCred ? '<input class="cl-cred-in" type="number" min="0" max="12" step="0.5" value="' + (subjCredits(key) || '') + '" data-cred-for="' + esc(key) + '" placeholder="—" aria-label="ساعات معتمدة">' : '')
-    + '<button type="button" class="cl-swatch" data-act="color-open" data-scope="' + esc(scope) + '" data-key="' + esc(key) + '" aria-label="اللون"><i style="background:' + esc(cur || '#c9bdb2') + '"></i></button>'
     + '<span class="cl-name" dir="auto">' + esc(scope === 'kind' ? (KINDS[key] || key) : key) + '</span>'
+    + '<button type="button" class="cl-swatch" data-act="color-open" data-scope="' + esc(scope) + '" data-key="' + esc(key) + '" aria-label="اللون"><i style="background:' + esc(cur || '#c9bdb2') + '"></i></button>'
+    + (withCred ? '<input class="cl-cred-in" type="number" min="0" max="12" step="0.5" value="' + (subjCredits(key) || '') + '" data-cred-for="' + esc(key) + '" placeholder="—" aria-label="ساعات معتمدة">' : '')
     + (isOpen ? '<div class="cl-pal">' + COLOR_PALETTE.map(function (c) {
         return '<button type="button" class="cl-dot' + (cur === c ? ' is-on' : '') + '" data-act="color-set" data-scope="' + esc(scope) + '" data-key="' + esc(key) + '" data-hex="' + c + '" style="background:' + c + '" aria-label="' + c + '"></button>';
       }).join('') + '<button type="button" class="cl-auto" data-act="color-set" data-scope="' + esc(scope) + '" data-key="' + esc(key) + '" data-hex="">تلقائي</button></div>' : '')

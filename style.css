@@ -2239,3 +2239,7 @@ body.is-viewer .snackbar { z-index: 260; }
 .tr-main { width: 100%; text-align: start; background: transparent; border: 0; font-family: inherit; padding: 0; }
 .trv-banner { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 8px 12px; border-radius: 12px; background: rgba(200, 60, 50, .09); color: #8f3a1c; font-size: .78rem; font-weight: 700; }
 .trv-chip { background: rgba(200, 60, 50, .16); border-radius: 999px; padding: 2px 9px; font-size: .7rem; }
+/* v392: اسم المادة في الأول على نفس السطر */
+.cl-row .cl-name { flex: 1 1 auto; font-size: .88rem; font-weight: 700; }
+.cl-row { flex-wrap: wrap; }
+.cl-pal { flex: 1 1 100%; }
