@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v442';
+const BUILD = 'v443';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -3981,7 +3981,8 @@ function renderModal() {
       + '<div class="label">آخر رفع</div>'
       + '<div class="sub" id="syncLastState">' + esc(syncLastLine()) + '</div>'
       + (syncUrlGet() ? '<div class="m-actions"><button type="button" class="btn primary" data-act="sync-upload">ارفع دلوقتي</button></div>' : '')
-      + '<div class="m-sub" id="syncUpMsg"></div>'
+      + '<div class="m-sub" id="syncUpMsg">' + esc((ui.sync && ui.sync.msg) || '') + '</div>'
+      + (ui.sync && ui.sync.busy ? '<div class="m-actions"><button type="button" class="btn ghost danger" data-act="sync-cancel">قف الرفع</button></div>' : '')
       + '<div class="m-actions"><button type="button" class="btn ghost" data-act="sync-what">شوف إيه اللي اترفع وإيه اللي لسه</button></div>'
       + '<div class="m-sep"></div>'
       + '<div class="label">اللي هيتحفظ من الجهاز ده</div>'
@@ -8979,17 +8980,12 @@ async function syncPostImage(key, blob, device) {
   if (!u) return { ok: false, msg: 'مفيش رابط متسجل' };
   try {
     const b64 = await blobToB64(blob);
-    const res = await fetch(u, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'image', key: syncKeyGet(), device: device || '', imgKey: key, mime: blob.type || 'image/png', data: b64 })
-    });
-    const txt = await res.text();
+    const r = await netPost(u, JSON.stringify({ action: 'image', key: syncKeyGet(), device: device || '', imgKey: key, mime: blob.type || 'image/png', data: b64 }), 90000);
     let j = null;
-    try { j = JSON.parse(txt); } catch (e) {}
-    if (!res.ok) return { ok: false, msg: 'السيرفر رد ' + res.status };
+    try { j = JSON.parse(r.txt); } catch (e) {}
+    if (!r.ok) return { ok: false, msg: (r.err ? netErrText(r) : ((j && j.error) ? String(j.error) : 'السيرفر رد ' + r.status)) };
     if (j && j.ok) return { ok: true, msg: String(j.saved || key) };
-    return { ok: false, msg: (j && j.error) ? String(j.error) : ('رد غير متوقع: ' + String(txt || '').slice(0, 120)) };
+    return { ok: false, msg: (j && j.error) ? String(j.error) : ('رد غير متوقع: ' + String(r.txt || '').slice(0, 120)) };
   } catch (e) { return { ok: false, msg: String((e && e.message) || e) }; }
 }
 async function syncImagesUpload(onStep) {
@@ -8999,6 +8995,7 @@ async function syncImagesUpload(onStep) {
   let dev = '';
   try { dev = ((syncPayload() || {}).device || {}).id || ''; } catch (e) {}
   for (let i = 0; i < keys.length; i++) {
+    if (ui.sync && ui.sync.cancel) break;
     const key = keys[i];
     if (onStep) onStep(done + skipped + failed + 1, keys.length);
     let blob = null;
@@ -9141,20 +9138,18 @@ async function syncUpload() {
     const p = syncPayload();
     body = JSON.stringify({ action: 'upload', key: syncKeyGet(), device: ((p || {}).device || {}).id || '', payload: p });
   } catch (e) { return { ok: false, msg: 'مقدرتش أجهز البيانات' }; }
-  try {
-    const ctl = ('AbortController' in window) ? new AbortController() : null;
-    const tm = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 45000) : null;
-    const res = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body, signal: ctl ? ctl.signal : undefined });
-    if (tm) clearTimeout(tm);
-    const txt = await res.text();
-    let j = null;
-    try { j = JSON.parse(txt); } catch (e) {}
-    if (!res.ok) return { ok: false, msg: 'السيرفر رد ' + res.status, size: body.length };
-    if (j && j.ok) return { ok: true, msg: String(j.saved || 'اترفع'), size: body.length };
-    return { ok: false, msg: (j && j.error) ? String(j.error) : ('رد غير متوقع: ' + String(txt || '').slice(0, 140)), size: body.length };
-  } catch (e) {
-    return { ok: false, msg: String((e && e.message) || e), size: body.length };
+  /* v443: سقف حجم — فوق ٣ ميجا الطلب الواحد بيعلّق على نت ضعيف، فبنقوله بصراحة */
+  if (body.length > SYNC_MAX_BYTES) {
+    return { ok: false, tooBig: true, size: body.length,
+      msg: 'البيانات بقت كبيرة (' + (Math.round(body.length / 104857.6) / 10) + ' ميجا) والطلب الواحد مش هينفع — محتاجة تترفع على أجزاء' };
   }
+  const msU = body.length > 700 * 1024 ? 120000 : 45000;
+  const r = await netPost(u, body, msU);
+  let j = null;
+  try { j = JSON.parse(r.txt); } catch (e) {}
+  if (!r.ok) return { ok: false, msg: (r.err ? netErrText(r) : (j && j.error ? String(j.error) : 'السيرفر رد ' + r.status)), size: body.length };
+  if (j && j.ok) return { ok: true, msg: String(j.saved || 'اترفع'), size: body.length };
+  return { ok: false, msg: (j && j.error) ? String(j.error) : ('رد غير متوقع: ' + String(r.txt || '').slice(0, 140)), size: body.length };
 }
 /* ===== مفتاح الحماية: التطبيق بيولّده، وبيتحط في Code.gs، وكل طلب لازم يبعته ===== */
 const SYNC_KEY_KEY = 'mataloub.synckey';
@@ -9188,6 +9183,31 @@ function syncKeyUi() {
   }
   return '<div class="sub">مفيش مفتاح لسه. ولّد واحد، وانقله لـ Code.gs — من غيره السكربت بيرفض أي طلب.</div>'
     + '<div class="m-actions"><button type="button" class="btn primary" data-act="sync-key-gen">ولّد مفتاح</button></div>';
+}
+/* ===== v443: كل طلب شبكة ليه مهلة، ومفيش طلب يعلّق التطبيق ===== */
+const SYNC_MAX_BYTES = 3 * 1024 * 1024;
+function netPost(u, body, ms) {
+  const msUse = (window.__netMs || ms || 45000);
+  return new Promise(function (resolve) {
+    let done = false;
+    const ctl = ('AbortController' in window) ? new AbortController() : null;
+    const finish = function (o) { if (done) return; done = true; try { clearTimeout(timer); } catch (e) {} resolve(o); };
+    const timer = setTimeout(function () {
+      try { if (ctl) ctl.abort(); } catch (e) {}
+      finish({ ok: false, status: 0, txt: '', err: 'timeout' });
+    }, msUse);
+    try {
+      fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body, signal: ctl ? ctl.signal : undefined })
+        .then(function (res) { return res.text().then(function (txt) { finish({ ok: res.ok, status: res.status, txt: txt }); }); })
+        .catch(function (e) { finish({ ok: false, status: 0, txt: '', err: String((e && e.name) || (e && e.message) || e) }); });
+    } catch (e) { finish({ ok: false, status: 0, txt: '', err: String(e) }); }
+  });
+}
+function netErrText(r) {
+  if (!r) return 'فشل';
+  if (r.err === 'timeout' || r.err === 'AbortError') return 'النت بطيء أو قاطع، والطلب وقف بعد المهلة';
+  if (!r.status) return 'مش قادر أوصل للسيرفر' + (r.err ? ' (' + r.err + ')' : '');
+  return 'السيرفر رد ' + r.status;
 }
 /* ===== رابط النسخ (Apps Script): بيتخزن على الجهاز بس، مش بيتبعت مع أي بيانات ومش بيتعرض على الشاشة ===== */
 const SYNC_URL_KEY = 'mataloub.syncurl';
@@ -9537,15 +9557,12 @@ async function drvCall(action, extra) {
   if (!u) return { ok: false, msg: 'الرابط مش متسجل — افتح «النسخ والمزامنة» الأول' };
   if (!syncKeyGet()) return { ok: false, msg: 'مفيش مفتاح — ولّده من «النسخ والمزامنة»' };
   const body = Object.assign({ action: action, key: syncKeyGet(), device: ((syncPayload() || {}).device || {}).id || '' }, extra || {});
-  try {
-    const res = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
-    const txt = await res.text();
-    let j = null;
-    try { j = JSON.parse(txt); } catch (e) {}
-    if (!res.ok) return { ok: false, msg: 'السيرفر رد ' + res.status };
-    if (j && j.ok) return { ok: true, data: j };
-    return { ok: false, msg: (j && j.error) ? String(j.error) : ('رد غير متوقع: ' + String(txt || '').slice(0, 120)) };
-  } catch (e) { return { ok: false, msg: String((e && e.message) || e) }; }
+  const r = await netPost(u, JSON.stringify(body), 45000);
+  let j = null;
+  try { j = JSON.parse(r.txt); } catch (e) {}
+  if (!r.ok) return { ok: false, msg: (r.err ? netErrText(r) : ((j && j.error) ? String(j.error) : 'السيرفر رد ' + r.status)) };
+  if (j && j.ok) return { ok: true, data: j };
+  return { ok: false, msg: (j && j.error) ? String(j.error) : ('رد غير متوقع: ' + String(r.txt || '').slice(0, 120)) };
 }
 async function drvLoad() {
   const st = drvState();
@@ -13105,17 +13122,29 @@ document.addEventListener('click', function (event) {
     openModal({ kind: 'sync-info', payload: syncPayload() });
     return;
   }
+  if (act === 'sync-cancel') {
+    if (ui.sync) { ui.sync.cancel = true; ui.sync.msg = 'بوقف الرفع…'; }
+    const mc = document.getElementById('syncUpMsg');
+    if (mc) mc.textContent = 'بوقف الرفع…';
+    return;
+  }
   if (act === 'sync-upload') {
     const msgU = document.getElementById('syncUpMsg');
     if (!syncUrlGet()) { if (msgU) msgU.textContent = 'مفيش رابط متسجل'; return; }
-    if (msgU) msgU.textContent = 'برفع البيانات…';
+    /* v443: الحالة بتتخزن في ui.sync عشان تفضل باينة لو الشاشة اترسمت تاني */
+    ui.sync = { busy: true, cancel: false, msg: 'برفع البيانات…', step: 0, total: 0, at: Date.now() };
+    if (msgU) msgU.textContent = ui.sync.msg;
+    const setSyncMsg = function (t) { if (ui.sync) ui.sync.msg = t; const m = document.getElementById('syncUpMsg'); if (m) m.textContent = t; };
     syncUpload().then(function (r) {
+      if (ui.sync && ui.sync.cancel) { ui.sync.busy = false; setSyncMsg('الرفع اتوقف'); snack('الرفع اتوقف', null); return; }
       const stU = document.getElementById('syncLastState');
       if (!r.ok) {
         syncLastSet({ ok: false, at: Date.now(), msg: r.msg || '', size: r.size || 0 });
         if (stU) stU.textContent = syncLastLine();
+        if (ui.sync) ui.sync.busy = false;
         const mFail = document.getElementById('syncUpMsg');
         if (mFail) mFail.textContent = 'فشل: ' + (r.msg || '');
+        if (ui.sync) ui.sync.msg = 'فشل: ' + (r.msg || '');
         snack('الرفع فشل', null);
         return;
       }
@@ -13123,9 +13152,11 @@ document.addEventListener('click', function (event) {
       const m2U = document.getElementById('syncUpMsg');
       if (m2U) m2U.textContent = 'البيانات اترفعت ✓ — برفع الصور…';
       return syncImagesUpload(function (i, n) {
+        if (ui.sync) { ui.sync.step = i; ui.sync.total = n; ui.sync.msg = 'برفع الصور ' + i + '/' + n + '…'; }
         const elP = document.getElementById('syncUpMsg');
         if (elP) elP.textContent = 'برفع الصور ' + i + '/' + n + '…';
       }).then(function (im) {
+        if (ui.sync) ui.sync.busy = false;
         const extra = im.total
           ? (' · صور: ' + im.done + ' اترفعت' + (im.skipped ? ' · ' + im.skipped + ' موجودة' : '') + (im.failed ? ' · ' + im.failed + ' فشلت' + (im.msg ? ' (' + im.msg + ')' : '') : ''))
           : ' · مفيش صور';
@@ -13134,6 +13165,7 @@ document.addEventListener('click', function (event) {
         if (st2) st2.textContent = syncLastLine();
         const m3 = document.getElementById('syncUpMsg');
         if (m3) m3.textContent = 'اترفع ✓ ' + (r.msg || '') + extra;
+        if (ui.sync) ui.sync.msg = 'اترفع ✓ ' + (r.msg || '') + extra;
         snack(im.failed ? 'فيه صور مرفعتش' : 'اترفع على جوجل درايف', null);
       });
     });
