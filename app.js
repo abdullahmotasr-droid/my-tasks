@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v383';
+const BUILD = 'v384';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -10115,6 +10115,11 @@ function closeSheet() {
 document.addEventListener('input', function (event) {
   const t = event.target;
   if (t && t.id === 'mngSearch') { ui.mngQ = t.value; mngPaintList(); return; }
+  if (t && t.id === 'f-note') {
+    t.style.height = 'auto';
+    t.style.height = Math.min(220, Math.max(48, t.scrollHeight)) + 'px';
+    return;
+  }
   if (!t || t.id !== 'impText') return;
   ui.importText = t.value;
   impPaintPreview();
@@ -10698,7 +10703,7 @@ function renderSheet() {
         <label class="field"><span>التاريخ</span><input type="date" id="f-date" readonly value="${esc(d.date)}"></label>
         <label class="field"><span>الساعة</span><input type="time" id="f-time" readonly value="${esc(d.time)}"></label>
       </div>
-      <label class="field"><span>مكان أو ملاحظة</span><input id="f-note" value="${esc(d.note)}" placeholder="قاعة، أو ملاحظة قصيرة" autocomplete="off"></label>
+      <label class="field fm-note"><span>مكان أو ملاحظة</span><textarea id="f-note" rows="2" placeholder="قاعة، أو ملاحظة قصيرة — ينفع تكتب كذا سطر" autocomplete="off">${esc(d.note)}</textarea></label>
       <button type="button" class="fm-voice" data-act="voice-open"><svg viewBox="0 0 24 24" aria-hidden="true" class="vn-ic"><path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3z" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>سجّل بالصوت بدل ما تكتب</span></button>
       ${relForForm.length ? '<div class="dt-files-card fm-files">'
         + '<div class="dt-files-head"><span class="dt-fi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h6l2 2h8v9a1 1 0 0 1-1 1H4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span><b>ملفات ليها علاقة</b><span class="dt-files-n">' + relForForm.length + '</span></div>'

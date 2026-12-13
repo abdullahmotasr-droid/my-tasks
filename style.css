@@ -2152,3 +2152,9 @@ body.is-viewer.vw-hide-page .sheet-wrap { display: none !important; }
 .fm-prio .seg { display: flex; }
 .fm-prio .seg button { flex: 1 1 0; min-width: 0; padding: 0 6px; font-size: .72rem; white-space: nowrap; }
 .fm-row { gap: 8px; }
+
+/* ---------- v384: خانة الملاحظة بقت كذا سطر ---------- */
+.fm-note textarea { width: 100%; min-height: 48px; padding: 12px 12px; background: var(--bg-soft); border: 1px solid transparent; border-radius: 12px; font-family: inherit; font-size: .94rem; line-height: 1.7; color: var(--ink); outline: 0; resize: vertical; }
+.fm-note textarea:focus { border-color: var(--accent); }
+.card-note { white-space: pre-line; }
+.dt-bt b { white-space: pre-line; }
