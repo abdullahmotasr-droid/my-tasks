@@ -2205,3 +2205,20 @@ body.is-viewer .snackbar { z-index: 260; }
 .tr-acts { display: flex; gap: 8px; }
 .tr-restore { flex: 1 1 0; height: 42px; border-radius: 12px; border: 0; background: var(--accent); color: var(--accent-ink); font-family: inherit; font-size: .86rem; font-weight: 800; }
 .tr-drop { flex: 1 1 0; height: 42px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: #a33a2e; font-family: inherit; font-size: .82rem; font-weight: 700; }
+
+/* ---------- v389: صفحة الألوان والساعات ---------- */
+.cl-sec { border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; background: var(--card); margin: 2px 0 12px; }
+.cl-h { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.cl-h b { font-size: .9rem; font-weight: 800; color: var(--ink); }
+.cl-h small { font-size: .72rem; color: var(--ink-3); }
+.cl-sub { border-top: 1px solid var(--line); padding: 10px 0 6px; }
+.cl-sub:first-of-type { border-top: 0; }
+.cl-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cl-name { flex: 1 1 100%; font-size: .88rem; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.cl-cur { width: 18px; height: 18px; border-radius: 6px; border: 1px solid var(--line); }
+.cl-pal { display: flex; flex-wrap: wrap; gap: 6px; }
+.cl-dot { width: 24px; height: 24px; border-radius: 8px; border: 2px solid transparent; padding: 0; }
+.cl-dot.is-on { border-color: var(--ink); }
+.cl-cred { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.cl-cred span { font-size: .74rem; color: var(--ink-3); flex: 1 1 auto; }
+.cl-cred input { flex: 0 0 84px; height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-soft); color: var(--ink); font-family: inherit; font-size: .88rem; text-align: center; }

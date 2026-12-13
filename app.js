@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v388';
+const BUILD = 'v389';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -67,7 +67,8 @@ const SUBJECTS = [
 ];
 const SUBJECT_COLOR = {};
 SUBJECTS.forEach(function (s) { SUBJECT_COLOR[s.name] = s.color; });
-const KINDS = { exam: 'امتحان', quiz: 'كويز', submit: 'تسليم', task: 'مهمة' };
+const KINDS = { exam: 'امتحان', quiz: 'كويز', sheet: 'شيت', project: 'مشروع', mid: 'ميدتيرم', final: 'فاينل', submit: 'تسليم', task: 'مهمة' };
+const KIND_ORDER = ['task', 'sheet', 'quiz', 'project', 'mid', 'final', 'exam', 'submit'];
 const PRIOS = { high: 'عالية', normal: 'عادية', low: 'منخفضة' };
 const PRIO_RANK = { high: 0, normal: 1, low: 2 };
 const SORTS = [
@@ -76,8 +77,58 @@ const SORTS = [
   { id: 'course', label: 'المادة' }
 ];
 
+function hexA(hex, a) {
+  const h = String(hex || '').replace('#', '');
+  if (h.length !== 6) return 'rgba(0,0,0,' + a + ')';
+  const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+  return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
+}
+function subjColorMap() {
+  if (!store) return {};
+  if (!store.meta) store.meta = {};
+  if (!store.meta.subjectColors || typeof store.meta.subjectColors !== 'object') store.meta.subjectColors = {};
+  return store.meta.subjectColors;
+}
+function kindColorMap() {
+  if (!store) return {};
+  if (!store.meta) store.meta = {};
+  if (!store.meta.typeColors || typeof store.meta.typeColors !== 'object') store.meta.typeColors = {};
+  return store.meta.typeColors;
+}
+function setSubjectColor(name, hex) {
+  const m = subjColorMap();
+  const k = normTitle(name);
+  if (hex) m[k] = hex; else delete m[k];
+  saveStore();
+  render();
+}
+function setKindColor(kind, hex) {
+  const m = kindColorMap();
+  if (hex) m[kind] = hex; else delete m[kind];
+  saveStore();
+  render();
+}
+function kindColor(kind) {
+  const m = kindColorMap();
+  return m[kind] || '';
+}
+function subjCredits(name) {
+  const m = (store && store.meta && store.meta.subjectCredits) || {};
+  const v = parseFloat(m[normTitle(name)]);
+  return isFinite(v) && v > 0 ? v : 0;
+}
+function setSubjCredits(name, v) {
+  if (!store.meta) store.meta = {};
+  if (!store.meta.subjectCredits || typeof store.meta.subjectCredits !== 'object') store.meta.subjectCredits = {};
+  const k = normTitle(name);
+  const n = parseFloat(v);
+  if (isFinite(n) && n > 0) store.meta.subjectCredits[k] = n; else delete store.meta.subjectCredits[k];
+  saveStore();
+}
 function subjectColor(course) {
   if (!course) return '#8a8a8a';
+  const ov = subjColorMap()[normTitle(course)];
+  if (ov) return ov;
   if (SUBJECT_COLOR[course]) return SUBJECT_COLOR[course];
   let h = 0;
   for (let i = 0; i < course.length; i++) h = (h * 31 + course.charCodeAt(i)) % 360;
@@ -1431,7 +1482,10 @@ function cardHtml(it, index) {
           ${event ? '<span class="tag event">موعد</span>' : ''}
           ${it.src === 'assistant' ? '<span class="tag asst">من المساعد</span>' : ''}
           ${it.course ? '<span class="tag subject">' + esc(it.course) + '</span>' : ''}
-          ${it.kind && KINDS[it.kind] ? '<span class="tag kind">' + esc(KINDS[it.kind]) + '</span>' : ''}
+          ${it.kind && KINDS[it.kind] ? (function () {
+            const kc = kindColor(it.kind);
+            return '<span class="tag kind"' + (kc ? ' style="color:' + kc + ';background:' + hexA(kc, 0.14) + '"' : '') + '>' + esc(KINDS[it.kind]) + '</span>';
+          })() : ''}
           ${event && it.source ? '<span class="tag kind">' + esc(it.source) + '</span>' : ''}
           <span class="tag prio-${esc(it.priority || 'normal')}">${esc(PRIOS[it.priority || 'normal'])}</span>
         </div>
@@ -7652,6 +7706,32 @@ function settingsParts() {
 /* ================= v388: سلة المحذوفات =================
    أي حاجة بتتمسح (مهمة، ملاحظة، مادة، فصل، ملف) بتتحفظ هنا بمحتواها، وتقدر ترجعها،
    وبتتمسح نهائي بعد المدة (15 يوم افتراضي، وتتغير من الإعدادات). */
+/* ================= v389: ألوان المواد والأنواع + الساعات المعتمدة ================= */
+const COLOR_PALETTE = ['#b4552d', '#c2410c', '#a16207', '#4d7c0f', '#15803d', '#0f766e', '#0e7490', '#1d4ed8', '#4338ca', '#6d28d9', '#a21caf', '#be123c', '#78716c', '#334155'];
+function colorSwatchRow(scope, key, cur) {
+  return '<div class="cl-row" data-scope="' + esc(scope) + '" data-key="' + esc(key) + '">'
+    + '<span class="cl-name" dir="auto">' + esc(key) + '</span>'
+    + '<span class="cl-cur" style="background:' + esc(cur || '#c9bdb2') + '"></span>'
+    + '<div class="cl-pal">' + COLOR_PALETTE.map(function (c) {
+        return '<button type="button" class="cl-dot' + (cur === c ? ' is-on' : '') + '" data-act="color-set" data-scope="' + esc(scope) + '" data-key="' + esc(key) + '" data-hex="' + c + '" style="background:' + c + '" aria-label="' + c + '"></button>';
+      }).join('') + '</div></div>';
+}
+function colorsPageHtml() {
+  const subs = mngSubjects().map(function (s) { return s.title; }).filter(Boolean);
+  coursesInData().forEach(function (c) { if (subs.indexOf(c) < 0) subs.push(c); });
+  const subRows = subs.length ? subs.map(function (t) {
+    const cred = subjCredits(t);
+    return '<div class="cl-sub">'
+      + colorSwatchRow('subject', t, subjectColor(t))
+      + '<div class="cl-cred"><span>ساعات معتمدة</span>'
+      + '<input type="number" min="0" max="12" step="0.5" value="' + (cred || '') + '" data-cred-for="' + esc(t) + '" placeholder="—">'
+      + '</div></div>';
+  }).join('') : '<div class="mg-empty-line">لسه مفيش مواد. ضيف مادة من «المواد والملفات».</div>';
+  const kindRows = KIND_ORDER.map(function (k) { return colorSwatchRow('kind', k, kindColor(k) || ''); }).join('');
+  return '<div class="cl-sec"><div class="cl-h"><b>ألوان المواد</b><small>اللون بيبان على كارت المهمة وشرائح المادة</small></div>' + subRows + '</div>'
+    + '<div class="cl-sec"><div class="cl-h"><b>ألوان الأنواع</b><small>لكل نوع لونه: شيت، كويز، مشروع، ميد، فاينل…</small></div>' + kindRows + '</div>';
+}
+
 function trashDays() {
   const n = parseInt(prefs.trashDays, 10);
   return (isNaN(n) || n < 1) ? 15 : Math.min(365, n);
@@ -7764,6 +7844,7 @@ function settingsGroups() {
     { id: 'grp-plan', title: T('خطة اليوم', "Today's plan"), sub: T('بداية الأسبوع والتأجيل الافتراضي', 'Week start and default postpone'), parts: ['التخطيط'] },
     { id: 'grp-files', title: T('المواد والملفات', 'Subjects & files'), sub: T('المواد والفصول والمساحة اللي على الجهاز', 'Subjects, chapters and space on the phone'), parts: ['المواد والملفات', 'إدارة التخزين'] },
     { id: 'grp-data', title: T('بياناتك', 'Your data'), sub: T('درايف والمزامنة والنسخ الاحتياطي', 'Drive, sync and backup'), parts: ['بياناتي الشخصية', 'النسخ والمزامنة', 'النسخ الاحتياطي', 'البيانات'] },
+    { id: 'grp-colors', title: T('ألوان ومواد', 'Colors & subjects'), sub: T('لون كل مادة ونوع، والساعات المعتمدة', 'Colour per subject and type, and credit hours'), parts: [] },
     { id: 'grp-trash', title: T('سلة المحذوفات', 'Trash'), sub: T('اللي اتمسح — ترجّعه أو تمسحه نهائي', 'Deleted items — restore or purge'), parts: [] },
     { id: 'grp-app', title: T('التطبيق', 'App'), sub: T('الحساب والإصدار والتشخيص', 'Account, version and diagnostics'), parts: ['التطبيق', 'الحساب', 'الحساب الجامعي'] }
   ];
@@ -7926,6 +8007,7 @@ function groupPageHtml(g) {
   });
   /* v362: التشخيص بقى في آخر باب التطبيق — مش أول حاجة، ومش مكرر في باب الملفات */
   if (g.id === 'grp-trash') { html += trashPageHtml(); }
+  if (g.id === 'grp-colors') { html += colorsPageHtml(); }
   if (g.id === 'grp-app') { html += aboutRowHtml(); html += diagRowHtml(); html += watchRowHtml(); html += closedTestRowHtml(); html += filesDiagHtml(); diagRefreshEstimate(); }
   return html;
 }
@@ -10247,6 +10329,11 @@ document.addEventListener('input', function (event) {
 
 document.addEventListener('change', function (event) {
   const t = event.target;
+  if (t && t.getAttribute && t.getAttribute('data-cred-for')) {
+    setSubjCredits(t.getAttribute('data-cred-for'), t.value);
+    snack(t.value ? ('الساعات: ' + t.value) : 'اتشالت الساعات', null);
+    return;
+  }
   if (!t || t.id !== 'drvFile') return;
   const files = t.files ? Array.prototype.slice.call(t.files) : [];
   t.value = '';
@@ -13239,6 +13326,13 @@ document.addEventListener('click', function (event) {
   if (act === 'open') { openSheet('detail', id); return; }
   if (act === 'dt-edit') { openSheet('form', ui.editingId); return; }
   if (act === 'whatsnew-open') { openSheet('whatsnew'); return; }
+  if (act === 'color-set') {
+    const sc = btn.getAttribute('data-scope');
+    const kk = btn.getAttribute('data-key');
+    const hx = btn.getAttribute('data-hex');
+    if (sc === 'kind') setKindColor(kk, hx); else setSubjectColor(kk, hx);
+    return;
+  }
   if (act === 'trash-restore') {
     const ok = trashRestore(btn.getAttribute('data-id'));
     snack(ok ? 'رجع تاني' : 'مقدرتش أرجّعه — يمكن أصله اتمسح', null);
