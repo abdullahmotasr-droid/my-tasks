@@ -2474,3 +2474,16 @@ body.is-viewer .snackbar { z-index: 260; }
 .gr-what-hint { font-size: .76rem; color: var(--ink-2); }
 .gr-basis { font-size: .76rem; color: var(--ink-2); }
 .ss-row-t small { font-size: .74rem; }
+
+/* v422: نوافذ المكوّنات */
+.ss-cbtn { display: flex; align-items: center; width: 100%; padding: 12px 0; border: 0; border-top: 1px solid var(--line); background: transparent; font-family: inherit; text-align: right; }
+.ss-cbtn:first-child { border-top: 0; }
+.ss-cbtn > * + * { margin-right: 10px; }
+.ss-cbtn .gr-go { flex: 0 0 auto; color: var(--ink-3); font-size: 1.1rem; }
+.ss-score { display: flex; align-items: baseline; margin-bottom: 12px; }
+.ss-score b { font-size: 1.3rem; font-weight: 800; color: var(--accent); }
+.ss-score small { font-size: .72rem; color: var(--ink-3); margin-right: 8px; }
+.ss-dot { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: .7rem; font-weight: 800; background: var(--bg-soft); color: var(--ink-3); }
+.ss-dot.is-on { background: var(--accent); color: var(--accent-ink); }
+.ss-status { display: block; width: 100%; margin-bottom: 12px; height: 44px; border-radius: 12px; border: 1px dashed var(--line); background: var(--bg-soft); color: var(--ink-2); font-family: inherit; font-size: .84rem; font-weight: 800; }
+.ss-status.is-on { background: var(--accent); border-style: solid; border-color: var(--accent); color: var(--accent-ink); }
