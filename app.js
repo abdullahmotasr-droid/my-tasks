@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v377';
+const BUILD = 'v378';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1269,6 +1269,95 @@ function impSelected() {
   const list = parseImportText(ui.importText || '');
   const sel = ui.importSel || {};
   return list.filter(function (o) { return !impAlready(o) && sel[o.id] !== false; });
+}
+
+
+/* ================= v378: الملفات اللي ليها علاقة بالحاجة بس ================= */
+const REL_KINDS = ['شيت', 'سكشن', 'لاب', 'محاضره', 'تسجيل', 'فصل', 'باب', 'شابتر', 'حل', 'واجب', 'تكليف', 'سلايد', 'سلايدز', 'مشروع', 'كويز', 'امتحان', 'chapter', 'section', 'sheet', 'lecture', 'lab', 'slide', 'assignment', 'lectures'];
+const REL_STOP = ['في', 'من', 'على', 'عن', 'مع', 'الي', 'او', 'و', 'ثم', 'كل', 'ده', 'دي', 'هذا', 'هذه', 'علي', 'علشان', 'عشان', 'اللي', 'اللى', 'حاجه', 'مهمه', 'نهارده', 'بكره', 'يوم', 'الاسبوع', 'الجاي', 'الليله', 'امس', 'بعد', 'قبل', 'عند', 'لسه', 'لسا'];
+function normAr(v) {
+  return String(v == null ? '' : v)
+    .replace(/[\u064B-\u0652\u0670\u06D6-\u06ED]/g, '')
+    .replace(/[\u0660-\u0669]/g, function (c) { return String(c.charCodeAt(0) - 0x0660); })
+    .replace(/[\u06F0-\u06F9]/g, function (c) { return String(c.charCodeAt(0) - 0x06F0); })
+    .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+    .toLowerCase();
+}
+function relToks(v) {
+  return normAr(v).replace(/[^\w\u0621-\u064A0-9]+/g, ' ').split(' ').filter(Boolean);
+}
+function relNums(v) {
+  const out = [];
+  (normAr(v).match(/\d+/g) || []).forEach(function (x) { out.push(String(Number(x))); });
+  const ord = { 'الاول': '1', 'الاولي': '1', 'التاني': '2', 'الثاني': '2', 'التانيه': '2', 'الثالث': '3', 'الثالثه': '3', 'الرابع': '4', 'الرابعه': '4', 'الخامس': '5', 'السادس': '6', 'السابع': '7', 'الثامن': '8', 'التاسع': '9', 'العاشر': '10' };
+  relToks(v).forEach(function (w) { if (ord[w]) out.push(ord[w]); });
+  return out;
+}
+const REL_FAM = [
+  ['شيت', 'sheet', 'حل', 'واجب', 'تكليف', 'تمارين', 'سكشن', 'section', 'لاب', 'lab'],
+  ['محاضره', 'تسجيل', 'lecture', 'lectures', 'سلايد', 'سلايدز', 'نوتس'],
+  ['باب', 'شابتر', 'فصل', 'وحده', 'chapter', 'unit'],
+  ['مشروع', 'project'],
+  ['كويز', 'امتحان', 'quiz', 'exam', 'ميدتيرم', 'midterm']
+];
+function relFams(tokens) {
+  const out = [];
+  REL_FAM.forEach(function (fam, i) {
+    if (tokens.some(function (w) { return fam.indexOf(w) >= 0; })) out.push(i);
+  });
+  return out;
+}
+function relScore(itemTxt, fileName) {
+  const it = relToks(itemTxt), ft = relToks(fileName);
+  const itN = relNums(itemTxt), ftN = relNums(fileName);
+  const itSet = Object.create(null), ftSet = Object.create(null);
+  it.forEach(function (w) { itSet[w] = 1; });
+  ft.forEach(function (w) { ftSet[w] = 1; });
+  const itFam = relFams(it), ftFam = relFams(ft);
+  const sharedKind = REL_KINDS.filter(function (k) { return itSet[k] && ftSet[k]; });
+  const famHit = itFam.filter(function (f) { return ftFam.indexOf(f) >= 0; });
+  const sharedWords = it.filter(function (w) { return ftSet[w] && w.length >= 3 && REL_KINDS.indexOf(w) < 0 && REL_STOP.indexOf(w) < 0; });
+  const numHit = itN.filter(function (n) { return ftN.indexOf(n) >= 0; });
+  if (itN.length && ftN.length && !numHit.length) return 0;
+  if (!sharedKind.length && !famHit.length && !sharedWords.length) return 0;
+  return (numHit.length ? 3 : 0) + (sharedKind.length || famHit.length ? 2 : 0) + Math.min(3, sharedWords.length * 2);
+}
+function relSubjectFor(courseTitle) {
+  const subs = mngSubjects();
+  const want = String(courseTitle || '').trim();
+  if (!want) return null;
+  const parts = want.split(/[\/·,،]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+  let sub = subs.filter(function (s) { return String(s.title || '').trim() === want; })[0];
+  if (!sub) sub = subs.filter(function (s) { const t = String(s.title || '').trim(); return t && parts.some(function (p) { return p && t.indexOf(p) >= 0; }); })[0];
+  if (!sub) sub = subs.filter(function (s) { const t = String(s.title || '').trim(); return t && want.indexOf(t) >= 0; })[0];
+  return sub || null;
+}
+function relFilesList(it) {
+  if (!it) return [];
+  const sub = relSubjectFor(it.course);
+  if (!sub) return [];
+  const itemTxt = [it.title, it.note, it.place].filter(Boolean).join(' ');
+  const tops = Array.isArray(sub.topics) ? sub.topics : [];
+  const hits = [];
+  tops.forEach(function (t) {
+    if (!t) return;
+    const isFile = !!(t.path || t.srcKey || (t.srcUrl && t.srcUrl.length));
+    if (!isFile) return;
+    const name = t.title || baseName(t.path) || 'ملف';
+    const sc = relScore(itemTxt, name);
+    if (sc > 0) hits.push({ sid: sub.id, tid: t.id, title: name, score: sc });
+  });
+  hits.sort(function (a, b) { return b.score - a.score; });
+  return hits.slice(0, 6);
+}
+function relFilesHtml(it) {
+  const list = relFilesList(it);
+  if (!list.length) return '';
+  return list.map(function (f) {
+    return '<button type="button" class="sf-row" data-act="task-file" data-subject="' + esc(f.sid) + '" data-topic="' + esc(f.tid) + '">'
+      + '<span class="sf-name" dir="auto">' + esc(f.title) + '</span>'
+      + '<span class="sf-go">' + T('افتح', 'Open') + '</span></button>';
+  }).join('');
 }
 
 function cardHtml(it, index) {
@@ -10435,10 +10524,9 @@ function renderSheet() {
           <button type="button" class="btn ghost" data-act="sheet-close">تمام</button>
         </div>
       </div>
-      <div class="dt-files-card">
-        <div class="dt-files-head"><span class="dt-fi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h6l2 2h8v9a1 1 0 0 1-1 1H4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span><b>ملفات المادة</b></div>
-        ${taskFilesHtml(it.course)}
-      </div>`;
+      ${relFilesList(it).length ? '<div class="dt-files-card">'
+        + '<div class="dt-files-head"><span class="dt-fi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h6l2 2h8v9a1 1 0 0 1-1 1H4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span><b>ملفات ليها علاقة</b><span class="dt-files-n">' + relFilesList(it).length + '</span></div>'
+        + relFilesHtml(it) + '</div>' : ''}`;
     return;
   }
   if (ui.sheet === 'form') {
@@ -10465,7 +10553,7 @@ function renderSheet() {
         }).join('')}</div>
       </div>
       <label class="field"><span>مكان أو ملاحظة</span><input id="f-note" value="${esc(d.note)}" placeholder="قاعة، أو ملاحظة قصيرة" autocomplete="off"></label>
-      ${it ? '<div class="sheet-files"><h3>' + T('ملفاتها', 'Its files') + '</h3>' + taskFilesHtml(d.course) + '</div>' : ''}
+      ${it && relFilesList({ course: d.course, title: d.title, note: d.note }).length ? '<div class="sheet-files"><h3>' + T('ملفاتها', 'Its files') + '</h3>' + relFilesHtml({ course: d.course, title: d.title, note: d.note }) + '</div>' : ''}
       ${it && it.due ? `<button type="button" class="btn ghost mv-btn" data-act="mark-moved" data-id="${esc(it.id)}">اتنقلت لسبب مش في إيدي (كويز / أوفيس آورز)</button>` : ''}
       <div class="sheet-actions">
         <button type="button" class="btn primary" data-act="save"${d.title.trim() ? '' : ' disabled'}>${it ? 'احفظ' : 'أضف'}</button>

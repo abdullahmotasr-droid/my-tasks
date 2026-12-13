@@ -2066,3 +2066,4 @@ body.is-viewer.vw-hide-page .sheet-wrap { display: none !important; }
 .dt-fi { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--accent); background: var(--card); }
 .dt-fi svg { width: 14px; height: 14px; }
 .dt-files-card .sf-row { background: var(--card); }
+.dt-files-n { margin-inline-start: auto; font-size: .72rem; font-weight: 800; color: var(--ink-3); background: var(--card); border-radius: 999px; padding: 1px 8px; }
