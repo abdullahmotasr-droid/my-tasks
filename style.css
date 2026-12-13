@@ -2465,3 +2465,12 @@ body.is-viewer .snackbar { z-index: 260; }
 .ss-comp-l { font-size: .9rem; font-weight: 800; color: var(--ink); }
 .ss-comp-l small { font-size: .7rem; font-weight: 600; color: var(--ink-3); margin-top: 2px; }
 .ss-comp-b { margin-top: 10px; }
+
+/* v420: وضوح الخط الصغير في شاشة الدرجات + عزل الأرقام */
+.ss-total-g small { font-size: .76rem; color: var(--ink-2); }
+.ss-total-n small { font-size: .72rem; color: var(--ink-2); }
+.ss-comp-l small { font-size: .74rem; color: var(--ink-2); }
+.gr-need-note { font-size: .76rem; color: var(--ink-2); }
+.gr-what-hint { font-size: .76rem; color: var(--ink-2); }
+.gr-basis { font-size: .76rem; color: var(--ink-2); }
+.ss-row-t small { font-size: .74rem; }
