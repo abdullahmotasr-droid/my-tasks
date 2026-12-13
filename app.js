@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v398';
+const BUILD = 'v399';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -2445,6 +2445,114 @@ function classReminders(days) {
   return out;
 }
 
+/* ================= v399: نظام الدرجات (لائحة حورس — نظام الساعات المعتمدة) ================= */
+const GRADE_TYPES = ['sheet', 'quiz', 'mid', 'project', 'final'];
+const GRADE_TYPE_LABEL = { sheet: 'شيتات', quiz: 'كويزات', mid: 'ميدتيرم', project: 'مشروع', final: 'فاينل' };
+const DEFAULT_WEIGHTS = { sheet: 10, quiz: 10, mid: 20, project: 10, final: 50 };
+const DEFAULT_SCALE = [
+  { l: 'A+', min: 96, pts: 4.0 }, { l: 'A', min: 92, pts: 3.7 }, { l: 'A-', min: 88, pts: 3.4 },
+  { l: 'B+', min: 84, pts: 3.2 }, { l: 'B', min: 80, pts: 3.0 }, { l: 'B-', min: 76, pts: 2.8 },
+  { l: 'C+', min: 72, pts: 2.6 }, { l: 'C', min: 68, pts: 2.4 }, { l: 'C-', min: 64, pts: 2.2 },
+  { l: 'D+', min: 60, pts: 2.0 }, { l: 'D', min: 55, pts: 1.5 }, { l: 'D-', min: 50, pts: 1.0 },
+  { l: 'F', min: 0, pts: 0 }
+];
+function gradeScale() {
+  if (!store) return DEFAULT_SCALE.slice();
+  if (!Array.isArray(store.gradeScale) || !store.gradeScale.length) return DEFAULT_SCALE.slice();
+  return store.gradeScale;
+}
+function gradeFor(pct) {
+  const sc = gradeScale().slice().sort(function (a, b) { return b.min - a.min; });
+  for (let i = 0; i < sc.length; i++) if (pct >= sc[i].min) return sc[i];
+  return sc[sc.length - 1];
+}
+function gradesStore() {
+  if (!store) return {};
+  if (!store.grades || typeof store.grades !== 'object') store.grades = {};
+  return store.grades;
+}
+function gradeOf(subjId) {
+  const all = gradesStore();
+  if (!all[subjId]) all[subjId] = { weights: Object.assign({}, DEFAULT_WEIGHTS), items: [] };
+  const g = all[subjId];
+  if (!g.weights) g.weights = Object.assign({}, DEFAULT_WEIGHTS);
+  if (!Array.isArray(g.items)) g.items = [];
+  return g;
+}
+function subjGrade(subjId) {
+  const g = gradeOf(subjId);
+  const out = { weights: g.weights, items: g.items, byType: {}, enteredWeight: 0, totalWeight: 0, contrib: 0 };
+  GRADE_TYPES.forEach(function (t) {
+    const list = g.items.filter(function (i) { return i.type === t; });
+    const max = list.reduce(function (a, i) { return a + (Number(i.max) || 0); }, 0);
+    const got = list.reduce(function (a, i) { return a + (Number(i.score) || 0); }, 0);
+    const w = Number(g.weights[t]) || 0;
+    out.totalWeight += w;
+    if (max > 0) {
+      const pct = Math.min(100, (got / max) * 100);
+      out.byType[t] = { pct: pct, got: got, max: max, count: list.length };
+      out.enteredWeight += w;
+      out.contrib += (w * pct) / 100;
+    }
+  });
+  out.soFarPct = out.enteredWeight ? (out.contrib / out.enteredWeight) * 100 : null;
+  out.coursePct = out.totalWeight ? (out.contrib / out.totalWeight) * 100 : null;
+  out.grade = out.coursePct == null ? null : gradeFor(out.coursePct);
+  return out;
+}
+function needInFinal(subjId, targetPct) {
+  const st = subjGrade(subjId);
+  const wF = Number(st.weights.final) || 0;
+  if (!wF || !st.totalWeight) return null;
+  const finalPct = st.byType.final ? st.byType.final.pct : 0;
+  const haveContrib = st.contrib - (st.byType.final ? (wF * finalPct) / 100 : 0);
+  const needContrib = (targetPct * st.totalWeight) / 100;
+  const needFinal = ((needContrib - haveContrib) / wF) * 100;
+  return {
+    need: Math.max(0, Math.round(needFinal * 10) / 10),
+    impossible: needFinal > 100,
+    already: needFinal <= 0,
+    examRule: targetPct >= 50 ? 30 : 0
+  };
+}
+function gpaCalc() {
+  const rows = [];
+  let ptsSum = 0, crSum = 0, allPass = true;
+  subjReg().forEach(function (e) {
+    const st = subjGrade(e.id);
+    if (st.coursePct == null) return;
+    const cr = Number(e.credits) || 0;
+    const gr = gradeFor(st.coursePct);
+    rows.push({ id: e.id, title: e.title, pct: st.coursePct, grade: gr, credits: cr });
+    if (st.coursePct < 50) allPass = false;
+    if (cr > 0) { ptsSum += cr * gr.pts; crSum += cr; }
+  });
+  const gpa = crSum ? ptsSum / crSum : null;
+  return { rows: rows, gpa: gpa, credits: crSum, honors: (gpa != null && gpa >= 3 && allPass) };
+}
+function fmtPct(v) { return v == null ? '—' : (Math.round(v * 10) / 10) + '%'; }
+
+function gradesStatsHtml() {
+  const g = gpaCalc();
+  if (!g.rows.length) {
+    return '<div class="section-label">درجاتك</div>'
+      + '<div class="note-box"><b>لسه مفيش درجات</b>افتح مادة من تحت وابدأ تدخل درجاتك — الشيتات والكويزات والميد، والنظام هيحسبلك المجموع والتقدير والـGPA.</div>'
+      + '<div class="gr-list">' + subjReg().slice(0, 12).map(function (e) {
+          return '<button type="button" class="gr-row" data-act="grade-open" data-id="' + esc(e.id) + '"><span class="gr-t">' + esc(e.title) + '</span><span class="gr-go">‹</span></button>';
+        }).join('') + '</div>';
+  }
+  const head = '<div class="section-label">درجاتك</div>'
+    + '<div class="gpa-card"><div class="gpa-num">' + (g.gpa == null ? '—' : g.gpa.toFixed(2)) + '<span>GPA</span></div>'
+    + '<div class="gpa-meta"><b>' + g.credits + ' ساعة معتمدة</b><small>' + (g.honors ? 'مرتبة الشرف: أيوه' : 'مرتبة الشرف: لسه') + '</small></div></div>';
+  const rows = g.rows.map(function (r) {
+    return '<button type="button" class="gr-row" data-act="grade-open" data-id="' + esc(r.id) + '">'
+      + '<span class="gr-chip" style="--sc:' + esc(subjectColor(r.title)) + '">' + esc(r.grade.l) + '</span>'
+      + '<span class="gr-t"><b>' + esc(r.title) + '</b><small>' + fmtPct(r.pct) + (r.credits ? ' · ' + r.credits + ' ساعة' : '') + '</small></span>'
+      + '<span class="gr-go">‹</span></button>';
+  }).join('');
+  return head + '<div class="gr-list">' + rows + '</div>';
+}
+
 function viewStats() {
   const items = state.items;
   const today = new Date();
@@ -2503,6 +2611,7 @@ function viewStats() {
       <div class="stat"><div class="k">مفتوح</div><div class="v">${openCount} <span class="u">حاجة</span></div></div>
       <div class="stat"><div class="k">متأخر</div><div class="v" style="color:${lateCount ? 'var(--danger)' : 'inherit'}">${lateCount}</div></div>
     </div>
+    ${gradesStatsHtml()}
     <div class="section-label">حسب المادة</div>
     <div class="stat wide"><div class="bars">${bars || '<div class="u">لسه مفيش بيانات.</div>'}</div></div>
     <div class="section-label">الفاينالات الجاية</div>
@@ -7893,6 +8002,19 @@ function colorDotsHtml(scope, key, cur) {
     return '<button type="button" class="cl-dot' + (cur === c ? ' is-on' : '') + '" data-act="color-set" data-scope="' + esc(scope) + '" data-key="' + esc(key) + '" data-hex="' + c + '" style="background:' + c + '" aria-label="' + c + '"></button>';
   }).join('') + '<button type="button" class="cl-auto' + (!cur ? ' is-on' : '') + '" data-act="color-set" data-scope="' + esc(scope) + '" data-key="' + esc(key) + '" data-hex="">تلقائي</button></div>';
 }
+function gradesSettingsHtml() {
+  const sc = gradeScale();
+  return '<div class="gr-sec"><b>جداول التقديرات والنقاط</b>'
+    + '<div class="gr-warn">مبدئي — عدّلها على لائحة كليتك. الأرقام دي مش رسمية، والحساب شغال بأي أرقام تحطها.</div>'
+    + '<div class="sc-list">' + sc.map(function (x) {
+        return '<div class="sc-row"><span class="sc-l">' + esc(x.l) + '</span>'
+          + '<label class="sc-i"><span>من</span><input type="number" min="0" max="100" value="' + x.min + '" data-scale-l="' + esc(x.l) + '" data-field="min"></label>'
+          + '<label class="sc-i"><span>نقاط</span><input type="number" min="0" max="4" step="0.1" value="' + x.pts + '" data-scale-l="' + esc(x.l) + '" data-field="pts"></label>'
+          + '</div>';
+      }).join('') + '</div>'
+    + '<button type="button" class="btn ghost gr-reset" data-act="scale-reset">رجّع الجدول المبدئي</button></div>';
+}
+
 function colorsPageHtml() {
   subjRegBuild();
   try { subjMergePass(); } catch (eM) {}
@@ -8029,6 +8151,7 @@ function settingsGroups() {
     { id: 'grp-plan', title: T('خطة اليوم', "Today's plan"), sub: T('بداية الأسبوع والتأجيل الافتراضي', 'Week start and default postpone'), parts: ['التخطيط'] },
     { id: 'grp-files', title: T('المواد والملفات', 'Subjects & files'), sub: T('المواد والفصول والمساحة اللي على الجهاز', 'Subjects, chapters and space on the phone'), parts: ['المواد والملفات', 'إدارة التخزين'] },
     { id: 'grp-data', title: T('بياناتك', 'Your data'), sub: T('درايف والمزامنة والنسخ الاحتياطي', 'Drive, sync and backup'), parts: ['بياناتي الشخصية', 'النسخ والمزامنة', 'النسخ الاحتياطي', 'البيانات'] },
+    { id: 'grp-grades', title: T('الدرجات', 'Grades'), sub: T('جداول التقديرات والنقاط', 'Grade bands and points'), parts: [] },
     { id: 'grp-colors', title: T('ألوان ومواد', 'Colors & subjects'), sub: T('لون كل مادة ونوع، والساعات المعتمدة', 'Colour per subject and type, and credit hours'), parts: [] },
     { id: 'grp-trash', title: T('سلة المحذوفات', 'Trash'), sub: T('اللي اتمسح — ترجّعه أو تمسحه نهائي', 'Deleted items — restore or purge'), parts: [] },
     { id: 'grp-app', title: T('التطبيق', 'App'), sub: T('الحساب والإصدار والتشخيص', 'Account, version and diagnostics'), parts: ['التطبيق', 'الحساب', 'الحساب الجامعي'] }
@@ -8193,6 +8316,7 @@ function groupPageHtml(g) {
   /* v362: التشخيص بقى في آخر باب التطبيق — مش أول حاجة، ومش مكرر في باب الملفات */
   if (g.id === 'grp-trash') { html += trashPageHtml(); }
   if (g.id === 'grp-colors') { html += colorsPageHtml(); }
+  if (g.id === 'grp-grades') { html += gradesSettingsHtml(); }
   if (g.id === 'grp-app') { html += aboutRowHtml(); html += diagRowHtml(); html += watchRowHtml(); html += closedTestRowHtml(); html += filesDiagHtml(); diagRefreshEstimate(); }
   return html;
 }
@@ -10514,6 +10638,31 @@ document.addEventListener('input', function (event) {
 
 document.addEventListener('change', function (event) {
   const t = event.target;
+  if (t && t.getAttribute && t.getAttribute('data-scale-l')) {
+    const L = t.getAttribute('data-scale-l');
+    const F = t.getAttribute('data-field');
+    const sc2 = gradeScale().map(function (x) { return Object.assign({}, x); });
+    sc2.forEach(function (x) {
+      if (x.l !== L) return;
+      const v = parseFloat(t.value);
+      if (!isFinite(v)) return;
+      if (F === 'min') x.min = Math.max(0, Math.min(100, v));
+      else x.pts = Math.max(0, Math.min(4, v));
+    });
+    store.gradeScale = sc2;
+    saveStore();
+    render();
+    return;
+  }
+  if (t && t.getAttribute && t.getAttribute('data-gr-w')) {
+    const gW = gradeOf(ui.editingId);
+    gW.weights[t.getAttribute('data-gr-w')] = Math.max(0, Math.min(100, parseInt(t.value, 10) || 0));
+    saveStore();
+    renderSheet();
+    render();
+    return;
+  }
+  if (t && t.id === 'grTarget') { ui.grTarget = t.value; renderSheet(); return; }
   if (t && t.getAttribute && t.getAttribute('data-cred-for')) {
     setSubjCredits(t.getAttribute('data-cred-for'), t.value);
     snack(t.value ? ('الساعات: ' + t.value) : 'اتشالت الساعات', null);
@@ -11056,6 +11205,55 @@ function renderSheet() {
     wnLoad();
     return;
   }
+  if (ui.sheet === 'subj-grade') {
+    const e = subjById(ui.editingId);
+    if (!e) { el.sheet.innerHTML = '<div class="sheet-grab"></div><h2>المادة مش موجودة</h2>'; return; }
+    const st = subjGrade(e.id);
+    const g = gradeOf(e.id);
+    const target = ui.grTarget || 'B';
+    const tRow = gradeScale().filter(function (x) { return x.l === target; })[0] || gradeScale()[0];
+    const nd = needInFinal(e.id, tRow.min);
+    const items = g.items.map(function (it) {
+      return '<div class="gi-row"><span class="gi-t">' + esc(GRADE_TYPE_LABEL[it.type] || it.type) + '</span>'
+        + '<span class="gi-n" dir="auto">' + esc(it.title || '') + '</span>'
+        + '<span class="gi-s">' + (Number(it.score) || 0) + ' / ' + (Number(it.max) || 0) + '</span>'
+        + '<button type="button" class="gi-x" data-act="gr-del" data-id="' + esc(it.id) + '" aria-label="امسح">×</button></div>';
+    }).join('');
+    el.sheet.innerHTML = `
+      <div class="sheet-grab"></div>
+      <div class="sj-hero"><span class="sj-dot big" style="background:${esc(e.color || subjectColor(e.title))}"></span><h2 class="dt-title">${esc(e.title)}</h2></div>
+      <div class="gr-sum">
+        <div class="gr-sum-main"><b>${fmtPct(st.coursePct)}</b><small>المجموع الموزون</small></div>
+        <div class="gr-sum-side"><span class="gr-chip big" style="--sc:${esc(subjectColor(e.title))}">${st.grade ? esc(st.grade.l) : '—'}</span>
+        <small>${st.grade ? st.grade.pts.toFixed(2) + ' نقطة' : 'لسه مفيش درجات'}${e.credits ? ' · ' + e.credits + ' ساعة' : ''}</small></div>
+      </div>
+      <div class="gr-sec"><b>أوزان المادة (المجموع ${st.totalWeight})</b>
+        <div class="gr-w">${GRADE_TYPES.map(function (t) {
+          return '<label class="gr-wi"><span>' + esc(GRADE_TYPE_LABEL[t]) + '</span><input type="number" min="0" max="100" value="' + (Number(g.weights[t]) || 0) + '" data-gr-w="' + t + '"></label>';
+        }).join('')}</div>
+      </div>
+      <div class="gr-sec"><b>الدرجات (${g.items.length})</b>
+        ${items || '<div class="mg-empty-line">مفيش درجات مسجلة.</div>'}
+        <div class="gr-add">
+          <select id="grType">${GRADE_TYPES.map(function (t) { return '<option value="' + t + '">' + GRADE_TYPE_LABEL[t] + '</option>'; }).join('')}</select>
+          <input id="grTitle" type="text" placeholder="اسم الدرجة (اختياري)" autocomplete="off">
+          <input id="grScore" type="number" placeholder="الدرجة" inputmode="decimal">
+          <input id="grMax" type="number" placeholder="من" inputmode="decimal">
+          <button type="button" class="gr-addbtn" data-act="gr-add">أضف</button>
+        </div>
+      </div>
+      <div class="gr-sec"><b>محتاج كام في الفاينل؟</b>
+        <div class="gr-need">
+          <select id="grTarget">${gradeScale().map(function (x) {
+            return '<option value="' + esc(x.l) + '"' + (x.l === target ? ' selected' : '') + '>' + esc(x.l) + ' (' + x.min + '%+)</option>';
+          }).join('')}</select>
+          <div class="gr-need-v">${nd ? (nd.already ? 'خلاص جبته' : (nd.impossible ? 'مش ممكن' : esc(nd.need) + '%')) : '—'}</div>
+        </div>
+        <div class="gr-need-note">${nd ? (nd.impossible ? 'المجموع المطلوب أكبر من 100% — التقدير ده مش في المتناول من غير درجات إضافية.' : ('في الفاينل (لحد 100%)' + (nd.examRule ? '، وبشرط 30% على الأقل في التحريري عشان تنجح' : ''))) : 'حدد وزن الفاينل الأول.'}</div>
+      </div>`;
+    return;
+  }
+
   if (ui.sheet === 'subj-edit') {
     const e = subjById(ui.editingId);
     if (!e) { el.sheet.innerHTML = '<div class="sheet-grab"></div><h2>المادة مش موجودة</h2><div class="sheet-actions"><button type="button" class="btn ghost" data-act="sheet-close">تمام</button></div>'; return; }
@@ -13604,6 +13802,32 @@ document.addEventListener('click', function (event) {
   if (act === 'open') { openSheet('detail', id); return; }
   if (act === 'dt-edit') { openSheet('form', ui.editingId); return; }
   if (act === 'whatsnew-open') { openSheet('whatsnew'); return; }
+  if (act === 'scale-reset') { store.gradeScale = DEFAULT_SCALE.slice(); saveStore(); render(); snack('رجعت للجدول المبدئي', null); return; }
+  if (act === 'grade-open') { openSheet('subj-grade', btn.getAttribute('data-id')); return; }
+  if (act === 'gr-add') {
+    const gG = gradeOf(ui.editingId);
+    const ty = document.getElementById('grType');
+    const ti = document.getElementById('grTitle');
+    const sc = document.getElementById('grScore');
+    const mx = document.getElementById('grMax');
+    const score = parseFloat(sc ? sc.value : '');
+    const max = parseFloat(mx ? mx.value : '');
+    if (!isFinite(score) || !isFinite(max) || max <= 0) { snack('اكتب الدرجة ومن كام', null); return; }
+    gG.items.push({ id: 'gi' + Date.now().toString(36), type: ty ? ty.value : 'quiz', title: ti ? ti.value.trim() : '', score: score, max: max, at: new Date().toISOString() });
+    saveStore();
+    renderSheet();
+    render();
+    snack('اتضافت', null);
+    return;
+  }
+  if (act === 'gr-del') {
+    const gG = gradeOf(ui.editingId);
+    gG.items = gG.items.filter(function (x) { return x.id !== btn.getAttribute('data-id'); });
+    saveStore();
+    renderSheet();
+    render();
+    return;
+  }
   if (act === 'subj-edit') { openSheet('subj-edit', btn.getAttribute('data-id')); return; }
   if (act === 'subj-save') {
     const idS = btn.getAttribute('data-id');
