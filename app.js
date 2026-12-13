@@ -3,11 +3,11 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v363';
+const BUILD = 'v364';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
-const APK_VERSION = '1.30';
+const APK_VERSION = '1.32';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
 /* ================= v214: التطبيق يصلّح نفسه لو الصفحة أو الملفات من نسخة قديمة في الكاش ================= */

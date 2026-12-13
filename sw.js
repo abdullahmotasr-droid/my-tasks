@@ -1,4 +1,4 @@
-const CACHE = 'matloub-v363';
+const CACHE = 'matloub-v364';
 /* v335: رقم النسخة بيتاخد من اسم الكاش — عشان الملفات المحفوظة دايمًا تبقى بنفس نسخة الصفحة */
 const BUILD_NUM = CACHE.replace('matloub-v', '');
 const ASSETS = [
@@ -99,6 +99,16 @@ function shellFetch(request, url) {
   return caches.open(CACHE).then(function (cache) {
     return withTimeout(fetch(request, { cache: 'no-store' }), NAV_TIMEOUT).then(function (res) {
       if (res && res.ok) cache.put(key, res.clone());
+      /* v364: 5xx من GitHub Pages مش صفحة — بدل ما كروم يعرض شاشة خطأ،
+         بنخدم النسخة المحفوظة ونسيب الشبكة تحاول تاني في الفتحة اللي بعدها. */
+      if (res && (res.status >= 500 || res.status === 429)) {
+        return cache.match(key, { ignoreSearch: true }).then(function (cached) {
+          if (cached) return cached;
+          return cache.match('./index.html', { ignoreSearch: true }).then(function (idx) {
+            return idx || res;
+          });
+        });
+      }
       return res;
     }).catch(function () {
       return cache.match(key, { ignoreSearch: true }).then(function (cached) {
