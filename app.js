@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v362';
+const BUILD = 'v363';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -7361,6 +7361,8 @@ function diagRowHtml() {
       + line(T('استثناء البطارية', 'Battery exemption'), yes(d.batt), !d.batt)
       + line(T('المنبّه متجدول', 'Alarm scheduled'), yes(d.armed), !d.armed)
       + line(T('منبّه دقيق', 'Exact alarm allowed'), yes(d.exact), !d.exact)
+      + (d.armedN != null ? line(T('منبّهات المهام المتجدولة', 'Task alarms scheduled'), String(d.armedN), !d.armedN) : '')
+      + (d.mode ? line(T('نوع المنبّه', 'Alarm mode'), d.mode) : '')
       + line(T('آخر فحص', 'Last check'), when(d.lastCheck), !d.lastCheck)
       + line(T('الفحص الجاي بعد', 'Next check in'), d.gap ? T(Math.round(d.gap / 60000) + ' دقيقة', Math.round(d.gap / 60000) + ' min') : '—')
       + line(T('الشاشة شغالة دلوقتي', 'Screen on now'), yes(d.screen))
@@ -7389,6 +7391,20 @@ function watchRowHtml() {
     + '</div></div>'
     + '<button type="button" class="btn small ' + (all ? 'ghost' : 'primary') + '" data-act="watch-ask">'
     + (all ? T('تمام', 'Done') : T('شغّلها', 'Enable')) + '</button></div></div>';
+}
+/* v363: اختبار حقيقي لمسار «والتطبيق مقفول» — منبّه أندرويد بعد دقيقة */
+function closedTestRowHtml() {
+  if (!isAndroidApp()) return '';
+  const has = !!(window.Mataloub && window.Mataloub.testClosed);
+  return '<div class="set-card"><div class="set-row"><div><div class="label">'
+    + T('جرّب تنبيه والتطبيق مقفول', 'Test an alert while closed') + '</div><div class="sub">'
+    + (has
+      ? T('بيجدول تنبيه بعد دقيقة. اقفل التطبيق واستنى — لو وصل يبقى المسار شغال على تليفونك.',
+          'Schedules an alert a minute from now. Close the app and wait — if it arrives, the path works on your phone.')
+      : T('التطبيق اللي عندك أقدم من 1.31 — نزّل النسخة الجديدة الأول.', 'Your app is older than 1.31 — install the new build first.'))
+    + '</div></div>'
+    + '<button type="button" class="btn small ' + (has ? 'primary' : 'ghost') + '" data-act="notif-closed-test">'
+    + T('جرّب', 'Test') + '</button></div></div>';
 }
 function aboutRowHtml() {
   return '<div class="section-label">الإصدار</div>'
@@ -7440,7 +7456,7 @@ function groupPageHtml(g) {
     if (title === 'بياناتي الشخصية') html += driveRowHtml();
   });
   /* v362: التشخيص بقى في آخر باب التطبيق — مش أول حاجة، ومش مكرر في باب الملفات */
-  if (g.id === 'grp-app') { html += aboutRowHtml(); html += diagRowHtml(); html += watchRowHtml(); html += filesDiagHtml(); diagRefreshEstimate(); }
+  if (g.id === 'grp-app') { html += aboutRowHtml(); html += diagRowHtml(); html += watchRowHtml(); html += closedTestRowHtml(); html += filesDiagHtml(); diagRefreshEstimate(); }
   return html;
 }
 function settingsListHtml() {
@@ -10617,6 +10633,15 @@ document.addEventListener('click', function (event) {
   if (act === 'notif-enable') {
     if (isAndroidApp() && window.Mataloub.askNotifications) { window.Mataloub.askNotifications(); snack('فعّلنا التنبيهات جوه التطبيق', null); pushRemindersToApp(); }
     else enableNotifications();
+    return;
+  }
+  if (act === 'notif-closed-test') {
+    try {
+      if (window.Mataloub && window.Mataloub.testClosed) {
+        window.Mataloub.testClosed(60);
+        snack('هيوصلك تنبيه بعد دقيقة — اقفل التطبيق واستنى', null);
+      } else snack('التطبيق اللي عندك أقدم من 1.31 — نزّل النسخة الجديدة', null);
+    } catch (eCT) { snack('مقدرتش أجدول التنبيه', null); }
     return;
   }
   if (act === 'notif-test') {
