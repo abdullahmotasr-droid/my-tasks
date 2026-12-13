@@ -1885,3 +1885,16 @@ body.overlay-open #viewerTools { display: none !important; }
 .mv-pill.out { color: #8a7a6a; background: rgba(120, 100, 80, .12); }
 .mv-pill.in { color: var(--accent); background: var(--accent-soft); }
 .mv-btn { width: 100%; margin: 6px 0 10px; font-size: .82rem; }
+
+/* v361: كارت «الملف مش بيتعرض» في مسار صفحة الملف — مش طبقة فوق الشاشة */
+.file-err { margin: 10px 0 4px; padding: 12px 14px; border: 1px solid #e7c7b3; border-radius: 14px; background: #fbeee4; }
+.file-err .fe-t { font-size: .92rem; font-weight: 800; color: #8f3a1c; margin: 0 0 4px; }
+.file-err .fe-s { font-size: .78rem; line-height: 1.75; color: var(--ink-2); margin: 0 0 10px; }
+.file-err .fe-acts { display: flex; flex-wrap: wrap; }
+.file-err .fe-acts .btn { flex: 1 1 45%; margin: 4px 2px; }
+/* v361: العارض مش بيترسم غير وهو مفتوح — أي حاجة جواه ماتبانش فوق شاشة تانية */
+body:not(.is-viewer) #viewerWrap { display: none !important; }
+/* v361: لو كارت الخطأ ظهر جوه العارض، يبقى على خلفية صلبة ومش بيتلخبط مع اللي وراه */
+.vw-none { background: var(--bg, #f6f1ec); border-radius: 16px; margin: 12px; padding: 28px 16px; }
+.vw-none-acts { gap: 0; }
+.vw-none-acts .btn { margin: 4px 0; }

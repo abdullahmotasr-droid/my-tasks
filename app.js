@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v360';
+const BUILD = 'v361';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -4974,6 +4974,7 @@ function showViewer(t, blob, s) {
   try { diagLog('view', { type: String(type || '-').slice(0, 18), kb: Math.round((blob && blob.size || 0) / 1024) }); } catch (e0) {}
   viewerUrl = URL.createObjectURL(blob);
   currentViewerBlob = blob;
+  ui.fileErr = null;
   currentViewerName = name;
   const shareBtn = document.getElementById('viewerShare');
   const saveBtn = document.getElementById('viewerSave');
@@ -6475,7 +6476,69 @@ function studyTickStart() {
     }
   }, 1000);
 }
+/* v361: بنقرا بايتات الملف من البلوب اللي في الإيد على طول.
+   fetch على blob: URL بيفشل على ويب فيو قديم (أندرويد ٩) وبيطلع "Failed to fetch"
+   فالملف اللي على الجهاز مايفتحش خالص. FileReader بيشتغل في كل حاجة. */
+function blobToBuffer(b) {
+  return new Promise(function (res, rej) {
+    try {
+      const fr = new FileReader();
+      fr.onload = function () { res(fr.result); };
+      fr.onerror = function () { rej(fr.error || new Error('read-fail')); };
+      fr.readAsArrayBuffer(b);
+    } catch (e) { rej(e); }
+  });
+}
+async function viewerBytes(url) {
+  if (currentViewerBlob && currentViewerBlob.size) {
+    try { return await pTimeout(blobToBuffer(currentViewerBlob), 30000, 'body'); }
+    catch (eB) { try { diagLog('pdf', { stage: 'blob-read-fail', m: String((eB && eB.message) || eB).slice(0, 40) }); } catch (eB2) {} }
+  }
+  const resp = await pTimeout(fetch(url), 30000, 'fetch');
+  return await pTimeout(resp.arrayBuffer(), 30000, 'body');
+}
+
+/* v361: أي فشل في عرض الملف بيتقال جوه صفحة الملف نفسها، في مسار الصفحة العادي.
+   قبل كده كان بيترسم جوه العارض كطبقة، والطبقة كانت بتفضل مرسومة فوق شاشات
+   تانية وأزرارها تتراكب على المحتوى. */
+function failFileToPage(why, detail) {
+  const s = currentViewerSubject, t = currentViewerTopic;
+  if (!s || !t) return false;
+  try { closeViewer(); } catch (e0) {}
+  ui.fileErr = {
+    key: localKey(t),
+    why: String(why || ''),
+    detail: String(detail || '').slice(0, 200),
+    at: Date.now()
+  };
+  try {
+    ui.sheet = 'review';
+    ui.savedPage = false;
+    ui.reviewSubject = s.id;
+    ui.reviewItem = t.id;
+    renderReviewSheet();
+    el.sheetWrap.hidden = false;
+  } catch (e1) {}
+  return true;
+}
+
+function fileErrCardHtml(s, t) {
+  const e = ui.fileErr || {};
+  const whyTxt = e.why === 'engine'
+    ? 'محرّك عرض الـ PDF مش نازل على التليفون لسه. أول ما النت يرجع بينزل مرة واحدة، وبعدها كل الملفات بتفتح من غير نت.'
+    : 'النسخة اللي على الجهاز مش راضية تتقرا. جرّب تاني، ولو فضلت كده نزّلها من جديد من شيربوينت.';
+  return '<div class="file-err">'
+    + '<div class="fe-t">الملف مش بيتعرض</div>'
+    + '<div class="fe-s">' + esc(whyTxt) + '</div>'
+    + '<div class="fe-acts">'
+    + '<button type="button" class="btn small primary" data-act="file-open" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">جرّب تاني</button>'
+    + (isAndroidApp() ? '<button type="button" class="btn small ghost" data-act="open-external-topic" data-subject="' + esc(s.id) + '" data-topic="' + esc(t.id) + '">افتحه بتطبيق التليفون</button>' : '')
+    + '</div></div>';
+}
+
 function renderPdfFallback(body, name, url, why, kind, detail) {
+  /* v361: الأول نحاول نرجّع المستخدم لصفحة الملف بدل طبقة فوق الشاشة */
+  if (failFileToPage(kind === 'engine' ? 'engine' : why, detail)) return;
   const safe = esc(name || 'ملف.pdf');
   if (kind === 'engine') {
     /* الملف نفسه محفوظ وسليم — اللي ناقص محرّك العرض، فبنحاول لوحده أول ما النت يرجع */
@@ -6560,8 +6623,7 @@ async function renderPdfInto(body, url, name, t) {
   try { diagLog('pdf', { stage: 'engine-start' }); } catch (e0) {}
   try { pdfjs = await pTimeout(ensurePdfjs(), 25000, 'engine'); diagLog('pdf', { stage: 'engine-ok' }); TR.eng = 'engine: ok ' + String((pdfjs && pdfjs.version) || '?'); trPaint(); } catch (e) { clearSlow(); diagLog('pdf', { stage: 'engine-fail', m: String((e && e.message) || e) }); TR.eng = 'engine: FAIL ' + String((e && e.message) || e).slice(0, 120); TR.err = 'error: ' + String((e && e.message) || e).slice(0, 160); trPaint(); renderPdfFallback(body, name, url, '', 'engine'); trPaint(); return; }
   try {
-    const resp = await pTimeout(fetch(url), 30000, 'fetch');
-    const buf = await pTimeout(resp.arrayBuffer(), 30000, 'body');
+    const buf = await viewerBytes(url);
     const head = new Uint8Array(buf.slice(0, 5));
     const isPdf = buf.byteLength > 4 && head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46;
     if (!isPdf) { renderPdfFallback(body, name, url, 'الملف اللي محفوظ مش PDF — غالبًا صفحة تسجيل دخول اتحفظت مكان الملف'); return; }
@@ -6697,6 +6759,7 @@ function renderItemPage(s, t) {
       <span class="pg-file-badge ${local ? 'is-local' : ''}">${local ? 'على الجهاز' : 'تيمز'}</span>
     </div>` : ''}
     <button type="button" class="pg-main" data-act="file-open" data-subject="${sid}" data-topic="${tid}"><span>افتح الملف</span><small>${local ? 'من مكتبة التطبيق، من غير نت' : (isAndroidApp() ? 'بينزل مرة واحدة وبيفتح بعدها من غير نت' : 'بيفتح جوه التطبيق بعد ما تحفظه مرة')}</small></button>
+    ${(ui.fileErr && ui.fileErr.key === localKey(t)) ? fileErrCardHtml(s, t) : ''}
     ${openUrl ? `<a class="pg-alt" href="${esc(openUrl)}" target="_blank" rel="noopener noreferrer"><span>افتح الأصل في شيربوينت</span><small>عشان تتأكد إن الملف اتغير</small></a>` : ''}
     ${saveBlockCardHtml(s, t)}
     ${local ? `<div class="pg-lib"><span>${esc(fmtBytes((lm && lm.size) || 0))} على الجهاز</span><button type="button" class="pg-lib-del" data-act="local-del" data-subject="${sid}" data-topic="${tid}">${ui.confirmLocalDel === localKey(t) ? 'متأكد؟ امسح النسخة' : 'حذف من المكتبة'}</button></div>` : ''}
