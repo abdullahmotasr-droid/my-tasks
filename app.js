@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v371';
+const BUILD = 'v372';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1274,10 +1274,8 @@ function dayDoneChip(key) {
 }
 
 function dayDoneList(key) {
-  const dm = (typeof doneMapCache !== 'undefined' && doneMapCache) ? doneMapCache : {};
-  const rows = dm[key] || [];
-  if (!rows.length || !ui.doneDay[key]) return '';
-  return '<div class="day-done-list">' + rows.map(function (it, i) { return cardHtml(it, i); }).join('') + '</div>';
+  /* v372: اتشالت من الصفحة — اللي خلص ليه نافذته (openSheet('done', key)). */
+  return '';
 }
 
 function groupsHtml(groups) {
@@ -9759,6 +9757,7 @@ function openMapStats() {
 function openSheet(kind, id) {
   try { document.body.classList.remove('vw-hide-page'); } catch (eSH) {}
   ui.sheet = kind;
+  ui.doneKey = kind === 'done' ? (id || '') : '';
   ui.reviewChapter = null;
   pushSheetHistory();
   if (kind === 'subject') { ui.reviewSubject = id; renderReviewSheet(); showAnimated(el.sheetWrap); saveNav(); return; }
@@ -10075,6 +10074,17 @@ function renderSheet() {
         <div class="goal-txt"><b>${esc(line)}</b><small>${esc(sub)}</small></div></div>
         <div class="goal-bar"><i style="width:${pct}%"></i></div>
       </div>
+      <div class="sheet-actions"><button type="button" class="btn ghost" data-act="sheet-close">تمام</button></div>`;
+    return;
+  }
+  if (ui.sheet === 'done') {
+    const dm = (typeof doneMapCache !== 'undefined' && doneMapCache) ? doneMapCache : {};
+    const key = ui.doneKey || '';
+    const rows = dm[key] || [];
+    el.sheet.innerHTML = `
+      <div class="sheet-grab"></div>
+      <h2>اللي خلص<span class="count">${rows.length}</span></h2>
+      <div class="day-done-list">${rows.length ? rows.map(function (it, i) { return cardHtml(it, i); }).join('') : '<div class="nt-empty">مفيش حاجة خلصت هنا لسه</div>'}</div>
       <div class="sheet-actions"><button type="button" class="btn ghost" data-act="sheet-close">تمام</button></div>`;
     return;
   }
@@ -11412,7 +11422,8 @@ document.addEventListener('click', function (event) {
   }
   if (act === 'del-local-ask') { openModal({ kind: 'del-local', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic') }); return; }
   if (act === 'del-local') { closeModal(); deleteLocal(btn.getAttribute('data-subject'), btn.getAttribute('data-topic')); return; }
-  if (act === 'day-done') { const k = btn.getAttribute('data-key'); ui.doneDay[k] = !ui.doneDay[k]; render(); return; }
+  /* v372: اللي خلص بقى في نافذة لوحده — الشريحة بتفتحها بدل ما تفتح قايمة جوه الصفحة. */
+  if (act === 'day-done') { const k = btn.getAttribute('data-key'); openSheet('done', k); return; }
   if (act === 'item-open') {
     ui.reviewItem = btn.getAttribute('data-topic');
     renderReviewSheet();
