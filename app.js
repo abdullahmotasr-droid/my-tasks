@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v409';
+const BUILD = 'v410';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -2820,8 +2820,9 @@ function gpaCalc() {
 }
 
 /* ===== v408: ربط المهام بالدرجات ===== */
+/* الدليل اللي جاي من كلامه هو بس: «شيت 5 الدوائر اتسلّم».
+   «شيت الإنتاج» مفيهوش رقم، فمستحيل أعرف هو شيت كام من التلاتة، فمش بعلّم حاجة مكانه. */
 const GRADE_EVIDENCE = [
-  { re: /تصنيع/, task: /إنتاج/, done: true },
   { re: /دوائر/, slot: 5, done: true }
 ];
 function arNum(s) {
@@ -2849,14 +2850,16 @@ function gradeLinks() {
   return store.gradeLinks;
 }
 function taskLink(it) { return it ? (gradeLinks()[it.id] || null) : null; }
-function ensureSheetSlot(subjId, it) {
+function ensureSheetSlot(subjId, it, auto) {
+  const allowAuto = auto !== false;
   const g = gradeOf(subjId);
   const links = gradeLinks();
   const cur = links[it.id];
   const n = sheetNoOf(it.title);
   let slot = (cur && typeof cur.slot === 'number') ? cur.slot : null;
   let count = Math.max(0, parseInt(g.sheets.count, 10) || 0);
-  if (slot == null || slot >= count) {
+  if (!n && !allowAuto) slot = null;
+  if (allowAuto && (slot == null || slot >= count)) {
     if (n) { slot = n - 1; if (count < n) g.sheets.count = n; }
     else {
       const used = {};
@@ -2939,7 +2942,7 @@ function sheetCountsFromReview() {
 }
 function gradeSeedPass() {
   if (!store || !state.items || !state.items.length) return 0;
-  if (store.meta && store.meta.gradeSeedV1) return 0;
+  if (store.meta && store.meta.gradeSeedV2) return 0;
   let touched = 0;
   const counts = sheetCountsFromReview();
   subjReg().forEach(function (e) {
@@ -2961,8 +2964,8 @@ function gradeSeedPass() {
     const e = subjOf(it.course);
     if (!e) return;
     if (type === 'sheet') {
-      const r = ensureSheetSlot(e.id, it);
-      if (it.done) r.g.sheets.done[r.slot] = true;
+      const r = ensureSheetSlot(e.id, it, false);
+      if (it.done && typeof r.slot === 'number') r.g.sheets.done[r.slot] = true;
     } else if (type === 'quiz') {
       if (it.done) ensureQuiz(e.id, it);
       else if (!taskLink(it)) gradeLinks()[it.id] = { s: e.id, t: 'quiz' };
@@ -2986,14 +2989,14 @@ function gradeSeedPass() {
         return sx && sx.id === e.id && ev.task.test(x.title || '');
       })[0];
       if (it) {
-        const r = ensureSheetSlot(e.id, it);
-        r.g.sheets.done[r.slot] = !!ev.done;
-        touched++;
+        const r = ensureSheetSlot(e.id, it, false);
+        if (typeof r.slot === 'number') { r.g.sheets.done[r.slot] = !!ev.done; touched++; }
       }
     }
   });
   if (!store.meta) store.meta = {};
   store.meta.gradeSeedV1 = 1;
+  store.meta.gradeSeedV2 = 1;
   saveStore();
   return touched;
 }
@@ -3007,7 +3010,7 @@ function grLinksHtml(id, type) {
     const it = find(tid);
     if (!it) continue;
     let what = GRADE_TYPE_LABEL[L.t] || '';
-    if (L.t === 'sheet' && typeof L.slot === 'number') what = 'شيت ' + (L.slot + 1);
+    if (L.t === 'sheet') what = (typeof L.slot === 'number') ? ('شيت ' + (L.slot + 1)) : 'شيت (من غير رقم)';
     rows.push('<div class="gr-link"><span dir="auto">' + esc(it.title) + '</span><b>' + esc(what) + (it.done ? ' ✓' : '') + '</b></div>');
   }
   if (!rows.length) return '';
@@ -3022,9 +3025,10 @@ function gradeLinkChipHtml(it) {
   const g = gradeOf(e.id);
   let what = GRADE_TYPE_LABEL[type] || '';
   let state = '';
-  if (type === 'sheet' && L && typeof L.slot === 'number') {
-    what = 'شيت ' + (L.slot + 1);
-    state = (g.sheets.done || [])[L.slot] ? ' · متسلّم ✓' : ' · لسه';
+  if (type === 'sheet') {
+    what = (L && typeof L.slot === 'number') ? ('شيت ' + (L.slot + 1)) : 'شيت';
+    if (L && typeof L.slot === 'number') state = (g.sheets.done || [])[L.slot] ? ' · متسلّم ✓' : ' · لسه';
+    else state = ' · مش متحدد رقمه';
   } else if (type === 'quiz' && L && L.q) {
     const q = g.quizzes.filter(function (x) { return x.id === L.q })[0];
     state = (q && q.score !== '' && q.score != null && q.max !== '' && q.max != null) ? ' · درجة محفوظة' : ' · مستنية الدرجة';
