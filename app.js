@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v399';
+const BUILD = 'v400';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -174,6 +174,50 @@ function subjMergePass() {
   store.meta.mergeV1 = 2;
   if (changed) { try { saveStore(); } catch (e) {} }
   return changed;
+}
+
+/* v400: تنظيف سجل وهمي — «أخلاقيات / ألماني» مكانش مادة، فبيتوزّع على أخلاقيات/ألماني */
+function subjCleanupPass() {
+  if (!store || !state.items || !state.items.length) return 0;
+  if (store.meta && store.meta.cleanupV1) return 0;
+  const junkTitle = 'أخلاقيات / ألماني';
+  const junk = subjReg().filter(function (e) { return normTitle(e.title) === normTitle(junkTitle); })[0];
+  let moved = 0;
+  if (junk) {
+    const eth = subjReg().filter(function (e) { return normTitle(e.title) === normTitle('أخلاقيات'); })[0];
+    const ger = subjReg().filter(function (e) { return /ألمان|المان|german/i.test(String(e.title || '')); })[0];
+    const isGer = function (t) { return /ألمان|المان|german/i.test(String(t || '')); };
+    state.items.forEach(function (it) {
+      if (!it.course) return;
+      const rid = subjAliases()[normTitle(it.course)];
+      if (rid !== junk.id) return;
+      it.course = (isGer(it.title) && ger) ? ger.title : (eth ? eth.title : it.course);
+      moved++;
+    });
+    const sJ = reviewSubject(junk.id);
+    if (sJ) {
+      const sE = eth ? reviewSubject(eth.id) : null;
+      const sG = ger ? reviewSubject(ger.id) : null;
+      (sJ.topics || []).slice().forEach(function (t) {
+        const dest = (isGer(t.title) && sG) ? sG : (sE || sG);
+        if (!dest) return;
+        if (!Array.isArray(dest.topics)) dest.topics = [];
+        dest.topics.push(t);
+        sJ.topics = (sJ.topics || []).filter(function (x) { return x !== t; });
+        moved++;
+      });
+      if (!(sJ.topics || []).length && store.review && Array.isArray(store.review.subjects)) {
+        store.review.subjects = store.review.subjects.filter(function (x) { return x.id !== sJ.id; });
+      }
+    }
+    delete subjAliases()[normTitle(junk.title)];
+    store.subjects = subjReg().filter(function (e) { return e.id !== junk.id; });
+  }
+  if (!store.meta) store.meta = {};
+  store.meta.cleanupV1 = 1;
+  try { persist(); } catch (eP) {}
+  saveStore();
+  return moved;
 }
 
 function subjById(id) {
@@ -1661,10 +1705,11 @@ function cardHtml(it, index) {
         <div class="chips">
           ${event ? '<span class="tag event">موعد</span>' : ''}
           ${it.src === 'assistant' ? '<span class="tag asst">من المساعد</span>' : ''}
-          ${it.course ? '<span class="tag subject">' + esc(it.course) + '</span>' : ''}
+          ${it.course ? '<span class="tag subject"><i class="tag-dot" style="background:' + color + '"></i>' + esc(it.course) + '</span>' : ''}
           ${it.kind && KINDS[it.kind] ? (function () {
             const kc = kindColor(it.kind);
-            return '<span class="tag kind"' + (kc ? ' style="color:' + kc + ';background:' + hexA(kc, 0.14) + '"' : '') + '>' + esc(KINDS[it.kind]) + '</span>';
+            return '<span class="tag kind"' + (kc ? ' style="color:' + kc + ';background:' + hexA(kc, 0.12) + ';border-color:' + hexA(kc, 0.3) + '"' : '') + '>'
+              + '<i class="tag-dot"' + (kc ? ' style="background:' + kc + '"' : '') + '></i>' + esc(KINDS[it.kind]) + '</span>';
           })() : ''}
           ${event && it.source ? '<span class="tag kind">' + esc(it.source) + '</span>' : ''}
           <span class="tag prio-${esc(it.priority || 'normal')}">${esc(PRIOS[it.priority || 'normal'])}</span>
@@ -14527,6 +14572,7 @@ async function boot() {
     try { subjRegBuild(); } catch (eSR) {}
     loadReview().then(function () {
       try { subjMergePass(); } catch (eMR) {}
+      try { subjCleanupPass(); } catch (eCR) {}
       reconcileSessions(); startTicker();
       if (hasNav) restoreNavWhenReady(navRaw, 0);
       else render();

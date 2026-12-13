@@ -2326,3 +2326,13 @@ body.is-viewer .snackbar { z-index: 260; }
 .sc-i span { font-size: .68rem; color: var(--ink-3); }
 .sc-i input { flex: 1; min-width: 0; height: 34px; padding: 0 6px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg-soft); color: var(--ink); font-family: inherit; font-size: .84rem; text-align: center; }
 .gr-reset { width: 100%; margin-top: 10px; }
+
+/* ---------- v400: شيبس الأنواع والمادة ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chips .tag { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1; border: 1px solid transparent; background: var(--bg-soft); color: var(--ink-2); }
+.chips .tag-dot { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 auto; background: var(--ink-3); }
+.chips .tag.subject { background: var(--bg-soft); border-color: var(--line); color: var(--ink); }
+.chips .tag.kind { background: var(--bg-soft); border-color: var(--line); }
+.chips .tag.event { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.chips .tag.prio-high { color: #a33a2e; background: rgba(200, 60, 50, .10); }
+.chips .tag.prio-normal, .chips .tag.prio-low { color: var(--ink-3); }
