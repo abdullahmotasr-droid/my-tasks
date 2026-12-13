@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v435';
+const BUILD = 'v436';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -12029,8 +12029,7 @@ function renderSheet() {
         </div>
       </div>
       <div class="pg-tools"><span>عدد الشيتات</span><input id="grSheetCount" type="number" min="0" max="40" value="${n}" data-act="gr-sheet-count"></div>
-      ${n ? '<div class="shgrid">' + cards + '</div>' : '<div class="pg-empty">حدد عدد الشيتات الأول عشان يظهرلك كارت لكل شيت.</div>'}
-      <div class="pg-foot"><button type="button" class="pg-btn" data-act="gr-back-subj">تمام</button></div>`;
+      ${n ? '<div class="shgrid">' + cards + '</div>' : '<div class="pg-empty">حدد عدد الشيتات الأول عشان يظهرلك كارت لكل شيت.</div>'}`;
     return;
   }
   if (ui.sheet === 'gr-sheet-one') {
