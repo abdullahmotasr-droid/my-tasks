@@ -2426,3 +2426,4 @@ body.is-viewer .snackbar { z-index: 260; }
 .gr-chip { direction: ltr; unicode-bidi: isolate; }
 .gc-v > * + * { margin-right: 0; }
 .gr-g { direction: ltr; unicode-bidi: isolate; }
+.sj-hrs { flex: 0 0 auto; font-size: .68rem; font-weight: 700; color: var(--ink-3); background: var(--bg-soft); border-radius: 999px; padding: 3px 9px; }
