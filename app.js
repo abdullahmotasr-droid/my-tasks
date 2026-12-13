@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v369';
+const BUILD = 'v370';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -650,27 +650,13 @@ function autoUpdBusy() {
   return false;
 }
 function maybeAutoUpdate() {
+  /* v370: التحديث الأوتوماتيك اتشال. كان بيعمل location.replace لوحده وبيقفل التطبيق
+     على وشه وهو بيستخدمه. دلوقتي أقصى حاجة: شريط صغير «في نسخة جديدة · حدّث» يقدر
+     يدوس عليه وقت ما يحب، أو يقفله بـ×. مفيش أي ريلود من عندنا. */
   const u = updState();
   if (!u.avail) return false;
-  if (autoUpdBusy()) { autoUpdPending = true; return false; }
-  let lastAt = 0, lastB = '';
-  try { lastAt = Number(sessionStorage.getItem('mataloub.autoUpdAt') || 0); lastB = sessionStorage.getItem(autoUpdKey()) || ''; } catch (e) {}
-  /* نفس النسخة واتجربت من أقل من ٩٠ ثانية — مانلفّش في حلقة، لكن بعد ٩٠ ثانية بنحاول تاني */
-  if (lastB === u.avail && Date.now() - lastAt < 90000) return false;
-  try {
-    sessionStorage.setItem(autoUpdKey(), u.avail);
-    sessionStorage.setItem('mataloub.autoUpdAt', String(Date.now()));
-  } catch (e) {}
-  autoUpdPending = false;
-  /* v274: لو لسه بدّل اللغة وبيتم ريلود، ما نعملش ريلود تاني ورا بعضه */
-  try { if (Date.now() - Number(sessionStorage.getItem('matloub.langReloadAt') || 0) < 8000) return false; } catch (e) {}
-  setTimeout(function () {
-    /* ريلود مباشر بعد حفظ المخزن — أبسط وأضمن من مسار «حدّث» اليدوي */
-    try { if (store) idbSet(DB_KEY, store); } catch (e) {}
-    try { location.replace(location.origin + location.pathname + '?v=' + Date.now()); }
-    catch (e) { try { location.reload(); } catch (e2) {} }
-  }, 600);
-  return true;
+  try { paintUpdateBar(); } catch (e) {}
+  return false;
 }
 function autoUpdTick(force) {
   try {
