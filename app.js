@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v368';
+const BUILD = 'v369';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1838,21 +1838,23 @@ function viewTimetable() {
   if (!slots.length) {
     cards = '<div class="tt-slot is-gap"><div class="tt-main"><div class="tt-subj">مفيش محاضرات في اليوم ده</div><div class="tt-meta">يوم فاضي.</div></div></div>';
   } else {
+    /* v369: كل صلاة في مكانها الزمني — الفجوة اللي بين المحاضرتين اللي حوالينها،
+       عشان يشوف الوقت جاي قبل المحاضرة ولا بعدها. الجنب-لبعض بس لو أكتر من صلاتين
+       وقعوا في نفس الفجوة. */
     let di = 0;
-    const manyP = prayers.length > 2;
-    const pRow = manyP ? ttPrayerRowHtml(prayers) : '';
-    let pRowDone = false;
-    const emitP = function (p) {
-      if (manyP) { if (!pRowDone) { cards += pRow; pRowDone = true; } }
-      else cards += ttDividerHtml(p.k, p.m);
+    const emitGap = function (bucket) {
+      if (!bucket.length) return;
+      if (bucket.length > 2) { cards += ttPrayerRowHtml(bucket); return; }
+      bucket.forEach(function (p) { cards += ttDividerHtml(p.k, p.m); });
     };
     for (let ci = 0; ci < cardArr.length; ci++) {
       const startM = ttMinutes(slots[ci].from);
-      while (di < prayers.length && prayers[di].m <= startM) { emitP(prayers[di]); di++; }
+      const bucket = [];
+      while (di < prayers.length && prayers[di].m <= startM) { bucket.push(prayers[di]); di++; }
+      emitGap(bucket);
       cards += cardArr[ci];
     }
-    while (di < prayers.length) { emitP(prayers[di]); di++; }
-    if (manyP && !pRowDone) cards += pRow;
+    emitGap(prayers.slice(di));
   }
   const evHtml = evs.length ? evs.map(function (e) {
     return '<div class="tt-ev"><b>' + esc(e.kind) + '</b><span>' + esc(e.s) + '</span><small>' + esc(e.all ? 'طول اليوم' : (e.from + (e.to ? ' – ' + e.to : '')) + (e.p ? ' · ' + e.p : '')) + '</small></div>';
@@ -5117,6 +5119,10 @@ function showViewer(t, blob, s) {
   wrap.hidden = false;
   /* v309: العارض بقى مسار كامل في الصفحة نفسها، مش طبقة فوقها */
   try { document.body.classList.add('is-viewer'); } catch (eIV) {}
+  /* v369: صفحة الملف اللي فتحنا منها العارض كانت بتفضل معروضة فوق الصفحات،
+     فكارت «مؤقت مذاكرة» كان بيبان وسط الورق. بنخفيها طول ما العارض مفتوح. */
+  try { document.body.classList.add('vw-hide-page'); } catch (eIVb) {}
+  try { viewerStudyPaint(); } catch (eIVc) {}
   if (navTopKind() !== 'viewer') navPushLayer('viewer', closeViewer);
 }
 
@@ -5133,11 +5139,14 @@ function showEmbed(s, t, src) {
     + (direct ? '<div class="vw-embed-bar"><a class="mini" href="' + esc(direct) + '" target="_blank" rel="noopener noreferrer">افتح في تاب جديد</a><span class="vw-embed-note">بيفتح بحساب الجامعة</span></div>' : '');
   wrap.hidden = false;
   try { document.body.classList.add('is-viewer'); } catch (eIV2) {}
+  try { document.body.classList.add('vw-hide-page'); } catch (eIV2b) {}
+  try { viewerStudyPaint(); } catch (eIV2c) {}
   if (navTopKind() !== 'viewer') navPushLayer('viewer', closeViewer);
 }
 
 function closeViewer() {
   try { document.body.classList.remove('is-viewer'); } catch (eIV3) {}
+  try { document.body.classList.remove('vw-hide-page'); } catch (eIV3b) {}
   const wrap = document.getElementById('viewerWrap');
   if (wrap) wrap.hidden = true;
   const sb = document.getElementById('viewerShare'); if (sb) sb.hidden = true;
@@ -6488,6 +6497,26 @@ function timerLeft(st) {
 function fmtLeft(sec) {
   return pad(Math.floor(sec / 60)) + ':' + pad(sec % 60);
 }
+/* v369: مؤقت المذاكرة في هيدر العارض — زرار صغير ثابت بره صفحات الـPDF.
+   نفس المؤقت ونفس الحالة بالظبط اللي في صفحة الملف (study-start / study-pause). */
+function viewerStudyPaint() {
+  const b = document.getElementById('viewerStudy');
+  if (!b) return;
+  const s = currentViewerSubject, t = currentViewerTopic;
+  if (!s || !t) { b.hidden = true; return; }
+  const st = timerState();
+  const mine = st && st.key === localKey(t);
+  const running = !!(mine && st.running);
+  const left = mine ? timerLeft(st) : STUDY_MIN * 60;
+  b.hidden = false;
+  b.setAttribute('data-act', running ? 'study-pause' : 'study-start');
+  b.setAttribute('data-subject', s.id);
+  b.setAttribute('data-topic', t.id);
+  b.setAttribute('aria-label', running ? 'وقّف مؤقت المذاكرة' : 'ابدأ ' + STUDY_MIN + ' دقيقة مذاكرة');
+  b.className = 'vw-study' + (running ? ' is-run' : '');
+  b.textContent = running ? fmtLeft(left) : STUDY_MIN + ' دقيقة';
+}
+
 function studyCardHtml(s, t) {
   const inf = studyInfo(t);
   const mins = Math.round((Number(inf.sec) || 0) / 60);
@@ -6527,6 +6556,8 @@ function studyTickStart() {
     const left = timerLeft(st);
     const node = document.getElementById('studyTime');
     if (node) node.textContent = fmtLeft(left);
+    const vp = document.getElementById('viewerStudy');
+    if (vp && !vp.hidden) vp.textContent = fmtLeft(left);
     if (left <= 0) {
       const s = reviewSubject(st.sid);
       const t = s ? topicById(s, st.tid) : null;
@@ -6741,6 +6772,7 @@ async function renderPdfInto(body, url, name, t) {
     try { initInkPages(body); } catch (eD1) { diagLog('pdf', { stage: 'deco-ink', m: String((eD1 && eD1.message) || eD1).slice(0, 40) }); }
     try { renderPageMarks(body, t); } catch (eD2) { diagLog('pdf', { stage: 'deco-marks', m: String((eD2 && eD2.message) || eD2).slice(0, 40) }); }
     try { attachPdfTracking(t, body); } catch (eD3) { diagLog('pdf', { stage: 'deco-track', m: String((eD3 && eD3.message) || eD3).slice(0, 40) }); }
+    try { viewerStudyPaint(); } catch (eD4) {}
   } catch (e) {
     clearSlow();
     diagLog('pdf', { stage: 'fail', m: String((e && e.message) || e).slice(0, 50) });
@@ -9729,6 +9761,7 @@ function openMapStats() {
 }
 
 function openSheet(kind, id) {
+  try { document.body.classList.remove('vw-hide-page'); } catch (eSH) {}
   ui.sheet = kind;
   ui.reviewChapter = null;
   pushSheetHistory();
@@ -10711,18 +10744,21 @@ document.addEventListener('click', function (event) {
     const base = cur && cur.key === localKey(t5) && !cur.running && cur.left ? cur.left : STUDY_MIN * 60;
     timerSave({ key: localKey(t5), sid: sid5, tid: tid5, left: base, running: true, endAt: Date.now() + base * 1000 });
     studyTickStart();
+    try { viewerStudyPaint(); } catch (eVS1) {}
     if (ui.sheet === 'subject') renderReviewSheet();
     return;
   }
   if (act === 'study-pause') {
     const cur2 = timerState();
     if (cur2 && cur2.running) { cur2.left = timerLeft(cur2); cur2.running = false; timerSave(cur2); studyTickStop(); }
+    try { viewerStudyPaint(); } catch (eVS2) {}
     if (ui.sheet === 'subject') renderReviewSheet();
     return;
   }
   if (act === 'study-reset') {
     timerSave(null);
     studyTickStop();
+    try { viewerStudyPaint(); } catch (eVS3) {}
     if (ui.sheet === 'subject') renderReviewSheet();
     return;
   }
