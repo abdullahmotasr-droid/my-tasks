@@ -2568,3 +2568,6 @@ body.is-viewer .snackbar { z-index: 260; }
 .rc-files { margin-top: 12px; }
 .rc-files > small { display: block; font-size: .7rem; font-weight: 700; color: var(--ink-3); margin-bottom: 6px; }
 .rc-file { padding: 10px 14px; border-radius: 12px; background: var(--bg-soft); font-size: .8rem; color: var(--ink-2); margin-bottom: 6px; }
+.rc-cell > b { text-align: right; }
+.rc-cell { align-items: stretch; }
+.pg-stat-n b { margin-left: 0; }

@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v431';
+const BUILD = 'v432';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -12022,7 +12022,7 @@ function renderSheet() {
         <button type="button" class="pg-back" data-act="gr-back-subj">رجوع</button>
       </div>
       <div class="pg-stat">
-        <div class="pg-stat-n"><b dir="ltr">${row ? grValTxt(row) : '—'}</b><span>/${row ? row.max : 10}</span></div>
+        <div class="pg-stat-n" dir="ltr"><b>${row ? grValTxt(row) : '—'}</b><span>/${row ? row.max : 10}</span></div>
         <div class="pg-stat-m">
           <div class="pg-stat-t"><b>متسلّم ${doneN} من ${n}</b><span dir="ltr">${Math.round(pct)}%</span></div>
           <div class="pg-bar"><i style="width:${pct}%"></i></div>
