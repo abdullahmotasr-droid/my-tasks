@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v436';
+const BUILD = 'v437';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -12061,8 +12061,7 @@ function renderSheet() {
         </div>
         ${files.length ? '<div class="rc-files"><small>ملفات الشيت من فايلاتك</small>' + files.map(function (f) {
           return '<div class="rc-file"><span dir="auto">' + esc(f.title) + '</span></div>';
-        }).join('') + '</div>' : ''}
-        <div class="pg-foot"><button type="button" class="pg-btn" data-act="gr-back-sheets">تمام</button></div>`;
+        }).join('') + '</div>' : ''}`;
       return;
     }
     el.sheet.innerHTML = `
