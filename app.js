@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v443';
+const BUILD = 'v444';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -13134,6 +13134,8 @@ document.addEventListener('click', function (event) {
     /* v443: الحالة بتتخزن في ui.sync عشان تفضل باينة لو الشاشة اترسمت تاني */
     ui.sync = { busy: true, cancel: false, msg: 'برفع البيانات…', step: 0, total: 0, at: Date.now() };
     if (msgU) msgU.textContent = ui.sync.msg;
+    /* v444: نعيد رسم النافذة عشان زرار «قف» يظهر فعلًا وهو بيرفع */
+    try { openModal({ kind: 'sync-info', payload: syncPayload() }); } catch (eRm) {}
     const setSyncMsg = function (t) { if (ui.sync) ui.sync.msg = t; const m = document.getElementById('syncUpMsg'); if (m) m.textContent = t; };
     syncUpload().then(function (r) {
       if (ui.sync && ui.sync.cancel) { ui.sync.busy = false; setSyncMsg('الرفع اتوقف'); snack('الرفع اتوقف', null); return; }
