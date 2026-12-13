@@ -1898,3 +1898,14 @@ body:not(.is-viewer) #viewerWrap { display: none !important; }
 .vw-none { background: var(--bg, #f6f1ec); border-radius: 16px; margin: 12px; padding: 28px 16px; }
 .vw-none-acts { gap: 0; }
 .vw-none-acts .btn { margin: 4px 0; }
+
+/* v362: X بيشيل كارت التحميل من الشاشة فورًا */
+.dl-top { gap: 6px; }
+.dl-name { flex: 1 1 auto; min-width: 0; }
+.dl-pct { flex: 0 0 auto; }
+.dl-x { flex: 0 0 auto; margin-inline-start: 6px; width: 26px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--bg-soft); color: var(--ink-2); font: inherit; font-size: .8rem; line-height: 1; }
+
+/* v362: شريط تقدّم الحصة اللي شغالة دلوقتي في الجدول */
+.tt-now-bar { height: 6px; margin: 9px 0 5px; border-radius: 99px; background: var(--bg-soft); overflow: hidden; }
+.tt-now-bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); transition: width .4s ease; }
+.tt-now-meta { display: flex; align-items: center; justify-content: space-between; font-size: .72rem; font-weight: 700; color: var(--ink-2); }

@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v361';
+const BUILD = 'v362';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1802,10 +1802,23 @@ function viewTimetable() {
   const cardArr = slots.map(function (sl, i) {
     const isNow = i === curIdx;
     const ev = evs.filter(function (e) { return e.from && ttMinutes(e.from) === ttMinutes(sl.from); })[0];
-    return '<div class="tt-slot' + (isNow ? ' is-now' : '') + (sl.extra ? ' is-extra' : '') + '"' + (isNow ? ' id="ttNowCard"' : '') + (sl.xid ? ' data-xid="' + esc(sl.xid) + '"' : '') + '>'
+    /* v362: الحصة اللي شغالة دلوقتي — شريط تقدّم والوقت الباقي ووقت الخلاص */
+    let nowBar = '', nS0 = 0, nE0 = 0;
+    if (isNow) {
+      const nw = ttNowMin();
+      nS0 = ttMinutes(sl.from);
+      nE0 = sl.to ? ttMinutes(sl.to) : (slots[i + 1] ? ttMinutes(slots[i + 1].from) : nS0 + 90);
+      const span = Math.max(1, nE0 - nS0);
+      const pc = Math.max(0, Math.min(100, Math.round((nw - nS0) * 100 / span)));
+      nowBar = '<div class="tt-now-bar"><i id="ttNowBarFill" style="width:' + pc + '%"></i></div>'
+        + '<div class="tt-now-meta"><span id="ttNowLeft">' + esc(ttLeftText(Math.max(0, nE0 - nw))) + '</span>'
+        + (sl.to ? '<span>لحد ' + esc(sl.to) + '</span>' : '') + '</div>';
+    }
+    return '<div class="tt-slot' + (isNow ? ' is-now' : '') + (sl.extra ? ' is-extra' : '') + '"' + (isNow ? ' id="ttNowCard" data-s0="' + nS0 + '" data-e0="' + nE0 + '"' : '') + (sl.xid ? ' data-xid="' + esc(sl.xid) + '"' : '') + '>'
       + '<div class="tt-time"><b>' + esc(sl.from) + '</b>' + (sl.to ? '<i>' + esc(sl.to) + '</i>' : '') + '</div>'
       + '<div class="tt-main"><div class="tt-subj">' + esc(sl.s) + (isNow ? ' <span class="tt-now-tag">دلوقتي</span>' : '') + (sl.extra ? ' <span class="tt-extra-tag">مجموعة تانية</span>' : '') + '</div>'
       + '<div class="tt-meta">' + esc(sl.kind) + ' · ' + esc(sl.p || 'المكان مش معروف') + '</div>'
+      + nowBar
       + (ev ? '<div class="tt-ev-inline">' + esc(ev.kind) + ': ' + esc(ev.s) + '</div>' : '')
       + '</div>' + (sl.xid ? '<button type="button" class="tt-x" data-act="extra-del" data-id="' + esc(sl.xid) + '" aria-label="امسح">×</button>' : '') + '</div>';
   });
@@ -1825,6 +1838,7 @@ function viewTimetable() {
     return '<div class="tt-ev"><b>' + esc(e.kind) + '</b><span>' + esc(e.s) + '</span><small>' + esc(e.all ? 'طول اليوم' : (e.from + (e.to ? ' – ' + e.to : '')) + (e.p ? ' · ' + e.p : '')) + '</small></div>';
   }).join('') : '';
   const nxt = ttNextEvent();
+  if (curIdx >= 0) { try { ttNowTickStart(); } catch (eTN) {} }
   return '<div class="tt-wrap">'
     + '<div class="tt-head"><div class="tt-title">جدول الجامعة</div><div class="tt-sub">' + esc(fmtDay(dayDate)) + '</div></div>'
     + '<div class="tt-chips">' + chips + '</div>'
@@ -1837,6 +1851,35 @@ function viewTimetable() {
     + (evHtml ? '<div class="tt-ev-box"><div class="tt-ev-head">مطلوب في اليوم ده</div>' + evHtml + '</div>' : '')
     + (nxt ? '<div class="tt-next"><span>الجاي:</span><b>' + esc(nxt.kind) + '</b> ' + esc(nxt.s) + ' <small>' + esc(fmtDay(new Date(nxt.d + 'T00:00:00'))) + (nxt.from ? ' · ' + esc(nxt.from) : '') + '</small></div>' : '')
     + '</div>';
+}
+/* v362: نص الوقت الباقي في الحصة اللي شغالة */
+function ttLeftText(mins) {
+  const m = Math.max(0, Math.round(mins));
+  if (m <= 0) return 'خلصت';
+  if (m === 1) return 'فاضل دقيقة';
+  if (m === 2) return 'فاضل دقيقتين';
+  if (m <= 10) return 'فاضل ' + m + ' دقايق';
+  return 'فاضل ' + m + ' دقيقة';
+}
+/* الشريط بيتحدّث كل نص دقيقة من غير ما الصفحة كلها تترسم، وبيقف لوحده
+   أول ما كارت الحصة يختفي (غيّر يوم أو تاب) */
+function ttNowTickStart() {
+  if (window.__ttNowTick) return;
+  window.__ttNowTick = setInterval(function () {
+    const card = document.getElementById('ttNowCard');
+    const fill = document.getElementById('ttNowBarFill');
+    const left = document.getElementById('ttNowLeft');
+    if (!card || !fill || !left) {
+      clearInterval(window.__ttNowTick); window.__ttNowTick = null; return;
+    }
+    const s0 = Number(card.getAttribute('data-s0'));
+    const e0 = Number(card.getAttribute('data-e0'));
+    if (!isFinite(s0) || !isFinite(e0) || !e0) return;
+    const nw = ttNowMin();
+    const span = Math.max(1, e0 - s0);
+    fill.style.width = Math.max(0, Math.min(100, Math.round((nw - s0) * 100 / span))) + '%';
+    left.textContent = ttLeftText(Math.max(0, e0 - nw));
+  }, 30000);
 }
 function ttScrollToNow() {
   const on = document.querySelector('.tt-chip.is-on');
@@ -4647,12 +4690,10 @@ function filesDiagHtml() {
   const est = (window.__diagEst && typeof window.__diagEst === 'object') ? window.__diagEst : null;
   const estTxt = est ? (fmtBytes(est.usage || 0) + ' من ' + fmtBytes(est.quota || 0)) : 'بتحسب…';
   const perTxt = (window.__diagPersist === true) ? 'متاح' : (window.__diagPersist === false ? 'مش مضمون' : '—');
-  const rows = diagLogArr.slice(-8).reverse().map(function (o) {
-    const parts = [];
-    Object.keys(o).forEach(function (k) { if (k !== 't' && k !== 'tag') parts.push(k + '=' + o[k]); });
-    return '<div class="set-row"><div style="flex:1"><div class="sub" style="margin:0;overflow-wrap:anywhere">'
-      + esc(o.t + ' · ' + o.tag + (parts.length ? ' · ' + parts.join(' ') : '')) + '</div></div></div>';
-  }).join('') || '<div class="set-row"><div style="flex:1"><div class="sub" style="margin:0">مفيش حاجة مسجّلة لسه — افتح ملف وارجع هنا.</div></div></div>';
+  /* v362: سطور السجل الخام اتشالت من الشاشة — دي بيانات تشخيص، مكانها زرار «شارك التشخيص» */
+  const rows = '<div class="set-row"><div style="flex:1"><div class="sub" style="margin:0">'
+    + esc(diagLogArr.length ? ('السجل فيه ' + diagLogArr.length + ' حدث — ابعته بـ«شارك التشخيص» لو محتاج حد يبص عليه')
+      : 'مفيش حاجة مسجّلة لسه — افتح ملف وارجع هنا.') + '</div></div></div>';
   return '<div class="section-label">تشخيص الملفات</div>'
     + '<div class="set-card">'
     + '<div class="set-row"><div style="flex:1"><div class="label">ملفات محفوظة على الجهاز</div></div><div class="sub" style="margin:0">' + n + ' · ' + esc(fmtBytes(bytes)) + '</div></div>'
@@ -7247,12 +7288,15 @@ function settingsParts() {
 }
 /* v169: الإعدادات بقت خمس أبواب بدل ١٢ باب، وكل باب فيه كل حاجة تخصه */
 function settingsGroups() {
+  /* v362: الأبواب بقت مربوطة بعنوان القسم نفسه مش برقمه (secN).
+     الأرقام كانت بتتزحّح كل ما قسم يتضاف، فقسم «التخطيط» كان بيختفي خالص
+     و«المواد والملفات» كان بيطلع جوه «بياناتك». */
   return [
-    { id: 'grp-look', title: T('الشكل والتنبيهات', 'Look & alerts'), sub: T('الألوان وحجم الخط والتنبيهات', 'Colors, text size and alerts'), parts: ['sec2', 'sec3'] },
-    { id: 'grp-plan', title: T('خطة اليوم', "Today's plan"), sub: T('هدف الناردة وترتيب المهام', 'Daily goal and task order'), parts: ['sec4'] },
-    { id: 'grp-files', title: T('المواد والملفات', 'Subjects & files'), sub: T('المواد والفصول والملفات المربوطة بيها', 'Subjects, chapters and their files'), parts: ['sec5'] },
-    { id: 'grp-data', title: T('بياناتك', 'Your data'), sub: T('درايف والمزامنة والمساحة والنسخ الاحتياطي', 'Drive, sync, storage and backup'), parts: ['sec1', 'sec6', 'sec7', 'sec10'] },
-    { id: 'grp-app', title: T('التطبيق', 'App'), sub: T('الحساب والإصدار والتحديث', 'Account, version and update'), parts: ['sec0', 'sec8', 'sec9'] }
+    { id: 'grp-look', title: T('الشكل والتنبيهات', 'Look & alerts'), sub: T('اللغة والمواقيت والشكل والتنبيهات', 'Language, prayer times, look and alerts'), parts: ['الشكل', 'التنبيهات'] },
+    { id: 'grp-plan', title: T('خطة اليوم', "Today's plan"), sub: T('بداية الأسبوع والتأجيل الافتراضي', 'Week start and default postpone'), parts: ['التخطيط'] },
+    { id: 'grp-files', title: T('المواد والملفات', 'Subjects & files'), sub: T('المواد والفصول والمساحة اللي على الجهاز', 'Subjects, chapters and space on the phone'), parts: ['المواد والملفات', 'إدارة التخزين'] },
+    { id: 'grp-data', title: T('بياناتك', 'Your data'), sub: T('درايف والمزامنة والنسخ الاحتياطي', 'Drive, sync and backup'), parts: ['بياناتي الشخصية', 'النسخ والمزامنة', 'النسخ الاحتياطي', 'البيانات'] },
+    { id: 'grp-app', title: T('التطبيق', 'App'), sub: T('الحساب والإصدار والتشخيص', 'Account, version and diagnostics'), parts: ['التطبيق', 'الحساب', 'الحساب الجامعي'] }
   ];
 }
 function settingsGroup(id) {
@@ -7280,7 +7324,6 @@ function diagRowHtml() {
     try { lc = localStorage.getItem('matloub.lastCheck') || ''; } catch (e) {}
     try { lf = localStorage.getItem('matloub.lastFire') || ''; } catch (e) {}
     return head + '<div class="set-card">'
-      + wLine(T('إصدار التطبيق', 'App version'), BUILD + ' · ' + T('نسخة الويب', 'web'))
       + wLine(T('إذن الإشعارات', 'Notification permission'), permTxt, perm !== 'granted')
       + wLine(T('استثناء البطارية', 'Battery exemption'), T('جوه التطبيق المتسطب بس', 'Only inside the installed app'))
       + wLine(T('آخر فحص', 'Last check'), lc ? notifWhen(+lc) : T('لسه ما حصلش', 'Never yet'), !lc)
@@ -7386,17 +7429,18 @@ document.addEventListener('change', function (ev2) {
 
 function groupPageHtml(g) {
   const parts = settingsParts();
+  const byTitle = Object.create(null);
+  parts.forEach(function (p) { byTitle[p.title] = p; });
   let html = '';
   if (g.id === 'grp-look') html += langRowHtml() + prayerCityRowHtml();
-  g.parts.forEach(function (pid) {
-    const p = parts.filter(function (x) { return x.id === pid; })[0];
+  (g.parts || []).forEach(function (title) {
+    const p = byTitle[title];
     if (!p) return;
-    html += (pid === 'sec5') ? mngPageHtml() : p.html;
-    if (pid === 'sec1') html += driveRowHtml();
+    html += (title === 'المواد والملفات') ? mngPageHtml() : p.html;
+    if (title === 'بياناتي الشخصية') html += driveRowHtml();
   });
-  /* v230: التشخيص أول حاجة في باب التطبيق — مش مدفون تحت الحساب */
-  if (g.id === 'grp-app') { html = diagRowHtml() + html; html += watchRowHtml(); html += aboutRowHtml(); }
-  if (g.id === 'grp-files') { html += filesDiagHtml(); diagRefreshEstimate(); }
+  /* v362: التشخيص بقى في آخر باب التطبيق — مش أول حاجة، ومش مكرر في باب الملفات */
+  if (g.id === 'grp-app') { html += aboutRowHtml(); html += diagRowHtml(); html += watchRowHtml(); html += filesDiagHtml(); diagRefreshEstimate(); }
   return html;
 }
 function settingsListHtml() {
@@ -12063,13 +12107,25 @@ document.addEventListener('click', function (event) {
     });
     return;
   }
-  if (act === 'dl-pause' || act === 'dl-resume' || act === 'dl-cancel') {
+  if (act === 'dl-pause' || act === 'dl-resume') {
     const idD = btn.getAttribute('data-id');
     if (!idD || !dlState[idD]) return;
     if (act === 'dl-pause') { dlState[idD].state = 'pause'; if (window.Mataloub && window.Mataloub.dlPause) window.Mataloub.dlPause(idD); }
-    else if (act === 'dl-resume') { dlState[idD].state = 'run'; if (window.Mataloub && window.Mataloub.dlResume) window.Mataloub.dlResume(idD); }
-    else { dlState[idD].state = 'cancel'; if (window.Mataloub && window.Mataloub.dlCancel) window.Mataloub.dlCancel(idD); }
+    else { dlState[idD].state = 'run'; if (window.Mataloub && window.Mataloub.dlResume) window.Mataloub.dlResume(idD); }
     dlRender();
+    return;
+  }
+  /* v362: الإلغاء والـ X بيشيلوا الكارت من الشاشة فورًا، من غير ما يستنّوا رد من الشبكة.
+     الأول كان الكارت بيفضل «بيلغي…» للأبد على نت ضعيف. */
+  if (act === 'dl-cancel' || act === 'dl-dismiss') {
+    const idD = btn.getAttribute('data-id');
+    if (!idD) return;
+    dlDead[idD] = 1;
+    delete dlState[idD];
+    try { if (window.Mataloub && window.Mataloub.dlCancel) window.Mataloub.dlCancel(idD); } catch (eC) {}
+    try { ui.pendingOpen = null; } catch (eP) {}
+    dlRender();
+    if (act === 'dl-cancel') snack('التحميل اتلغى', null);
     return;
   }
   if (act === 'crop-gallery') {
@@ -13493,6 +13549,9 @@ function ieOutput() {
 
 /* ===== التنزيلات: شريط تقدّم مع وقف مؤقت وإلغاء ===== */
 const dlState = {};
+/* v362: أي تنزيل اتلغى أو اتشال بالـ X بنسجّل الـ id بتاعه، عشان لو التطبيق بعت
+   تحديث تاني بعدها (نت ضعيف = الرد بيتأخر) الكارت مايرجعش يظهر من جديد. */
+const dlDead = Object.create(null);
 function dlRender() {
   let panel = document.getElementById('dlPanel');
   const ids = Object.keys(dlState);
@@ -13511,7 +13570,8 @@ function dlRender() {
     const tot = d.total > 0 ? ' من ' + (Math.round(d.total / 104857.6) / 10) : '';
     const label = d.state === 'pause' ? 'واقف مؤقت' : (d.state === 'cancel' ? 'بيلغي…' : 'بينزل');
     return '<div class="dl-row">'
-      + '<div class="dl-top"><span class="dl-name">' + esc(d.name || 'ملف') + '</span><span class="dl-pct">' + (d.total > 0 ? pct + '%' : '') + '</span></div>'
+      + '<div class="dl-top"><span class="dl-name">' + esc(d.name || 'ملف') + '</span><span class="dl-pct">' + (d.total > 0 ? pct + '%' : '') + '</span>'
+      + '<button type="button" class="dl-x" data-act="dl-dismiss" data-id="' + esc(id) + '" aria-label="شيل الكارت">✕</button></div>'
       + '<div class="dl-bar"><i style="width:' + (d.total > 0 ? Math.max(2, pct) : 8) + '%"></i></div>'
       + '<div class="dl-meta">' + label + ' · ' + mb + ' ميجا' + tot + '</div>'
       + '<div class="dl-acts">'
@@ -13524,6 +13584,7 @@ function dlRender() {
 }
 window.mtDl = function (id, name, got, total, state) {
   if (!id) return;
+  if (dlDead[id]) return;   /* v362: اتلغى أو اتشال — مش بنرجّعه تاني */
   if (state === 'done' || state === 'fail' || state === 'cancel') {
     delete dlState[id];
     dlRender();
