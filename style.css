@@ -2571,3 +2571,8 @@ body.is-viewer .snackbar { z-index: 260; }
 .rc-cell > b { text-align: right; }
 .rc-cell { align-items: stretch; }
 .pg-stat-n b { margin-left: 0; }
+.ss-title { font-size: .9rem; }
+.ss-hero .sj-hrs { font-size: .62rem; padding: 2px 7px; }
+.ss-hero > * + * { margin-right: 6px; }
+.ss-head-btns > * + * { margin-right: 6px; }
+.ss-tab { padding: 0 11px; font-size: .72rem; }
