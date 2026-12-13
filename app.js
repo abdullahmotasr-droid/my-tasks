@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v418';
+const BUILD = 'v419';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -11832,7 +11832,11 @@ function renderSheet() {
     if (!e) { el.sheet.innerHTML = '<div class="sheet-grab"></div><h2>المادة مش موجودة</h2>'; return; }
     if (ui.grMode === 'summary') {
       const gg = gpaCalc();
-      const rowsS = (gg.rows.length ? gg.rows : subjReg().map(function (x) { return { id: x.id, title: x.title, pct: null, grade: null, credits: Number(x.credits) || 0 }; })).map(function (r) {
+      const byId = {};
+      gg.rows.forEach(function (r) { byId[r.id] = r; });
+      const rowsS = subjReg().map(function (x) {
+        return byId[x.id] || { id: x.id, title: x.title, pct: null, grade: null, credits: Number(x.credits) || 0 };
+      }).map(function (r) {
         const on = r.id === e.id;
         return '<button type="button" class="ss-row' + (on ? ' is-on' : '') + '" data-act="gr-pick" data-id="' + esc(r.id) + '">'
           + (r.grade ? '<span class="gr-chip" dir="ltr" style="--sc:' + gradeColor(r.grade.l) + '">' + esc(r.grade.l) + '</span>' : '<span class="gr-chip" style="--sc:#cfc4ba">—</span>')
