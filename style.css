@@ -2421,3 +2421,8 @@ body.is-viewer .snackbar { z-index: 260; }
 /* v411: النسبة على المتاح لحد دلوقتي */
 .gr-basis { font-size: .72rem; line-height: 1.8; color: var(--ink-3); margin: -4px 2px 12px; }
 .gr-sec-sub { font-size: .7rem; font-weight: 700; color: var(--ink-3); }
+
+/* v412: شكل التقدير والحساب */
+.gr-chip { direction: ltr; unicode-bidi: isolate; }
+.gc-v > * + * { margin-right: 0; }
+.gr-g { direction: ltr; unicode-bidi: isolate; }

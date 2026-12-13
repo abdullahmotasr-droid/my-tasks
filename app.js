@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v411';
+const BUILD = 'v412';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -2695,9 +2695,9 @@ function gradeSideHtml(id) {
   const st = subjGrade(id);
   const gr = st.gradeActive;
   const r1 = Math.round(st.enteredWeight * 10) / 10, r2 = Math.round(st.totalWeight * 10) / 10;
-  return '<span class="gr-chip big" style="--sc:' + (gr ? gradeColor(gr.l) : '#b3a79c') + '">' + (gr ? esc(gr.l) : '—') + '</span>'
+  return '<span class="gr-chip big" dir="ltr" style="--sc:' + (gr ? gradeColor(gr.l) : '#b3a79c') + '">' + (gr ? esc(gr.l) : '—') + '</span>'
     + '<small>' + (gr ? gr.pts.toFixed(2) + ' نقطة' : 'لسه مفيش درجات')
-    + ' · المتاح ' + r1 + ' من ' + r2 + ' وزن'
+    + ' · المتاح ' + r1 + ' من ' + r2
     + (e.credits ? ' · ' + e.credits + (e.creditsEst ? ' (تقديري)' : '') + ' ساعة' : '') + '</small>';
 }
 function gradeBasisHtml(id) {
