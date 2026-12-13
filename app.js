@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v415';
+const BUILD = 'v416';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -2519,7 +2519,10 @@ function classReminders(days) {
 /* ================= v399: نظام الدرجات (لائحة حورس — نظام الساعات المعتمدة) ================= */
 const GRADE_TYPES = ['sheet', 'quiz', 'mid', 'practical', 'project', 'final'];
 const GRADE_TYPE_LABEL = { sheet: 'شيتات', quiz: 'كويزات', mid: 'ميدتيرم', practical: 'امتحان عملي', project: 'مشروع', final: 'فاينل' };
-const DEFAULT_WEIGHTS = { sheet: 10, quiz: 10, mid: 20, practical: 0, project: 0, final: 50 };
+const CW_TYPES = ['sheet', 'quiz', 'mid', 'practical', 'project'];
+const CW_MAX = 50;     /* أعمال السنة من 50 */
+const FINAL_MAX = 50;  /* الفاينل من 50 */
+const DEFAULT_WEIGHTS = { sheet: 10, quiz: 10, mid: 20, practical: 10, project: 0, final: FINAL_MAX };
 const DEFAULT_SCALE = [
   { l: 'A+', min: 96, pts: 4.0 }, { l: 'A', min: 92, pts: 3.7 }, { l: 'A-', min: 88, pts: 3.4 },
   { l: 'B+', min: 84, pts: 3.2 }, { l: 'B', min: 80, pts: 3.0 }, { l: 'B-', min: 76, pts: 2.8 },
@@ -2569,55 +2572,83 @@ function gradeComponents(subjId) {
   const g = gradeOf(subjId);
   const w = g.weights;
   const rows = [];
+  const r1 = function (v) { return Math.round(v * 10) / 10; };
   /* الشيتات: الوزن بيتوزع على عدد الشيتات، والمتسلّم بياخد نصيبه */
   (function () {
     const n = Math.max(0, parseInt(g.sheets.count, 10) || 0);
     const done = (g.sheets.done || []).filter(Boolean).length;
     const max = Number(w.sheet) || 0;
     const got = n ? (max / n) * Math.min(n, done) : 0;
-    rows.push({ k: 'sheet', label: GRADE_TYPE_LABEL.sheet, got: got, max: max, has: n > 0, extra: n ? ('متسلّم ' + done + ' من ' + n) : 'مفيش شيتات' });
+    rows.push({ k: 'sheet', label: GRADE_TYPE_LABEL.sheet, got: got, max: max, has: n > 0,
+      raw: done, rawMax: n,
+      extra: n ? ('متسلّم ' + done + ' من ' + n + ' = ' + r1(got) + ' من ' + max) : 'مفيش شيتات' });
   })();
-  /* الكويزات: الوزن بيتقسم على عددهم، أو أعلى درجة للمعيد */
+  /* الكويزات: الدرجة الخام بتتجمع وتتقسم على مجموع الخام وتتضرب في وزن المكوّن */
   (function () {
     const max = Number(w.quiz) || 0;
     const list = g.quizzes.filter(function (q) { return Number(q.max) > 0; });
-    let got = 0;
+    let earned = 0, avail = 0, got = 0;
     if (list.length) {
       if (g.quizMode === 'best') {
         const groups = {};
         list.forEach(function (q) {
           const key = normTitle(q.title || 'كويز');
-          const pct = Math.min(1, (Number(q.score) || 0) / Number(q.max));
-          if (!groups[key] || pct > groups[key]) groups[key] = pct;
+          const sc = Number(q.score) || 0, mx = Number(q.max) || 0;
+          const cur = groups[key];
+          if (!cur || (sc / mx) > (cur.sc / cur.mx)) groups[key] = { sc: sc, mx: mx };
         });
-        const keys = Object.keys(groups);
-        const per = max / keys.length;
-        keys.forEach(function (k) { got += per * groups[k]; });
+        Object.keys(groups).forEach(function (k) { earned += groups[k].sc; avail += groups[k].mx; });
       } else {
-        const per = max / list.length;
-        list.forEach(function (q) { got += per * Math.min(1, (Number(q.score) || 0) / Number(q.max)); });
+        list.forEach(function (q) { earned += Number(q.score) || 0; avail += Number(q.max) || 0; });
       }
+      got = avail ? max * Math.min(1, earned / avail) : 0;
     }
-    rows.push({ k: 'quiz', label: GRADE_TYPE_LABEL.quiz, got: got, max: max, has: list.length > 0, extra: list.length ? (list.length + ' كويز' + (g.quizMode === 'best' ? ' · أعلى درجة' : '')) : 'مفيش كويزات' });
+    rows.push({ k: 'quiz', label: GRADE_TYPE_LABEL.quiz, got: got, max: max, has: list.length > 0,
+      raw: earned, rawMax: avail,
+      extra: list.length
+        ? (r1(earned) + ' من ' + r1(avail) + ' خام = ' + r1(got) + ' من ' + max + (g.quizMode === 'best' ? ' · أعلى درجة' : ''))
+        : 'مفيش كويزات' });
   })();
   ['mid', 'practical', 'project', 'final'].forEach(function (t) {
     const max = Number(w[t]) || 0;
     const m = g.marks[t] || {};
-    const has = Number(m.max) > 0;
-    const got = has ? max * Math.min(1, (Number(m.score) || 0) / Number(m.max)) : 0;
-    rows.push({ k: t, label: GRADE_TYPE_LABEL[t], got: got, max: max, has: has, extra: has ? ((Number(m.score) || 0) + ' من ' + Number(m.max)) : 'لسه' });
+    const rawMax = Number(m.max) || 0;
+    const raw = Number(m.score) || 0;
+    const has = rawMax > 0;
+    const got = has ? max * Math.min(1, raw / rawMax) : 0;
+    let extra = 'لسه';
+    if (has) {
+      extra = raw + ' من ' + rawMax + ' خام';
+      if (rawMax !== max) extra += ' = ' + r1(got) + ' من ' + max;
+    }
+    rows.push({ k: t, label: GRADE_TYPE_LABEL[t], got: got, max: max, has: has, raw: raw, rawMax: rawMax, extra: extra });
   });
   return rows;
 }
 function subjGrade(subjId) {
   const g = gradeOf(subjId);
   const rows = gradeComponents(subjId);
-  let total = 0, totalWeight = 0, entered = 0;
-  rows.forEach(function (r) { totalWeight += r.max; if (r.has) entered += r.max; total += r.got; });
+  let cwGot = 0, cwWeight = 0, cwEntered = 0, cwAny = false;
+  let fGot = 0, fWeight = 0, fHas = false;
+  rows.forEach(function (r) {
+    if (r.k === 'final') { fWeight = r.max; fGot = r.got; fHas = r.has; return; }
+    cwWeight += r.max;
+    cwGot += r.got;
+    if (r.has) { cwEntered += r.max; cwAny = true; }
+  });
+  const cwScore = cwWeight ? (cwGot / cwWeight) * CW_MAX : null;
+  const fScore = fWeight ? (fGot / fWeight) * FINAL_MAX : null;
+  const total = (cwScore || 0) + (fHas ? (fScore || 0) : 0);
+  const activeMax = (cwAny ? CW_MAX : 0) + (fHas ? FINAL_MAX : 0);
+  const activeTotal = (cwAny ? (cwScore || 0) : 0) + (fHas ? (fScore || 0) : 0);
   const out = {
-    weights: g.weights, rows: rows, contrib: total, totalWeight: totalWeight, enteredWeight: entered,
-    coursePct: totalWeight ? (total / totalWeight) * 100 : null,
-    soFarPct: entered ? (total / entered) * 100 : null
+    weights: g.weights, rows: rows,
+    cwScore: cwScore, cwWeight: cwWeight, cwEntered: cwEntered, cwAny: cwAny,
+    fScore: fScore, fWeight: fWeight, fHas: fHas,
+    contrib: cwGot, totalWeight: cwWeight + fWeight, enteredWeight: cwEntered + (fHas ? fWeight : 0),
+    total: total,
+    coursePct: (cwAny || fHas) ? total : null,
+    soFarPct: activeMax ? (activeTotal / activeMax) * 100 : null
   };
   out.grade = out.coursePct == null ? null : gradeFor(out.coursePct);
   out.gradeActive = out.soFarPct == null ? null : gradeFor(out.soFarPct);
@@ -2625,21 +2656,20 @@ function subjGrade(subjId) {
 }
 function needInFinal(subjId, targetPct) {
   const st = subjGrade(subjId);
-  const g = gradeOf(subjId);
-  const wF = Number(st.weights.final) || 0;
-  if (!wF || !st.totalWeight) return null;
-  const finalRow = st.rows.filter(function (r) { return r.k === 'final'; })[0];
-  const haveContrib = st.contrib - (finalRow ? finalRow.got : 0);
-  const needContrib = (targetPct * st.totalWeight) / 100;
-  const needFinal = ((needContrib - haveContrib) / wF) * 100;
+  if (!st.fWeight) return null;
+  const cw = st.cwScore || 0;
+  const needMark = targetPct - cw;
+  const pct = (needMark / FINAL_MAX) * 100;
   return {
-    need: Math.max(0, Math.round(needFinal * 10) / 10),
-    impossible: needFinal > 100,
-    already: needFinal <= 0,
-    examRule: targetPct >= 50 ? 30 : 0
+    need: Math.round(Math.max(0, needMark) * 10) / 10,
+    needMark: Math.round(needMark * 10) / 10,
+    needPct: Math.round(pct * 10) / 10,
+    impossible: needMark > FINAL_MAX,
+    already: needMark <= 0,
+    examRule: targetPct >= 50 ? 30 : 0,
+    cw: cw
   };
 }
-
 function grValTxt(r) { return r.has ? (Math.round(r.got * 10) / 10) : '—'; }
 function gcAccHtml(r) {
   return '<button type="button" class="gc-acc' + (r.has ? '' : ' is-empty') + '" data-act="gr-open" data-k="' + r.k + '">'
@@ -2679,7 +2709,7 @@ function grBodyHtml(id, k) {
   const m = g.marks[k] || {};
   return '<div class="gi-row"><input class="gi-in" type="number" placeholder="الدرجة" value="' + (m.score === undefined || m.score === null ? '' : m.score) + '" data-mk="' + k + '" data-mk-field="score">'
     + '<span class="gi-sl">/</span>'
-    + '<input class="gi-in" type="number" placeholder="من" value="' + (m.max === undefined || m.max === null ? '' : m.max) + '" data-mk="' + k + '" data-mk-field="max"></div>'
+    + '<input class="gi-in" type="number" placeholder="' + (k === 'final' ? '50' : 'من') + '" value="' + (m.max === undefined || m.max === null ? '' : m.max) + '" data-mk="' + k + '" data-mk-field="max"></div>'
     + '<div class="gr-hint">' + (k === 'final' ? 'درجة الفاينل من كام (مثلاً 50 أو 60).' : 'الدرجة اللي جبتها، ومن كام.') + '</div>';
 }
 function gradeColor(l) {
@@ -2694,89 +2724,80 @@ function gradeSideHtml(id) {
   const e = subjById(id); if (!e) return '';
   const st = subjGrade(id);
   const gr = st.gradeActive;
-  const r1 = Math.round(st.enteredWeight * 10) / 10, r2 = Math.round(st.totalWeight * 10) / 10;
+  const f = function (v) { return (v == null) ? '—' : (Math.round(v * 10) / 10); };
+  const l1 = 'أعمال السنة ' + (st.cwAny ? f(st.cwScore) : '—') + ' من ' + CW_MAX;
+  const l2 = st.fHas ? ('الفاينل ' + f(st.fScore) + ' من ' + FINAL_MAX) : 'الفاينل لسه';
   return '<span class="gr-chip big" dir="ltr" style="--sc:' + (gr ? gradeColor(gr.l) : '#b3a79c') + '">' + (gr ? esc(gr.l) : '—') + '</span>'
     + '<small>' + (gr ? gr.pts.toFixed(2) + ' نقطة' : 'لسه مفيش درجات') + '</small>'
-    + '<small>المتاح ' + r1 + ' من ' + r2 + '</small>';
+    + '<small>' + l1 + '</small>'
+    + '<small>' + l2 + '</small>';
 }
 function gradeBasisHtml(id) {
   const st = subjGrade(id);
   if (st.soFarPct == null) return 'لسه مفيش مكوّن فيه درجة، فمفيش نسبة تتحسب.';
-  const g = st.grade;
-  return 'النسبة دي على المتاح لحد دلوقتي. لو حسبناها على الـ100 كاملة: ' + fmtPct(st.coursePct)
-    + (g ? ' (' + esc(g.l) + ')' : '') + '.';
+  return 'النسبة دي على المتاح لحد دلوقتي. المجموع = أعمال السنة (من 50) + الفاينل (من 50): '
+    + fmtPct(st.coursePct) + (st.grade ? ' (' + esc(st.grade.l) + ')' : '') + ' على أساس إن الفاينل صفر.';
 }
 function needParts(id, target) {
   const tRow = gradeScale().filter(function (x) { return x.l === target; })[0] || gradeScale()[0];
   const st = subjGrade(id);
-  const g = gradeOf(id);
-  const wF = Number(g.weights.final) || 0;
   const nd = needInFinal(id, tRow.min);
-  if (!wF || !st.totalWeight) {
-    return { v: '—', note: 'وزن الفاينل صفر، فمفيش حاجة محتاجها فيه. ظبط وزنه من «الأوزان».', extra: '', nd: null, tRow: tRow };
+  if (!nd || !st.fWeight) {
+    return { v: '—', note: 'وزن الفاينل صفر، فمفيش حاجة محتاجها فيه. ظبطه من «الأوزان».', extra: '', nd: null, tRow: tRow };
   }
-  const finalRow = st.rows.filter(function (r) { return r.k === 'final'; })[0];
-  const have = st.contrib - (finalRow ? finalRow.got : 0);
-  const wBefore = st.totalWeight - wF;
-  const needMark = (tRow.min * st.totalWeight) / 100 - have;
-  const r1 = Math.round(have * 10) / 10, r2 = Math.round(wBefore * 10) / 10;
-  const r3 = Math.round(needMark * 10) / 10, r4 = Math.round(wF * 10) / 10;
-  const pct = Math.round((needMark / wF) * 1000) / 10;
+  const cw = Math.round((st.cwScore || 0) * 10) / 10;
   let v, note;
-  if (needMark <= 0) {
+  if (nd.already) {
     v = 'خلاص جبته';
-    note = 'معاك قبل الفاينل ' + r1 + ' من ' + r2 + '، وده كفاية لـ' + tRow.min + '%. الفاينل مش لازم يزوّد حاجة.';
-  } else if (needMark > wF) {
+    note = 'معاك في أعمال السنة ' + cw + ' من 50، وده كفاية لـ' + tRow.min + '%. الفاينل مش لازم يزوّد.';
+  } else if (nd.impossible) {
     v = 'مش ممكن';
-    note = 'محتاج ' + r3 + ' من ' + r4 + ' في الفاينل، وده أكتر من الدرجة الكاملة — يعني ' + tRow.min + '% مش في المتناول بالفاينل لوحده.';
+    note = 'محتاج ' + nd.needMark + ' من 50 في الفاينل، وده أكتر من الدرجة الكاملة — يعني ' + tRow.min + '% مش في المتناول بالفاينل لوحده.';
   } else {
-    v = pct + '%';
-    note = 'معاك قبل الفاينل ' + r1 + ' من ' + r2 + '. عشان توصل ' + tRow.min + '% محتاج ' + r3 + ' من ' + r4 + ' في الفاينل (يعني ' + pct + '% من الفاينل).';
+    v = nd.needMark + ' من 50';
+    note = 'معاك في أعمال السنة ' + cw + ' من 50. عشان توصل ' + tRow.min + '% محتاج ' + nd.needMark + ' من 50 في الفاينل (يعني ' + nd.needPct + '% من الفاينل).';
   }
   const extra = tRow.min >= 50 ? 'وكمان لازم تجيب 30% على الأقل في التحريري عشان تنجح في المادة.' : '';
   return { v: v, note: note, extra: extra, nd: nd, tRow: tRow };
 }
 function whatIfParts(id, pct) {
   const st = subjGrade(id);
-  const g = gradeOf(id);
-  const wF = Number(g.weights.final) || 0;
-  const finalRow = st.rows.filter(function (r) { return r.k === 'final'; })[0];
-  const have = st.contrib - (finalRow ? finalRow.got : 0);
-  const tw = st.totalWeight || 0;
-  const fullPct = tw ? ((have + wF) / tw) * 100 : null;
+  const cw = st.cwScore || 0;
   const out = {
-    wF: wF, have: have,
-    fullPct: fullPct,
-    fullGrade: fullPct == null ? null : gradeFor(fullPct),
-    expPct: null, expGrade: null, exp: null
+    wF: st.fWeight, cw: cw,
+    fullPct: cw + FINAL_MAX,
+    fullGrade: gradeFor(cw + FINAL_MAX),
+    expPct: null, expGrade: null, exp: null, expMark: null
   };
-  if (pct != null && pct !== '' && isFinite(pct) && wF && tw) {
+  if (pct != null && pct !== '' && isFinite(pct) && st.fWeight) {
     const v = Math.max(0, Math.min(100, Number(pct)));
-    const got = (v / 100) * wF;
-    const t2 = ((have + got) / tw) * 100;
+    const mark = (v / 100) * FINAL_MAX;
     out.exp = v;
-    out.expPct = t2;
-    out.expGrade = gradeFor(t2);
+    out.expMark = Math.round(mark * 10) / 10;
+    out.expPct = cw + mark;
+    out.expGrade = gradeFor(out.expPct);
   }
   return out;
 }
 function grGradeChip(gr) {
   if (!gr) return '—';
-  return '<b class="gr-g" style="background:' + gradeColor(gr.l) + '">' + esc(gr.l) + '</b>';
+  return '<b class="gr-g" dir="ltr" style="background:' + gradeColor(gr.l) + '">' + esc(gr.l) + '</b>';
 }
+function grTotalTxt(v) { return (Math.round(v * 10) / 10) + ' من 100'; }
 function whatIfHtml(id) {
   const g = gradeOf(id);
   const w = whatIfParts(id, g.whatIf);
   if (!w.wF) return '';
   const out = (w.expPct == null)
     ? '<span class="gr-what-hint">اكتب نسبة الفاينل المتوقعة عشان تشوف المجموع والتقدير.</span>'
-    : 'المجموع هيبقى <b>' + fmtPct(w.expPct) + '</b> والتقدير ' + grGradeChip(w.expGrade);
+    : 'المجموع هيبقى <b>' + grTotalTxt(w.expPct) + '</b> والتقدير ' + grGradeChip(w.expGrade)
+      + ' <span class="gr-what-hint">(' + w.expMark + ' من 50 في الفاينل)</span>';
   return '<div class="gr-what">'
     + '<div class="gr-line"><span>لو جبت في الفاينل</span>'
     + '<input id="grWhatIf" type="number" min="0" max="100" step="1" inputmode="numeric" value="' + (w.exp == null ? '' : w.exp) + '" placeholder="مثلاً 70">'
     + '<span class="gr-sl">%</span></div>'
     + '<div class="gr-what-out">' + out + '</div>'
-    + '<div class="gr-what-max">ولو جبت الدرجة الكاملة (' + (Math.round(w.wF * 10) / 10) + ' من ' + (Math.round(w.wF * 10) / 10) + '): المجموع <b>' + fmtPct(w.fullPct) + '</b> والتقدير ' + grGradeChip(w.fullGrade) + '</div>'
+    + '<div class="gr-what-max">ولو جبت الدرجة الكاملة (50 من 50): المجموع <b>' + grTotalTxt(w.fullPct) + '</b> والتقدير ' + grGradeChip(w.fullGrade) + '</div>'
     + '</div>';
 }
 function giQuizRowHtml(q) {
@@ -2810,9 +2831,10 @@ function patchGradeNums() {
   const q7 = el.sheet.querySelector('.gr-what-out');
   if (q7) q7.innerHTML = (w.expPct == null)
     ? '<span class="gr-what-hint">اكتب نسبة الفاينل المتوقعة عشان تشوف المجموع والتقدير.</span>'
-    : 'المجموع هيبقى <b>' + fmtPct(w.expPct) + '</b> والتقدير ' + grGradeChip(w.expGrade);
+    : 'المجموع هيبقى <b>' + grTotalTxt(w.expPct) + '</b> والتقدير ' + grGradeChip(w.expGrade)
+      + ' <span class="gr-what-hint">(' + w.expMark + ' من 50 في الفاينل)</span>';
   const q8 = el.sheet.querySelector('.gr-what-max');
-  if (q8 && w.wF) q8.innerHTML = 'ولو جبت الدرجة الكاملة (' + (Math.round(w.wF * 10) / 10) + ' من ' + (Math.round(w.wF * 10) / 10) + '): المجموع <b>' + fmtPct(w.fullPct) + '</b> والتقدير ' + grGradeChip(w.fullGrade);
+  if (q8 && w.wF) q8.innerHTML = 'ولو جبت الدرجة الكاملة (50 من 50): المجموع <b>' + grTotalTxt(w.fullPct) + '</b> والتقدير ' + grGradeChip(w.fullGrade);
 }
 function gpaCalc() {
   const rows = [];
@@ -11773,7 +11795,8 @@ function renderSheet() {
   if (ui.sheet === 'grade-weights') {
     const e = subjById(ui.editingId);
     const g = gradeOf(ui.editingId);
-    const sum = GRADE_TYPES.reduce(function (a, t) { return a + (Number(g.weights[t]) || 0); }, 0);
+    const cwSum = CW_TYPES.reduce(function (a, t) { return a + (Number(g.weights[t]) || 0); }, 0);
+    const fSum = Number(g.weights.final) || 0;
     el.sheet.innerHTML = `
       <div class="sheet-grab"></div>
       <h2>أوزان المادة</h2>
@@ -11781,7 +11804,8 @@ function renderSheet() {
       <div class="gr-w">${GRADE_TYPES.map(function (t) {
         return '<label class="gr-wi"><span>' + esc(GRADE_TYPE_LABEL[t]) + '</span><input type="number" min="0" max="100" value="' + (Number(g.weights[t]) || 0) + '" data-gr-w="' + t + '"></label>';
       }).join('')}</div>
-      <div class="gr-wsum${sum === 100 ? ' ok' : ''}">المجموع: ${sum} من 100${sum === 100 ? ' ✓' : ' — والدرجة بتتحسب نسبة من المجموع'}</div>
+      <div class="gr-wsum${cwSum === 50 ? ' ok' : ''}">أعمال السنة: ${cwSum} من 50${cwSum === 50 ? ' ✓' : ''} · الفاينل: ${fSum} من 50</div>
+      <div class="gr-hint">المجموع = أعمال السنة (من 50) + الفاينل (من 50). لو مجموع أعمال السنة مش 50، كل مكوّن بياخد نسبته من الـ50.</div>
       <div class="gr-sec"><b>الكويز المعيد</b>
         <div class="seg gr-mode">
           <button type="button" data-act="gr-quizmode" data-v="best" class="${g.quizMode === 'best' ? 'is-on' : ''}">أعلى درجة تحل محل التانية</button>
