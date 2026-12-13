@@ -2384,3 +2384,16 @@ body.is-viewer .snackbar { z-index: 260; }
 .sj-hero > * + * { margin-right: 10px; }
 .gr-wsum { color: var(--ink-3); font-weight: 700; }
 .gr-wsum.ok { color: #1f7a4d; }
+
+/* v407: المكوّنات أكورديون + شرح «محتاج كام في الفاينل» */
+.gc-acc { display: flex; align-items: center; width: 100%; padding: 11px 0; border: 0; border-top: 1px solid var(--line); background: transparent; font-family: inherit; text-align: right; }
+.gc-acc:first-child { border-top: 0; }
+.gc-acc.is-empty { opacity: .55; }
+.gc-acc.is-open { border-bottom: 0; }
+.gc-acc > * + * { margin-right: 10px; }
+.gc-acc .gc-l { flex: 1 1 auto; min-width: 0; }
+.gc-chev { flex: 0 0 auto; width: 18px; height: 18px; color: var(--ink-3); transition: transform .18s ease; }
+.gc-acc.is-open .gc-chev { transform: rotate(180deg); color: var(--accent); }
+.gc-body { padding: 4px 0 14px; }
+.gc-body .gr-line { margin-bottom: 10px; }
+.gr-hint { font-size: .72rem; line-height: 1.7; color: var(--ink-3); margin-top: 8px; }
