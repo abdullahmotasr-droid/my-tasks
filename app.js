@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v394';
+const BUILD = 'v395';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -120,9 +120,15 @@ function subjRegBuild() {
   try { subjMergePass(); } catch (eM) {}
 }
 /* v394: دمج «فاينل X» مع «X» في سجل واحد من غير ما يضيع حاجة */
+function subjWords(t) {
+  return normTitle(t).replace(/[\/·,،()]/g, ' ').split(/\s+/).filter(Boolean).map(function (w) {
+    return w.replace(/^ال/, '');
+  });
+}
+
 function subjMergePass() {
   subjRegBuild();
-  if (store.meta && store.meta.mergeV1) return 0;
+  if (store.meta && store.meta.mergeV1 >= 2) return 0;
   const re = /^(?:فاينل|فينال|فاينال)\s+(.+)$/;
   let changed = 0;
   subjReg().slice().forEach(function (e) {
@@ -130,10 +136,16 @@ function subjMergePass() {
     const m = String(e.title).trim().match(re);
     if (!m) return;
     const base = String(m[1]).trim();
+    const isFinal = function (x) { return /^(?:فاينل|فينال|فاينال)\s+/.test(String((x && x.title) || '').trim()); };
+    const eWords = subjWords(e.title);
     const other = subjReg().filter(function (x) {
       if (!x || x === e) return false;
+      if (isFinal(x)) return false;
       if (normTitle(x.title) === normTitle(base)) return true;
-      return (x.aliases || []).some(function (a) { return normTitle(a) === normTitle(base); });
+      if ((x.aliases || []).some(function (a) { return normTitle(a) === normTitle(base); })) return true;
+      const xw = subjWords(x.title);
+      if (!xw.length || xw.length > 2) return false;
+      return xw.every(function (w) { return eWords.indexOf(w) >= 0; });
     })[0];
     if (!other) return;
     const sE = reviewSubject(e.id), sO = reviewSubject(other.id);
@@ -158,7 +170,7 @@ function subjMergePass() {
     changed++;
   });
   if (!store.meta) store.meta = {};
-  store.meta.mergeV1 = 1;
+  store.meta.mergeV1 = 2;
   if (changed) { try { saveStore(); } catch (e) {} }
   return changed;
 }
@@ -11051,7 +11063,12 @@ function renderSheet() {
       <div class="sheet-grab"></div>
       <div class="sj-hero"><span class="sj-dot big" style="background:${esc(e.color || subjectColor(e.title))}"></span><h2 class="dt-title">${esc(e.title)}</h2></div>
       <label class="field"><span>اسم المادة</span><input id="subjName" type="text" value="${esc(e.title)}" autocomplete="off"></label>
-      <label class="field"><span>الساعات المعتمدة</span><input id="subjCred" type="number" min="0" max="12" step="0.5" value="${e.credits || ''}" placeholder="—"></label>
+      <div class="field"><span>الساعات المعتمدة</span>
+        <div class="hrs-box">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 7.6V12l3 1.9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <input id="subjCred" type="number" min="0" max="12" step="0.5" value="${e.credits || ''}" placeholder="عدد الساعات" inputmode="decimal">
+        </div>
+      </div>
       <div class="cl-h"><b>اللون</b></div>
       ${colorDotsHtml('subject', e.title, e.color || '')}
       ${al.length ? '<div class="sj-alias"><small>أسماء بتشاور على نفس المادة</small>' + al.map(function (a) { return '<span class="sj-al">' + esc(a) + '</span>'; }).join('') + '</div>' : ''}

@@ -2270,3 +2270,8 @@ body.is-viewer .snackbar { z-index: 260; }
 .sj-alias small { flex: 1 1 100%; font-size: .72rem; color: var(--ink-3); }
 .sj-al { font-size: .74rem; font-weight: 700; color: var(--ink-2); background: var(--bg-soft); border-radius: 999px; padding: 3px 10px; }
 .cl-auto.is-on { border-color: var(--accent); color: var(--accent); }
+
+/* v395: خانة الساعات بقت واضحة */
+.hrs-box { display: flex; align-items: center; gap: 10px; padding: 0 12px; height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg-soft); }
+.hrs-box svg { width: 17px; height: 17px; flex: 0 0 auto; color: var(--ink-3); }
+.hrs-box input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: var(--ink); font-family: inherit; font-size: .95rem; outline: 0; text-align: start; }
