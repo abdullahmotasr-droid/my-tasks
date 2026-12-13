@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v403';
+const BUILD = 'v404';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -2575,7 +2575,7 @@ function gradeComponents(subjId) {
     const done = (g.sheets.done || []).filter(Boolean).length;
     const max = Number(w.sheet) || 0;
     const got = n ? (max / n) * Math.min(n, done) : 0;
-    rows.push({ k: 'sheet', label: GRADE_TYPE_LABEL.sheet, got: got, max: max, has: n > 0, extra: n ? (done + '/' + n + ' متسلّم') : 'مفيش شيتات' });
+    rows.push({ k: 'sheet', label: GRADE_TYPE_LABEL.sheet, got: got, max: max, has: n > 0, extra: n ? ('متسلّم ' + done + ' من ' + n) : 'مفيش شيتات' });
   })();
   /* الكويزات: الوزن بيتقسم على عددهم، أو أعلى درجة للمعيد */
   (function () {
@@ -2605,7 +2605,7 @@ function gradeComponents(subjId) {
     const m = g.marks[t] || {};
     const has = Number(m.max) > 0;
     const got = has ? max * Math.min(1, (Number(m.score) || 0) / Number(m.max)) : 0;
-    rows.push({ k: t, label: GRADE_TYPE_LABEL[t], got: got, max: max, has: has, extra: has ? ((Number(m.score) || 0) + ' / ' + Number(m.max)) : 'لسه' });
+    rows.push({ k: t, label: GRADE_TYPE_LABEL[t], got: got, max: max, has: has, extra: has ? ((Number(m.score) || 0) + ' من ' + Number(m.max)) : 'لسه' });
   });
   return rows;
 }
@@ -2644,13 +2644,21 @@ function gcRowsHtml(id) {
     const val = r.has ? (Math.round(r.got * 10) / 10) : '—';
     return '<div class="gc-row' + (r.has ? '' : ' is-empty') + '">'
       + '<span class="gc-l">' + esc(r.label) + '<small>' + esc(r.extra) + '</small></span>'
-      + '<span class="gc-v"><b>' + val + '</b><span>/' + r.max + '</span></span></div>';
+      + '<span class="gc-v" dir="ltr"><b>' + val + '</b><span>/' + r.max + '</span></span></div>';
   }).join('');
+}
+function gradeColor(l) {
+  const s = String(l || '').charAt(0).toUpperCase();
+  if (s === 'A') return '#1f7a4d';
+  if (s === 'B') return '#2b6cb0';
+  if (s === 'C') return '#b7791f';
+  if (s === 'D') return '#c05621';
+  return '#c53030';
 }
 function gradeSideHtml(id) {
   const e = subjById(id); if (!e) return '';
   const st = subjGrade(id);
-  return '<span class="gr-chip big" style="--sc:' + esc(e.color || subjectColor(e.title)) + '">' + (st.grade ? esc(st.grade.l) : '—') + '</span>'
+  return '<span class="gr-chip big" style="--sc:' + (st.grade ? gradeColor(st.grade.l) : '#b3a79c') + '">' + (st.grade ? esc(st.grade.l) : '—') + '</span>'
     + '<small>' + (st.grade ? st.grade.pts.toFixed(2) + ' نقطة' : 'لسه مفيش درجات')
     + (e.credits ? ' · ' + e.credits + (e.creditsEst ? ' (تقديري)' : '') + ' ساعة' : '') + '</small>';
 }
