@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v429';
+const BUILD = 'v430';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -11919,7 +11919,7 @@ function renderSheet() {
       el.sheet.innerHTML = `
         <div class="sheet-grab"></div>
         <div class="ss-head"><span class="ss-hero"><span class="sj-dot big" style="background:${esc(e.color || subjectColor(e.title))}"></span><b class="ss-title">${esc(e.title)}</b></span>
-          <span class="ss-head-btns"><button type="button" class="ss-tab" data-act="gr-mode" data-v="detail">رجوع</button><button type="button" class="ss-tab" data-act="gr-mode" data-v="list">ملخص</button></span></div>
+          <span class="ss-head-btns"><button type="button" class="ss-tab is-on" data-act="gr-mode" data-v="detail">ملخص</button><button type="button" class="ss-tab" data-act="gr-back-list">رجوع</button></span></div>
         <div class="ss-total">
           <div class="ss-total-n"><b>${fmtPct(stS.coursePct)}</b><small>من 100</small></div>
           <div class="ss-total-g">${stS.grade ? grGradeChip(stS.grade) : '—'}</div>
@@ -11932,8 +11932,7 @@ function renderSheet() {
           <div class="ss-half-h"><span>الفاينل</span><b dir="ltr">${(stS.fHas ? Math.round(stS.fScore * 10) / 10 : '—')} / 50</b></div>
           <div class="ss-bar is-final"><i style="width:${fP}%"></i></div>
         </div>
-        <div class="gr-sec"><div class="gc-list">${rowsSum}</div></div>
-        <div class="sheet-actions"><button type="button" class="btn ghost" data-act="gr-mode" data-v="detail">رجوع</button></div>`;
+        <div class="gr-sec"><div class="gc-list">${rowsSum}</div></div>`;
       return;
     }
     if (ui.grMode === 'list') {
@@ -11971,7 +11970,7 @@ function renderSheet() {
       <div class="sheet-grab"></div>
       <div class="ss-head">
         <span class="ss-hero"><span class="sj-dot big" style="background:${esc(e.color || subjectColor(e.title))}"></span><b class="ss-title">${esc(e.title)}</b>${e.credits ? '<span class="sj-hrs">' + e.credits + (e.creditsEst ? ' تقديري' : '') + ' ساعة</span>' : ''}</span>
-        <span class="ss-head-btns"><button type="button" class="ss-tab" data-act="gr-mode" data-v="sum">تفاصيل</button><button type="button" class="ss-tab" data-act="gr-mode" data-v="list">ملخص</button></span>
+        <span class="ss-head-btns"><button type="button" class="ss-tab" data-act="gr-mode" data-v="sum">ملخص</button><button type="button" class="ss-tab" data-act="gr-back-list">رجوع</button></span>
       </div>
       <div class="ss-total">
         <div class="ss-total-n"><b>${fmtPct(st.coursePct)}</b><small>من 100 (لو الفاينل صفر)</small></div>
@@ -12010,26 +12009,38 @@ function renderSheet() {
     const recs = grEnsureSheetRecs(g);
     const row = subjGrade(e.id).rows.filter(function (r) { return r.k === 'sheet'; })[0];
     const n = Math.max(0, parseInt(g.sheets.count, 10) || 0);
-    const list = Array.from({ length: n }).map(function (_, i) {
+    const doneN = (g.sheets.done || []).filter(Boolean).length;
+    const pct = n ? Math.min(100, (doneN / n) * 100) : 0;
+    const cards = Array.from({ length: n }).map(function (_, i) {
       const rc = recs[i] || {};
       const on = !!(g.sheets.done || [])[i];
       const bits = [];
-      if (rc.file) bits.push('ملف: ' + rc.file);
-      if (rc.doneAt) bits.push('حل: ' + rc.doneAt);
-      if (rc.subAt) bits.push('تسليم: ' + rc.subAt);
-      if (rc.score !== '' && rc.score != null && Number(rc.max) > 0) bits.push('درجة: ' + rc.score + '/' + rc.max);
-      return '<button type="button" class="gtile gtile-sq' + (on ? ' is-on' : ' is-empty') + '" data-act="gr-sheet-open" data-i="' + i + '">'
-        + '<span class="gtile-l">' + esc(rc.title || ('شيت ' + (i + 1))) + '</span>'
-        + '<span class="gtile-b">' + (on ? '✓' : '•') + '</span>'
-        + '<span class="gtile-s">' + (rc.score !== '' && rc.score != null && Number(rc.max) > 0 ? esc(rc.score + '/' + rc.max) : (on ? 'متسلّم' : 'لسه')) + '</span></button>';
+      if (rc.score !== '' && rc.score != null && Number(rc.max) > 0) bits.push(rc.score + '/' + rc.max);
+      if (rc.subAt) bits.push(rc.subAt);
+      else if (rc.doneAt) bits.push(rc.doneAt);
+      const meta = bits.length ? bits.join(' · ') : (on ? 'متسلّم' : 'لسه متسلّمش');
+      const num = (i + 1 < 10) ? ('0' + (i + 1)) : String(i + 1);
+      return '<button type="button" class="shcard' + (on ? ' is-on' : '') + '" data-act="gr-sheet-open" data-i="' + i + '">'
+        + '<span class="shcard-top"><b class="shcard-n" dir="ltr">' + num + '</b><span class="shcard-dot">' + (on ? '✓' : '') + '</span></span>'
+        + '<span class="shcard-t">' + esc(rc.title || ('شيت ' + (i + 1))) + '</span>'
+        + '<span class="shcard-m">' + esc(meta) + '</span></button>';
     }).join('');
     el.sheet.innerHTML = `
       <div class="sheet-grab"></div>
-      <div class="ss-head"><h2>الشيتات · ${esc(e.title)}</h2><button type="button" class="ss-tab" data-act="gr-back-subj">رجوع</button></div>
-      <div class="ss-score">${row ? '<b dir="ltr">' + grValTxt(row) + '/' + row.max + '</b><small>' + esc(String(row.extra || '').split(' = ')[0]) + '</small>' : ''}</div>
-      <div class="gr-line"><span>عدد الشيتات</span><input id="grSheetCount" type="number" min="0" max="40" value="${n}" data-act="gr-sheet-count"></div>
-      <div class="gtiles gtiles-3">${list || '<div class="mg-empty-line">حدد عدد الشيتات الأول.</div>'}</div>
-      <div class="sheet-actions"><button type="button" class="btn ghost" data-act="gr-back-subj">تمام</button></div>`;
+      <div class="pg-head">
+        <div class="pg-head-l"><small>${esc(e.title)}</small><h2>الشيتات</h2></div>
+        <button type="button" class="pg-back" data-act="gr-back-subj">رجوع</button>
+      </div>
+      <div class="pg-stat">
+        <div class="pg-stat-n"><b dir="ltr">${row ? grValTxt(row) : '—'}</b><span>/${row ? row.max : 10}</span></div>
+        <div class="pg-stat-m">
+          <div class="pg-stat-t"><b>متسلّم ${doneN} من ${n}</b><span dir="ltr">${Math.round(pct)}%</span></div>
+          <div class="pg-bar"><i style="width:${pct}%"></i></div>
+        </div>
+      </div>
+      <div class="pg-tools"><span>عدد الشيتات</span><input id="grSheetCount" type="number" min="0" max="40" value="${n}" data-act="gr-sheet-count"></div>
+      ${n ? '<div class="shgrid">' + cards + '</div>' : '<div class="pg-empty">حدد عدد الشيتات الأول عشان يظهرلك كارت لكل شيت.</div>'}
+      <div class="pg-foot"><button type="button" class="pg-btn" data-act="gr-back-subj">تمام</button></div>`;
     return;
   }
   if (ui.sheet === 'gr-sheet-one') {
@@ -12039,29 +12050,38 @@ function renderSheet() {
     const rc = grSheetRec(g, i);
     const on = !!(g.sheets.done || [])[i];
     const files = revFilesFor(e.id, 'شيت ' + (i + 1));
-    const dash = function (v) { return (v === '' || v == null) ? '<span class="rec-dash">—</span>' : esc(String(v)); };
+    const dash = function (v) { return (v === '' || v == null) ? '<span class="rc-none">—</span>' : esc(String(v)); };
+    const num = (i + 1 < 10) ? ('0' + (i + 1)) : String(i + 1);
     if (!ui.grEdit) {
       el.sheet.innerHTML = `
         <div class="sheet-grab"></div>
-        <div class="ss-head"><h2>${esc(rc.title || ('شيت ' + (i + 1)))}</h2>
-          <span class="ss-head-btns"><button type="button" class="ss-tab is-primary" data-act="gr-edit">تعديل</button><button type="button" class="ss-tab" data-act="gr-back-sheets">رجوع</button></span></div>
-        <div class="rec">
-          <div class="rec-row"><span>الحالة</span><b>${on ? 'متسلّم ✓' : 'لسه متسلّمش'}</b></div>
-          <div class="rec-row"><span>الملف</span><b dir="auto">${dash(rc.file)}</b></div>
-          <div class="rec-row"><span>اتعمل امتى</span><b dir="ltr">${dash(rc.doneAt)}</b></div>
-          <div class="rec-row"><span>اتسلّم امتى</span><b dir="ltr">${dash(rc.subAt)}</b></div>
-          <div class="rec-row"><span>الدرجة</span><b dir="ltr">${(rc.score !== '' && rc.score != null) ? esc(rc.score + (Number(rc.max) > 0 ? ' / ' + rc.max : '')) : '<span class="rec-dash">—</span>'}</b></div>
-          <div class="rec-row"><span>ملاحظة</span><b dir="auto">${dash(rc.note)}</b></div>
+        <div class="pg-head">
+          <div class="pg-head-l"><small>${esc(e.title)}</small><h2>${esc(rc.title || ('شيت ' + (i + 1)))}</h2></div>
+          <span class="pg-head-btns"><button type="button" class="pg-edit" data-act="gr-edit">تعديل</button><button type="button" class="pg-back" data-act="gr-back-sheets">رجوع</button></span>
         </div>
-        ${files.length ? '<div class="gr-links"><small>ملفات الشيت من فايلاتك</small>' + files.map(function (f) {
-          return '<div class="gr-link"><span dir="auto">' + esc(f.title) + '</span></div>';
+        <div class="rc-band${on ? ' is-on' : ''}">
+          <span class="rc-band-n" dir="ltr">${num}</span>
+          <span class="rc-band-t">${on ? 'متسلّم ✓' : 'لسه متسلّمش'}</span>
+        </div>
+        <div class="rc-cell rc-wide"><span>الملف</span><b dir="auto">${dash(rc.file)}</b></div>
+        <div class="rc-grid">
+          <div class="rc-cell"><span>الدرجة</span><b dir="ltr">${(rc.score !== '' && rc.score != null) ? esc(rc.score + (Number(rc.max) > 0 ? ' / ' + rc.max : '')) : '<span class="rc-none">—</span>'}</b></div>
+          <div class="rc-cell"><span>اتعمل امتى</span><b dir="ltr">${dash(rc.doneAt)}</b></div>
+          <div class="rc-cell"><span>اتسلّم امتى</span><b dir="ltr">${dash(rc.subAt)}</b></div>
+          <div class="rc-cell"><span>ملاحظة</span><b dir="auto">${dash(rc.note)}</b></div>
+        </div>
+        ${files.length ? '<div class="rc-files"><small>ملفات الشيت من فايلاتك</small>' + files.map(function (f) {
+          return '<div class="rc-file"><span dir="auto">' + esc(f.title) + '</span></div>';
         }).join('') + '</div>' : ''}
-        <div class="sheet-actions"><button type="button" class="btn ghost" data-act="gr-back-sheets">تمام</button></div>`;
+        <div class="pg-foot"><button type="button" class="pg-btn" data-act="gr-back-sheets">تمام</button></div>`;
       return;
     }
     el.sheet.innerHTML = `
       <div class="sheet-grab"></div>
-      <div class="ss-head"><h2>تعديل · ${esc(rc.title || ('شيت ' + (i + 1)))}</h2><button type="button" class="ss-tab" data-act="gr-edit-done">احفظ</button></div>
+      <div class="pg-head">
+        <div class="pg-head-l"><small>تعديل · ${esc(e.title)}</small><h2>${esc(rc.title || ('شيت ' + (i + 1)))}</h2></div>
+        <span class="pg-head-btns"><button type="button" class="pg-edit is-primary" data-act="gr-edit-done">احفظ</button><button type="button" class="pg-back" data-act="gr-back-sheets">إلغاء</button></span>
+      </div>
       <button type="button" class="ss-status${on ? ' is-on' : ''}" data-act="gr-sheet-toggle" data-i="${i}">${on ? 'متسلّم ✓' : 'لسه متسلّمش'} — دوس تغيّر</button>
       <label class="field"><span>اسم الشيت</span><input class="m-input" type="text" dir="auto" value="${esc(rc.title || '')}" placeholder="شيت ${i + 1}" data-sf="title" data-i="${i}"></label>
       <label class="field"><span>الملف</span><input class="m-input" type="text" dir="auto" value="${esc(rc.file || '')}" placeholder="اسم الملف" data-sf="file" data-i="${i}"></label>
@@ -12069,7 +12089,7 @@ function renderSheet() {
       <label class="field"><span>اتسلّم امتى</span><input class="m-input" type="date" value="${esc(rc.subAt || '')}" data-sf="subAt" data-i="${i}"></label>
       <div class="gr-line"><span>الدرجة</span><input type="number" value="${rc.score == null ? '' : esc(rc.score)}" placeholder="—" data-sf="score" data-i="${i}"><span class="gr-sl">/</span><input type="number" value="${rc.max == null ? '' : esc(rc.max)}" placeholder="من" data-sf="max" data-i="${i}"></div>
       <label class="field"><span>ملاحظة</span><input class="m-input" type="text" dir="auto" value="${esc(rc.note || '')}" placeholder="أي حاجة عن الشيت" data-sf="note" data-i="${i}"></label>
-      <div class="sheet-actions"><button type="button" class="btn primary" data-act="gr-edit-done">احفظ</button><button type="button" class="btn ghost" data-act="gr-back-sheets">إلغاء</button></div>`;
+      <div class="pg-foot"><button type="button" class="pg-btn" data-act="gr-edit-done">احفظ</button></div>`;
     return;
   }
   if (ui.sheet === 'gr-quizzes') {
@@ -14714,10 +14734,11 @@ document.addEventListener('click', function (event) {
   if (act === 'gr-back-quizzes') { openSheet('gr-quizzes', ui.editingId); return; }
   if (act === 'gr-mode') {
     const vM = btn.getAttribute('data-v');
-    ui.grMode = (vM === 'list' || vM === 'sum') ? vM : 'detail';
+    ui.grMode = (vM === 'sum') ? 'sum' : 'detail';
     renderSheet();
     return;
   }
+  if (act === 'gr-back-list') { closeSheet(); return; }
   if (act === 'gr-pick') { ui.grMode = 'detail'; ui.editingId = btn.getAttribute('data-id'); renderSheet(); return; }
   if (act === 'gr-weights') { openSheet('grade-weights', ui.editingId); return; }
   if (act === 'gr-open') {
