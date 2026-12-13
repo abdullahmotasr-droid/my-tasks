@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v449';
+const BUILD = 'v450';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -9929,6 +9929,7 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
       </div>
       <div class="set-actions">
         <button type="button" class="btn small primary" data-act="backup-json">نزّل نسخة (JSON)</button>
+        <button type="button" class="btn small" data-act="backup-full">نسخة كاملة (للترحيل)</button>
         <button type="button" class="btn small" data-act="backup-csv">نزّل جدول (CSV)</button>
       </div>
       <div class="set-actions">
@@ -9982,6 +9983,67 @@ function buildBackup() {
     prefs: prefs,
     data: store || emptyStore()
   };
+}
+
+/* v450: نسخة كاملة للترحيل — كل اللي في التطبيق في ملف واحد.
+   ملفات الـPDF والفيديو نفسها مش جواه (بتتنزّل من تيمز تاني)، بس أسماءها وأحجامها موجودة كسجل. */
+async function buildFullBackup() {
+  const kv = {};
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      if (k === 'mataloub.syncurl' || k === 'mataloub.synckey') continue;   /* أسرار: مش بتتصدّر */
+      kv[k] = localStorage.getItem(k);
+    }
+  } catch (e) {}
+  const files = [];
+  let filesBytes = 0, imagesIncluded = 0;
+  try {
+    const keys = await new Promise(function (res) {
+      const tx = db.transaction(DB_FILES, 'readonly');
+      const st = tx.objectStore(DB_FILES);
+      const rq = st.getAllKeys();
+      rq.onsuccess = function () { res(rq.result || []); };
+      rq.onerror = function () { res([]); };
+    });
+    for (let i = 0; i < keys.length; i++) {
+      const k = String(keys[i]);
+      const b = await fileGet(k);
+      if (!b) continue;
+      filesBytes += b.size || 0;
+      files.push({ key: k, size: b.size || 0, type: b.type || '' });
+    }
+  } catch (e) {}
+  const rev = (function () { try { return reviewState(); } catch (e) { return null; } })();
+  return {
+    app: 'المطلوب مني',
+    kind: 'full',
+    version: APP_VERSION,
+    exportedAt: new Date().toISOString(),
+    prefs: prefs,
+    data: store || emptyStore(),
+    review: rev,
+    kv: kv,
+    files: files,
+    voice: (function () { try { return vnSavedList(); } catch (e) { return []; } })(),
+    counts: {
+      items: (store && store.items ? store.items.length : 0),
+      subjects: (rev && rev.subjects ? rev.subjects.length : 0),
+      kvKeys: Object.keys(kv).length,
+      files: files.length,
+      filesMB: Math.round(filesBytes / 104857.6) / 10
+    },
+    note: 'الملفات المحفوظة على الجهاز (PDF/فيديو/تسجيلات) مش جوه الملف ده — أسماؤها وأحجامها في files. الصور والملاحظات والرسم والدرجات كلها جوه kv وdata وreview.'
+  };
+}
+async function backupFull() {
+  snack('بجهّز النسخة الكاملة…', null);
+  try {
+    const b = await buildFullBackup();
+    download('my-tasks-full-' + isoDate(new Date()) + '.json', JSON.stringify(b, null, 1), 'application/json');
+    snack('النسخة الكاملة نزلت (' + b.counts.items + ' مهمة · ' + b.counts.subjects + ' مادة · ' + b.counts.kvKeys + ' مفتاح)', null);
+  } catch (e) { snack('مقدرتش أجهّز النسخة', null); }
 }
 
 function backupJson() {
@@ -13484,6 +13546,7 @@ document.addEventListener('click', function (event) {
   if (act === 'diag-share') { diagShare(); return; }
   if (act === 'diag-clear') { diagLogArr.length = 0; try { localStorage.removeItem('matloub.diag'); } catch (e) {} render(); snack('اتمسح السجل', null); return; }
   if (act === 'backup-json') { backupJson(); return; }
+  if (act === 'backup-full') { backupFull(); return; }
   if (act === 'backup-csv') { backupCsv(); return; }
   if (act === 'import-open') { el.importFile.click(); return; }
   if (act === 'import-now') { applyImport(); return; }

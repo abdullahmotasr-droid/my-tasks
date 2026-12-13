@@ -1,3 +1,11 @@
 {
- "googleClientId": "405153009034-o4saqf9ms7i4ts0aik3ilib8s96aktic.apps.googleusercontent.com"
+ "googleClientId": "405153009034-o4saqf9ms7i4ts0aik3ilib8s96aktic.apps.googleusercontent.com",
+ "firebase": {
+  "apiKey": "AIzaSyDrQRZ5fubUE7FhyQH0K8v-HPnY7nragTI",
+  "authDomain": "mataloub.firebaseapp.com",
+  "projectId": "mataloub",
+  "storageBucket": "mataloub.firebasestorage.app",
+  "messagingSenderId": "405153009034",
+  "appId": "1:405153009034:web:3157615ffc7143c4d88c73"
+ }
 }
