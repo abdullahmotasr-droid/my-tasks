@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v366';
+const BUILD = 'v367';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1861,7 +1861,7 @@ function viewTimetable() {
     + '<div class="tt-head"><div class="tt-title">جدول الجامعة</div><div class="tt-sub">' + esc(fmtDay(dayDate)) + '</div></div>'
     + '<div class="tt-chips">' + chips + '</div>'
     + '<div class="tt-extra-bar' + (hasExtra ? '' : ' is-solo') + '">'
-    + (hasExtra ? '<button type="button" class="tt-switch' + (hideExtra ? '' : ' is-on') + '" data-act="tt-extra" role="switch" aria-checked="' + (hideExtra ? 'false' : 'true') + '"><span class="tt-switch-track"><i></i></span><span class="tt-switch-label">الحصص الإضافية</span><span class="tt-switch-n">' + extraList.length + '</span></button>' : '')
+    + (hasExtra ? '<button type="button" class="tt-switch' + (hideExtra ? '' : ' is-on') + '" data-act="tt-extra" role="switch" aria-checked="' + (hideExtra ? 'false' : 'true') + '"><span class="sw' + (hideExtra ? '' : ' is-on') + '"><i></i></span><span class="tt-switch-label">الحصص الإضافية</span><span class="tt-switch-n">' + extraList.length + '</span></button>' : '')
     + '<button type="button" class="tt-add-btn" data-act="extra-add-open">+ حصة إضافية</button>'
     + '</div>'
     + ((prefs.extraHidden && prefs.extraHidden.length) ? '<button type="button" class="tt-extra-toggle" data-act="extra-restore">رجّع الحصص المحذوفة</button>' : '')
@@ -8392,7 +8392,7 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
     <div class="set-card">
       <div class="set-row">
         <div><div class="label">تنبيهات من التطبيق</div><div class="sub">${permText}</div></div>
-        ${perm === 'granted' || perm === 'unsupported' ? '' : '<button type="button" class="btn small primary" data-act="notif-enable">فعّل</button>'}
+        <button type="button" class="sw${perm === 'granted' ? ' is-on' : ''}" data-act="notif-enable" role="switch" aria-checked="${perm === 'granted' ? 'true' : 'false'}" aria-label="تنبيهات من التطبيق"><i></i></button>
       </div>
       <div class="set-row times">
         <label class="field inline"><span>تنبيه قبل اليوم</span><input type="time" data-notif="eve" readonly value="${esc(np.eve)}"></label>
@@ -8404,21 +8404,21 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
       </div></div>
       <div class="set-row">
         <div><div class="label">تنبيه مراجعة يومي</div><div class="sub" id="dailySub">${np.daily.on ? 'شغال الساعة ' + esc(np.daily.at) : 'مقفول'}</div></div>
-        <button type="button" class="btn small ${np.daily.on ? 'ghost' : 'primary'}" data-act="notif-daily">${np.daily.on ? 'اقفله' : 'شغّله'}</button>
+        <button type="button" class="sw${np.daily.on ? ' is-on' : ''}" data-act="notif-daily" role="switch" aria-checked="${np.daily.on ? 'true' : 'false'}" aria-label="تنبيه مراجعة يومي"><i></i></button>
       </div>
       <div class="set-row" id="dailyAtRow" ${np.daily.on ? '' : 'hidden'}><label class="field inline"><span>وقت المراجعة</span><input type="time" data-notif="daily-at" readonly value="${esc(np.daily.at)}"></label></div>
       <div class="set-row">
         <div><div class="label">ساعات الهدوء</div><div class="sub" id="quietSub">${np.quiet.on ? 'مفيش تنبيه من ' + esc(np.quiet.from) + ' لـ ' + esc(np.quiet.to) : 'مقفولة'}</div></div>
-        <button type="button" class="btn small ${np.quiet.on ? 'ghost' : 'primary'}" data-act="notif-quiet">${np.quiet.on ? 'اقفلها' : 'شغّلها'}</button>
+        <button type="button" class="sw${np.quiet.on ? ' is-on' : ''}" data-act="notif-quiet" role="switch" aria-checked="${np.quiet.on ? 'true' : 'false'}" aria-label="ساعات الهدوء"><i></i></button>
       </div>
       <div class="set-row" id="quietRow" ${np.quiet.on ? '' : 'hidden'}><label class="field inline"><span>من</span><input type="time" data-notif="quiet-from" readonly value="${esc(np.quiet.from)}"><span>لـ</span><input type="time" data-notif="quiet-to" readonly value="${esc(np.quiet.to)}"></label></div>
       <div class="set-row">
         <div><div class="label">اقلب الموبايل على وشه: الإشعارات تطفي</div><div class="sub" id="faceSub">${esc(faceSubText())}</div></div>
-        <button type="button" class="btn small ${faceMuteOn() ? 'ghost' : 'primary'}" data-act="notif-face">${faceMuteOn() ? 'اقفله' : 'شغّله'}</button>
+        <button type="button" class="sw${faceMuteOn() ? ' is-on' : ''}" data-act="notif-face" role="switch" aria-checked="${faceMuteOn() ? 'true' : 'false'}" aria-label="اقلب الموبايل على وشه"><i></i></button>
       </div>
       <div class="set-row">
         <div><div class="label">شريط الإشعارات فوق</div><div class="sub">${prefs.stripOn === false ? 'مقفول — الإشعارات بتتجمع في الجرس، والسطر مش بيظهر' : 'شغال — بيظهر أول إشعار لسه مقروءش'}</div></div>
-        <button type="button" class="btn small ${prefs.stripOn === false ? 'primary' : 'ghost'}" data-act="strip-restore">${prefs.stripOn === false ? 'شغّله' : 'اقفله'}</button>
+        <button type="button" class="sw${prefs.stripOn === false ? '' : ' is-on'}" data-act="strip-restore" role="switch" aria-checked="${prefs.stripOn === false ? 'false' : 'true'}" aria-label="شريط الإشعارات فوق"><i></i></button>
       </div>
 
       <div class="set-actions">
@@ -10563,7 +10563,15 @@ document.addEventListener('click', function (event) {
   if (act === 'pref-defer') { savePrefs({ deferDays: Number(btn.getAttribute('data-val')) }); render(true); return; }
   if (act === 'install') { doInstall(); return; }
   if (act === 'install-hide') { ui.installBannerHidden = true; savePrefs({ hideInstall: true }); render(); return; }
-  if (act === 'strip-restore') { savePrefs({ stripOn: true }, { quiet: true }); try { notifPaint(); } catch (e) {} render(); return; }
+  if (act === 'strip-restore') {
+    /* v367: بقى سويتش في الاتجاهين — قبل كده كان زرار بيرجّعه بس. */
+    const stripNow = prefs.stripOn !== false;
+    savePrefs({ stripOn: !stripNow }, { quiet: true });
+    try { notifPaint(); } catch (e) {}
+    render();
+    snack(stripNow ? 'شريط الإشعارات فوق اتقفل' : 'شريط الإشعارات فوق شغال', null);
+    return;
+  }
   if (act === 'refresh-now') { refreshNow(true); return; }
   if (act === 'about-open') { pushPageHistory(); ui.aboutPage = true; render(); return; }
   if (act === 'about-close') { closePageNow(true); return; }
@@ -10613,9 +10621,8 @@ document.addEventListener('click', function (event) {
   if (act === 'notif-daily') {
     const np = notifPrefs();
     np.daily.on = !np.daily.on;
-    btn.classList.toggle('primary', !np.daily.on);
-    btn.classList.toggle('ghost', np.daily.on);
-    btn.textContent = np.daily.on ? 'اقفله' : 'شغّله';
+    btn.classList.toggle('is-on', !!np.daily.on);
+    btn.setAttribute('aria-checked', np.daily.on ? 'true' : 'false');
     const sub = document.getElementById('dailySub');
     if (sub) sub.textContent = np.daily.on ? 'شغال الساعة ' + np.daily.at : 'مقفول';
     const row = document.getElementById('dailyAtRow');
@@ -10628,9 +10635,8 @@ document.addEventListener('click', function (event) {
   if (act === 'notif-quiet') {
     const np = notifPrefs();
     np.quiet.on = !np.quiet.on;
-    btn.classList.toggle('primary', !np.quiet.on);
-    btn.classList.toggle('ghost', np.quiet.on);
-    btn.textContent = np.quiet.on ? 'اقفلها' : 'شغّلها';
+    btn.classList.toggle('is-on', !!np.quiet.on);
+    btn.setAttribute('aria-checked', np.quiet.on ? 'true' : 'false');
     const sub2 = document.getElementById('quietSub');
     if (sub2) sub2.textContent = np.quiet.on ? 'مفيش تنبيه من ' + np.quiet.from + ' لـ ' + np.quiet.to : 'مقفولة';
     const row2 = document.getElementById('quietRow');
@@ -10650,8 +10656,12 @@ document.addEventListener('click', function (event) {
   if (act === 'count-open') { openMapStats(); return; }
   if (act === 'goal-open') { if (ui.countPop) { ui.countPop = false; countPopPaint(); } openSheet('goal'); return; }
   if (act === 'notif-enable') {
+    /* v367: بقى سويتش بيبيّن الحالة. لو مسموح بالفعل، التغيير بيتعمل من إعدادات النظام. */
+    if (notifSupport() === 'granted') { snack('التنبيهات مسموحة — تتحكم فيها من إعدادات النظام', null); return; }
+    if (notifSupport() === 'unsupported') { snack('المتصفح ده مش بيدعم التنبيهات', null); return; }
     if (isAndroidApp() && window.Mataloub.askNotifications) { window.Mataloub.askNotifications(); snack('فعّلنا التنبيهات جوه التطبيق', null); pushRemindersToApp(); }
     else enableNotifications();
+    setTimeout(function () { try { render(); } catch (e) {} }, 900);
     return;
   }
   if (act === 'notif-closed-test') {

@@ -1930,3 +1930,24 @@ body.has-dl #view, body.has-dl .sheet { padding-bottom: var(--dl-pad, 280px); }
 .rev-sync { display: flex; align-items: center; padding: 6px 10px; margin: 0 0 10px; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 12px; }
 .rev-sync-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .7rem; color: var(--ink-3); }
 .rev-sync .mini.add { flex: 0 0 auto; margin: 0 0 0 8px; padding: 0 11px; min-height: 0; height: 28px; line-height: 28px; border-radius: 999px; font-size: .7rem; }
+
+/* ---------- v367: سويتش زي بتاع الأندرويد لكل حاجة تشغيل/إيقاف ----------
+   نفس شكل وحركة سويتش النظام: مسار مدوّر + قرص أبيض بيتزحلق، ولون بيتغيّر مع الحركة.
+   من غير flex gap ومن غير logical properties (Chrome 66 في WebView بتاعه). */
+.sw {
+  flex: 0 0 auto; position: relative; display: inline-block; box-sizing: border-box;
+  width: 46px; height: 28px; padding: 0; margin: 0;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--bg-soft);
+  -webkit-appearance: none; appearance: none; direction: ltr; vertical-align: middle;
+  transition: background-color .19s ease, border-color .19s ease;
+}
+.sw > i {
+  position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(20,14,10,.3), 0 0 1px rgba(20,14,10,.25);
+  transition: transform .21s cubic-bezier(.2,.8,.2,1);
+}
+.sw.is-on { background: var(--accent); border-color: var(--accent); }
+.sw.is-on > i { transform: translateX(18px); }
+.sw:active > i { width: 24px; }
+.sw.is-on:active > i { transform: translateX(16px); }
+.tt-switch .sw { margin: 0 0 0 2px; }
