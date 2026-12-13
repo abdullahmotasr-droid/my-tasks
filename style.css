@@ -2365,3 +2365,22 @@ body.is-viewer .snackbar { z-index: 260; }
 .gr-mode { display: flex; gap: 6px; }
 .gr-mode button { flex: 1; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-soft); color: var(--ink-2); font-family: inherit; font-size: .76rem; font-weight: 700; }
 .gr-mode button.is-on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+/* v402: بديل الـ gap لشاشة الدرجات — WebView قديم مابيعرفش gap */
+.gr-sum > * + * { margin-right: 12px; }
+.gr-sum-main > * + * { margin-top: 3px; }
+.gr-sum-side > * + * { margin-top: 4px; }
+.gr-w > * { margin: 0 0 8px 8px; }
+.gr-wi > * + * { margin-top: 4px; }
+.gi-row > * + * { margin-right: 8px; }
+.gr-need > * + * { margin-right: 10px; }
+.gr-sec-h > * + * { margin-right: 8px; }
+.gc-row > * + * { margin-right: 10px; }
+.gc-l > * + * { margin-top: 1px; }
+.gc-v > * + * { margin-right: 2px; }
+.sh-grid > * { margin: 0 0 6px 6px; }
+.gr-mode > * + * { margin-right: 6px; }
+.gr-line > * + * { margin-right: 10px; }
+.sj-hero > * + * { margin-right: 10px; }
+.gr-wsum { color: var(--ink-3); font-weight: 700; }
+.gr-wsum.ok { color: #1f7a4d; }
