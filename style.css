@@ -2662,3 +2662,11 @@ button.rc-cell.rc-wide { width: 100%; display: flex; }
 .tt-now-meta { flex-wrap: wrap; gap: 4px 10px; }
 .tt-now-meta > span { min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tt-now-bar { margin: 10px 0 6px; }
+
+/* v460: ليبل «الحصص الإضافية» مايتقصّش — بيلفّ بدل النقاط، والسطر بيلفّ لو مفيش مكان */
+.tt-extra-bar { flex-wrap: wrap; }
+.tt-switch { height: auto; min-height: 38px; padding: 6px 12px 6px 8px; }
+.tt-switch-label { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.3; }
+/* أسماء المواد الطويلة في الجدول: خط أصغر شوية فبتاخد سطرين بدل أربعة، من غير أي قص */
+.tt-subj { font-size: .84rem; line-height: 1.35; }
+.tt-slot.is-extra .tt-subj { font-size: .8rem; line-height: 1.3; }
