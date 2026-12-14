@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v461';
+const BUILD = 'v462';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -2479,6 +2479,7 @@ function viewTimetable() {
       const pc = Math.max(0, Math.min(100, Math.round((nw - nS0) * 100 / span)));
       nowBar = '<div class="tt-now-bar"><i id="ttNowBarFill" style="width:' + pc + '%"></i></div>'
         + '<div class="tt-now-meta"><span id="ttNowLeft">' + esc(ttElapsedText(nw - nS0)) + '</span>'
+        + '<span id="ttNowRemain">' + esc(ttLeftText(nE0 - nw)) + '</span>'
         + (sl.to ? '<span>لحد ' + esc(sl.to) + '</span>' : '') + '</div>';
     }
     return '<div class="tt-slot' + (isNow ? ' is-now' : '') + (sl.extra ? ' is-extra' : '') + '"' + (isNow ? ' id="ttNowCard" data-s0="' + nS0 + '" data-e0="' + nE0 + '"' : '') + (sl.xid ? ' data-xid="' + esc(sl.xid) + '"' : '') + '>'
@@ -2565,6 +2566,8 @@ function ttNowTickStart() {
     const span = Math.max(1, e0 - s0);
     fill.style.width = Math.max(0, Math.min(100, Math.round((nw - s0) * 100 / span))) + '%';
     left.textContent = ttElapsedText(nw - s0);
+    const rem = document.getElementById('ttNowRemain');
+    if (rem) rem.textContent = ttLeftText(e0 - nw);
   }, 30000);
 }
 function ttScrollToNow() {
@@ -8836,11 +8839,11 @@ function settingsGroups() {
     { id: 'grp-look', title: T('الشكل والتنبيهات', 'Look & alerts'), sub: T('اللغة والمواقيت والشكل والتنبيهات', 'Language, prayer times, look and alerts'), parts: ['الشكل', 'التنبيهات'] },
     { id: 'grp-plan', title: T('خطة اليوم', "Today's plan"), sub: T('بداية الأسبوع والتأجيل الافتراضي', 'Week start and default postpone'), parts: ['التخطيط'] },
     { id: 'grp-files', title: T('المواد والملفات', 'Subjects & files'), sub: T('المواد والفصول والمساحة اللي على الجهاز', 'Subjects, chapters and space on the phone'), parts: ['المواد والملفات', 'إدارة التخزين'] },
-    { id: 'grp-data', title: T('بياناتك', 'Your data'), sub: T('درايف والمزامنة والنسخ الاحتياطي', 'Drive, sync and backup'), parts: ['بياناتي الشخصية', 'النسخ والمزامنة', 'النسخ الاحتياطي', 'البيانات'] },
+    { id: 'grp-data', title: T('الحساب والبيانات', 'Account & data'), sub: T('حسابك ودرايف والمزامنة والنسخ', 'Your account, Drive, sync and backup'), parts: ['بياناتي الشخصية', 'النسخ والمزامنة', 'النسخ الاحتياطي', 'البيانات'] },
     { id: 'grp-grades', title: T('الدرجات', 'Grades'), sub: T('جداول التقديرات والنقاط', 'Grade bands and points'), parts: [] },
     { id: 'grp-colors', title: T('ألوان ومواد', 'Colors & subjects'), sub: T('لون كل مادة ونوع، والساعات المعتمدة', 'Colour per subject and type, and credit hours'), parts: [] },
     { id: 'grp-trash', title: T('سلة المحذوفات', 'Trash'), sub: T('اللي اتمسح — ترجّعه أو تمسحه نهائي', 'Deleted items — restore or purge'), parts: [] },
-    { id: 'grp-app', title: T('التطبيق', 'App'), sub: T('الحساب والإصدار والتشخيص', 'Account, version and diagnostics'), parts: ['التطبيق', 'الحساب', 'الحساب الجامعي'] }
+    { id: 'grp-app', title: T('التطبيق', 'App'), sub: T('الإصدار والتشخيص والتنبيهات', 'Version, diagnostics and alerts'), parts: ['التطبيق'] }
   ];
 }
 function settingsGroup(id) {
@@ -8997,7 +9000,7 @@ function groupPageHtml(g) {
     const p = byTitle[title];
     if (!p) return;
     html += (title === 'المواد والملفات') ? mngPageHtml() : p.html;
-    if (title === 'بياناتي الشخصية') html += driveRowHtml();
+    if (title === 'بياناتي الشخصية') html += driveRowHtml() + accountSectionHtml() + msSectionHtml();
   });
   /* v362: التشخيص بقى في آخر باب التطبيق — مش أول حاجة، ومش مكرر في باب الملفات */
   if (g.id === 'grp-trash') { html += trashPageHtml(); }
@@ -10025,9 +10028,6 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
       </div>
     </div>
 
-    ${accountSectionHtml()}
-
-    ${msSectionHtml()}
 
     <div class="section-label">البيانات</div>
     <div class="set-card">
@@ -16526,3 +16526,21 @@ boot();
   document.addEventListener('click', block, true);
   document.addEventListener('pointerup', function () {}, true);
 })();
+
+/* v462: الضغط على الكارت كله — مش على كلمة «شابتر ١» بس. أي ضغطة جوه رأس
+   المادة أو الفصل أو صف الملف ومالهاش زرار خاص بتروح للصف نفسه. */
+document.addEventListener('click', function (ev) {
+  const t = ev.target;
+  if (!t || !t.closest) return;
+  if (t.closest('[data-act]')) return;
+  const head = t.closest('.mg-sub-head, .mg-chap-head');
+  if (head) {
+    const row = head.querySelector('.mg-row');
+    if (row) { row.click(); return; }
+  }
+  const frow = t.closest('.mg-file-row');
+  if (frow) {
+    const f = frow.querySelector('.mg-file');
+    if (f) f.click();
+  }
+}, false);
