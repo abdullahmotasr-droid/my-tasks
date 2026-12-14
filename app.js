@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v453';
+const BUILD = 'v454';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -36,7 +36,9 @@ function healStaleBuild() {
     if (!navigator.onLine) return;
     fetch('./version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
       const live = j && j.build ? String(j.build) : '';
-      if (live && live !== BUILD) healStaleBuild();
+      /* v454: نسخة جديدة على السيرفر مش عطل — بنعرض الشريط وننزّلها في الخلفية،
+         بدل ما نمسح الكاش كل مرة ونخلّي التطبيق ينزّل نفسه من الأول. */
+      if (live && live !== BUILD) { try { checkUpdate(false); } catch (eCU) {} }
     }).catch(function () {});
   } catch (e) {}
 })();
@@ -871,6 +873,9 @@ function updateRefreshLabel() {
 
 /* ================= تحديث التطبيق ================= */
 
+function updPrefetch(build) {
+  try { if (build && build !== BUILD) swPrefetch(build); } catch (e) {}
+}
 function updState() {
   if (!ui.update || typeof ui.update !== 'object') ui.update = { avail: '', checkedAt: 0, dismissed: '', busy: false };
   return ui.update;
@@ -915,6 +920,8 @@ function checkUpdate(manual) {
       paintUpdSub();
       paintAboutPage();
       if (u.avail && ui.tab === 'settings' && !ui.aboutPage) render();
+      if (u.avail) updPrefetch(u.avail);   /* v454: بينزّل النسخة الجديدة في الخلفية */
+
       if (manual) snack(u.avail ? 'في نسخة جديدة ' + u.avail : 'إنت على آخر نسخة ' + BUILD, null);
       return u.avail;
     })
@@ -1012,22 +1019,44 @@ function paintUpdateBar() {
     + '<button type="button" class="upd-x" data-act="update-dismiss" aria-label="بعدين">×</button>';
 }
 
+/* v454: التنزيل في الخلفية + تطبيق فوري.
+   قبل كده كان بيلغي السيرفس-وركر ويمسح كل الكاش، فالتطبيق بينزّل نفسه كله من الأول
+   وبيقعد معلق. دلوقتي: النسخة الجديدة بتتنزّل في الخلفية أول ما تظهر،
+   و«حدّث» بيطبّق الموجود على الجهاز على طول. */
+function swReady() {
+  return ('serviceWorker' in navigator) ? navigator.serviceWorker.ready.catch(function () { return null; }) : Promise.resolve(null);
+}
+function swPrefetch(build) {
+  if (!build || !('serviceWorker' in navigator)) return Promise.resolve(false);
+  const want = 'matloub-v' + String(build).replace(/^v/, '');
+  return caches.has(want).then(function (has) {
+    if (has) return true;
+    return swReady().then(function (reg) {
+      const target = (reg && (reg.active || reg.installing || reg.waiting)) || navigator.serviceWorker.controller;
+      if (!target) return false;
+      try { target.postMessage({ type: 'prefetch', build: build }); } catch (e) { return false; }
+      /* بنستنى الكاش يتكوّن (بحد أقصى ٢٥ ثانية) */
+      return new Promise(function (res) {
+        let n = 0;
+        const t = setInterval(function () {
+          n++;
+          caches.has(want).then(function (ok) { if (ok || n > 50) { clearInterval(t); res(!!ok); } });
+        }, 500);
+      });
+    });
+  }).catch(function () { return false; });
+}
+
 async function applyUpdate() {
   const u = updState();
   if (u.busy) return;
   u.busy = true;
   snack('بحدّث…', null);
   try { if (store) await idbSet(DB_KEY, store); } catch (e) {}
-  try {
-    if ('serviceWorker' in navigator) {
-      const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map(function (r) { return r.unregister().catch(function () {}); }));
-    }
-  } catch (e) {}
-  try {
-    const keys = await caches.keys();
-    await Promise.all(keys.map(function (k) { return caches.delete(k).catch(function () {}); }));
-  } catch (e) {}
+  /* لو النسخة الجديدة مش على الجهاز، بنجيبها دلوقتي — بس من غير ما نمسح أي حاجة موجودة */
+  const target = u.avail || '';
+  const ready = await swPrefetch(target);
+  if (!ready) snack('بنجهّز التحديث…', null);
   const base = location.origin + location.pathname;
   location.replace(base + '?v=' + Date.now());
 }

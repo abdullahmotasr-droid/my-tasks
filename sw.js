@@ -1,4 +1,4 @@
-const CACHE = 'matloub-v453';
+const CACHE = 'matloub-v454';
 /* v335: رقم النسخة بيتاخد من اسم الكاش — عشان الملفات المحفوظة دايمًا تبقى بنفس نسخة الصفحة */
 const BUILD_NUM = CACHE.replace('matloub-v', '');
 const ASSETS = [
@@ -121,18 +121,45 @@ function shellFetch(request, url) {
   });
 }
 
+/* v454: تنزيل تفاضلي — بنطلب الملف بعنوانه من غير ?v= بـno-cache، فالسيرفر بيرد 304
+   لو الملف مااتغيرش (صفر بايت)، والملف اللي اتغير بس هو اللي بينزل. الملف بيتخزن
+   تحت المفتاح المربوط بالنسخة عشان الصفحة تلاقيه. */
+function bareUrl(u) {
+  try { return new URL(u, self.location.href).href.split('?')[0]; } catch (e) { return u; }
+}
+function cacheAssets(cacheName) {
+  return caches.open(cacheName).then(function (cache) {
+    return Promise.all(ASSETS.map(function (url) {
+      const bare = bareUrl(url);
+      return fetch(new Request(bare, { cache: 'no-cache' })).then(function (res) {
+        if (res && (res.ok || res.type === 'opaque')) return cache.put(url, res);
+        /* 304 مش بييجي هنا — المتصفح بيرجّع النسخة المخزنة لو ETag مطابق */
+      }).catch(function () {});
+    }));
+  });
+}
 self.addEventListener('install', function (event) {
   event.waitUntil(
-    caches.open(CACHE).then(function (cache) {
-      return Promise.all(ASSETS.map(function (url) {
-        return fetch(new Request(url, { cache: 'reload' })).then(function (res) {
-          if (res && (res.ok || res.type === 'opaque')) return cache.put(url, res);
-        }).catch(function () {});
-      }));
-    }).then(cacheEngine).then(function () {
+    cacheAssets(CACHE).then(cacheEngine).then(function () {
       return self.skipWaiting();
     })
   );
+});
+
+/* التحميل في الخلفية: الصفحة بتقول للسيرفس-وركر «فيه نسخة جديدة» فينزّلها بهدوء،
+   فلما يدوس «حدّث» التطبيق يبقى جاهز على الجهاز ومحتاجش ينزّل وقت الضغط. */
+self.addEventListener('message', function (event) {
+  const d = event.data || {};
+  if (d.type === 'prefetch' && d.build) {
+    const name = 'matloub-v' + String(d.build).replace(/^v/, '');
+    if (name === CACHE) return;
+    event.waitUntil(cacheAssets(name).then(function () {
+      try { event.source && event.source.postMessage({ type: 'prefetched', build: d.build }); } catch (e) {}
+    }).catch(function () {}));
+  }
+  if (d.type === 'activate-build' && d.build) {
+    event.waitUntil(self.skipWaiting());
+  }
 });
 
 self.addEventListener('activate', function (event) {
