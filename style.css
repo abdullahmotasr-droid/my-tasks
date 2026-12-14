@@ -2681,3 +2681,8 @@ button.rc-cell.rc-wide { width: 100%; display: flex; }
 .mg-add-chap, .mg-add-file { border-style: solid; border-color: var(--accent-soft); background: var(--accent-soft); }
 .tr-custom-l { flex: 0 0 auto; font-size: .8rem; color: var(--ink-3); }
 .tr-custom input { flex: 0 0 84px; min-width: 0; text-align: center; }
+
+/* v463: مدى «الأسبوع ده» في خطة اليوم — سطر واحد ماسك نفسه */
+.week-range { flex: 0 0 auto; font-size: .8rem; font-weight: 700; color: var(--ink-2); background: var(--bg-soft); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; white-space: nowrap; }
+/* v463: «شوف» يبقى على نفس خط الأسهم (كان متزحزح ٩ بكسل لجوه) */
+.set-row > .mini.txt { margin-inline-end: -9px; }

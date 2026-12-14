@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v462';
+const BUILD = 'v463';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -8559,7 +8559,7 @@ function mngListHtml() {
     const fileRow = function (sid, t) {
       return '<button type="button" class="mg-file" data-act="mng-open-file" data-subject="' + esc(sid) + '" data-topic="' + esc(t.id) + '">'
         + '<span class="mg-fico">' + MNG_ICO_FILE + '</span>'
-        + '<span class="mg-txt"><b dir="auto">' + esc(t.title || 'ملف') + '</b><small>' + (hasLocal(t) ? 'محفوظ على الجهاز' : 'ملف') + '</small></span>'
+        + '<span class="mg-txt"><b dir="auto">' + esc(t.title || 'ملف') + '</b><small>' + (hasLocal(t) ? 'محفوظ على الجهاز' : 'ملف') + (t.size ? ' · ' + esc(sizeText(t.size)) : '') + '</small></span>'
         + '<span class="mg-open">افتح</span></button>'
         + '<button type="button" class="mg-more" data-act="mng-menu" data-subject="' + esc(sid) + '" data-topic="' + esc(t.id) + '" data-kind="file" aria-label="خيارات">⋯</button>';
     };
@@ -8609,7 +8609,7 @@ function mngPageHtml() {
     + '</div>'
     + '<div class="mg-search"><input id="mngSearch" type="text" placeholder="دوّر على مادة أو فصل أو ملف" autocomplete="off" value="' + esc(ui.mngQ || '') + '"></div>'
     + '<div class="mg-list" id="mgList">' + mngListHtml() + '</div>'
-    + '<div class="m-sub mg-hint">«+ فصل» جوه المادة، و«+ ملف» جوه الفصل. «⋯» يغيّر الاسم أو يمسح.</div>';
+    + '';
 }
 
 async function addPhotosToNote(s, tid, note, files) {
@@ -8831,6 +8831,24 @@ function trashPageHtml() {
   }).join('') + '</div>';
 }
 
+/* v463: نص الحجم — بايت / كيلو / ميجا، من غير تقريب غلط */
+function sizeText(b) {
+  const n = Number(b) || 0;
+  if (n <= 0) return '';
+  if (n < 1024) return n + ' بايت';
+  if (n < 1048576) return (Math.round(n / 102.4) / 10) + ' كيلو';
+  return (Math.round(n / 104857.6) / 10) + ' ميجا';
+}
+/* v463: مدى «الأسبوع ده» حسب بداية الأسبوع اللي اختارها */
+function weekRangeText() {
+  const ws = Number(prefs.weekStart);
+  const now = startOfDay(new Date());
+  const back = ((now.getDay() - (isFinite(ws) ? ws : 6)) + 7) % 7;
+  const a = addDays(now, -back);
+  const b = addDays(a, 6);
+  const md = function (d) { return d.getDate() + ' ' + ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'][d.getMonth()]; };
+  return md(a) + ' — ' + md(b);
+}
 function settingsGroups() {
   /* v362: الأبواب بقت مربوطة بعنوان القسم نفسه مش برقمه (secN).
      الأرقام كانت بتتزحّح كل ما قسم يتضاف، فقسم «التخطيط» كان بيختفي خالص
@@ -9995,6 +10013,10 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
       <div class="set-row">
         <div><div class="label">التأجيل الافتراضي</div><div class="sub">لما تسحب السطر ناحية الشمال</div></div>
         ${seg([{ id: '1', label: 'يوم' }, { id: '2', label: 'يومين' }, { id: '7', label: 'أسبوع' }], prefs.deferDays, 'pref-defer')}
+      </div>
+      <div class="set-row">
+        <div><div class="label">الأسبوع ده</div><div class="sub">من أول يوم الأسبوع لآخره</div></div>
+        <span class="week-range">${weekRangeText()}</span>
       </div>
     </div>
 
