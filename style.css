@@ -2654,3 +2654,6 @@ button.rc-cell.rc-wide { width: 100%; display: flex; }
 .dlog-t small { display: block; font-size: .7rem; font-weight: 600; color: var(--ink-3); margin-top: 2px; }
 .dlog-s { flex: 0 0 auto; font-size: .74rem; font-weight: 800; color: var(--ink-3); background: var(--bg-soft); border-radius: 999px; padding: 4px 10px; }
 .dlog-s.is-done { color: var(--accent); background: var(--accent-soft); }
+
+/* v458: زرار «اللي خلص» في رأس اليوم بنفس لغة الأزرار (حد صلب) */
+.day-done-btn { border-style: solid; border-radius: 999px; background: var(--card); font-weight: 800; color: var(--ink-2); }
