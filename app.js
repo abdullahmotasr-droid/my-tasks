@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v460';
+const BUILD = 'v461';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -8811,7 +8811,7 @@ function trashPageHtml() {
     + '<div class="seg tr-seg">'
     + [15, 30].map(function (d) { return '<button type="button" data-act="trash-days" data-v="' + d + '" class="' + (days === d ? 'is-on' : '') + '">' + d + ' يوم</button>'; }).join('')
     + '</div>'
-    + '<div class="tr-custom"><input id="trashDaysInput" type="number" min="1" max="365" value="' + days + '" inputmode="numeric"><button type="button" class="tr-custom-btn" data-act="trash-days-set">خلّيها</button></div>'
+    + '<div class="tr-custom"><span class="tr-custom-l">أيام مخصصة</span><input id="trashDaysInput" type="number" min="1" max="365" value="' + days + '" inputmode="numeric"><button type="button" class="tr-custom-btn" data-act="trash-days-set">خلّيها</button></div>'
     + '</div>';
   if (!list.length) return head + '<div class="mg-empty"><b>السلة فاضية</b><small>أي حاجة تمسحها هتلاقيها هنا وتقدر ترجّعها.</small></div>';
   return head + '<div class="tr-list">' + list.map(function (e) {
@@ -9012,8 +9012,7 @@ function settingsListHtml() {
       + '<span class="sp-two"><span>' + esc(g.title) + '</span><span class="sp-sub">' + esc(g.sub) + '</span></span>'
       + '<span class="sp-arrow">&#8249;</span></button>';
   }).join('');
-  return '<div class="section-label">الإعدادات</div>'
-    + '<div class="set-card sp-list">' + items + '</div>';
+  return '<div class="set-card sp-list">' + items + '</div>';
 }
 /* ===== v144: هوية الجهاز واللي هيترفع ===== */
 function deviceInfo() {
@@ -9987,7 +9986,7 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
     <div class="section-label">التخطيط</div>
     <div class="set-card">
       <div class="set-row">
-        <div><div class="label">بداية الأسبوع</div><div class="sub">بتحدد حساب «الأسبوع ده» في الإحصائيات</div></div>
+        <div><div class="label">بداية الأسبوع</div><div class="sub">بيحدد حساب «الأسبوع ده»</div></div>
         ${seg([{ id: '6', label: 'السبت' }, { id: '0', label: 'الأحد' }, { id: '1', label: 'الاثنين' }], prefs.weekStart, 'pref-week')}
       </div>
       <div class="set-row">
