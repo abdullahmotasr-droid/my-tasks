@@ -2639,3 +2639,7 @@ button.rc-cell.rc-wide { width: 100%; display: flex; }
 /* v455: زرار «ابدأ» في المراجعة بقى شيب صغير بنفس مقاس شيبس الشيتات */
 .idle-sub .btn.small { flex: 0 0 auto; width: auto; min-width: 0; padding: 0 15px; height: 34px; border-radius: 999px; font-size: .78rem; font-weight: 800; }
 .idle-sub { border-radius: 16px; padding: 12px 13px; }
+
+/* v456: أزرار «إضافة» في الجدول بنفس لغة باقي الأزرار (حد صلب مش متقطّع) */
+.tt-add-btn { border-style: solid; border-radius: 999px; background: var(--card); color: var(--ink-2); font-weight: 800; }
+.chip.is-ghost { border-style: solid; }
