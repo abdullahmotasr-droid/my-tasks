@@ -2643,3 +2643,14 @@ button.rc-cell.rc-wide { width: 100%; display: flex; }
 /* v456: أزرار «إضافة» في الجدول بنفس لغة باقي الأزرار (حد صلب مش متقطّع) */
 .tt-add-btn { border-style: solid; border-radius: 999px; background: var(--card); color: var(--ink-2); font-weight: 800; }
 .chip.is-ghost { border-style: solid; }
+
+/* v457: سجل اليوم (أسماء خاصة عشان مش تتلخبط مع صفوف التنزيل) */
+.dlog-list { border: 1px solid var(--line); border-radius: 16px; background: var(--card); overflow: hidden; }
+.dlog-row { display: flex; flex-direction: row; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.dlog-row:last-child { border-bottom: 0; }
+.dlog-row.dlog-head { border: 0; padding: 0 2px 8px; font-size: .7rem; font-weight: 800; color: var(--ink-3); }
+.dlog-row.dlog-head > span:first-child { flex: 1; }
+.dlog-t { flex: 1; min-width: 0; font-size: .88rem; font-weight: 700; color: var(--ink); }
+.dlog-t small { display: block; font-size: .7rem; font-weight: 600; color: var(--ink-3); margin-top: 2px; }
+.dlog-s { flex: 0 0 auto; font-size: .74rem; font-weight: 800; color: var(--ink-3); background: var(--bg-soft); border-radius: 999px; padding: 4px 10px; }
+.dlog-s.is-done { color: var(--accent); background: var(--accent-soft); }

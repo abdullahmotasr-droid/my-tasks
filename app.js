@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v456';
+const BUILD = 'v457';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1830,6 +1830,51 @@ function doneBucketKey(it) {
   const dd = startOfDay(d);
   if (dd.getTime() < today.getTime()) return 'late';
   return isoDate(dd);
+}
+
+/* ===== v457: سجل يومي ثابت — كل يوم بيتكتب مرة وبيفضل زي ما كان =====
+   قبل كده «اللي خلص» كان بيتحسب من حالة العناصر الحالية، فأي تعديل بعدين بيغيّر
+   الأيام اللي فاتت. هنا بنكتب صورة لليوم: العناصر المطلوبة فيه وحالتها في وقتها. */
+function daySnapKey(d) { return isoDate(startOfDay(d || new Date())); }
+function daySnapAll() {
+  if (!store) return {};
+  if (!store.days || typeof store.days !== 'object') store.days = {};
+  return store.days;
+}
+function daySnapWant(it) {
+  const tKey = isoDate(startOfDay(new Date()));
+  const d = parseDue(it.due);
+  if (d && isoDate(startOfDay(d)) === tKey) return true;              /* ميعاده النهاردة */
+  if (it.done && it.doneAt && isoDate(new Date(it.doneAt)) === tKey) return true;  /* اتعلّم خلص النهاردة */
+  if (!it.done && d && startOfDay(d).getTime() < startOfDay(new Date()).getTime()) return true; /* متأخر ولسه */
+  return false;
+}
+function daySnapTick() {
+  try {
+    const all = daySnapAll();
+    const tKey = daySnapKey();
+    const live = (state.items || []).filter(daySnapWant);
+    let snap = all[tKey];
+    if (!snap) {
+      snap = all[tKey] = { at: Date.now(), items: [] };
+    }
+    if (!Array.isArray(snap.items)) snap.items = [];
+    const have = {};
+    snap.items.forEach(function (r) { have[r.id] = 1; });
+    live.forEach(function (it) {
+      const rec = have[it.id] ? snap.items.filter(function (r) { return r.id === it.id; })[0] : null;
+      if (rec) {
+        rec.done = !!it.done;
+        rec.doneAt = it.doneAt || '';
+        rec.title = it.title || rec.title;
+        rec.course = it.course || rec.course;
+      } else {
+        snap.items.push({ id: it.id, title: it.title || '', course: it.course || '', due: it.due || '', done: !!it.done, doneAt: it.doneAt || '' });
+      }
+    });
+    saveStore();
+    return snap;
+  } catch (e) { return null; }
 }
 
 function doneDayMap() {
@@ -11921,6 +11966,21 @@ function renderSheet() {
     const dm = (typeof doneMapCache !== 'undefined' && doneMapCache) ? doneMapCache : {};
     const key = ui.doneKey || '';
     const rows = dm[key] || [];
+    /* v457: الأيام اللي فاتت بتتعرض من السجل المحفوظ بتاعها، مش من حالة العناصر الحالية */
+    const snapRec = (store && store.days && store.days[key] && key !== daySnapKey()) ? store.days[key] : null;
+    if (snapRec && Array.isArray(snapRec.items) && snapRec.items.length) {
+      const sRows = snapRec.items;
+      el.sheet.innerHTML = `
+        <div class="sheet-grab"></div>
+        <h2>سجل اليوم<span class="count">${sRows.length}</span></h2>
+        <div class="dlog-row dlog-head"><span>الحاجة</span><span>الحالة</span></div>
+        <div class="dlog-list">${sRows.map(function (r) {
+          return '<div class="dlog-row"><span class="dlog-t">' + esc(r.title) + (r.course ? '<small>' + esc(r.course) + '</small>' : '') + '</span>'
+            + '<span class="dlog-s' + (r.done ? ' is-done' : '') + '">' + (r.done ? 'تم ✓' : 'لم يتم') + '</span></div>';
+        }).join('')}</div>
+        <div class="sheet-actions"><button type="button" class="btn ghost" data-act="sheet-close">تمام</button></div>`;
+      return;
+    }
     el.sheet.innerHTML = `
       <div class="sheet-grab"></div>
       <h2>اللي خلص<span class="count">${rows.length}</span></h2>
@@ -14942,6 +15002,7 @@ document.addEventListener('click', function (event) {
     return;
   }
   if (act === 'toggle') {
+    setTimeout(function () { try { daySnapTick(); } catch (e) {} }, 260);
     const cur = find(id);
     const willDone = !(cur && cur.done);
     /* v207: الصف بيطلع بحركة بدل ما يختفي فجأة */
@@ -15771,6 +15832,8 @@ async function boot() {
   if (!saved) saved = legacyStore();
   store = normalizeStore(saved);
   if (store && store.prefs) Object.assign(prefs, store.prefs);
+  /* v457: بعد ما الحالة تتحمّل بنكتب صورة يوم النهاردة (الأيام اللي فاتت مش بتتلمس) */
+  setTimeout(function () { try { daySnapTick(); } catch (eDS) {} }, 1200);
   applyUrlParams();
   applyPrefs();
   try { if (faceMuteOn()) faceWatchStart(); } catch (eFM2) {}
