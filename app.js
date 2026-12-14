@@ -3,11 +3,11 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v463';
+const BUILD = 'v464';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
-const APK_VERSION = '1.33';
+const APK_VERSION = '1.34';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
 /* ================= v214: التطبيق يصلّح نفسه لو الصفحة أو الملفات من نسخة قديمة في الكاش ================= */
@@ -8925,7 +8925,11 @@ function diagRowHtml() {
       + line(T('إذن الإشعارات', 'Notification permission'), yes(d.notif), !d.notif)
       + line(T('استثناء البطارية', 'Battery exemption'), yes(d.batt), !d.batt)
       + line(T('المنبّه متجدول', 'Alarm scheduled'), yes(d.armed), !d.armed)
-      + line(T('منبّه دقيق', 'Exact alarm allowed'), yes(d.exact), !d.exact)
+      + (d.exact
+        ? line(T('منبّه دقيق', 'Exact alarm allowed'), yes(true))
+        : '<div class="set-row"><div style="flex:1"><div class="label" style="color:var(--danger)">' + T('المنبّهات الدقيقة مقفولة', 'Exact alarms are off') + '</div>'
+          + '<div class="sub">' + T('من غيرها أندرويد بيأجّل التنبيه. اسمح بها مرة واحدة.', 'Without it Android delays alerts. Allow it once.') + '</div></div>'
+          + '<button type="button" class="btn small primary" data-act="exact-ask">' + T('اسمح', 'Allow') + '</button></div>')
       + (d.armedN != null ? line(T('منبّهات المهام المتجدولة', 'Task alarms scheduled'), String(d.armedN), !d.armedN) : '')
       + (d.mode ? line(T('نوع المنبّه', 'Alarm mode'), d.mode) : '')
       + line(T('آخر فحص', 'Last check'), when(d.lastCheck), !d.lastCheck)
@@ -15285,6 +15289,16 @@ document.addEventListener('click', function (event) {
     snack(made.length === 1 ? 'اتضافت حاجة من المساعد' : ('اتضافت ' + made.length + ' حاجات من المساعد'), function () {
       impUndoIds(made);
     });
+    return;
+  }
+  if (act === 'exact-ask') {
+    try { if (window.Mataloub && window.Mataloub.askExact) { window.Mataloub.askExact(); return; } } catch (e) {}
+    snack('افتح إعدادات التطبيق ← المنبّهات والتذكيرات ← اسمح', null);
+    return;
+  }
+  if (act === 'app-settings-open') {
+    try { if (window.Mataloub && window.Mataloub.openAppSettings) { window.Mataloub.openAppSettings(); return; } } catch (e) {}
+    snack('افتح إعدادات التطبيق من إعدادات التليفون', null);
     return;
   }
   if (act === 'imp-undo') {
