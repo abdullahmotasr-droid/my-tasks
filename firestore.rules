@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    /* مساحة المالك: كل مستخدم داخل بيهويته يشوف ويكتب مساحته بس.
+       الأيجنت بمفتاح الخدمة بيتخطى القواعد دي (Admin). */
+    match /users/{uid}/{doc=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    /* مساحة أي أيجنت خارجي: تفضل فاضية لحد ما المالك يمنحه وصول صريح */
+    match /shared/{agentId}/{doc=**} {
+      allow read, write: if false;
+    }
+  }
+}
