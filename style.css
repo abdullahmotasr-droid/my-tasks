@@ -2657,3 +2657,8 @@ button.rc-cell.rc-wide { width: 100%; display: flex; }
 
 /* v458: زرار «اللي خلص» في رأس اليوم بنفس لغة الأزرار (حد صلب) */
 .day-done-btn { border-style: solid; border-radius: 999px; background: var(--card); font-weight: 800; color: var(--ink-2); }
+
+/* v459: سطر التقدم في الحصة الجارية — مش بيتقص ولا بيطلع بره حشو الكارت */
+.tt-now-meta { flex-wrap: wrap; gap: 4px 10px; }
+.tt-now-meta > span { min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-now-bar { margin: 10px 0 6px; }

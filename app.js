@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v458';
+const BUILD = 'v459';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -2478,7 +2478,7 @@ function viewTimetable() {
       const span = Math.max(1, nE0 - nS0);
       const pc = Math.max(0, Math.min(100, Math.round((nw - nS0) * 100 / span)));
       nowBar = '<div class="tt-now-bar"><i id="ttNowBarFill" style="width:' + pc + '%"></i></div>'
-        + '<div class="tt-now-meta"><span id="ttNowLeft">' + esc(ttLeftText(Math.max(0, nE0 - nw))) + '</span>'
+        + '<div class="tt-now-meta"><span id="ttNowLeft">' + esc(ttElapsedText(nw - nS0)) + '</span>'
         + (sl.to ? '<span>لحد ' + esc(sl.to) + '</span>' : '') + '</div>';
     }
     return '<div class="tt-slot' + (isNow ? ' is-now' : '') + (sl.extra ? ' is-extra' : '') + '"' + (isNow ? ' id="ttNowCard" data-s0="' + nS0 + '" data-e0="' + nE0 + '"' : '') + (sl.xid ? ' data-xid="' + esc(sl.xid) + '"' : '') + '>'
@@ -2529,6 +2529,15 @@ function viewTimetable() {
     + (nxt ? '<div class="tt-next"><span>الجاي:</span><b>' + esc(nxt.kind) + '</b> ' + esc(nxt.s) + ' <small>' + esc(fmtDay(new Date(nxt.d + 'T00:00:00'))) + (nxt.from ? ' · ' + esc(nxt.from) : '') + '</small></div>' : '')
     + '</div>';
 }
+/* v459: «مضي قد إيه» بدل «فاضل» — البار بيوضّح الباقي، والرقم يقول اللي عدّى */
+function ttElapsedText(mins) {
+  const m = Math.max(0, Math.round(mins));
+  if (m <= 0) return 'لسه بادئة';
+  if (m === 1) return 'مضي دقيقة';
+  if (m === 2) return 'مضي دقيقتين';
+  if (m <= 10) return 'مضي ' + m + ' دقايق';
+  return 'مضي ' + m + ' دقيقة';
+}
 /* v362: نص الوقت الباقي في الحصة اللي شغالة */
 function ttLeftText(mins) {
   const m = Math.max(0, Math.round(mins));
@@ -2555,7 +2564,7 @@ function ttNowTickStart() {
     const nw = ttNowMin();
     const span = Math.max(1, e0 - s0);
     fill.style.width = Math.max(0, Math.min(100, Math.round((nw - s0) * 100 / span))) + '%';
-    left.textContent = ttLeftText(Math.max(0, e0 - nw));
+    left.textContent = ttElapsedText(nw - s0);
   }, 30000);
 }
 function ttScrollToNow() {
