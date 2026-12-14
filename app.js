@@ -3,11 +3,11 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v464';
+const BUILD = 'v465';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
-const APK_VERSION = '1.34';
+const APK_VERSION = '1.35';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
 /* ================= v214: التطبيق يصلّح نفسه لو الصفحة أو الملفات من نسخة قديمة في الكاش ================= */
@@ -9437,6 +9437,31 @@ function driveLoadGis() {
     document.head.appendChild(sc);
   });
 }
+/* v465: دخول جوجل من متصفح التليفون (تطبيق 1.35+). لو مافيش جسر أو فشل
+   أو ماردش في دقيقتين، بنرجع للطريقة القديمة اللي شغالة جوه التطبيق. */
+function nativeGoogle() {
+  return new Promise(function (resolve) {
+    const cid = (window.__cfg && window.__cfg.googleAndroidClientId) || '';
+    if (!cid || !window.Mataloub || !window.Mataloub.googleSignIn) { resolve(false); return; }
+    let done = false;
+    const finish = function (ok) {
+      if (done) return;
+      done = true;
+      try { delete window.__mtGoogleToken; } catch (e) {}
+      resolve(ok);
+    };
+    window.__mtGoogleToken = function (r) {
+      try {
+        if (r && r.token) {
+          driveSaveCfg({ token: r.token, exp: Date.now() + ((r.exp || 3600) * 1000), at: Date.now() });
+          finish(true);
+        } else { finish(false); }
+      } catch (e) { finish(false); }
+    };
+    try { window.Mataloub.googleSignIn(cid); } catch (e) { finish(false); return; }
+    setTimeout(function () { finish(false); }, 120000);
+  });
+}
 async function driveConnect() {
   /* v333: لو الإعداد لسه جاي من config.json، بنستناه هنا بس — مش في فتح التطبيق */
   try { await cfgPromise; } catch (eCP) {}
@@ -9446,6 +9471,10 @@ async function driveConnect() {
   const cfg2 = driveCfg();
   if (!cfg2.clientId) { snack('معرّف تطبيق جوجل مش متسجل لسه', null); return; }
   const cfgUse = cfg2;
+  if (isAndroidApp()) {
+    const got = await nativeGoogle();
+    if (got) { render(); snack('درايف اتوصل', null); return; }
+  }
   try { await driveLoadGis(); } catch (e) { snack('مش قادر أوصل لجوجل — اتأكد من النت', null); return; }
   try {
     const client = google.accounts.oauth2.initTokenClient({
