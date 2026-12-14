@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v452';
+const BUILD = 'v453';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1759,8 +1759,10 @@ function toolbarHtml() {
   </div>`;
 }
 
+/* v453: الإيموجي كان بيطلع مربع فاضي على خط تليفونه — بقى رسمة SVG بتترسم دايمًا */
+const EMPTY_SVG = '<svg class="empty-ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function emptyHtml(title, sub) {
-  return `<div class="empty"><span class="emoji">🌿</span><b>${esc(title)}</b><small>${esc(sub)}</small></div>`;
+  return `<div class="empty">${EMPTY_SVG}<b>${esc(title)}</b><small>${esc(sub)}</small></div>`;
 }
 
 function isEvent(it) {

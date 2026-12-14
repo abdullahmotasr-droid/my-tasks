@@ -2623,3 +2623,15 @@ button.rc-cell.rc-wide { width: 100%; display: flex; }
 .section-label .count { font-size: .68rem; font-weight: 800; color: var(--ink-3); background: var(--bg-soft); border-radius: 999px; padding: 2px 8px; margin-right: 6px; }
 .card { border-radius: 18px; }
 .btn { border-radius: 14px; font-weight: 800; }
+
+/* v453: نظام تصميم موحّد — الحالة الفاضية والاقتراحات بنفس لغة الكروت */
+.empty { padding: 40px 22px; }
+.empty-ic { width: 34px; height: 34px; display: block; margin: 0 auto 12px; color: var(--ink-3); opacity: .55; }
+.empty b { font-size: .95rem; font-weight: 800; margin-bottom: 6px; }
+.empty small { font-size: .8rem; line-height: 1.7; }
+.sug-box { border-style: solid; border-radius: 18px; padding: 2px 14px; }
+.sug-note { font-size: .72rem; font-weight: 700; color: var(--ink-3); margin: -4px 2px 9px; }
+
+/* v453: سطر التثبيت بنفس لغة الكروت (حد صلب ومقاس موحد) */
+.install-slim { border-style: solid; border-radius: 16px; padding: 10px 13px; background: var(--card); }
+.install-slim .is-txt { font-size: .76rem; }
