@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v475';
+const BUILD = 'v476';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1030,6 +1030,7 @@ function paintUpdateBar() {
   const u = updState();
   const bar = document.getElementById('updBar');
   const show = !!u.avail && u.dismissed !== u.avail;
+  try { document.body.classList.toggle('has-updbar', show); } catch (eU) {}
   if (!show) { if (bar && bar.parentNode) bar.parentNode.removeChild(bar); return; }
   let node = bar;
   if (!node) {
@@ -4621,7 +4622,7 @@ function viewReview() {
   const rev = reviewState();
   const today = dailyReview();
   let html = '';
-  html += reviewSyncHtml();
+  /* v476: شريط «آخر تحديث / تحديث المواضيع» اتشال من الشاشة بناءً على طلبه */
   const savedN = savedTotal();
   if (savedN) {
     html += '<button type="button" class="saved-entry" data-act="saved-open"><b>الملفات على الجهاز</b><span>' + savedN + ' ملف بيفتح من غير نت</span></button>';

@@ -2728,6 +2728,7 @@ body.has-nstrip .upd-bar { bottom: calc(env(safe-area-inset-bottom) + 140px); }
 
 /* v474: كارت الإشعار بيحجز مكانه — المحتوى بياخد مسافة تحت بمقدار الكارت
    عشان مفيش حاجة تتغطى وهو ظاهر، والمسافة بتتشال أول ما يختفي */
-body.has-nstrip #view { padding-bottom: 128px; }
+body.has-nstrip #view, body.has-updbar #view { padding-bottom: 128px; }
+body.has-nstrip.has-updbar #view { padding-bottom: 212px; }
 /* v473: كارت الإشعار العايم — الزرار الدائري بيطلع فوقه بدل ما يتغطى */
 body.has-nstrip #fab { bottom: calc(env(safe-area-inset-bottom) + 134px); transition: bottom .18s var(--ease); }
