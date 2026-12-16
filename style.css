@@ -2786,3 +2786,7 @@ body.has-nstrip #fab { bottom: calc(env(safe-area-inset-bottom) + 134px); transi
 .pg-figs { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; }
 .pg-figs b { font-size: .95rem; font-weight: 800; color: var(--prog); font-variant-numeric: tabular-nums; }
 .pg-figs span { font-size: .72rem; color: var(--ink-3); }
+
+/* v485: صفوف القائمة مابتتقصّش من الجناب ولا بيطلع فيها نتشة */
+.m-item { border-radius: 12px; overflow: hidden; }
+.m-item > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

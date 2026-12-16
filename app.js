@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v484';
+const BUILD = 'v485';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -5130,12 +5130,31 @@ function wireReorder() {
   wrap.__wired = true;
   let dragEl = null, startY = 0, curY = 0;
   const strips = function () { return Array.prototype.slice.call(wrap.querySelectorAll('.ro-strip')); };
+  let savedOverflow = null;
+  function lockScroll(on) {
+    try {
+      if (on) {
+        savedOverflow = { sheet: el.sheet.style.overflow, body: document.body.style.overflow, html: document.documentElement.style.overflow };
+        el.sheet.style.overflow = 'hidden';
+        document.body.style.overflow = 'hidden';
+        document.documentElement.style.overflow = 'hidden';
+      } else if (savedOverflow) {
+        el.sheet.style.overflow = savedOverflow.sheet || '';
+        document.body.style.overflow = savedOverflow.body || '';
+        document.documentElement.style.overflow = savedOverflow.html || '';
+        savedOverflow = null;
+      }
+    } catch (eL) {}
+  }
   function onStart(ev) {
     const t = ev.target.closest ? ev.target.closest('.ro-strip') : null;
     if (!t) return;
     dragEl = t; startY = (ev.touches ? ev.touches[0].clientY : ev.clientY); curY = startY;
     t.classList.add('is-drag');
+    /* v485: الصفحة بتتقفل من السكرول طول ما الإيد على الشريط */
+    lockScroll(true);
     ev.preventDefault();
+    ev.stopPropagation();
   }
   function onMove(ev) {
     if (!dragEl) return;
@@ -5157,6 +5176,7 @@ function wireReorder() {
     ev.preventDefault();
   }
   function onEnd() {
+    lockScroll(false);
     if (!dragEl) return;
     dragEl.classList.remove('is-drag');
     dragEl.style.transform = '';
@@ -14351,11 +14371,15 @@ document.addEventListener('click', function (event) {
   if (act === 'reorder-open') {
     const sidR = btn.getAttribute('data-subject');
     ui.reorder = { sid: sidR, parentId: btn.getAttribute('data-parent') || null };
+    /* v485: القائمة تتقفل ووضع الترتيب يفتح — مش طبقتين فوق بعض */
+    try { closeModalNow(); } catch (eC) {}
+    /* رجوع الأندرويد بيطلع من وضع الترتيب للمادة، مش بره الصفحة */
+    try { navPushLayer('reorder', function () { ui.reorder = null; renderReviewSheet(); saveNav(); }); } catch (eNL) {}
     renderReviewSheet();
     return;
   }
-  if (act === 'reorder-done') { reorderApply(); return; }
-  if (act === 'reorder-cancel') { ui.reorder = null; renderReviewSheet(); return; }
+  if (act === 'reorder-done') { try { navPop('reorder'); } catch (eND) {} reorderApply(); return; }
+  if (act === 'reorder-cancel') { try { navPop('reorder'); } catch (eNP) {} ui.reorder = null; renderReviewSheet(); return; }
   if (act === 'rsheet-up' || act === 'rsheet-down') {
     const s = reviewSubject(btn.getAttribute('data-subject'));
     const t = s ? topicById(s, btn.getAttribute('data-topic')) : null;
