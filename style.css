@@ -401,21 +401,23 @@ button.ring:active { transform: scale(.96); }
 .filter-block h3 { margin: 0 0 8px; font-size: .82rem; color: var(--ink-2); font-weight: 600; }
 .chip-grid { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* ---------- snackbar ---------- */
+/* ---------- v490: نمط الرسائل المؤقتة الوحيد في التطبيق (توست) ---------- */
 .snackbar {
   position: fixed; z-index: 70;
-  bottom: calc(env(safe-area-inset-bottom) + 84px);
+  bottom: calc(env(safe-area-inset-bottom) + 78px);
   left: 50%; transform: translateX(-50%);
-  width: calc(100% - 36px); max-width: calc(var(--max) - 36px);
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 12px 16px;
-  background: var(--ink); color: var(--bg);
+  width: auto; max-width: calc(100% - 32px);
+  display: flex; align-items: center; gap: 12px;
+  padding: 11px 16px;
+  background: var(--card); color: var(--ink);
+  border: 1px solid var(--line);
   border-radius: 14px;
   box-shadow: var(--shadow-2);
-  font-size: .88rem;
-  animation: snackIn .22s var(--ease) both;
+  font-size: .84rem; font-weight: 600;
+  animation: snackIn .2s var(--ease) both;
+  cursor: pointer;
 }
-.snackbar button { color: var(--accent); font-weight: 700; }
+.snackbar button { color: var(--accent); font-weight: 800; background: none; border: 0; padding: 0; font-size: .84rem; }
 
 /* ---------- motion ---------- */
 @keyframes rise { from { transform: translateY(8px); } to { transform: none; } }

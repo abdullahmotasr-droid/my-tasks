@@ -4,7 +4,7 @@
 this project: if every other context is lost, this file plus the code should be enough to pick
 the work up without asking the user to re-explain anything.
 
-Last updated: v489 (2026-12-17, ~01:35 EET) by the agent working under Main.
+Last updated: v490 (2026-12-17, ~01:40 EET) by the agent working under Main.
 
 ---
 
@@ -131,6 +131,11 @@ grant.
   height with something useful or shrinks to fit its content. No half-empty screen, no blank
   bottom half, no bare label/value rows where the rest of the app uses cards. One fact is said
   once, and numbers must reconcile (never "0 من 0", never a goal of 3 "out of 0").
+- **One transient-message pattern (v490, standing rule):** every transient message uses the single
+  `snack()` toast — app colours (card background, ink text, hairline border), pill/rounded shape,
+  fixed place just above the bottom bar (never over content, never full-width, never black),
+  ~3.4s auto-hide (6s when it carries an undo), and it dismisses on tap. No ad-hoc banners,
+  strips or inline status bars for transient feedback.
 - **Screenshots of fixture/test data must be labelled as test data** — otherwise a fixture reads
   as his real (wrong) grade.
 
@@ -166,6 +171,7 @@ grant.
 | v488 | Every small event and every piece of simple data is written to Firestore immediately, so the database knows what happened instead of guessing (his example: which files were downloaded). | him, via Main |
 | v489 | Version numbers come back WITH the plain-language what's-new text, not instead of it; the sheet always has two buttons (حدّث / بعدين). | him, via Main |
 | v489 | Stats sheet rebuilt: one fact per line, card language, numbers reconciled; the no-dead-space rule is now standing for every screen. | him, via Main |
+| v490 | The review update control stays a small quiet button beside the timestamp; its feedback is a short toast, not a full-width dark bar. One toast component for the whole app. | him, via Main |
 
 ## 7. Done / in progress / blocked
 

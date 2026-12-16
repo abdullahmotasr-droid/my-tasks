@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v489';
+const BUILD = 'v490';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -11536,15 +11536,18 @@ async function testNotification() {
 /* ================= snackbar ================= */
 
 function snack(msg, undoFn) {
+  /* v490: الرسائل المؤقتة كلها من هنا — توست واحد، ألوان التطبيق، فوق الشريط السفلي، وبينقفل باللمس */
   el.snackText.textContent = msg;
   el.snackUndo.hidden = !undoFn;
   el.snackbar.hidden = false;
-  el.snackUndo.onclick = function () {
+  el.snackUndo.onclick = function (ev) {
+    if (ev) ev.stopPropagation();
     el.snackbar.hidden = true;
     if (undoFn) undoFn();
   };
+  el.snackbar.onclick = function () { el.snackbar.hidden = true; clearTimeout(snackTimer); };
   clearTimeout(snackTimer);
-  snackTimer = setTimeout(function () { el.snackbar.hidden = true; }, 6000);
+  snackTimer = setTimeout(function () { el.snackbar.hidden = true; }, undoFn ? 6000 : 3400);
 }
 
 /* ================= mutations ================= */
@@ -13543,7 +13546,7 @@ document.addEventListener('click', function (event) {
     loadReview().then(function (res) {
       render();
       if (res.error) snack('مش قادر أجيب ملف المواضيع · ' + res.error, null);
-      else snack(res.added ? 'اتضاف ' + res.added + ' عنصر من الملف' : 'المواضيع محدثة · مفيش جديد', null);
+      else snack(res.added ? 'اتضاف ' + res.added + ' عنصر' : 'المواضيع محدثة', null);
     });
     return;
   }
