@@ -86,7 +86,28 @@
     }
   }
 
+  /* فحص الاتصال: بيحوّل توكن جوجل لهوية Firebase ويكتب مستند واحد صغير.
+     مش بينقل أي بيانات — بس بنعرف منه إن الدخول والكتابة شغالين. */
+  async function probe() {
+    try {
+      const s = await auth();
+      const at = Date.now();
+      const ua = (navigator.userAgent || '').slice(0, 80);
+      await patch('users/' + s.uid + '/meta/app', { build: (typeof BUILD === 'string' ? BUILD : ''), at: at, ua: ua }, s);
+      try { localStorage.setItem('matloub.fb', JSON.stringify({ uid: s.uid, at: at })); } catch (e) {}
+      return { uid: s.uid, at: at };
+    } catch (e) {
+      try { localStorage.setItem('matloub.fb', JSON.stringify({ uid: '', at: 0, err: String(e && e.message || e) })); } catch (e2) {}
+      return null;
+    }
+  }
+  function fbState() {
+    try { return JSON.parse(localStorage.getItem('matloub.fb') || '{}'); } catch (e) { return {}; }
+  }
+
   global.FBSync = {
+    probe: probe,
+    state: fbState,
     enabled: on,
     push: pushAll,
     lastAt: function () { return lastAt; }

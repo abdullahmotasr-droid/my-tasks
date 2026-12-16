@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v466';
+const BUILD = 'v467';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -646,6 +646,16 @@ function diffOf(it, b) {
 /* v466: بعد أي حفظ، لو مزامنة فايربيز مفتوحة، بنعمل كتابة موازية في الخلفية.
    لو مطفية أو مفيش دخول، الدالة بترجع فورًا من غير أي أثر. */
 let __fbTimer = null;
+let __fbProbed = false;
+function fbProbeOnce() {
+  try {
+    if (__fbProbed) return;
+    if (!window.FBSync || !window.FBSync.probe) return;
+    if (typeof driveTokenLive !== 'function' || !driveTokenLive()) return;
+    __fbProbed = true;
+    setTimeout(function () { try { window.FBSync.probe(); } catch (e) {} }, 2500);
+  } catch (e) {}
+}
 function fbAfterSave() {
   try {
     if (!window.FBSync || !window.FBSync.enabled()) return;
@@ -8954,6 +8964,14 @@ function diagRowHtml() {
       + line(T('آخر إشعار اتبعت', 'Last notification posted'), d.lastFire ? when(d.lastFire) : T('لسه ما اتبعتش', 'None yet'))
       + line(T('الإشعار اللي بعته', 'Notification id it posted'), d.mark || '—')
       + line(T('آخر إشعار في الملف', 'Newest id in the feed'), d.lastSeenId || '—')
+      + (function () {
+          try {
+            const fb = (window.FBSync && window.FBSync.state) ? window.FBSync.state() : {};
+            if (!fb || (!fb.uid && !fb.err)) return '';
+            if (fb.uid) return line(T('فايربيز', 'Firebase'), T('متوصل · ', 'connected · ') + String(fb.uid).slice(0, 10) + '… · ' + when(fb.at));
+            return line(T('فايربيز', 'Firebase'), T('مش متوصل: ', 'not connected: ') + String(fb.err || '').slice(0, 40), true);
+          } catch (e) { return ''; }
+        })()
       + (d.err ? line(T('آخر خطأ', 'Last error'), d.err, true) : '')
       + '</div>';
   } catch (e3) {
@@ -9489,7 +9507,7 @@ async function driveConnect() {
   const cfgUse = cfg2;
   if (isAndroidApp()) {
     const got = await nativeGoogle();
-    if (got) { render(); snack('درايف اتوصل', null); return; }
+    if (got) { render(); snack('درايف اتوصل', null); try { if (window.FBSync && window.FBSync.probe) window.FBSync.probe(); } catch (e) {} return; }
   }
   try { await driveLoadGis(); } catch (e) { snack('مش قادر أوصل لجوجل — اتأكد من النت', null); return; }
   try {
@@ -9502,6 +9520,7 @@ async function driveConnect() {
           driveSaveCfg({ token: resp.access_token, exp: Date.now() + ((resp.expires_in || 3600) * 1000), at: Date.now() });
           render();
           snack('درايف اتوصل', null);
+          try { if (window.FBSync && window.FBSync.probe) window.FBSync.probe(); } catch (e) {}
         } else {
           snack('ماحصلش ربط', null);
         }
@@ -16576,6 +16595,8 @@ window.mtSavedOut = function (kind, name, path, uri, size) {
 };
 
 boot();
+/* v467: لو فيه توكن جوجل شغال، بنعمل فحص اتصال واحد بفايربيز في الخلفية (مش بيوقف الفتح) */
+try { setTimeout(fbProbeOnce, 6000); } catch (eFP) {}
 
 /* تحميل محرّك الـPDF في الخلفية بعد ما التطبيق يفتح،
    عشان أول ملف يتفتح بعد التحديث ما يستناش التحميل. */
