@@ -80,17 +80,43 @@
     busy = true;
     try {
       const s = await auth();
-      const items = (global.state && state.items) || [];
-      await patch('users/' + s.uid + '/meta/app', { build: (typeof BUILD === 'string' ? BUILD : ''), updatedAt: Date.now(), count: items.length }, s);
+      let items = [];
+      try { items = (typeof state !== 'undefined' && state && state.items) || []; } catch (eI) {}
+      const now = Date.now();
+      /* الهيكلة: profile / meta / subjects / items / days — كل نوع في مكانه */
+      const prof = (typeof meProfile === 'function') ? meProfile() : {};
+      if (prof && (prof.name || prof.email)) {
+        await patch('users/' + s.uid + '/profile', { name: prof.name || '', email: prof.email || '', photo: prof.picture || '', at: now }, s);
+      }
+      await patch('users/' + s.uid + '/meta/app', { build: (typeof BUILD === 'string' ? BUILD : ''), at: now, count: items.length }, s);
+      /* المواد وفصولها — قايمة مستقلة، مش جوه كل مهمة */
+      let subs = [];
+      try { subs = (typeof store !== 'undefined' && store && store.review && Array.isArray(store.review.subjects)) ? store.review.subjects : []; } catch (eS) {}
+      const subIdByTitle = {};
+      for (let i = 0; i < subs.length && i < 40; i++) {
+        const sub = subs[i];
+        const sid = String(sub.id || ('s' + i));
+        subIdByTitle[String(sub.title || '')] = sid;
+        await patch('users/' + s.uid + '/subjects/' + sid, { title: sub.title || '', order: i, at: now }, s);
+      }
       const slice = items.slice(0, 200);
       for (const it of slice) {
         await patch('users/' + s.uid + '/items/' + itemId(it), {
           title: it.title || '', course: it.course || '', due: it.due || '', end: it.end || '',
           place: it.place || '', note: it.note || '', kind: it.kind || '', priority: it.priority || '',
-          done: !!it.done, src: it.src || '', updatedAt: Date.now()
+          done: !!it.done, src: it.src || '', subjectId: subIdByTitle[String(it.course || '')] || '', at: now
         }, s);
       }
-      lastAt = Date.now();
+      /* لقطة اليوم — أرقام بس، عشان نعرف التقدم يوم بيوم */
+      let days = {};
+      try { days = (typeof store !== 'undefined' && store && store.days) ? store.days : {}; } catch (eD) {}
+      const dayKeys = Object.keys(days).slice(-14);
+      for (const k of dayKeys) {
+        const d = days[k] || {};
+        const doneN = Array.isArray(d.done) ? d.done.length : (Number(d.done) || 0);
+        await patch('users/' + s.uid + '/days/' + k, { done: doneN, total: Number(d.total) || items.length, at: now }, s);
+      }
+      lastAt = now;
     } catch (e) {
       /* مفيش تسجيل دخول أو مفيش نت: بنسكت، مفيش أي أثر على الشاشة */
     } finally {

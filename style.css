@@ -2706,3 +2706,5 @@ button.rc-cell.rc-wide { width: 100%; display: flex; }
 .ac-card { margin-top: 10px; }
 .ac-card .ac-hero { padding: 16px 14px; }
 .ac-chips { flex-direction: row; align-items: center; }
+.ac-ava-img { overflow: hidden; background: var(--bg-soft); }
+.ac-ava-img img { width: 100%; height: 100%; object-fit: cover; display: block; }

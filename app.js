@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v470';
+const BUILD = 'v471';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -9511,7 +9511,7 @@ async function driveConnect() {
     if (!window.Mataloub || !window.Mataloub.googleSignIn) { snack('حدّث التطبيق من زرار التحديث الأول', null); return; }
     snack('فتحنا صفحة الربط في المتصفح — اختار حسابك وارجع', null);
     const got = await nativeGoogle();
-    if (got) { render(); snack('درايف اتوصل', null); try { if (window.FBSync && window.FBSync.probe) window.FBSync.probe(); } catch (e) {} return; }
+    if (got) { render(); snack('درايف اتوصل', null); try { if (window.FBSync && window.FBSync.probe) window.FBSync.probe(); } catch (e) {} fetchGoogleProfile().then(function (ok) { if (ok) render(); }); return; }
     snack('الربط ما كملش — جرّب تاني من نفس الزرار', null);
     return;
   }
@@ -9519,7 +9519,7 @@ async function driveConnect() {
   try {
     const client = google.accounts.oauth2.initTokenClient({
       client_id: cfgUse.clientId,
-      scope: 'https://www.googleapis.com/auth/drive.file',
+      scope: 'https://www.googleapis.com/auth/drive.file email profile',
       prompt: '',
       callback: function (resp) {
         if (resp && resp.access_token) {
@@ -9527,6 +9527,7 @@ async function driveConnect() {
           render();
           snack('درايف اتوصل', null);
           try { if (window.FBSync && window.FBSync.probe) window.FBSync.probe(); } catch (e) {}
+          fetchGoogleProfile().then(function (ok) { if (ok) render(); });
         } else {
           snack('ماحصلش ربط', null);
         }
@@ -9886,19 +9887,42 @@ function meEmail() {
   return v || ME_EMAIL_DEFAULT;
 }
 /* v470: رأس صفحة الحساب — صورة/حرف أول + الاسم + الإيميل + حالة الربط */
+function meProfile() {
+  try { return JSON.parse(localStorage.getItem('matloub.me') || '{}') || {}; } catch (e) { return {}; }
+}
+function meProfileSave(p) {
+  try { localStorage.setItem('matloub.me', JSON.stringify(Object.assign({}, meProfile(), p || {}, { at: Date.now() }))); } catch (e) {}
+}
+/* بنجيب الاسم والصورة من جوجل بنفس التوكن — مرة واحدة وبنتخزن */
+function fetchGoogleProfile() {
+  const tok = (typeof driveTokenLive === 'function') ? driveTokenLive() : '';
+  if (!tok) return Promise.resolve(false);
+  return fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + tok } })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (p) {
+      if (!p) return false;
+      meProfileSave({ name: p.name || '', email: p.email || '', picture: p.picture || '' });
+      return true;
+    })
+    .catch(function () { return false; });
+}
 function accountHeroHtml() {
   const em = (typeof meEmail === 'function' ? meEmail() : '') || '';
   const drv = (typeof driveCfg === 'function' ? driveCfg() : {}) || {};
   const live = (typeof driveTokenLive === 'function') ? driveTokenLive() : '';
   const fb = (window.FBSync && window.FBSync.state) ? window.FBSync.state() : {};
+  const prof = meProfile();
   const local = String(em).split('@')[0] || '';
-  const name = local ? local.replace(/[._-]+/g, ' ').trim() : T('حسابك', 'Your account');
+  const name = prof.name || (local ? local.replace(/[._-]+/g, ' ').trim() : T('حسابك', 'Your account'));
   const initial = (name || '?').trim().charAt(0).toUpperCase();
+  const photo = prof.picture || '';
   const chip = function (txt, on) {
     return '<span class="ac-chip' + (on ? ' is-on' : '') + '">' + esc(txt) + '</span>';
   };
   return '<div class="ac-hero">'
-    + '<div class="ac-ava">' + esc(initial) + '</div>'
+    + (photo
+        ? '<div class="ac-ava ac-ava-img"><img src="' + esc(photo) + '" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove(\'ac-ava-img\');this.remove()"></div>'
+        : '<div class="ac-ava">' + esc(initial) + '</div>')
     + '<div class="ac-id"><b dir="auto">' + esc(name) + '</b>'
     + '<small dir="ltr">' + esc(em || T('مفيش إيميل محفوظ', 'No email saved')) + '</small></div>'
     + '<div class="ac-chips">'
@@ -16646,6 +16670,7 @@ window.mtSavedOut = function (kind, name, path, uri, size) {
 boot();
 /* v467: لو فيه توكن جوجل شغال، بنعمل فحص اتصال واحد بفايربيز في الخلفية (مش بيوقف الفتح) */
 try { setTimeout(fbProbeOnce, 6000); } catch (eFP) {}
+try { setTimeout(function () { if (!meProfile().picture) fetchGoogleProfile().then(function (ok) { if (ok) render(); }); }, 4000); } catch (ePR) {}
 
 /* تحميل محرّك الـPDF في الخلفية بعد ما التطبيق يفتح،
    عشان أول ملف يتفتح بعد التحديث ما يستناش التحميل. */

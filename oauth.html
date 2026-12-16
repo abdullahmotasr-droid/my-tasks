@@ -56,8 +56,17 @@
   cfg(function (cid) {
     if (!cid) { fail('إعداد جوجل مش موجود في الموقع.'); return; }
     gis(function () {
+      function saveProfile(tok) {
+        try {
+          fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + tok } })
+            .then(function (r) { return r.json(); })
+            .then(function (p) { if (p && (p.email || p.picture)) localStorage.setItem('matloub.me', JSON.stringify({ name: p.name || '', email: p.email || '', picture: p.picture || '', at: Date.now() })); })
+            .catch(function () {});
+        } catch (e) {}
+      }
       function finish(resp) {
         if (resp && resp.access_token) {
+          saveProfile(resp.access_token);
           t.textContent = 'تمام، رجعنا للتطبيق';
           s.textContent = 'لو التطبيق مفتحش لوحده، دوس الزرار اللي تحت.';
           act.innerHTML = '<a class="btn" id="go" href="mataloub://oauth#access_token=' +
@@ -75,7 +84,7 @@
         document.getElementById('go2').onclick = function () {
           var c2 = google.accounts.oauth2.initTokenClient({
             client_id: cid,
-            scope: 'https://www.googleapis.com/auth/drive.file',
+            scope: 'https://www.googleapis.com/auth/drive.file email profile',
             prompt: 'select_account',
             ux_mode: 'redirect',
             redirect_uri: REDIRECT,
@@ -86,7 +95,7 @@
         try {
           var c3 = google.accounts.oauth2.initTokenClient({
             client_id: cid,
-            scope: 'https://www.googleapis.com/auth/drive.file',
+            scope: 'https://www.googleapis.com/auth/drive.file email profile',
             prompt: 'select_account',
             ux_mode: 'redirect',
             redirect_uri: REDIRECT,
@@ -98,7 +107,7 @@
       try {
         var client = google.accounts.oauth2.initTokenClient({
           client_id: cid,
-          scope: 'https://www.googleapis.com/auth/drive.file',
+          scope: 'https://www.googleapis.com/auth/drive.file email profile',
           prompt: 'select_account',
           callback: finish,
           error_callback: function (e) {
