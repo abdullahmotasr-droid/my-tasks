@@ -2790,3 +2790,12 @@ body.has-nstrip #fab { bottom: calc(env(safe-area-inset-bottom) + 134px); transi
 /* v485: صفوف القائمة مابتتقصّش من الجناب ولا بيطلع فيها نتشة */
 .m-item { border-radius: 12px; overflow: hidden; }
 .m-item > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* v486: صفوف القائمة المنفصلة، وإيقاع واضح في ديالوج تغيير الاسم، ومفيش إطار أحمر كاذب */
+.tm-card .m-item { border-radius: 0; background: var(--card); }
+.tm-card .m-item:active { background: var(--bg-soft); }
+.tm-card .m-item + .m-item { border-top: 1px solid var(--line); }
+.modal-title, #modalTitle { font-size: 1.06rem; font-weight: 800; }
+.m-input { font-size: 1rem; font-weight: 600; padding: 13px 14px; border-radius: 14px; }
+.m-input:focus { border-color: var(--prog); box-shadow: 0 0 0 3px var(--prog-soft); }
+.m-actions .btn.primary { min-height: 46px; font-weight: 800; font-size: .95rem; }
