@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v486';
+const BUILD = 'v487';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1014,18 +1014,22 @@ function wnLoad() {
   if (!body) return;
   fetch('notes.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (data) {
     const cur = vNum(BUILD);
-    const keys = Object.keys(data || {}).map(function (k) { return { k: k, n: vNum(k) }; })
-      .filter(function (o) { return o.n > cur; })
-      .sort(function (a, b) { return b.n - a.n; });
+    const all = Object.keys(data || {}).map(function (k) {
+      return { n: vNum(k), items: Array.isArray(data[k]) ? data[k] : [] };
+    }).filter(function (o) { return o.items.length; }).sort(function (a, b) { return b.n - a.n; });
     const b2 = document.getElementById('wnBody');
     if (!b2) return;
-    if (!keys.length) { b2.innerHTML = '<div class="wn-empty">مفيش تفاصيل مكتوبة للنسخة دي.</div>'; return; }
-    b2.innerHTML = keys.map(function (o) {
-      const items = Array.isArray(data[o.k]) ? data[o.k] : [];
-      return '<div class="wn-ver"><div class="wn-ver-h"><b>' + esc(o.k) + '</b>'
-        + (o.n === vNum(updState().avail) ? '<span class="wn-new">اللي جاي</span>' : '') + '</div>'
-        + '<ul class="wn-list">' + items.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>';
-    }).join('');
+    if (!all.length) { b2.innerHTML = '<div class="wn-empty">مفيش تفاصيل مكتوبة للتحديث ده.</div>'; return; }
+    /* اللي جاي: بنود النسخ الأحدث من اللي على الجهاز، مدموجة في ليستة واحدة بكلام بسيط */
+    const ahead = all.filter(function (o) { return o.n > cur; }).slice(0, 2);
+    const pick = ahead.length ? ahead : all.slice(0, 1);
+    const merged = [];
+    pick.forEach(function (o) {
+      o.items.forEach(function (t) { if (merged.indexOf(t) < 0 && merged.length < 8) merged.push(t); });
+    });
+    const head = ahead.length ? (pick.length > 1 ? 'اللي جاي في التحديث' : 'اللي جاي في التحديث') : 'آخر اللي اتغير في التطبيق';
+    b2.innerHTML = '<div class="wn-ver"><div class="wn-ver-h"><b>' + esc(head) + '</b></div>'
+      + '<ul class="wn-list">' + merged.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>';
   }).catch(function () {
     const b3 = document.getElementById('wnBody');
     if (b3) b3.innerHTML = '<div class="wn-empty">مش قادر أجيب التفاصيل دلوقتي (يمكن مفيش نت). التحديث نفسه شغال من الزرار.</div>';
@@ -1048,7 +1052,7 @@ function paintUpdateBar() {
     if (tabbar && tabbar.parentNode) tabbar.parentNode.insertBefore(node, tabbar);
     else shell.appendChild(node);
   }
-  node.innerHTML = '<button type="button" class="upd-txt" data-act="whatsnew-open">في نسخة جديدة · <b>' + esc(u.avail) + '</b> · إيه الجديد؟</button>'
+  node.innerHTML = '<button type="button" class="upd-txt" data-act="whatsnew-open">في تحديث جديد · إيه اللي اتغير؟</button>'
     + '<button type="button" class="upd-go" data-act="update-apply">حدّث</button>'
     + '<button type="button" class="upd-x" data-act="update-dismiss" aria-label="بعدين">×</button>';
 }
@@ -5108,7 +5112,7 @@ function reorderPageHtml(s) {
       <button type="button" class="pg-back" data-act="reorder-cancel" aria-label="إلغاء">→</button>
       <div class="pg-head">
         <h1 class="pg-title">تغيير الترتيب</h1>
-        <div class="pg-kicker">اسحب الشريط من المقبض اللي على اليمين</div>
+        <div class="pg-kicker">اسحب أي شريط من مكانه لفوق أو لتحت</div>
       </div>
     </div>
     <div class="ro-wrap" data-sid="${esc(s.id)}" data-parent="${parentId ? esc(parentId) : ''}">
@@ -5124,71 +5128,124 @@ function reorderPageHtml(s) {
 }
 
 let roWire = null;
+/* v487: سحب حقيقي بالمؤشر (Pointer Events).
+   الشريط المسحوب بيتشال من التدفق كنسخة ثابتة (fixed) بتمشي مع الصباع،
+   القايمة نفسها مابتتسحبش ولا بتتحرك (سكرول مقفول طول اللمسة)،
+   ومكان النزول بيتحسب من إحداثيات الصباع على مكان الصفوف الأصلي — فمفيش اهتزاز.
+   الصباع لو مال جانبيًا السحب مابيتلغيش، بناخد الحركة الرأسية بس. */
 function wireReorder() {
   const wrap = el.sheet.querySelector('.ro-wrap');
   if (!wrap || wrap.__wired) return;
   wrap.__wired = true;
-  let dragEl = null, startY = 0, curY = 0;
   const strips = function () { return Array.prototype.slice.call(wrap.querySelectorAll('.ro-strip')); };
-  let savedOverflow = null;
+  let ghost = null, dragEl = null, pid = null, startY = 0, offsetY = 0;
+  let baseRects = [], from = -1, to = -1, hDrag = 0, savedScroll = null;
+
   function lockScroll(on) {
     try {
       if (on) {
-        savedOverflow = { sheet: el.sheet.style.overflow, body: document.body.style.overflow, html: document.documentElement.style.overflow };
+        savedScroll = { sheet: el.sheet.style.overflow, body: document.body.style.overflow, html: document.documentElement.style.overflow, ta: el.sheet.style.touchAction };
         el.sheet.style.overflow = 'hidden';
         document.body.style.overflow = 'hidden';
         document.documentElement.style.overflow = 'hidden';
-      } else if (savedOverflow) {
-        el.sheet.style.overflow = savedOverflow.sheet || '';
-        document.body.style.overflow = savedOverflow.body || '';
-        document.documentElement.style.overflow = savedOverflow.html || '';
-        savedOverflow = null;
+        el.sheet.style.touchAction = 'none';
+      } else if (savedScroll) {
+        el.sheet.style.overflow = savedScroll.sheet || '';
+        document.body.style.overflow = savedScroll.body || '';
+        document.documentElement.style.overflow = savedScroll.html || '';
+        el.sheet.style.touchAction = savedScroll.ta || '';
+        savedScroll = null;
       }
     } catch (eL) {}
   }
-  function onStart(ev) {
-    const t = ev.target.closest ? ev.target.closest('.ro-strip') : null;
-    if (!t) return;
-    dragEl = t; startY = (ev.touches ? ev.touches[0].clientY : ev.clientY); curY = startY;
-    t.classList.add('is-drag');
-    /* v485: الصفحة بتتقفل من السكرول طول ما الإيد على الشريط */
-    lockScroll(true);
+  function renumber() {
+    strips().forEach(function (s2, i) { const n = s2.querySelector('.ro-num'); if (n) n.textContent = String(i + 1); });
+  }
+  function pickIndex(clientY) {
+    const n = baseRects.length;
+    const center = clientY - offsetY + hDrag / 2;
+    let k = 0;
+    for (let i = 0; i < n; i++) { if (center > baseRects[i].top + baseRects[i].height / 2) k = i + 1; }
+    return Math.max(0, Math.min(k, n - 1));
+  }
+  function shiftFor(target) {
+    /* بيفتح فراغ في مكان النزول، وبيعدّل الأرقام على طول عشان تشوف النتيجة قبل ما تسيب */
+    strips().forEach(function (s2, i) {
+      let d = 0, num = i + 1;
+      if (i === from) { num = target + 1; }
+      else if (target > from && i > from && i <= target) { d = -hDrag; num = i; }
+      else if (target < from && i >= target && i < from) { d = hDrag; num = i + 2; }
+      s2.style.transform = d ? 'translate3d(0,' + d + 'px,0)' : '';
+      const n = s2.querySelector('.ro-num');
+      if (n) n.textContent = String(num);
+      if (i === from && ghost) { const g = ghost.querySelector('.ro-num'); if (g) g.textContent = String(num); }
+    });
+  }
+  function finish(commit) {
+    if (!dragEl) return;
+    const all = strips();
+    const rest = all.filter(function (s2) { return s2 !== dragEl; });
+    const idx = commit ? Math.max(0, Math.min(to, rest.length)) : Math.max(0, Math.min(from, rest.length));
+    rest.splice(idx, 0, dragEl);
+    strips().forEach(function (s2) { s2.style.transform = ''; });
+    dragEl.classList.remove('is-source');
+    rest.forEach(function (s2) { wrap.appendChild(s2); });
+    if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+    ghost = null; dragEl = null; pid = null; baseRects = []; from = -1; to = -1;
+    renumber();
+    lockScroll(false);
+  }
+  function onDown(ev) {
+    if (dragEl) return;
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    const t = ev.target && ev.target.closest ? ev.target.closest('.ro-strip') : null;
+    if (!t || !wrap.contains(t)) return;
     ev.preventDefault();
     ev.stopPropagation();
+    const all = strips();
+    from = all.indexOf(t);
+    if (from < 0) return;
+    to = from;
+    baseRects = all.map(function (s2) { const r = s2.getBoundingClientRect(); return { top: r.top, height: r.height, left: r.left, width: r.width }; });
+    hDrag = baseRects[from].height;
+    const r0 = baseRects[from];
+    startY = ev.clientY;
+    offsetY = ev.clientY - r0.top;
+    dragEl = t;
+    t.classList.add('is-source');
+    ghost = t.cloneNode(true);
+    ghost.className = 'ro-strip ro-ghost';
+    ghost.style.position = 'fixed';
+    ghost.style.top = r0.top + 'px';
+    ghost.style.left = r0.left + 'px';
+    ghost.style.width = r0.width + 'px';
+    ghost.style.height = r0.height + 'px';
+    ghost.style.margin = '0';
+    ghost.style.pointerEvents = 'none';
+    ghost.style.transform = 'translate3d(0,0,0)';
+    document.body.appendChild(ghost);
+    pid = ev.pointerId;
+    lockScroll(true);
   }
   function onMove(ev) {
-    if (!dragEl) return;
-    const y = (ev.touches ? ev.touches[0].clientY : ev.clientY);
-    curY = y;
-    const dy = y - startY;
-    dragEl.style.transform = 'translateY(' + dy + 'px)';
-    const all = strips();
-    const i = all.indexOf(dragEl);
-    const r = dragEl.getBoundingClientRect();
-    const mid = r.top + r.height / 2;
-    if (dy > 0 && i < all.length - 1) {
-      const nxt = all[i + 1].getBoundingClientRect();
-      if (mid > nxt.top + nxt.height / 2) { wrap.insertBefore(all[i + 1], dragEl); startY += nxt.height; dragEl.style.transform = 'translateY(' + (y - startY) + 'px)'; }
-    } else if (dy < 0 && i > 0) {
-      const prv = all[i - 1].getBoundingClientRect();
-      if (mid < prv.top + prv.height / 2) { wrap.insertBefore(dragEl, all[i - 1]); startY -= prv.height; dragEl.style.transform = 'translateY(' + (y - startY) + 'px)'; }
-    }
-    ev.preventDefault();
+    if (!dragEl || (pid !== null && ev.pointerId !== pid)) return;
+    if (ev.cancelable) ev.preventDefault();
+    const dy = ev.clientY - startY;
+    ghost.style.transform = 'translate3d(0,' + dy + 'px,0)';
+    const t2 = pickIndex(ev.clientY);
+    if (t2 !== to) { to = t2; shiftFor(to); }
   }
-  function onEnd() {
-    lockScroll(false);
+  function onUp(ev) {
     if (!dragEl) return;
-    dragEl.classList.remove('is-drag');
-    dragEl.style.transform = '';
-    dragEl = null;
-    strips().forEach(function (el2, i) { const n = el2.querySelector('.ro-num'); if (n) n.textContent = String(i + 1); });
+    if (ev && pid !== null && ev.pointerId !== pid) return;
+    finish(!ev || ev.type === 'pointerup');
   }
-  wrap.addEventListener('touchstart', onStart, { passive: false });
-  wrap.addEventListener('touchmove', onMove, { passive: false });
-  wrap.addEventListener('touchend', onEnd);
-  wrap.addEventListener('mousedown', onStart);
-  document.addEventListener('mousemove', onMove);
-  document.addEventListener('mouseup', onEnd);
+  wrap.addEventListener('pointerdown', onDown, { passive: false });
+  document.addEventListener('pointermove', onMove, { passive: false });
+  document.addEventListener('pointerup', onUp);
+  document.addEventListener('pointercancel', onUp);
+  /* شبكة أمان على أندرويد: أي حركة لمس أثناء السحب مابتسحبش الصفحة */
+  wrap.addEventListener('touchmove', function (ev) { if (dragEl) { if (ev.cancelable) ev.preventDefault(); } }, { passive: false });
   roWire = { wrap: wrap };
 }
 
@@ -12522,10 +12579,10 @@ function renderSheet() {
     el.sheet.innerHTML = `
       <div class="sheet-grab"></div>
       <h2>إيه الجديد</h2>
-      <div class="m-sub">${uW.avail ? 'النسخة الجديدة ' + esc(uW.avail) + ' — النسخة اللي عندك ' + esc(BUILD) : 'النسخة اللي عندك ' + esc(BUILD) + ' هي الأحدث'}</div>
+      <div class="m-sub">${uW.avail ? 'في تحديث جديد جاهز' : 'التطبيق اللي عندك على آخر حاجة'}</div>
       <div id="wnBody"><div class="wn-load">بجيب التفاصيل…</div></div>
       <div class="sheet-actions">
-        ${uW.avail ? '<button type="button" class="btn primary" data-act="update-apply">حدّث لـ ' + esc(uW.avail) + '</button>' : ''}
+        ${uW.avail ? '<button type="button" class="btn primary" data-act="update-apply">حدّث دلوقتي</button>' : ''}
         <button type="button" class="btn ghost" data-act="sheet-close">بعدين</button>
       </div>`;
     wnLoad();

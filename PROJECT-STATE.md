@@ -1,0 +1,196 @@
+# PROJECT-STATE — متلوب / Mataloub study app
+
+**Keep this file current. Update it in the same commit as every change.** It is the memory of
+this project: if every other context is lost, this file plus the code should be enough to pick
+the work up without asking the user to re-explain anything.
+
+Last updated: v487 (2026-12-17, ~01:25 EET) by the agent working under Main.
+
+---
+
+## 1. What this is
+
+A private Arabic (RTL, Egyptian dialect) study/task app for **Abdullah reda** (Cairo, UTC+2),
+built as a single-page web app (PWA) and wrapped as an Android APK.
+
+- Live PWA: https://abdullahmotasr-droid.github.io/my-tasks/
+- Live APK: https://abdullahmotasr-droid.github.io/my-tasks/app/Mataloub.apk
+- Repo: `abdullahmotasr-droid/my-tasks` (branch `main`, GitHub Pages from root)
+- Audience: **him only**. Nothing is meant to be read by strangers.
+- He uses it on an Android phone (Samsung SM-N950F, Android 9, WebView) and in a desktop browser.
+  He judges everything by eye, on a 320–412px screen.
+
+## 2. Architecture
+
+Plain HTML/CSS/JS. No build step, no framework, no bundler. Files served straight from the repo.
+
+| File | Role |
+| --- | --- |
+| `index.html` | The shell: head, tabs, sheet/modal containers, `<meta name="build">`, hidden `#buildBadge`. |
+| `app.js` | Everything: state, store, rendering, all screens, sync glue, update flow. ~800 KB. |
+| `style.css` | All styling. Design tokens at the top as CSS custom properties. |
+| `sw.js` + `sw-reg.js` | Service worker (cache name `matloub-vNNN`) + registration. |
+| `version.json` | `{build, sig, at}`. `sig` = first 8 chars of md5(app.js). The update check reads this. |
+| `notes.json` | Release notes per build key (`v487` → array of plain-Arabic lines). Shown by «إيه اللي اتغير». |
+| `notify.json` | One remote notification `{id,title,body,priority}`; `body` must end with `النسخة: vNNN.` |
+| `config.json` | Google OAuth client id + Firebase web config. |
+| `fb-sync.js` | Firestore sync layer (REST, no SDK). Writes under `users/{uid}/…`. |
+| `fb-data.js` | Older, unused Firestore layer. Not loaded by `index.html`. Leave it alone. |
+| `firestore.rules` | Security rules (see §4). |
+| `tasks.json`, `review.json` | Public seed/list data. **Frozen** — see §7. |
+| `app/Mataloub.apk` | Wrapped Android build (APK 1.36; 1.37 built but unshipped). |
+
+Key globals inside `app.js` (the test harness drives these directly):
+`state`, `store`, `ui`, `el` (DOM cache), `render()`, `saveStore()`, `openSheet()`, `openModal()`,
+`closeModalNow()`, `renderReviewSheet()`, `reviewSubject()`, `childrenOf()`, `topTopics()`,
+`navPushLayer()` / `navPop()`.
+
+## 3. Data model
+
+### Local store (source of truth on the device)
+`store` is one JSON blob saved by `saveStore()` → IndexedDB (`DB_KEY`) with a localStorage
+fallback (`KEY`), plus an auto-backup.
+
+```
+store = {
+  meta:     { updated: <ms>, count: <n> },
+  subjects: [ { id, title, course, examAt, topics: [ { id, title, children: [...] } ], ... } ],
+  items:    [ { id, title, course, kind, due, note, place, done, ... } ],
+  days:     { "YYYY-MM-DD": { done: <n>, total: <n> } }
+}
+```
+`items[].kind` is a `KINDS` key; `items[].due` is a parseable date string with optional time.
+`subjects[].topics` is a two-level tree (chapter → item) and its array order **is** the display
+order — reordering rewrites that array (`reorderApply()`).
+
+Local keys worth knowing: `matloub.pos` (scroll), `matloub.timer`, `matloub.me` (profile),
+`matloub.device`, `matloub.lastCheck`, `matloub.notifyMark`, `matloub.fb` (sync identity).
+
+### Firestore (the cloud copy)
+- Project `mataloub`, database `(default)`, region `me-central1`.
+- Everything under `users/{uid}/…`:
+
+| Path | Fields |
+| --- | --- |
+| `users/{uid}/profile` | `name, email, photo, at` |
+| `users/{uid}/meta/app` | `build, at, count, ua` — written on every launch; the "what is he running" record |
+| `users/{uid}/subjects/{subjectId}` | `title, order, at` |
+| `users/{uid}/items/{itemId}` | item fields + `at` |
+| `users/{uid}/days/{YYYY-MM-DD}` | `done, total, at` |
+| `users/{uid}/answers/{autoId}` | `itemId, notifId, answer` (`done`\|`no`), `title, at` — his تم/لم يتم answers |
+
+## 4. Security rules
+
+`firestore.rules`: `/users/{uid}/{doc=**}` read/write only when `request.auth.uid == uid`;
+`/shared/{agentId}/{doc=**}` is `if false`. Verified by client probes: own space OK, other uid 403,
+no token 403, listing `users` 403.
+
+**No agent credential exists in the build environment**, so the agent cannot read his documents.
+Anything about his cloud state must come from him (the «حول» screen) or from a future explicit
+grant.
+
+## 5. Design rules (non-negotiable)
+
+- **Palette tokens** in `style.css` `:root`: warm paper background, `--card`, `--line`,
+  `--ink`/`--ink-2`/`--ink-3`, terracotta accent for actions, `--prog: #7b5bd6` (purple).
+- **The purple rule (v481, from him):** purple is the one secondary accent and means exactly one
+  thing — *progress and selection*. Same shade every time, never on unrelated elements. It is
+  **not** to be removed; that was a correction, not a complaint.
+- **Hierarchy:** one title size per screen; kickers/subs smaller and lighter; numbers larger than
+  their labels. Two elements at the same weight only when they rank the same.
+- **RTL:** `dir="rtl"`, logical properties (`padding-inline-start`, `margin-inline`), back arrow
+  points right. Never `left/right` for layout.
+- **Floating cards reserve space:** anything pinned to the bottom (update bar, notification card)
+  adds matching bottom padding to the scroll container so it never covers content.
+- **Empty states never render as empty bars:** a progress bar with nothing in it is hidden (v475).
+- **One rule per pattern:** reorder is always drag-to-reorder (never فوق/تحت buttons); destructive
+  actions are terracotta text on a card, never a filled red button.
+- **Nothing clipped** at 320px or 360px. Check every screen at 360 before shipping.
+- **Notifications are written for the user**, not for QA: no version numbers, no changelog voice.
+  Version numbers belong in «حول».
+- **Screenshots of fixture/test data must be labelled as test data** — otherwise a fixture reads
+  as his real (wrong) grade.
+
+## 6. Decisions log
+
+| When | Decision | By |
+| --- | --- | --- |
+| Dec 2026 | App stays private to him; do not change the site audience or the data files' visibility without his explicit answer. | him, via Main |
+| Dec 2026 | Until he decides otherwise: **do not write new personal content** into `tasks.json`, `review.json` or any new public file. | him, via Main |
+| Dec 2026 | Keep the current sync alive; no private channel yet; do not remove the public data files until he chooses. Never ask him for passwords, tokens or the sync key. | him, via Main |
+| Dec 2026 | Fix anything plainly broken without asking, **except** anything that would change or delete his data. | him, via Main |
+| Dec 2026 | Standing bar: own the whole look and feel; review every screen, not just the one he complained about. | him, via Main |
+| Dec 2026 | Never invent a grade; grades come from him only. | him, via Main |
+| v471 | Google photo in the account hero; Firestore structure `profile/meta/subjects/items/days`. | agent |
+| v472 | Header cleanup; reversed class time `15:00 – 14:00` fixed. | agent |
+| v473 | Anonymous identity persists via refresh token; sync errors surfaced in «حول». | agent |
+| v475 | One rule: empty progress bars never render. | agent |
+| v476 | «آخر تحديث» strip removed from the review screen at his request. | him, via Main |
+| v481 | Purple accepted as the single progress/selection accent (he explicitly did **not** want it removed). | him, via Main |
+| v481 | Reorder replaced فوق/تحت buttons with drag-to-reorder. | him, via Main |
+| v482 | تم/لم يتم answers written to `users/{uid}/answers/{autoId}`. | him, via Main |
+| v483 | Validate the Google token against `oauth2/v1/userinfo` before the Firebase exchange; silently refresh via GIS on 401. | agent |
+| v484 | Header figures restored (`0%`, `0/44 عنصر`) — reordering information is not permission to delete it. | him, via Main |
+| v485 | Reorder mode closes the options sheet, locks page scroll, Android back pops the reorder layer. | him, via Main |
+| v486 | Options-sheet rows separated into their own cards; rename dialog hierarchy; focus ring purple, not red. | him, via Main |
+| v487 | Reorder drag rebuilt on Pointer Events: fixed-position ghost, scroll locked, drop index from pointer Y, sideways drift tolerated. | him, via Main |
+| v487 | «إيه اللي اتغير» restored and rewritten in plain user words, no version numbers. | him, via Main |
+| v487 | This file created; it is updated in the same commit as every change from now on. | him, via Main |
+
+## 7. Done / in progress / blocked
+
+### Done (live and verified)
+- v471–v487: account page, sync layer, header/typography passes, subject page, options sheet,
+  purple rule, pointer-based drag-to-reorder, notification answers to Firestore, token
+  validation/refresh, row separation, rename dialog, «إيه اللي اتغير» restored.
+- Firestore rules verified by probe; sync status line and sync error surfaced in «حول».
+
+### In progress
+- Confirming v483+ actually fixed his Google→Firebase exchange on **his** phone (needs him to open
+  a build and read «حول» → المزامنة السحابية).
+- Study-plan block: timeline from today to the first exam, remaining work per subject, real exam
+  dates (Dec 26 Circuits, Dec 28 Manufacturing, Jan 2 Drawing, Jan 12 German, Jan 14 Math 3,
+  Jan 17 Mechatronics, Ethics undated), today's position marked, honest when a window is short.
+- Notifications list cleanup: one unread dot, toast that reserves space, user-facing copy.
+
+### Blocked on him
+- Offline files: all 177 vs on-demand.
+- Arabic course-name display.
+- APK 1.37 shipping (built, not shipped; auth flow frozen until he says otherwise).
+- Private channel + removing the public data files.
+
+## 8. Open bugs / watch list
+
+- Reorder drag must be re-checked on his real device after v487 (pointer behaviour in the Android
+  WebView). Agent-side simulation passes at 360px; a real thumb is the real test.
+- `notes.json` was never updated between v382 and v486, which is why «إيه اللي اتغير» went empty.
+  Add an entry for **every** build, in plain Arabic, or the bug comes back.
+- `meta/app` is written on launch; if his device stops writing it, sync stops being observable.
+  Watch «حول» → المزامنة السحابية.
+
+## 9. How to ship (the only procedure)
+
+1. Edit `app.js` / `style.css`. **Never** delete-and-rewrite a function by index math — braces
+   inside strings and template literals break it. Edit inside the function, back it up to
+   `/tmp/*.bak`, then `node --check app.js`.
+2. Bump **all** version markers together: `const BUILD` (app.js:6), `<meta name="build">`,
+   `#buildBadge` text, `app.js?v=NNN`, `style.css?v=NNN`, `fonts.css?v=NNN`, `sw-reg.js?v=NNN`,
+   `matloub-vNNN` in `sw.js`, `version.json` (`build`, `sig` = md5(app.js)[0:8], `at`), and
+   `notify.json` (new `id`, body ending with `النسخة: vNNN.`).
+3. Add a `notes.json` entry for the build, in plain Arabic.
+4. Run `/home/sandbox/checkver.sh` → must print `versions OK`.
+5. Commit (one commit per version), push, trigger the Pages build, poll until `built`, then poll
+   `version.json` until the live build matches.
+6. Run the live five-tab smoke (النهارده، كله، مراجعة، الجدول، إحصائيات): every tab renders its
+   content and the console is clean. **Never report a version as live before the live badge reads
+   it, and never report one as done on a failing or skipped smoke run.**
+7. Report to Main in plain Egyptian Arabic: what changed, the version, and how it was verified.
+
+## 10. Standing instructions from the user (verbatim, still in force)
+
+- «ماتلمسش بياناته الحقيقية، وماتنشرش أي حاجة بتغيّر شكل التطبيق من غير ما تتأكد إنها شغالة على اللايف.»
+- «قبل أي نشر، اعمل فحص سريع على اللايف: افتح كل تاب (النهارده، كله، مراجعة، الجدول، إحصائيات) وتأكد إن كل واحد بيرسم عناصره وإن الكونسول نضيف.»
+- «لما تعدّل دالة، متشيلهاش وتكتبها من الأول. عدّل جواها أو خد نسخة احتياطية قبلها.»
+- «ماتخترعش أي درجة.»
+- «صلّح كل حاجة تلاقيها غلط من غير ما ترجع تسأله، إلا لو الحاجة هتغيّر بياناته أو تمسح منها حاجة.»
+- Don't delete old APKs or CSS until he decides.
