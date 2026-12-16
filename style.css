@@ -2734,8 +2734,9 @@ body.has-nstrip.has-updbar #view { padding-bottom: 212px; }
 body.has-nstrip #fab { bottom: calc(env(safe-area-inset-bottom) + 134px); transition: bottom .18s var(--ease); }
 
 /* v478: سطر تحديث المواضيع — في آخر القايمة، هادي، وبيبان بس لما له لازمة */
-.rev-sync-foot { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 0 8px; }
-.rev-sync-btn { border: 0; background: transparent; color: var(--accent); font: inherit; font-size: .82rem; font-weight: 700; padding: 8px 12px; border-radius: 10px; }
-.rev-sync-btn:active { background: var(--accent-soft); }
-.rev-sync-when { font-size: .7rem; color: var(--ink-3); }
+.rev-sync-foot { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; padding: 16px 0 10px; }
+/* v479: زرار صغير هادي جنب وقت آخر تحديث — مش سطر كبير */
+.rev-sync-btn { border: 1px solid var(--line); background: var(--card); color: var(--ink-2); font: inherit; font-size: .7rem; font-weight: 600; padding: 5px 10px; border-radius: 999px; }
+.rev-sync-btn:active { background: var(--bg-soft); }
+.rev-sync-when { font-size: .68rem; color: var(--ink-3); }
 .rev-sync-when.is-err { color: var(--danger); }
