@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v469';
+const BUILD = 'v470';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -9050,12 +9050,13 @@ function groupPageHtml(g) {
   const byTitle = Object.create(null);
   parts.forEach(function (p) { byTitle[p.title] = p; });
   let html = '';
+  if (g.id === 'grp-data') html += '<div class="set-card ac-card">' + accountHeroHtml() + '</div>';
   if (g.id === 'grp-look') html += langRowHtml() + prayerCityRowHtml();
   (g.parts || []).forEach(function (title) {
     const p = byTitle[title];
     if (!p) return;
     html += (title === 'المواد والملفات') ? mngPageHtml() : p.html;
-    if (title === 'بياناتي الشخصية') html += driveRowHtml() + accountSectionHtml() + msSectionHtml();
+    if (title === 'بياناتي الشخصية') html += driveRowHtml() + signOutRowHtml() + accountSectionHtml() + msSectionHtml();
   });
   /* v362: التشخيص بقى في آخر باب التطبيق — مش أول حاجة، ومش مكرر في باب الملفات */
   if (g.id === 'grp-trash') { html += trashPageHtml(); }
@@ -9883,6 +9884,39 @@ function meEmail() {
   const meta = (store && store.meta) || {};
   const v = String(meta.meEmail || '').trim();
   return v || ME_EMAIL_DEFAULT;
+}
+/* v470: رأس صفحة الحساب — صورة/حرف أول + الاسم + الإيميل + حالة الربط */
+function accountHeroHtml() {
+  const em = (typeof meEmail === 'function' ? meEmail() : '') || '';
+  const drv = (typeof driveCfg === 'function' ? driveCfg() : {}) || {};
+  const live = (typeof driveTokenLive === 'function') ? driveTokenLive() : '';
+  const fb = (window.FBSync && window.FBSync.state) ? window.FBSync.state() : {};
+  const local = String(em).split('@')[0] || '';
+  const name = local ? local.replace(/[._-]+/g, ' ').trim() : T('حسابك', 'Your account');
+  const initial = (name || '?').trim().charAt(0).toUpperCase();
+  const chip = function (txt, on) {
+    return '<span class="ac-chip' + (on ? ' is-on' : '') + '">' + esc(txt) + '</span>';
+  };
+  return '<div class="ac-hero">'
+    + '<div class="ac-ava">' + esc(initial) + '</div>'
+    + '<div class="ac-id"><b dir="auto">' + esc(name) + '</b>'
+    + '<small dir="ltr">' + esc(em || T('مفيش إيميل محفوظ', 'No email saved')) + '</small></div>'
+    + '<div class="ac-chips">'
+    + chip(T('جوجل', 'Google'), !!live)
+    + chip(T('فايربيز', 'Firebase'), !!fb.uid)
+    + '</div>'
+    + '</div>';
+}
+function signOutRowHtml() {
+  const live = (typeof driveTokenLive === 'function') ? driveTokenLive() : '';
+  const fb = (window.FBSync && window.FBSync.state) ? window.FBSync.state() : {};
+  if (!live && !fb.uid) return '';
+  return '<div class="set-card"><div class="set-row"><div><div class="label">' + T('فصل الحساب من الجهاز', 'Sign out on this device') + '</div>'
+    + '<div class="sub">' + T('بياناتك ومهامك تفضل على التليفون — بس الربط بجوجل وفايربيز بيتشال.', 'Your tasks stay on the phone; only the Google and Firebase links are removed.') + '</div></div>'
+    + (ui.confirmSignOut
+      ? '<button type="button" class="btn small danger" data-act="signout-now">' + T('متأكد؟ افصل', 'Sure? Sign out') + '</button>'
+      : '<button type="button" class="btn small ghost" data-act="signout-ask">' + T('افصل', 'Sign out') + '</button>')
+    + '</div></div>';
 }
 function accountSectionHtml() {
   const me = meEmail();
@@ -15358,6 +15392,16 @@ document.addEventListener('click', function (event) {
     snack(made.length === 1 ? 'اتضافت حاجة من المساعد' : ('اتضافت ' + made.length + ' حاجات من المساعد'), function () {
       impUndoIds(made);
     });
+    return;
+  }
+  if (act === 'signout-ask') { ui.confirmSignOut = true; render(); return; }
+  if (act === 'signout-now') {
+    ui.confirmSignOut = false;
+    try { driveSaveCfg({ token: '', exp: 0, at: 0 }); } catch (e) {}
+    try { localStorage.removeItem('matloub.fb'); } catch (e2) {}
+    try { if (window.FBSync && window.FBSync.reset) window.FBSync.reset(); } catch (e3) {}
+    render();
+    snack('اتفصل — بياناتك زي ما هي على التليفون', null);
     return;
   }
   if (act === 'exact-ask') {

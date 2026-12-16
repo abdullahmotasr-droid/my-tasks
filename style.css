@@ -2692,3 +2692,17 @@ button.rc-cell.rc-wide { width: 100%; display: flex; }
 .st-chips { margin-bottom: 2px; }
 .st-tools { margin: 6px 0 8px; }
 .st-tools .mini.txt { margin-inline-start: 0; }
+
+/* v470: رأس صفحة الحساب — صورة/حرف أول، الاسم، الإيميل، وحالة الربط */
+.ac-hero { display: flex; align-items: center; gap: 14px; padding: 18px 16px 14px; }
+.ac-ava { flex: 0 0 auto; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent); font-size: 1.4rem; font-weight: 800; letter-spacing: .5px; }
+.ac-id { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 3px; }
+.ac-id b { font-size: 1.02rem; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-id small { font-size: .78rem; color: var(--ink-3); overflow-wrap: anywhere; }
+.ac-chips { flex: 0 0 auto; display: flex; flex-direction: column; gap: 5px; align-items: flex-end; }
+.ac-chip { font-size: .68rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--bg-soft); color: var(--ink-3); border: 1px solid var(--line); white-space: nowrap; }
+.ac-chip.is-on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.ac-card { margin-top: 10px; }
+.ac-card .ac-hero { padding: 16px 14px; }
+.ac-chips { flex-direction: row; align-items: center; }
