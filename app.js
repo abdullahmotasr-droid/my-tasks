@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v482';
+const BUILD = 'v483';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -9617,6 +9617,33 @@ function driveSaveCfg(o) {
   try { localStorage.setItem('mataloub-drive', JSON.stringify(c)); } catch (e) {}
   return c;
 }
+/* v483: بنجيب توكن جوجل طازة بصمت لما التوكن المحفوظ يترفض — عشان تحويل Firebase ينجح */
+window.__refreshGoogleToken = function () {
+  return new Promise(function (resolve) {
+    let done = false;
+    const fin = function (v) { if (!done) { done = true; resolve(v || ''); } };
+    setTimeout(function () { fin(''); }, 12000);
+    driveLoadGis().then(function () {
+      const cfgUse = driveCfg();
+      if (!cfgUse.clientId) { fin(''); return; }
+      try {
+        const c = google.accounts.oauth2.initTokenClient({
+          client_id: cfgUse.clientId,
+          scope: 'https://www.googleapis.com/auth/drive.file email profile',
+          prompt: '',
+          callback: function (resp) {
+            if (resp && resp.access_token) {
+              driveSaveCfg({ token: resp.access_token, exp: Date.now() + ((resp.expires_in || 3600) * 1000), at: Date.now() });
+              fin(resp.access_token);
+            } else fin('');
+          }
+        });
+        c.requestAccessToken({ prompt: '' });
+      } catch (e) { fin(''); }
+    }).catch(function () { fin(''); });
+  });
+};
+
 function driveTokenLive() {
   const c = driveCfg();
   return c.token && c.exp && Date.now() < c.exp - 60000 ? c.token : '';

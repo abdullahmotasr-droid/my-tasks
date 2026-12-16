@@ -36,6 +36,19 @@
     /* 1) الأفضل: هوية من توكن جوجل بتاعه (نفس التوكن اللي التطبيق بياخده لدرايف) */
     let tok = '';
     try { tok = (typeof driveTokenLive === 'function' ? driveTokenLive() : '') || ''; } catch (e) {}
+    /* v483: التوكن المحفوظ ممكن يكون منتهي أو مش صالح للنداء ده — بنتأكد قبل التحويل */
+    if (tok) {
+      try {
+        const chk = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + tok } });
+        if (!chk.ok) {
+          noteErr('google: token rejected ' + chk.status + ' — بجيب توكن جديد');
+          tok = '';
+          if (typeof global.__refreshGoogleToken === 'function') {
+            try { tok = (await global.__refreshGoogleToken()) || ''; } catch (eRG) {}
+          }
+        }
+      } catch (eChk) { tok = ''; }
+    }
     if (tok) {
       try {
         const body = { postBody: 'access_token=' + encodeURIComponent(tok) + '&providerId=google.com', requestUri: 'http://localhost', returnSecureToken: true };
