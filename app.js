@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v492';
+const BUILD = 'v493';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -17039,3 +17039,24 @@ document.addEventListener('click', function (ev) {
     if (f) f.click();
   }
 }, false);
+
+/* ---------- v493: الشيتات اللي مش محتاجة طول الشاشة بتقصر على قد محتواها ---------- */
+(function () {
+  const sh = el.sheet;
+  if (!sh || sh.__fitObs) return;
+  sh.__fitObs = true;
+  let t = 0;
+  function check() {
+    if (!sh.classList.contains('is-page')) { sh.classList.remove('is-fit'); return; }
+    sh.classList.remove('is-fit');
+    const kids = [].slice.call(sh.children);
+    const last = kids[kids.length - 1];
+    if (!last) return;
+    const sr = sh.getBoundingClientRect(), lr = last.getBoundingClientRect();
+    if (sr.bottom - lr.bottom > 96 && sh.scrollHeight <= sh.clientHeight + 4) sh.classList.add('is-fit');
+  }
+  try {
+    new MutationObserver(function () { clearTimeout(t); t = setTimeout(check, 70); }).observe(sh, { childList: true, subtree: true });
+  } catch (eO) {}
+  window.__fitPageSheet = check;
+})();

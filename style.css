@@ -2834,3 +2834,5 @@ body.has-nstrip #fab { bottom: calc(env(safe-area-inset-bottom) + 134px); transi
 /* ---------- v489: رقم النسخة جنب الكلام البسيط في «إيه اللي اتغير» ---------- */
 .wn-tag { font-size: .72rem; font-weight: 800; color: var(--ink-2); background: var(--bg-soft); border-radius: 8px; padding: 2px 8px; font-variant-numeric: tabular-nums; }
 .wn-was { font-size: .66rem; font-weight: 700; color: var(--ink-3); }
+/* v493: شيت صفحة بمحتوى قصير بيقصر على قد محتواه بدل ما يسيب نص الشاشة فاضي */
+.sheet.is-page.is-fit { height: auto; max-height: 100dvh; }
