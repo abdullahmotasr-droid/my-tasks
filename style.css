@@ -2206,6 +2206,8 @@ body.is-viewer .snackbar { z-index: 260; }
 .tr-list { display: flex; flex-direction: column; gap: 10px; }
 .tr-item { border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; background: var(--card); }
 .tr-main { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; }
+/* v480: قاعدة .tr-main العامة كانت بتكسر صفوف المواضيع لعمود — بنرجعها صف */
+.topic-row .tr-main { flex-direction: row; margin-bottom: 0; }
 .tr-chip { align-self: flex-start; font-size: .68rem; font-weight: 800; color: var(--ink-2); background: var(--bg-soft); border-radius: 999px; padding: 2px 9px; margin-bottom: 2px; }
 .tr-main b { font-size: .92rem; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
 .tr-main small { font-size: .74rem; color: var(--ink-3); }

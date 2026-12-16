@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v479';
+const BUILD = 'v480';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -5018,7 +5018,7 @@ function topicRowHtml(s, t, siblings, inner, opt) {
       + '<button type="button" class="tr-tick' + (done ? ' ok' : '') + '" data-act="rsheet-done" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خلص">✓</button>'
       + '<div class="t-body">'
       + '<div class="ch-line">' + titleHtml + (siblings.length > 1 ? '<span class="ch-seq">' + (idx + 1) + ' من ' + siblings.length + '</span>' : '') + '</div>'
-      + '<div class="ch-meta"><b>' + pct + '%</b><span class="ch-dot">·</span><span>' + doneKids + '/' + kids.length + ' عنصر</span>' + (topicEstMin(s, t) > 0 ? '<span class="ch-dot">·</span><span>≈ ' + fmtEst(topicEstMin(s, t)) + '</span>' : '') + '<span class="ch-mini"><i style="width:' + pct + '%"></i></span></div>'
+      + '<div class="ch-meta"><b>' + pct + '%</b><span class="ch-dot">·</span><span>' + doneKids + '/' + kids.length + ' عنصر</span>' + (topicEstMin(s, t) > 0 ? '<span class="ch-dot">·</span><span>≈ ' + fmtEst(topicEstMin(s, t)) + '</span>' : '') + (pct ? '<span class="ch-mini"><i style="width:' + pct + '%"></i></span>' : '') + '</div>'
       + '</div>'
       + '<button type="button" class="tr-more" data-act="topic-menu" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="خيارات">⋯</button>'
       + '</div>'
@@ -5117,29 +5117,35 @@ function renderReviewSheet() {
   const sp = subjectPct(s);
   const leaves = leavesOf(s);
   el.sheet.style.setProperty('--sc', subjectColor(s.course));
-  el.sheet.classList.remove('is-page');
+  /* v480: المادة بقت صفحة كاملة ليها مكانها — نفس نظام صفحات الفصل والعنصر */
+  el.sheet.classList.add('is-page');
   el.sheet.innerHTML = `
-    <div class="sheet-grab"></div>
-    <h2>${esc(s.title)}</h2>
-    <div class="fieldrow">
-      <label class="field"><span>ميعاد الفاينل</span><input type="date" id="rs-exam" readonly value="${d ? isoDate(d) : ''}"></label>
-      <label class="field"><span>الساعة</span><input type="time" id="rs-time" readonly value="${d && hasTime(s.examAt) ? hhmm(d) : ''}"></label>
+    <div class="pg-top">
+      <button type="button" class="pg-back" data-act="sheet-close" aria-label="رجوع">→</button>
+      <div class="pg-head">
+        <div class="pg-kicker">${esc(s.course || 'مادة')} · ${tops.length} فصل</div>
+        <h1 class="pg-title" dir="auto">${esc(s.title)}</h1>
+      </div>
+      <div class="pg-ring"><b>${sp.pct}%</b><small>${sp.done}/${sp.total}</small></div>
     </div>
-    <div class="sheet-actions">
-      <button type="button" class="btn primary" data-act="rsheet-new-open">موضوع +</button>
-      ${subjectStarted(s) ? '<button type="button" class="btn ghost" data-act="subject-stop" data-id="' + esc(s.id) + '">وقف المادة</button>' : '<button type="button" class="btn ghost" data-act="subject-start" data-id="' + esc(s.id) + '">ابدأ المادة</button>'}
+    ${sp.pct ? '<div class="pg-bar"><i style="width:' + sp.pct + '%"></i></div>' : ''}
+    <div class="pg-meta">
+      <span>الفاينل: <b>${d ? esc(fmtDay(d)) + (hasTime(s.examAt) ? ' · ' + hhmm(d) : '') : 'مش محدد'}</b></span>
+      <span>الوقت: <b>${fmtDur(subjectTimeMs(s))}</b></span>
+      ${subjectEstMin(s) > 0 ? '<span>تقديري ≈ <b>' + fmtEst(subjectEstMin(s)) + '</b></span>' : ''}
     </div>
-    
-    <div class="sc-prog sh-prog">${sp.pct ? `<div class="progress"><i style="width:${sp.pct}%"></i></div>` : ''}<span class="pct">${sp.pct}%</span></div>
-    <div class="sh-time"><span data-time-for="${esc(s.id)}">${fmtDur(subjectTimeMs(s))}</span><button type="button" class="mini sess${s.startedAt ? ' is-on' : ''}" data-act="session-toggle" data-subject="${esc(s.id)}">${s.startedAt ? 'اقفل الجلسة' : 'ابدأ جلسة'}</button></div>
-    ${subjectEstMin(s) > 0 ? '<div class="sh-est-total">الوقت التقديري للمادة: <b>≈ ' + fmtEst(subjectEstMin(s)) + '</b> <i>تقديري، من نوع الملف واسمه</i></div>' : ''}
+    <div class="pg-state">
+      <button type="button" class="pg-pill" data-act="rsheet-new-open">موضوع +</button>
+      <button type="button" class="pg-pill" data-act="session-toggle" data-subject="${esc(s.id)}">${s.startedAt ? 'اقفل الجلسة' : 'ابدأ جلسة'}</button>
+      ${subjectStarted(s) ? '<button type="button" class="pg-pill" data-act="subject-stop" data-id="' + esc(s.id) + '">وقف المادة</button>' : ''}
+    </div>
     ${(!s.startedAt && s.lastChunk && s.lastChunk.auto) ? '<div class="sh-note"><span>' + (s.lastChunk.capped ? 'الجلسة اللي فاتت اتقفلت لوحدها بعد 4 ساعات' : 'الجلسة اللي فاتت اتقفلت لوحدها') + ' · الوقت المسجل: ' + fmtDur(s.lastChunk.ms) + '</span><button type="button" class="mini" data-act="undo-chunk" data-subject="' + esc(s.id) + '">امسحها</button></div>' : ''}
-    <div class="section-label" style="margin-top:16px">المواضيع<span class="count">${sp.done}/${sp.total}</span></div>
-    ${rows}
+    <div class="pg-sec">المواضيع<span>${sp.done}/${sp.total}</span></div>
+    ${rows || '<div class="nt-empty">مفيش مواضيع في المادة دي لسه</div>'}
     ${s.srcNote ? '<div class="rev-note">' + esc(s.srcNote) + '</div>' : ''}
-    <div class="section-label" style="margin-top:16px">ملاحظات<span class="count">${notesPending(s)}</span></div>
+    <div class="pg-sec">ملاحظات<span>${notesPending(s)}</span></div>
     ${notesBlockHtml(s, true)}
-    <div class="sheet-actions" style="margin-top:14px"><button type="button" class="btn ghost" data-act="sheet-close">تم</button></div>`;
+    <div class="sheet-actions" style="margin-top:16px"><button type="button" class="btn ghost" data-act="sheet-close">تم</button></div>`;
 }
 
 /* ---------- local copies (bytes kept on the device) ---------- */
@@ -8231,7 +8237,7 @@ function renderItemPage(s, t) {
     ${local ? `<div class="pg-lib"><span>${esc(fmtBytes((lm && lm.size) || 0))} على الجهاز</span><button type="button" class="pg-lib-del" data-act="local-del" data-subject="${sid}" data-topic="${tid}">${ui.confirmLocalDel === localKey(t) ? 'متأكد؟ امسح النسخة' : 'حذف من المكتبة'}</button></div>` : ''}
     <div class="pg-prog">
       <div class="pg-prog-top"><span>التقدم في الملف</span><b>${p}%</b></div>
-      <div class="pg-prog-bar"><i style="width:${p}%"></i></div>
+      ${p ? `<div class="pg-prog-bar"><i style="width:${p}%"></i></div>` : ''}
       <div class="pg-steps">
         ${[0, 25, 50, 75, 100].map(function (v) {
           return `<button type="button" class="pg-step${p === v ? ' is-on' : ''}" data-act="item-pct" data-subject="${sid}" data-topic="${tid}" data-val="${v}">${v}%</button>`;
@@ -14068,7 +14074,7 @@ document.addEventListener('click', function (event) {
     const sidS = btn.getAttribute('data-id');
     setSubjectStarted(sidS, true);
     /* v477: «ابدأ» بيفتح المادة نفسها، مش بيشغّل العداد وبس */
-    try { openSheet('subject', sidS); } catch (eSS) {}
+    try { if (!(ui.sheet === 'subject' && ui.reviewSubject === sidS)) openSheet('subject', sidS); } catch (eSS) {}
     return;
   }
   if (act === 'subject-stop') { setSubjectStarted(btn.getAttribute('data-id'), false); return; }
