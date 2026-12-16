@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v474';
+const BUILD = 'v475';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -3301,7 +3301,7 @@ function viewStats() {
     const pct = Math.round((s.done / s.total) * 100);
     return `<div class="bar-row" style="--sc:${subjectColor(k === 'من غير مادة' ? '' : k)}">
       <div class="bar-top"><span>${esc(k)}</span><span>${s.done}/${s.total}</span></div>
-      <div class="bar"><i style="width:${pct}%"></i></div>
+      ${pct ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}
     </div>`;
   }).join('');
 
@@ -4532,7 +4532,7 @@ function subjectCardHtml(s) {
       <div><div class="sc-name">${esc(s.title)}${notesLeft ? '<span class="nt-badge">' + notesLeft + '</span>' : ''}</div><div class="sc-when">${esc(when)}</div></div>
       <div class="sc-days">${esc(days)}</div>
     </div>
-    <div class="sc-prog"><div class="progress"><i style="width:${pct}%"></i></div><span class="pct">${pct}%</span></div>
+    <div class="sc-prog">${pct ? `<div class="progress"><i style="width:${pct}%"></i></div>` : ''}<span class="pct">${pct}%</span></div>
     <div class="sc-foot"><span>${done}/${total} عنصر · <span data-time-for="${esc(s.id)}">${fmtDur(subjectTimeMs(s))}</span>${s.startedAt ? ' · شغال' : ''}${(!s.startedAt && s.lastChunk && s.lastChunk.auto) ? (s.lastChunk.capped ? ' · جلسة اتقفلت بعد 4 ساعات' : ' · جلسة اتقفلت لوحدها') : ''}${subjectEstMin(s) > 0 ? ' · تقديري ≈' + fmtEst(subjectEstMin(s)) : ''}</span><span>${target ? 'هدف النهاردة: ' + target : 'مفيش مواضيع لسه'}</span></div>
     ${notesBlockHtml(s)}
   </article>`;
@@ -5111,7 +5111,7 @@ function renderReviewSheet() {
       ${subjectStarted(s) ? '<button type="button" class="btn ghost" data-act="subject-stop" data-id="' + esc(s.id) + '">وقف المادة</button>' : '<button type="button" class="btn ghost" data-act="subject-start" data-id="' + esc(s.id) + '">ابدأ المادة</button>'}
     </div>
     
-    <div class="sc-prog sh-prog"><div class="progress"><i style="width:${sp.pct}%"></i></div><span class="pct">${sp.pct}%</span></div>
+    <div class="sc-prog sh-prog">${sp.pct ? `<div class="progress"><i style="width:${sp.pct}%"></i></div>` : ''}<span class="pct">${sp.pct}%</span></div>
     <div class="sh-time"><span data-time-for="${esc(s.id)}">${fmtDur(subjectTimeMs(s))}</span><button type="button" class="mini sess${s.startedAt ? ' is-on' : ''}" data-act="session-toggle" data-subject="${esc(s.id)}">${s.startedAt ? 'اقفل الجلسة' : 'ابدأ جلسة'}</button></div>
     ${subjectEstMin(s) > 0 ? '<div class="sh-est-total">الوقت التقديري للمادة: <b>≈ ' + fmtEst(subjectEstMin(s)) + '</b> <i>تقديري، من نوع الملف واسمه</i></div>' : ''}
     ${(!s.startedAt && s.lastChunk && s.lastChunk.auto) ? '<div class="sh-note"><span>' + (s.lastChunk.capped ? 'الجلسة اللي فاتت اتقفلت لوحدها بعد 4 ساعات' : 'الجلسة اللي فاتت اتقفلت لوحدها') + ' · الوقت المسجل: ' + fmtDur(s.lastChunk.ms) + '</span><button type="button" class="mini" data-act="undo-chunk" data-subject="' + esc(s.id) + '">امسحها</button></div>' : ''}
