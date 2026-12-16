@@ -3,8 +3,9 @@
    القاعدة: كتابة بس (dual write) — مفيش قراية ولا مسح لأي حاجة على الجهاز. */
 (function (global) {
   'use strict';
-  const FB_SYNC_ENABLED = false;      /* ← تتفتح بعد ما دخول جوجل يتأكد على تليفونه */
+  const FB_SYNC_ENABLED = true;       /* v469: كتابة موازية فقط — مفيش قراية ولا مسح */
   const IDB = 'https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=';
+  const ANON = 'https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=';
   const FS = 'https://firestore.googleapis.com/v1/projects/mataloub/databases/(default)/documents/';
 
   let sess = null;   /* { uid, idToken, exp } */
@@ -24,14 +25,25 @@
   /* هوية Firebase من توكن جوجل اللي التطبيق أخده أصلاً لدرايف — مفيش دخول تاني */
   async function auth() {
     if (sess && Date.now() < sess.exp - 60000) return sess;
+    /* 1) الأفضل: هوية من توكن جوجل بتاعه (نفس التوكن اللي التطبيق بياخده لدرايف) */
     let tok = '';
     try { tok = (typeof driveTokenLive === 'function' ? driveTokenLive() : '') || ''; } catch (e) {}
-    if (!tok) throw new Error('no-google-token');
-    const body = { postBody: 'access_token=' + encodeURIComponent(tok) + '&providerId=google.com', requestUri: 'http://localhost', returnSecureToken: true };
-    const r = await fetch(IDB + encodeURIComponent(key()), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    const j = await r.json().catch(function () { return {}; });
-    if (!j.idToken || !j.localId) throw new Error('fb-auth-' + ((j.error && j.error.message) || r.status));
-    sess = { uid: j.localId, idToken: j.idToken, exp: Date.now() + (Number(j.expiresIn || 3600) * 1000) };
+    if (tok) {
+      try {
+        const body = { postBody: 'access_token=' + encodeURIComponent(tok) + '&providerId=google.com', requestUri: 'http://localhost', returnSecureToken: true };
+        const r = await fetch(IDB + encodeURIComponent(key()), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const j = await r.json().catch(function () { return {}; });
+        if (j.idToken && j.localId) {
+          sess = { uid: j.localId, idToken: j.idToken, exp: Date.now() + (Number(j.expiresIn || 3600) * 1000), kind: 'google' };
+          return sess;
+        }
+      } catch (e2) {}
+    }
+    /* 2) وإلا هوية مجهولة على الجهاز — عشان البيانات تتزامن حتى قبل ربط جوجل */
+    const r2 = await fetch(ANON + encodeURIComponent(key()), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ returnSecureToken: true }) });
+    const j2 = await r2.json().catch(function () { return {}; });
+    if (!j2.idToken || !j2.localId) throw new Error('fb-auth-' + ((j2.error && j2.error.message) || r2.status));
+    sess = { uid: j2.localId, idToken: j2.idToken, exp: Date.now() + (Number(j2.expiresIn || 3600) * 1000), kind: 'anon', refreshToken: j2.refreshToken };
     return sess;
   }
 

@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v468';
+const BUILD = 'v469';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -651,7 +651,6 @@ function fbProbeOnce() {
   try {
     if (__fbProbed) return;
     if (!window.FBSync || !window.FBSync.probe) return;
-    if (typeof driveTokenLive !== 'function' || !driveTokenLive()) return;
     __fbProbed = true;
     setTimeout(function () { try { window.FBSync.probe(); } catch (e) {} }, 2500);
   } catch (e) {}
@@ -9475,8 +9474,8 @@ function driveLoadGis() {
    أو ماردش في دقيقتين، بنرجع للطريقة القديمة اللي شغالة جوه التطبيق. */
 function nativeGoogle() {
   return new Promise(function (resolve) {
-    const cid = (window.__cfg && window.__cfg.googleAndroidClientId) || '';
-    if (!cid || !window.Mataloub || !window.Mataloub.googleSignIn) { resolve(false); return; }
+    if (!window.Mataloub || !window.Mataloub.googleSignIn) { resolve(false); return; }
+    const cid = 'android';
     let done = false;
     const finish = function (ok) {
       if (done) return;
@@ -9506,8 +9505,14 @@ async function driveConnect() {
   if (!cfg2.clientId) { snack('معرّف تطبيق جوجل مش متسجل لسه', null); return; }
   const cfgUse = cfg2;
   if (isAndroidApp()) {
+    /* v469: جوه التطبيق ممنوع نستخدم جوجل في الويب فيو (جوجل بترفضها).
+       المسار الوحيد: صفحة الربط في متصفح التليفون، وهي ترجّع التوكن. */
+    if (!window.Mataloub || !window.Mataloub.googleSignIn) { snack('حدّث التطبيق من زرار التحديث الأول', null); return; }
+    snack('فتحنا صفحة الربط في المتصفح — اختار حسابك وارجع', null);
     const got = await nativeGoogle();
     if (got) { render(); snack('درايف اتوصل', null); try { if (window.FBSync && window.FBSync.probe) window.FBSync.probe(); } catch (e) {} return; }
+    snack('الربط ما كملش — جرّب تاني من نفس الزرار', null);
+    return;
   }
   try { await driveLoadGis(); } catch (e) { snack('مش قادر أوصل لجوجل — اتأكد من النت', null); return; }
   try {

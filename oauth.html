@@ -30,6 +30,7 @@
 (function () {
   var params = new URLSearchParams(location.search);
   var back = params.get('back') === '1';
+  var REDIRECT = 'https://abdullahmotasr-droid.github.io/my-tasks/oauth.html';
   var q = location.hash || '';
   var t = document.getElementById('t'), s = document.getElementById('s'), act = document.getElementById('act');
 
@@ -55,21 +56,54 @@
   cfg(function (cid) {
     if (!cid) { fail('إعداد جوجل مش موجود في الموقع.'); return; }
     gis(function () {
+      function finish(resp) {
+        if (resp && resp.access_token) {
+          t.textContent = 'تمام، رجعنا للتطبيق';
+          s.textContent = 'لو التطبيق مفتحش لوحده، دوس الزرار اللي تحت.';
+          act.innerHTML = '<a class="btn" id="go" href="mataloub://oauth#access_token=' +
+            encodeURIComponent(resp.access_token) + '&expires_in=' + (resp.expires_in || 3600) + '">افتح التطبيق</a>';
+          setTimeout(function () { try { location.href = document.getElementById('go').getAttribute('href'); } catch (e) {} }, 250);
+        } else {
+          fail('الموافقة مكملتش. جرّب تاني.');
+        }
+      }
+      /* المسار الأساسي: نافذة جوجل. لو المتصفح منعها، بنحوّل لمسار redirect كامل الصفحة. */
+      function redirectMode() {
+        t.textContent = 'بنجهّز الربط…';
+        s.textContent = 'لو مافتحش لوحده، دوس الزرار.';
+        act.innerHTML = '<button class="btn" id="go2">افتح صفحة جوجل</button>';
+        document.getElementById('go2').onclick = function () {
+          var c2 = google.accounts.oauth2.initTokenClient({
+            client_id: cid,
+            scope: 'https://www.googleapis.com/auth/drive.file',
+            prompt: 'select_account',
+            ux_mode: 'redirect',
+            redirect_uri: REDIRECT,
+            callback: finish
+          });
+          c2.requestAccessToken({ prompt: 'select_account' });
+        };
+        try {
+          var c3 = google.accounts.oauth2.initTokenClient({
+            client_id: cid,
+            scope: 'https://www.googleapis.com/auth/drive.file',
+            prompt: 'select_account',
+            ux_mode: 'redirect',
+            redirect_uri: REDIRECT,
+            callback: finish
+          });
+          c3.requestAccessToken({ prompt: 'select_account' });
+        } catch (e3) {}
+      }
       try {
         var client = google.accounts.oauth2.initTokenClient({
           client_id: cid,
           scope: 'https://www.googleapis.com/auth/drive.file',
           prompt: 'select_account',
-          callback: function (resp) {
-            if (resp && resp.access_token) {
-              t.textContent = 'تمام، رجعنا للتطبيق';
-              s.textContent = 'لو التطبيق مفتحش لوحده، دوس الزرار اللي تحت.';
-              act.innerHTML = '<a class="btn" id="go" href="mataloub://oauth#access_token=' +
-                encodeURIComponent(resp.access_token) + '&expires_in=' + (resp.expires_in || 3600) + '">افتح التطبيق</a>';
-              setTimeout(function () { location.href = document.getElementById('go').getAttribute('href'); }, 250);
-            } else {
-              fail('الموافقة مكملتش. جرّب تاني.');
-            }
+          callback: finish,
+          error_callback: function (e) {
+            if (e && (e.type === 'popup_failed_to_open' || e.type === 'popup_closed')) redirectMode();
+            else fail('الموافقة مكملتش (' + ((e && e.type) || '') + '). جرّب تاني.');
           }
         });
         client.requestAccessToken({ prompt: 'select_account' });
