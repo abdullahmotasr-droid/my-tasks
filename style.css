@@ -2732,3 +2732,10 @@ body.has-nstrip #view, body.has-updbar #view { padding-bottom: 128px; }
 body.has-nstrip.has-updbar #view { padding-bottom: 212px; }
 /* v473: كارت الإشعار العايم — الزرار الدائري بيطلع فوقه بدل ما يتغطى */
 body.has-nstrip #fab { bottom: calc(env(safe-area-inset-bottom) + 134px); transition: bottom .18s var(--ease); }
+
+/* v478: سطر تحديث المواضيع — في آخر القايمة، هادي، وبيبان بس لما له لازمة */
+.rev-sync-foot { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 0 8px; }
+.rev-sync-btn { border: 0; background: transparent; color: var(--accent); font: inherit; font-size: .82rem; font-weight: 700; padding: 8px 12px; border-radius: 10px; }
+.rev-sync-btn:active { background: var(--accent-soft); }
+.rev-sync-when { font-size: .7rem; color: var(--ink-3); }
+.rev-sync-when.is-err { color: var(--danger); }

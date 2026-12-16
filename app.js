@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v476';
+const BUILD = 'v478';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -4539,6 +4539,23 @@ function subjectCardHtml(s) {
   </article>`;
 }
 
+/* v478: «تحديث المواضيع» رجع، لكن في آخر القايمة كسطر هادي — مش شريط فوق كل الشاشات.
+   وبيبان بس لما يكون فيه حاجة تتعمل أو لما يكون فيه آخر تحديث يتقال. */
+function reviewSyncFootHtml() {
+  const rev = reviewState();
+  const sync = rev.sync || {};
+  let when = '';
+  if (sync.error) when = 'آخر محاولة فشلت · ' + sync.error;
+  else if (sync.at) {
+    const d = new Date(sync.at);
+    when = 'آخر تحديث: ' + (sameDay(d, new Date()) ? ampm(d) : fmtDay(d) + ' ' + ampm(d));
+  }
+  return '<div class="rev-sync-foot">'
+    + '<button type="button" class="rev-sync-btn" data-act="review-refresh">تحديث المواضيع</button>'
+    + (when ? '<span class="rev-sync-when' + (sync.error ? ' is-err' : '') + '">' + esc(when) + '</span>' : '')
+    + '</div>';
+}
+
 function reviewSyncHtml() {
   const rev = reviewState();
   const sync = rev.sync || {};
@@ -4647,6 +4664,7 @@ function viewReview() {
 
     html += idle.map(idleSubjectHtml).join('');
   }
+  html += reviewSyncFootHtml();
   return html;
 }
 
@@ -6110,9 +6128,21 @@ async function openFileFlow(sid, tid) {
     snack('الملف ده مش محفوظ على الجهاز — محتاج نت أول مرة عشان ينزل', null);
     return;
   }
+  const url4 = srcUrl(s, t);
+  const bridge4 = !!(window.Mataloub && typeof window.Mataloub.fetchIntoLibrary === 'function');
+  /* v477: في المتصفح/الـPWA مفيش جسر تنزيل — الزرار مايفضلش بلا نتيجة */
+  if (!bridge4) {
+    if (url4) {
+      try { window.open(url4, '_blank', 'noopener'); } catch (eO) { try { location.href = url4; } catch (eO2) {} }
+      snack('الملف بيفتح في المتصفح — نزّله وسيبه في التطبيق عشان يفتح من غير نت', null);
+    } else {
+      snack('الملف ده مش مربوط بمسار، ومش محفوظ على الجهاز', null);
+    }
+    return;
+  }
   ui.pendingOpen = { key: localKey(t), sid: s.id, tid: t.id };
   try { diagLog('dl', { why: String(why), name: String(baseName(t.path) || t.title || '').slice(0, 22) }); } catch (e) {}
-  window.Mataloub.fetchIntoLibrary(srcUrl(s, t), baseName(t.path) || t.title, '');
+  window.Mataloub.fetchIntoLibrary(url4, baseName(t.path) || t.title, '');
   snack(ambMsg || 'بينزل الملف… هيفتح لوحده أول ما يخلص', null);
 }
 
@@ -14034,7 +14064,13 @@ document.addEventListener('click', function (event) {
     }
     return;
   }
-  if (act === 'subject-start') { setSubjectStarted(btn.getAttribute('data-id'), true); return; }
+  if (act === 'subject-start') {
+    const sidS = btn.getAttribute('data-id');
+    setSubjectStarted(sidS, true);
+    /* v477: «ابدأ» بيفتح المادة نفسها، مش بيشغّل العداد وبس */
+    try { openSheet('subject', sidS); } catch (eSS) {}
+    return;
+  }
   if (act === 'subject-stop') { setSubjectStarted(btn.getAttribute('data-id'), false); return; }
   if (act === 'est-edit') {
     openModal({ kind: 'est', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic') });
