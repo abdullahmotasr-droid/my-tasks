@@ -2686,3 +2686,9 @@ button.rc-cell.rc-wide { width: 100%; display: flex; }
 .week-range { flex: 0 0 auto; font-size: .8rem; font-weight: 700; color: var(--ink-2); background: var(--bg-soft); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; white-space: nowrap; }
 /* v463: «شوف» يبقى على نفس خط الأسهم (كان متزحزح ٩ بكسل لجوه) */
 .set-row > .mini.txt { margin-inline-end: -9px; }
+
+/* v466: صفحة «إدارة الملفات والصور» — الشرائح بنفس لون التطبيق بدل الأسود، وكل مجموعة في سطرها */
+.st-chips .chip.is-on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.st-chips { margin-bottom: 2px; }
+.st-tools { margin: 6px 0 8px; }
+.st-tools .mini.txt { margin-inline-start: 0; }

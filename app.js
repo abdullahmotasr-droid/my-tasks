@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v465';
+const BUILD = 'v466';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -643,6 +643,16 @@ function diffOf(it, b) {
   return diff;
 }
 
+/* v466: بعد أي حفظ، لو مزامنة فايربيز مفتوحة، بنعمل كتابة موازية في الخلفية.
+   لو مطفية أو مفيش دخول، الدالة بترجع فورًا من غير أي أثر. */
+let __fbTimer = null;
+function fbAfterSave() {
+  try {
+    if (!window.FBSync || !window.FBSync.enabled()) return;
+    clearTimeout(__fbTimer);
+    __fbTimer = setTimeout(function () { try { window.FBSync.push(); } catch (e) {} }, 4000);
+  } catch (e) {}
+}
 function persist() {
   try {
     if (!store) store = emptyStore();
@@ -668,6 +678,7 @@ function persist() {
     store.seen = seen;
     store.prefs = prefs;
     saveStore();
+    fbAfterSave();
   } catch (e) {}
 }
 
@@ -6075,6 +6086,10 @@ async function openFileFlow(sid, tid) {
   if (why === 'oldapp') { snack('نسخة التطبيق اللي عندك قديمة ومفيهاش التنزيل. نزّل آخر نسخة من نفس اللينك', null); return; }
   if (why === 'nourl') { snack('الملف ده مش مربوط بمسار في شيربوينت', null); return; }
   if (why === 'web') { pickLocalFile(sid, tid); return; }
+  if (!navigator.onLine) {
+    snack('الملف ده مش محفوظ على الجهاز — محتاج نت أول مرة عشان ينزل', null);
+    return;
+  }
   ui.pendingOpen = { key: localKey(t), sid: s.id, tid: t.id };
   try { diagLog('dl', { why: String(why), name: String(baseName(t.path) || t.title || '').slice(0, 22) }); } catch (e) {}
   window.Mataloub.fetchIntoLibrary(srcUrl(s, t), baseName(t.path) || t.title, '');
@@ -8408,7 +8423,8 @@ function stChips(c) {
   const subjNames = (c.groups || []).map(function (g) { return g.name; });
   return '<div class="st-chips">'
     + chip('st-type', 'all', 'الكل', t === 'all') + chip('st-type', 'files', 'ملفات', t === 'files') + chip('st-type', 'imgs', 'صور', t === 'imgs')
-    + '<span class="st-sep"></span>'
+    + '</div>'
+    + '<div class="st-chips">'
     + chip('st-size', 'all', 'أي حجم', z === 'all') + chip('st-size', 'big', 'أكبر من 5 ميجا', z === 'big') + chip('st-size', 'small', 'أقل من ميجا', z === 'small')
     + '</div>'
     + '<div class="st-chips">'
