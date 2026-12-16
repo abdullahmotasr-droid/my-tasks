@@ -2777,3 +2777,6 @@ body.has-nstrip #fab { bottom: calc(env(safe-area-inset-bottom) + 134px); transi
 .ro-body b { font-size: .9rem; font-weight: 600; }
 .ro-num { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%; background: var(--bg-soft); color: var(--ink-3); font-size: .7rem; font-weight: 700; display: grid; place-items: center; }
 @keyframes sheetUp { from { transform: translateY(14px); opacity: .6; } to { transform: none; opacity: 1; } }
+
+/* v482: رسالة الإشعار في النص — نص كامل، مقروء، ومفيش قطع */
+.na-text { font-size: .92rem; line-height: 1.65; color: var(--ink); margin: 0 0 12px; overflow-wrap: anywhere; }

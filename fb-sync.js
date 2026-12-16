@@ -177,7 +177,23 @@
     return st;
   }
 
+  /* v482: إجابة «تم / لم يتم» بتتكتب للسحابة عشان الإنسنت يقراها.
+     المسار: users/{uid}/answers/{autoId} — الحقول: itemId, notifId, answer(done|no), title, at */
+  async function answer(a) {
+    const s2 = await auth();
+    const id = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    await patch('users/' + s2.uid + '/answers/' + id, {
+      itemId: String((a && a.itemId) || ''),
+      notifId: String((a && a.notifId) || ''),
+      answer: String((a && a.answer) || ''),
+      title: String((a && a.title) || '').slice(0, 120),
+      at: Date.now()
+    }, s2);
+    return id;
+  }
+
   global.FBSync = {
+    answer: answer,
     probe: probe,
     state: fbState,
     enabled: on,

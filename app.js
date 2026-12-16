@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v481';
+const BUILD = 'v482';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -3992,7 +3992,8 @@ function renderModal() {
   if (!m) { el.modalWrap.hidden = true; return; }
   if (m.kind === 'confirm') {
     el.modalTitle.textContent = m.title || 'تأكيد';
-    el.modalBody.innerHTML = '<div class="m-sub">' + esc(m.text || '') + '</div>'
+    /* v482: نص الإشعار كامل وبخط مقروء جوه الرسالة، مش سطر صغير مقطوع */
+    el.modalBody.innerHTML = '<div class="na-text">' + esc(m.text || '') + '</div>'
       + '<div class="m-actions"><button type="button" class="btn primary danger" data-act="confirm-yes">' + esc(m.yes || 'أيوه') + '</button></div>'
       + '<div class="m-actions"><button type="button" class="btn ghost" data-act="modal-close">إلغاء</button></div>';
     return;
@@ -13289,6 +13290,12 @@ document.addEventListener('click', function (event) {
       try { render(); } catch (e) {}
     }
     if (nid2) notifMarkRead(nid2);
+    /* v482: الإجابة بتتبعت للسحابة كمان، مش بتتغير على الجهاز وبس */
+    try {
+      if (window.FBSync && window.FBSync.answer) {
+        window.FBSync.answer({ itemId: iid2, notifId: nid2 || '', answer: (ans === 'done' ? 'done' : 'no'), title: (cur2.title || '') }).catch(function () {});
+      }
+    } catch (eA) {}
     try { if (ui.modal && ui.modal.kind === 'notif-ask') closeModalNow(); } catch (e) {}
     return;
   }
