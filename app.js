@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v483';
+const BUILD = 'v484';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -5240,6 +5240,7 @@ function renderReviewSheet() {
       <div class="pg-head">
         <h1 class="pg-title" dir="auto">${esc(s.title)}</h1>
         <div class="pg-kicker">${esc(s.course || 'مادة')} · ${tops.length} فصل</div>
+        <div class="pg-figs"><b>${sp.pct}%</b><span>${sp.done}/${sp.total} عنصر</span></div>
       </div>
     </div>
     ${sp.pct ? '<div class="pg-bar"><i style="width:' + sp.pct + '%"></i></div>' : ''}
@@ -5254,7 +5255,7 @@ function renderReviewSheet() {
       ${subjectStarted(s) ? '<button type="button" class="pg-pill" data-act="subject-stop" data-id="' + esc(s.id) + '">وقف المادة</button>' : ''}
     </div>
     ${(!s.startedAt && s.lastChunk && s.lastChunk.auto) ? '<div class="sh-note"><span>' + (s.lastChunk.capped ? 'الجلسة اللي فاتت اتقفلت لوحدها بعد 4 ساعات' : 'الجلسة اللي فاتت اتقفلت لوحدها') + ' · الوقت المسجل: ' + fmtDur(s.lastChunk.ms) + '</span><button type="button" class="mini" data-act="undo-chunk" data-subject="' + esc(s.id) + '">امسحها</button></div>' : ''}
-    <div class="pg-sec">المواضيع<span>${sp.done}/${sp.total}</span></div>
+    <div class="pg-sec">المواضيع<span>${tops.length} فصل</span></div>
     ${rows || '<div class="nt-empty">مفيش مواضيع في المادة دي لسه</div>'}
     ${s.srcNote ? '<div class="rev-note">' + esc(s.srcNote) + '</div>' : ''}
     <div class="pg-sec">ملاحظات<span>${notesPending(s)}</span></div>

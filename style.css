@@ -2780,3 +2780,9 @@ body.has-nstrip #fab { bottom: calc(env(safe-area-inset-bottom) + 134px); transi
 
 /* v482: رسالة الإشعار في النص — نص كامل، مقروء، ومفيش قطع */
 .na-text { font-size: .92rem; line-height: 1.65; color: var(--ink); margin: 0 0 12px; overflow-wrap: anywhere; }
+
+/* v484: الهيدر من غير خلفية عشان مايتقصّش من الجناب، وأرقامه في سطر واحد مرتب */
+.pg-top.subj-top { background: transparent; margin: 0; padding: 10px 0 6px; overflow: visible; }
+.pg-figs { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; }
+.pg-figs b { font-size: .95rem; font-weight: 800; color: var(--prog); font-variant-numeric: tabular-nums; }
+.pg-figs span { font-size: .72rem; color: var(--ink-3); }
