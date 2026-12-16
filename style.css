@@ -1375,7 +1375,8 @@ html.is-apk .pull-ind span:last-child { display: none; }
 /* ---------- v187: مركز الإشعارات ---------- */
 #btnNotif { position: relative; }
 .nbadge { position: absolute; top: -1px; inset-inline-start: -1px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 10.5px; line-height: 17px; text-align: center; font-weight: 700; box-shadow: 0 0 0 2px var(--bg); }
-.nstrip { position: sticky; z-index: 4; padding: 0 14px 2px; width: 100%; max-width: var(--max); margin: 0 auto; background: var(--bg); box-sizing: border-box; }
+.nstrip { position: fixed; z-index: 44; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 74px); width: calc(100% - 24px); max-width: calc(var(--max) - 24px); padding: 0; background: transparent; box-sizing: border-box; pointer-events: none; }
+.nstrip .ns-slim { pointer-events: auto; }
 .ns-hi { box-sizing: border-box; max-width: 100%; display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--accent); border-radius: var(--r-md); padding: 9px 11px; margin: 6px 0 4px; box-shadow: var(--shadow-2); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .ns-hi:active { background: var(--accent-soft); }
 .ns-ic { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
@@ -1824,7 +1825,7 @@ body.overlay-open #viewerTools { display: none !important; }
 [data-theme="dark"] .net-note.is-off { background: var(--bg-soft); }
 
 /* v341: شريط الإشعارات بقى سطر واحد رفيع بدل كارت كبير */
-.ns-slim { display: flex; align-items: center; gap: 8px; width: 100%; max-width: var(--max); margin: 2px auto 0; padding: 6px 10px; box-sizing: border-box; background: var(--card); border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow-1); }
+.ns-slim { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0; padding: 8px 10px 8px 12px; box-sizing: border-box; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-2); }
 .ns-slim .ns-ic { width: 20px; height: 20px; border-radius: 6px; }
 .ns-slim .ns-ic svg { width: 13px; height: 13px; }
 .ns-slim .ns-one { flex: 1 1 auto; min-width: 0; font-size: 12px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; background: transparent; border: 0; padding: 0; text-align: right; font-family: inherit; }
@@ -2283,12 +2284,14 @@ body.is-viewer .snackbar { z-index: 260; }
 .hrs-box input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: var(--ink); font-family: inherit; font-size: .95rem; outline: 0; text-align: start; }
 
 /* ---------- v399: نظام الدرجات ---------- */
-.gpa-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin: 2px 0 10px; border-radius: 16px; background: var(--bg-soft); }
-.gpa-num { display: flex; flex-direction: column; align-items: center; font-size: 1.8rem; font-weight: 800; color: var(--accent); line-height: 1; }
-.gpa-num span { font-size: .62rem; font-weight: 700; color: var(--ink-3); margin-top: 4px; letter-spacing: .5px; }
-.gpa-meta { display: flex; flex-direction: column; gap: 2px; }
-.gpa-meta b { font-size: .9rem; font-weight: 800; color: var(--ink); }
-.gpa-meta small { font-size: .74rem; color: var(--ink-3); }
+.gpa-card { display: flex; direction: rtl; align-items: center; gap: 16px; padding: 14px 16px; margin: 2px 0 10px; border-radius: 16px; background: var(--bg-soft); }
+/* v473: الـGPA هو الرقم الكبير، والساعات سطر صغير تحته — الترتيب مش معكوس */
+.gpa-main { display: flex; flex-direction: column; align-items: center; min-width: 74px; order: 1; }
+.gpa-meta { order: 2; }
+.gpa-num { font-size: 2.1rem; font-weight: 800; color: var(--accent); line-height: 1; font-variant-numeric: tabular-nums; }
+.gpa-lbl { font-size: .6rem; font-weight: 700; color: var(--ink-3); margin-top: 5px; letter-spacing: .6px; }
+.gpa-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.gpa-meta small { font-size: .74rem; color: var(--ink-3); font-weight: 600; }
 .gr-list { display: flex; flex-direction: column; gap: 8px; }
 .gr-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); font-family: inherit; text-align: start; color: var(--ink); }
 .gr-chip { flex: 0 0 auto; min-width: 34px; text-align: center; font-size: .78rem; font-weight: 800; padding: 4px 8px; border-radius: 10px; color: #fff; background: var(--sc, var(--accent)); }
@@ -2496,7 +2499,7 @@ body.is-viewer .snackbar { z-index: 260; }
 
 /* v425: الـGPA مايبقاش حكم على مادة لسه مخلصتش */
 .gpa-card.is-partial .gpa-num { opacity: .75; color: var(--ink-3); }
-.gpa-num.is-empty { opacity: .55; }
+.gpa-num.is-empty { color: var(--ink-3); font-size: 1.25rem; font-weight: 700; }
 .gpa-card.is-partial .gpa-meta small:first-of-type { color: #a35a1f; font-weight: 700; }
 
 /* v428: كروت مربعة + صفحة بيانات + تعديل */
@@ -2719,3 +2722,9 @@ button.rc-cell.rc-wide { width: 100%; display: flex; }
 /* v472: شريط تقدم رفيع تحت اسم المادة في قائمة «لسه مبدأتاش» */
 .idle-bar { height: 3px; border-radius: 999px; background: var(--bg-soft); overflow: hidden; margin-top: 7px; }
 .idle-bar > i { display: block; height: 100%; border-radius: 999px; background: var(--sc, var(--accent)); }
+
+/* v473: لو الاتنين ظاهرين، بار التحديث يطلع فوق كارت الإشعار */
+body.has-nstrip .upd-bar { bottom: calc(env(safe-area-inset-bottom) + 140px); }
+
+/* v473: كارت الإشعار العايم — الزرار الدائري بيطلع فوقه بدل ما يتغطى */
+body.has-nstrip #fab { bottom: calc(env(safe-area-inset-bottom) + 134px); transition: bottom .18s var(--ease); }

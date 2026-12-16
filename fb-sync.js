@@ -22,6 +22,14 @@
     try { return (global.__cfg && global.__cfg.firebase && global.__cfg.firebase.apiKey) || ''; } catch (e) { return ''; }
   }
 
+  /* v473: الهوية المجهولة بتتحفظ — قبل كده كل فتحة كانت بتعمل مستخدم جديد
+     والبيانات بتتوزع على uids مختلفة. بنحفظ الـrefresh token ونجدد بيه. */
+  function anonLoad() { try { return JSON.parse(global.localStorage.getItem('matloub.fbanon') || '{}') || {}; } catch (e) { return {}; } }
+  function anonSave(s) { try { global.localStorage.setItem('matloub.fbanon', JSON.stringify({ uid: s.uid, refreshToken: s.refreshToken || '', at: Date.now() })); } catch (e) {} }
+  function anonForget() { try { global.localStorage.removeItem('matloub.fbanon'); } catch (e) {} }
+  function noteErr(m) { try { global.localStorage.setItem('matloub.fberr', JSON.stringify({ m: String(m).slice(0, 160), at: Date.now() })); } catch (e) {} }
+  function lastErr() { try { return JSON.parse(global.localStorage.getItem('matloub.fberr') || '{}') || {}; } catch (e) { return {}; } }
+
   /* هوية Firebase من توكن جوجل اللي التطبيق أخده أصلاً لدرايف — مفيش دخول تاني */
   async function auth() {
     if (sess && Date.now() < sess.exp - 60000) return sess;
@@ -35,15 +43,34 @@
         const j = await r.json().catch(function () { return {}; });
         if (j.idToken && j.localId) {
           sess = { uid: j.localId, idToken: j.idToken, exp: Date.now() + (Number(j.expiresIn || 3600) * 1000), kind: 'google' };
+          anonForget();
           return sess;
         }
-      } catch (e2) {}
+        noteErr('google: ' + ((j.error && j.error.message) || 'no-token'));
+      } catch (e2) { noteErr('google: ' + (e2 && e2.message || e2)); }
     }
-    /* 2) وإلا هوية مجهولة على الجهاز — عشان البيانات تتزامن حتى قبل ربط جوجل */
+    /* 2) وإلا هوية مجهولة على الجهاز — بنجدد المحفوظة الأول عشان تفضل نفس الهوية */
+    const saved = anonLoad();
+    if (saved && saved.refreshToken) {
+      try {
+        const r3 = await fetch('https://securetoken.googleapis.com/v1/token?key=' + encodeURIComponent(key()), {
+          method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(saved.refreshToken)
+        });
+        const j3 = await r3.json().catch(function () { return {}; });
+        if (j3.id_token && j3.user_id) {
+          sess = { uid: j3.user_id, idToken: j3.id_token, exp: Date.now() + (Number(j3.expires_in || 3600) * 1000), kind: 'anon', refreshToken: j3.refresh_token || saved.refreshToken };
+          anonSave(sess);
+          return sess;
+        }
+        noteErr('anon-refresh: ' + ((j3.error && (j3.error.message || j3.error)) || 'no-token'));
+      } catch (e3) { noteErr('anon-refresh: ' + (e3 && e3.message || e3)); }
+    }
     const r2 = await fetch(ANON + encodeURIComponent(key()), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ returnSecureToken: true }) });
     const j2 = await r2.json().catch(function () { return {}; });
     if (!j2.idToken || !j2.localId) throw new Error('fb-auth-' + ((j2.error && j2.error.message) || r2.status));
     sess = { uid: j2.localId, idToken: j2.idToken, exp: Date.now() + (Number(j2.expiresIn || 3600) * 1000), kind: 'anon', refreshToken: j2.refreshToken };
+    anonSave(sess);
     return sess;
   }
 
@@ -118,7 +145,8 @@
       }
       lastAt = now;
     } catch (e) {
-      /* مفيش تسجيل دخول أو مفيش نت: بنسكت، مفيش أي أثر على الشاشة */
+      /* مفيش تسجيل دخول أو مفيش نت: مفيش أثر على الشاشة، بس بنسجّل السبب للحالة */
+      noteErr('push: ' + (e && e.message || e));
     } finally {
       busy = false;
     }
@@ -140,7 +168,13 @@
     }
   }
   function fbState() {
-    try { return JSON.parse(localStorage.getItem('matloub.fb') || '{}'); } catch (e) { return {}; }
+    let st = {};
+    try { st = JSON.parse(localStorage.getItem('matloub.fb') || '{}'); } catch (e) { st = {}; }
+    const e2 = lastErr();
+    if (e2 && e2.m) { st.err = e2.m; st.errAt = e2.at || 0; }
+    const a = anonLoad();
+    if (!st.uid && a && a.uid) { st.uid = a.uid; st.at = a.at || 0; }
+    return st;
   }
 
   global.FBSync = {

@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v472';
+const BUILD = 'v473';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -3244,8 +3244,9 @@ function gradesStatsHtml() {
   /* v447: الـGPA هو الرقم البارز، والساعات سطر صغير تحته */
   const gpaTxt = ((g.gpa == null || (g.complete === 0 && g.partial > 0)) ? '—' : g.gpa.toFixed(2));
   const head = '<div class="section-label">درجاتك</div>'
-    + '<div class="gpa-card' + (g.partial > 0 ? ' is-partial' : '') + '"><div class="gpa-num' + (gpaTxt === '—' ? ' is-empty' : '') + '">' + gpaTxt + '<span>GPA</span></div>'
-    + '<div class="gpa-meta"><b>' + totalCredits + ' ساعة</b>'
+    + '<div class="gpa-card' + (g.partial > 0 ? ' is-partial' : '') + '">'
+    + '<div class="gpa-main"><div class="gpa-num' + (gpaTxt === '—' ? ' is-empty' : '') + '">' + (gpaTxt === '—' ? 'لسه' : gpaTxt) + '</div><div class="gpa-lbl">GPA</div></div>'
+    + '<div class="gpa-meta"><small>' + totalCredits + ' ساعة</small>'
     + (gpaTxt === '—' ? '' : '<small>' + (g.honors ? 'مرتبة الشرف: أيوه' : 'مرتبة الشرف: لسه') + '</small>') + '</div></div>';
   if (!g.rows.length) {
     return head
@@ -5328,8 +5329,9 @@ function notifPaint() {
     strip.__lastHtml = h;
     strip.innerHTML = h;
     strip.hidden = !h || faceMuted();
-    const tb = document.querySelector('.topbar');
-    if (h && tb) strip.style.top = (tb.offsetHeight - 1) + 'px';
+    /* v473: الشريط مابقاش ملزوق تحت الهيدر — بقى كارت عايم تحت، مش بيزق المحتوى */
+    strip.style.top = '';
+    try { document.body.classList.toggle('has-nstrip', !!h); } catch (eN) {}
     if (h) trDom(strip);
     /* v244: إشعار جديد لسه ظاهر — الكارت بياخد حركة دخول في نفس اللحظة */
     if (h && stripChanged) growForceFresh(strip);
@@ -9999,6 +10001,19 @@ function lastOutText(meta) {
   try { when = new Date(o.t).toLocaleString('ar-EG'); } catch (e) { when = String(o.t); }
   return kind + ' · ' + (o.n || '') + ' · ' + kb + ' · ' + when + (o.x ? ' · ' + o.x : '');
 }
+/* v473: سطر حالة المزامنة — بيقول الهوية وآخر كتابة وآخر خطأ من غير ما نفتح الكونسول */
+function syncStatusRow() {
+  const st = (window.FBSync && window.FBSync.state) ? window.FBSync.state() : {};
+  const uid = String(st.uid || '');
+  const at = Number(st.at || 0);
+  const err = String(st.err || '');
+  let line;
+  if (!uid) line = 'لسه مفيش كتابة على السحابة';
+  else line = 'الهوية: ' + uid.slice(0, 8) + '… · آخر كتابة: ' + (at ? ampm(new Date(at)) : '—');
+  if (err) line += ' · آخر خطأ: ' + err;
+  return '<div class="set-row"><div><div class="label">المزامنة السحابية</div><div class="sub">' + esc(line) + '</div></div></div>';
+}
+
 function aboutPageHtml() {
   const meta = (store && store.meta) || {};
   const u = updState();
@@ -10010,6 +10025,7 @@ function aboutPageHtml() {
     + (dataEditText() ? '<div class="set-row"><div><div class="label">آخر تعديل في ملف القائمة نفسه</div><div class="sub">' + esc(dataEditText()) + ' · ده وقت ما الملف اتعدّل، مش وقت آخر سحب</div></div></div>' : '')
     + '<div class="set-row"><div><div class="label">آخر فحص للتحديث</div><div class="sub" id="updSub">' + esc(updateSubText()) + '</div></div></div>'
     + '<div class="set-row"><div><div class="label">آخر حفظ من التطبيق</div><div class="sub">' + esc(lastOutText(meta)) + '</div></div></div>'
+    + syncStatusRow()
     + '</div>'
     + (u.avail ? '<div class="set-actions"><button type="button" class="btn primary" data-act="update-apply">حدّث لـ ' + esc(u.avail) + '</button></div>' : '')
     + '<div class="set-actions"><button type="button" class="btn ' + (u.avail ? 'ghost' : 'primary') + '" data-act="update-check">' + (u.busy ? 'بيفحص…' : 'افحص التحديث') + '</button></div>'
