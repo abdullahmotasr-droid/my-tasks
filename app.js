@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v471';
+const BUILD = 'v472';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -889,6 +889,14 @@ function updateRefreshLabel() {
   if (!el.tbLastText) return;
   el.tbLastText.textContent = ui.refreshing ? 'بيحدّث…' : lastUpdateText();
   if (el.tbLast) el.tbLast.classList.toggle('is-loading', !!ui.refreshing);
+  /* v472: سطر «آخر سحب» مش بيقعد على الشاشة — بيظهر بس لو محتاج انتباهه:
+     وهو بيحدّث، أو من غير نت، أو آخر سحب بقاله أكتر من ساعة */
+  if (el.tbLast) {
+    const mta = (store && store.meta) || {};
+    const at = Number(mta.fetchedAt) || 0;
+    const stale = !!mta.offline || !at || (Date.now() - at > 3600000);
+    el.tbLast.hidden = !ui.refreshing && !stale;
+  }
 }
 
 /* ================= تحديث التطبيق ================= */
@@ -2018,7 +2026,6 @@ function suggestionsHtml() {
   const sug = suggestionsFor(list);
   if (!sug.length) return '';
   let html = '<div class="section-label">اقتراحات مني<span class="count">' + sug.length + '</span></div>';
-  html += '<div class="sug-note">' + T('مش مستحقة النهاردة · اقتراحات بس لو عايز تبدأ بحاجة', 'Not due today · suggestions if you want to start something') + '</div>';
   html += '<div class="sug-box">';
   html += sug.map(function (r) {
     const it = r.item;
@@ -2533,7 +2540,7 @@ function viewTimetable() {
     emitGap(prayers.slice(di));
   }
   const evHtml = evs.length ? evs.map(function (e) {
-    return '<div class="tt-ev"><b>' + esc(e.kind) + '</b><span>' + esc(e.s) + '</span><small>' + esc(e.all ? 'طول اليوم' : (e.from + (e.to ? ' – ' + e.to : '')) + (e.p ? ' · ' + e.p : '')) + '</small></div>';
+    return '<div class="tt-ev"><b>' + esc(e.kind) + '</b><span>' + esc(e.s) + '</span><small>' + (e.all ? esc('طول اليوم') : ('<span class="tt-range" dir="ltr">' + esc(e.from + (e.to ? ' – ' + e.to : '')) + '</span>' + (e.p ? ' · ' + esc(e.p) : ''))) + '</small></div>';
   }).join('') : '';
   const nxt = ttNextEvent();
   if (curIdx >= 0) { try { ttNowTickStart(); } catch (eTN) {} }
@@ -3237,9 +3244,9 @@ function gradesStatsHtml() {
   /* v447: الـGPA هو الرقم البارز، والساعات سطر صغير تحته */
   const gpaTxt = ((g.gpa == null || (g.complete === 0 && g.partial > 0)) ? '—' : g.gpa.toFixed(2));
   const head = '<div class="section-label">درجاتك</div>'
-    + '<div class="gpa-card' + (g.partial > 0 ? ' is-partial' : '') + '"><div class="gpa-num">' + gpaTxt + '<span>GPA</span></div>'
+    + '<div class="gpa-card' + (g.partial > 0 ? ' is-partial' : '') + '"><div class="gpa-num' + (gpaTxt === '—' ? ' is-empty' : '') + '">' + gpaTxt + '<span>GPA</span></div>'
     + '<div class="gpa-meta"><b>' + totalCredits + ' ساعة</b>'
-    + '<small>' + (g.honors ? 'مرتبة الشرف: أيوه' : 'مرتبة الشرف: لسه') + '</small></div></div>';
+    + (gpaTxt === '—' ? '' : '<small>' + (g.honors ? 'مرتبة الشرف: أيوه' : 'مرتبة الشرف: لسه') + '</small>') + '</div></div>';
   if (!g.rows.length) {
     return head
       + '<div class="note-box"><b>لسه مفيش درجات</b>افتح مادة من تحت وابدأ تدخل درجاتك — الشيتات والكويزات والميد، والنظام هيحسبلك المجموع والتقدير والـGPA.</div>'
@@ -4501,6 +4508,7 @@ function idleSubjectHtml(s) {
     <div class="idle-main" data-act="subject-open" data-id="${esc(s.id)}">
       <div class="idle-name">${esc(s.title)}</div>
       <div class="idle-when">${esc(when)}${touched}</div>
+      ${sp.pct ? `<div class="idle-bar"><i style="width:${sp.pct}%"></i></div>` : ''}
     </div>
     <button type="button" class="btn small primary" data-act="subject-start" data-id="${esc(s.id)}">ابدأ</button>
   </div>`;
@@ -4542,7 +4550,7 @@ function reviewSyncHtml() {
   else if (!sync.at) text = 'لسه مجبتش مواضيع من الملف';
   else {
     const d = new Date(sync.at);
-    text = 'آخر تحديث: ' + (sameDay(d, new Date()) ? ampm(d) : fmtDay(d) + ' ' + ampm(d)) + ' · ' + fromFile + ' عنصر';
+    text = 'آخر تحديث: ' + (sameDay(d, new Date()) ? ampm(d) : fmtDay(d) + ' ' + ampm(d));
   }
   return '<div class="rev-sync"><span class="rev-sync-text">' + esc(text) + '</span>'
     + '<button type="button" class="mini add" data-act="review-refresh">تحديث المواضيع</button></div>';
@@ -4634,7 +4642,7 @@ function viewReview() {
   }
   if (idle.length) {
     html += '<div class="section-label">لسه مبدأناش<span class="count">' + idle.length + '</span></div>';
-    if (!active.length) html += '<div class="idle-hint">اختار مادة تبدأ بيها، والباقي بيفضل هنا لحد ما تجيله.</div>';
+
     html += idle.map(idleSubjectHtml).join('');
   }
   return html;
