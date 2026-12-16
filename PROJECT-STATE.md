@@ -4,7 +4,7 @@
 this project: if every other context is lost, this file plus the code should be enough to pick
 the work up without asking the user to re-explain anything.
 
-Last updated: v488 (2026-12-17, ~01:30 EET) by the agent working under Main.
+Last updated: v489 (2026-12-17, ~01:35 EET) by the agent working under Main.
 
 ---
 
@@ -127,6 +127,10 @@ grant.
 - **Nothing clipped** at 320px or 360px. Check every screen at 360 before shipping.
 - **Notifications are written for the user**, not for QA: no version numbers, no changelog voice.
   Version numbers belong in «حول».
+- **No dead space (v489, standing rule from him):** every screen and every sheet either fills its
+  height with something useful or shrinks to fit its content. No half-empty screen, no blank
+  bottom half, no bare label/value rows where the rest of the app uses cards. One fact is said
+  once, and numbers must reconcile (never "0 من 0", never a goal of 3 "out of 0").
 - **Screenshots of fixture/test data must be labelled as test data** — otherwise a fixture reads
   as his real (wrong) grade.
 
@@ -160,10 +164,14 @@ grant.
 | v487 | «إيه اللي اتغير» restored and rewritten in plain user words, no version numbers. | him, via Main |
 | v487 | This file created; it is updated in the same commit as every change from now on. | him, via Main |
 | v488 | Every small event and every piece of simple data is written to Firestore immediately, so the database knows what happened instead of guessing (his example: which files were downloaded). | him, via Main |
+| v489 | Version numbers come back WITH the plain-language what's-new text, not instead of it; the sheet always has two buttons (حدّث / بعدين). | him, via Main |
+| v489 | Stats sheet rebuilt: one fact per line, card language, numbers reconciled; the no-dead-space rule is now standing for every screen. | him, via Main |
 
 ## 7. Done / in progress / blocked
 
 ### Done (live and verified)
+- v488: Firestore event log (`events/`) plus derived `state/app`, `subject_state/`, `file_state/`.
+- v489: stats sheet rebuilt; version numbers restored beside the plain text; two buttons.
 - v471–v487: account page, sync layer, header/typography passes, subject page, options sheet,
   purple rule, pointer-based drag-to-reorder, notification answers to Firestore, token
   validation/refresh, row separation, rename dialog, «إيه اللي اتغير» restored.

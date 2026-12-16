@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v488';
+const BUILD = 'v489';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1015,7 +1015,7 @@ function wnLoad() {
   fetch('notes.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (data) {
     const cur = vNum(BUILD);
     const all = Object.keys(data || {}).map(function (k) {
-      return { n: vNum(k), items: Array.isArray(data[k]) ? data[k] : [] };
+      return { k: k, n: vNum(k), items: Array.isArray(data[k]) ? data[k] : [] };
     }).filter(function (o) { return o.items.length; }).sort(function (a, b) { return b.n - a.n; });
     const b2 = document.getElementById('wnBody');
     if (!b2) return;
@@ -1023,13 +1023,16 @@ function wnLoad() {
     /* اللي جاي: بنود النسخ الأحدث من اللي على الجهاز، مدموجة في ليستة واحدة بكلام بسيط */
     const ahead = all.filter(function (o) { return o.n > cur; }).slice(0, 2);
     const pick = ahead.length ? ahead : all.slice(0, 1);
-    const merged = [];
-    pick.forEach(function (o) {
-      o.items.forEach(function (t) { if (merged.indexOf(t) < 0 && merged.length < 8) merged.push(t); });
-    });
-    const head = ahead.length ? (pick.length > 1 ? 'اللي جاي في التحديث' : 'اللي جاي في التحديث') : 'آخر اللي اتغير في التطبيق';
-    b2.innerHTML = '<div class="wn-ver"><div class="wn-ver-h"><b>' + esc(head) + '</b></div>'
-      + '<ul class="wn-list">' + merged.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>';
+    const availN = vNum((updState() || {}).avail);
+    /* v489: رقم النسخة رجع يبان جنب الكلام البسيط — الاتنين مع بعض مش واحد بدل التاني */
+    b2.innerHTML = pick.map(function (o) {
+      return '<div class="wn-ver"><div class="wn-ver-h"><span class="wn-tag" dir="ltr">' + esc(o.k) + '</span>'
+        + (ahead.length && o.n === availN ? '<span class="wn-new">اللي جاي</span>' : '')
+        + (ahead.length ? '' : '<span class="wn-was">آخر اللي اتغير</span>')
+        + '</div><ul class="wn-list">'
+        + o.items.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('')
+        + '</ul></div>';
+    }).join('');
   }).catch(function () {
     const b3 = document.getElementById('wnBody');
     if (b3) b3.innerHTML = '<div class="wn-empty">مش قادر أجيب التفاصيل دلوقتي (يمكن مفيش نت). التحديث نفسه شغال من الزرار.</div>';
@@ -1052,7 +1055,7 @@ function paintUpdateBar() {
     if (tabbar && tabbar.parentNode) tabbar.parentNode.insertBefore(node, tabbar);
     else shell.appendChild(node);
   }
-  node.innerHTML = '<button type="button" class="upd-txt" data-act="whatsnew-open">في تحديث جديد · إيه اللي اتغير؟</button>'
+  node.innerHTML = '<button type="button" class="upd-txt" data-act="whatsnew-open">في تحديث جديد · <b dir="ltr">' + esc(u.avail) + '</b> · إيه اللي اتغير؟</button>'
     + '<button type="button" class="upd-go" data-act="update-apply">حدّث</button>'
     + '<button type="button" class="upd-x" data-act="update-dismiss" aria-label="بعدين">×</button>';
 }
@@ -12430,29 +12433,38 @@ function renderSheet() {
     return;
   }
   if (ui.sheet === 'mapstats') {
+    /* v489: الشيت اتعاد بناؤه: كل حقيقة مرة واحدة، كروت زي باقي التطبيق، ومن غير مساحة ميتة */
     const c = loadMapCounts();
+    const doneAll = (state.items || []).filter(function (i) { return i.done; }).length;
+    const openN = Math.max(0, c.total - doneAll);
+    const goal = dailyGoal();
+    const done = todayDoneCount();
+    const pctG = Math.min(100, Math.round((done / goal) * 100));
+    const streak = streakDays();
+    const todayBig = c.todayTotal ? (c.todayDone + '/' + c.todayTotal) : '0';
+    const todaySub = c.todayTotal ? (c.today ? 'فاضل ' + c.today : 'كله خلص') : 'مفيش مستحق';
+    const goalLine = done >= goal ? 'خلصت هدف النهاردة' : (done ? 'فاضل ' + (goal - done) + ' على هدف النهاردة' : 'هدف النهاردة ' + goal + ' حاجات');
     el.sheet.innerHTML = `
       <div class="sheet-grab"></div>
-      <div class="ms-hero"><div class="ms-shape" id="msShape">${shapeSvgHtml('ms')}</div></div>
-      <div class="ms-rows">
-        <div class="ms-row"><span>عدد المهام</span><b>${c.total}</b></div>
-        <div class="ms-row"><span>الأساسية</span><b>${c.essential}</b></div>
-        <div class="ms-row"><span>النهاردة</span><b>${c.today}</b></div>
-        <div class="ms-row"><span>خلصت من مهام النهاردة</span><b>${c.todayDone} من ${c.todayTotal}</b></div>
+      <div class="ms-head">
+        <div class="ms-shape" id="msShape">${shapeSvgHtml('ms')}</div>
+        <div class="ms-sum">
+          <div class="ms-big">${doneAll}<span>/${c.total}</span></div>
+          <div class="ms-cap">مهمة خلصت</div>
+          ${c.essential ? `<div class="ms-chip">${c.essential} أساسية لسه مفتوحة</div>` : ''}
+        </div>
       </div>
-      ${(function () {
-        const goal = dailyGoal();
-        const done = todayDoneCount();
-        const pct = Math.min(100, Math.round((done / goal) * 100));
-        const streak = streakDays();
-        const line = done >= goal ? 'خلصت هدف النهاردة' : (done ? 'فاضل ' + (goal - done) + ' على هدف النهاردة' : 'هدف النهاردة ' + goal + ' حاجات');
-        const sub = streak > 1 ? 'سلسلة ' + streak + ' أيام ورا بعض' : 'أول حاجة النهاردة بتبدأ السلسلة';
-        return '<div class="goal-card' + (done >= goal ? ' is-done' : '') + ' ms-goal">'
-          + '<div class="goal-row"><div class="goal-num">' + done + '<span>/' + goal + '</span></div>'
-          + '<div class="goal-txt"><b>' + esc(line) + '</b><small>' + esc(sub) + '</small></div></div>'
-          + '<div class="goal-bar"><i style="width:' + pct + '%"></i></div></div>';
-      })()}
-`;
+      <div class="ms-grid">
+        <div class="ms-cell"><b>${todayBig}</b><span>النهاردة · ${esc(todaySub)}</span></div>
+        <div class="ms-cell"><b>${openN}</b><span>لسه مفتوحة</span></div>
+        <div class="ms-cell"><b>${streak}</b><span>${streak === 1 ? 'يوم ورا بعضه' : 'أيام ورا بعض'}</span></div>
+      </div>
+      <div class="goal-card${done >= goal ? ' is-done' : ''} ms-goal">
+        <div class="goal-row"><div class="goal-num">${done}<span>/${goal}</span></div>
+        <div class="goal-txt"><b>${esc(goalLine)}</b><small>${streak > 1 ? 'سلسلة ' + streak + ' أيام' : 'أول حاجة النهاردة بتبدأ السلسلة'}</small></div></div>
+        <div class="goal-bar"><i style="width:${pctG}%"></i></div>
+      </div>
+      <div class="sheet-actions"><button type="button" class="btn ghost" data-act="sheet-close">تمام</button></div>`;
     paintMapShape();
     return;
   }
@@ -12582,7 +12594,7 @@ function renderSheet() {
       <div class="m-sub">${uW.avail ? 'في تحديث جديد جاهز' : 'التطبيق اللي عندك على آخر حاجة'}</div>
       <div id="wnBody"><div class="wn-load">بجيب التفاصيل…</div></div>
       <div class="sheet-actions">
-        ${uW.avail ? '<button type="button" class="btn primary" data-act="update-apply">حدّث دلوقتي</button>' : ''}
+        <button type="button" class="btn primary" data-act="${uW.avail ? 'update-apply' : 'update-check'}">${uW.avail ? 'حدّث' : 'شوف التحديث'}</button>
         <button type="button" class="btn ghost" data-act="sheet-close">بعدين</button>
       </div>`;
     wnLoad();
