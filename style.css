@@ -2794,6 +2794,16 @@ body.has-nstrip #fab { bottom: calc(env(safe-area-inset-bottom) + 134px); transi
 .pg-figs { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; }
 .pg-figs b { font-size: .95rem; font-weight: 800; color: var(--prog); font-variant-numeric: tabular-nums; }
 .pg-figs span { font-size: .72rem; color: var(--ink-3); }
+/* ---------- v492: بلوك أرقام المادة في آخر الصف (الشمال في RTL) كوحدة واحدة ---------- */
+.subj-top { flex-wrap: wrap; align-items: flex-start; row-gap: 6px; }
+.subj-top .pg-head { flex: 1 1 140px; min-width: 0; }
+.subj-figs {
+  flex: 0 0 auto; margin-inline-start: auto;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 1px;
+  text-align: end; padding-top: 2px; min-width: 74px;
+}
+.subj-figs b { font-size: 1.12rem; font-weight: 800; color: var(--prog); font-variant-numeric: tabular-nums; line-height: 1.15; }
+.subj-figs span { font-size: .68rem; color: var(--ink-3); white-space: nowrap; }
 
 /* v485: صفوف القائمة مابتتقصّش من الجناب ولا بيطلع فيها نتشة */
 .m-item { border-radius: 12px; overflow: hidden; }

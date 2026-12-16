@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v491';
+const BUILD = 'v492';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -5320,8 +5320,8 @@ function renderReviewSheet() {
       <div class="pg-head">
         <h1 class="pg-title" dir="auto">${esc(s.title)}</h1>
         <div class="pg-kicker">${esc(s.course || 'مادة')} · ${tops.length} فصل</div>
-        <div class="pg-figs"><b>${sp.pct}%</b><span>${sp.done}/${sp.total} عنصر</span></div>
       </div>
+      <div class="subj-figs"><b>${sp.pct}%</b><span>${sp.done}/${sp.total} عنصر</span></div>
     </div>
     ${sp.pct ? '<div class="pg-bar"><i style="width:' + sp.pct + '%"></i></div>' : ''}
     <div class="pg-meta">
