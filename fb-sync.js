@@ -206,6 +206,8 @@
   }
 
   global.FBSync = {
+    /* v488: سجل الأحداث بياخد نفس الهوية من غير ما يعمل تسجيل دخول تاني */
+    tok: async function () { const s = await auth(); return { uid: s.uid, idToken: s.idToken }; },
     answer: answer,
     probe: probe,
     state: fbState,

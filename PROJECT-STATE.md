@@ -4,7 +4,7 @@
 this project: if every other context is lost, this file plus the code should be enough to pick
 the work up without asking the user to re-explain anything.
 
-Last updated: v487 (2026-12-17, ~01:25 EET) by the agent working under Main.
+Last updated: v488 (2026-12-17, ~01:30 EET) by the agent working under Main.
 
 ---
 
@@ -34,7 +34,8 @@ Plain HTML/CSS/JS. No build step, no framework, no bundler. Files served straigh
 | `notes.json` | Release notes per build key (`v487` → array of plain-Arabic lines). Shown by «إيه اللي اتغير». |
 | `notify.json` | One remote notification `{id,title,body,priority}`; `body` must end with `النسخة: vNNN.` |
 | `config.json` | Google OAuth client id + Firebase web config. |
-| `fb-sync.js` | Firestore sync layer (REST, no SDK). Writes under `users/{uid}/…`. |
+| `fb-sync.js` | Firestore sync layer (REST, no SDK). Writes under `users/{uid}/…`. Exposes `FBSync.tok()` for the event log. |
+| `fb-log.js` | Event log + derived state (v488). One small doc per event, plus cheap state docs. See section 3. |
 | `fb-data.js` | Older, unused Firestore layer. Not loaded by `index.html`. Leave it alone. |
 | `firestore.rules` | Security rules (see §4). |
 | `tasks.json`, `review.json` | Public seed/list data. **Frozen** — see §7. |
@@ -47,6 +48,12 @@ Key globals inside `app.js` (the test harness drives these directly):
 
 ## 3. Data model
 
+### Review data lives in reviewState()
+The subjects/chapters/items of the review screen are **not** in `store.subjects`. They come from
+`reviewState()` (loaded from `review.json` plus local edits); `reviewSubject(sid)` returns one
+subject, `subjectPct(s)` is the canonical done/total/pct, `subjectTimeMs(s)` the study time.
+`store` holds the task list (`state.items`), `store.meta` and `store.days`.
+
 ### Local store (source of truth on the device)
 `store` is one JSON blob saved by `saveStore()` → IndexedDB (`DB_KEY`) with a localStorage
 fallback (`KEY`), plus an auto-backup.
@@ -54,7 +61,6 @@ fallback (`KEY`), plus an auto-backup.
 ```
 store = {
   meta:     { updated: <ms>, count: <n> },
-  subjects: [ { id, title, course, examAt, topics: [ { id, title, children: [...] } ], ... } ],
   items:    [ { id, title, course, kind, due, note, place, done, ... } ],
   days:     { "YYYY-MM-DD": { done: <n>, total: <n> } }
 }
@@ -78,6 +84,19 @@ Local keys worth knowing: `matloub.pos` (scroll), `matloub.timer`, `matloub.me` 
 | `users/{uid}/items/{itemId}` | item fields + `at` |
 | `users/{uid}/days/{YYYY-MM-DD}` | `done, total, at` |
 | `users/{uid}/answers/{autoId}` | `itemId, notifId, answer` (`done`\|`no`), `title, at` — his تم/لم يتم answers |
+| `users/{uid}/events/{at}_{rand}_{type}` | event log (v488): `type, at, b` plus optional `sid, tid, iid, name, file, scr, act, s, v, from, to` |
+| `users/{uid}/state/app` | `build, uid, lastEventAt, events, lastScreen, lastOpenAt, updatedAt` |
+| `users/{uid}/subject_state/{sid}` | `title, done, total, pct, chapters{}, active, running, timeMs, examAt, lastOpenedAt, lastItemId, lastItemName, lastEvent, updatedAt` |
+| `users/{uid}/file_state/{fileId}` | `name, downloaded, downloadedAt, openedAt, opens, downloads, updatedAt` |
+
+Firestore document paths alternate collection/document, so derived state uses `subject_state/`
+and `file_state/`; a nested `state/subjects/{sid}` path is invalid (five segments).
+
+**Event types** (`fb-log.js`): `app_open, screen_open, subject_open, chapter_open, item_open,
+item_toggle, item_done, item_undo, notif_done, note_add, rename, reorder, file_open,
+file_download, session_start, session_stop, settings_change`. Events queue in localStorage
+(`matloub.evq`, cap 200) and flush in batches of 40 through `documents:commit` with the same
+Firebase identity as the sync, so a failed flush retries and never blocks the UI.
 
 ## 4. Security rules
 
@@ -129,6 +148,10 @@ grant.
 | v481 | Purple accepted as the single progress/selection accent (he explicitly did **not** want it removed). | him, via Main |
 | v481 | Reorder replaced فوق/تحت buttons with drag-to-reorder. | him, via Main |
 | v482 | تم/لم يتم answers written to `users/{uid}/answers/{autoId}`. | him, via Main |
+| `users/{uid}/events/{at}_{rand}_{type}` | event log (v488): `type, at, b` plus optional `sid, tid, iid, name, file, scr, act, s, v, from, to` |
+| `users/{uid}/state/app` | `build, uid, lastEventAt, events, lastScreen, lastOpenAt, updatedAt` |
+| `users/{uid}/subject_state/{sid}` | `title, done, total, pct, chapters{}, active, running, timeMs, examAt, lastOpenedAt, lastItemId, lastItemName, lastEvent, updatedAt` |
+| `users/{uid}/file_state/{fileId}` | `name, downloaded, downloadedAt, openedAt, opens, downloads, updatedAt` |
 | v483 | Validate the Google token against `oauth2/v1/userinfo` before the Firebase exchange; silently refresh via GIS on 401. | agent |
 | v484 | Header figures restored (`0%`, `0/44 عنصر`) — reordering information is not permission to delete it. | him, via Main |
 | v485 | Reorder mode closes the options sheet, locks page scroll, Android back pops the reorder layer. | him, via Main |
@@ -136,6 +159,7 @@ grant.
 | v487 | Reorder drag rebuilt on Pointer Events: fixed-position ghost, scroll locked, drop index from pointer Y, sideways drift tolerated. | him, via Main |
 | v487 | «إيه اللي اتغير» restored and rewritten in plain user words, no version numbers. | him, via Main |
 | v487 | This file created; it is updated in the same commit as every change from now on. | him, via Main |
+| v488 | Every small event and every piece of simple data is written to Firestore immediately, so the database knows what happened instead of guessing (his example: which files were downloaded). | him, via Main |
 
 ## 7. Done / in progress / blocked
 
