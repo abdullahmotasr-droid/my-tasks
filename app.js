@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v480';
+const BUILD = 'v481';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -382,7 +382,12 @@ function subjectColor(course) {
   if (SUBJECT_COLOR[course]) return SUBJECT_COLOR[course];
   let h = 0;
   for (let i = 0; i < course.length; i++) h = (h * 31 + course.charCodeAt(i)) % 360;
-  return 'hsl(' + h + ',42%,48%)';
+  /* v481: ممنوع البنفسجي — النطاق بيتوزّع على الأحمر/البرتقالي/الأصفر والتركواز/الأخضر
+     عشان أي مادة تفضل من عيلة ألوان التطبيق نفسها */
+  const bands = [[12, 46], [150, 192]];
+  const bd = bands[h % bands.length];
+  const hue = bd[0] + (h % (bd[1] - bd[0]));
+  return 'hsl(' + hue + ',42%,48%)';
 }
 
 /* ================= data layer ================= */
@@ -4349,13 +4354,16 @@ function renderModal() {
     const notes = topicNotesOf(s, t);
     const has = hasLocal(t);
     title = t.title;
-    let items = '';
-    items += mItem('note-open', 'ملاحظة' + (notes.length ? ' (' + notes.length + ')' : ''), isParent ? 'على الفصل' : 'على الملف', sidA + tidA);
-    items += mItem('rsheet-edit', 'تغيير الاسم', '', sidA + tidA);
     const estM = topicEstMin(s, t);
-    items += mItem('est-edit', 'الوقت التقديري', estM > 0 ? '≈ ' + fmtEst(estM) : 'مش متحدد', sidA + tidA);
-    items += mItem('rsheet-up', 'فوق', '', sidA + tidA + (idx === 0 ? ' disabled' : ''));
-    items += mItem('rsheet-down', 'تحت', '', sidA + tidA + (idx === sibs.length - 1 ? ' disabled' : ''));
+    /* v481: ترتيب منطقي — اسم، ملاحظة، وقت، موضع، وبعدهم الباقي، والمسح لوحده تحت */
+    let items = '<div class="tm-card">'
+      + '<button type="button" class="tm-row" data-act="rsheet-edit"' + sidA + tidA + '><span>تغيير الاسم</span><i class="tm-go">›</i></button>'
+      + '<button type="button" class="tm-row" data-act="note-open"' + sidA + tidA + '><span>ملاحظة</span>' + (notes.length ? '<b class="tm-val">' + notes.length + '</b>' : '') + '<i class="tm-go">›</i></button>'
+      + '<button type="button" class="tm-row" data-act="est-edit"' + sidA + tidA + '><span>الوقت التقديري</span><b class="tm-val">' + (estM > 0 ? '≈ ' + fmtEst(estM) : 'مش متحدد') + '</b><i class="tm-go">›</i></button>'
+      + '</div><div class="tm-card tm-pos">'
+      + '<button type="button" class="tm-row" data-act="reorder-open" data-subject="' + esc(s.id) + '" data-parent="' + esc(t.parentId || '') + '"><span>تغيير الترتيب</span><b class="tm-val">' + (idx + 1) + ' من ' + sibs.length + '</b><i class="tm-go">›</i></button>'
+      + '</div>';
+    items += '<div class="tm-card">';
     if (!isParent) items += mItem('rtopic-move', 'انقل لفصل', '', sidA + tidA);
     if (isParent && sibs[idx + 1]) items += mItem('rtopic-merge', 'دمج مع «' + esc(sibs[idx + 1].title) + '»', '', sidA + tidA + ' data-target="' + esc(sibs[idx + 1].id) + '"');
     if (isParent) items += mItem('rtopic-split', 'فصل جديد بعده', '', sidA + tidA);
@@ -4368,8 +4376,9 @@ function renderModal() {
         ? mItem('open-local', 'افتح من الجهاز', 'من غير نت', sidA + tidA) + mItem('del-local-ask', 'امسح النسخة', 'من مكتبة التطبيق', sidA + tidA, 'warn')
         : mItem('add-local', 'أضف نسخة على الجهاز', 'تفتح من غير نت', sidA + tidA);
     }
-    items += mItem('rsheet-del', 'امسح العنصر', isParent ? 'ومعاه ' + kids.length + ' عنصر' : '', sidA + tidA, 'warn');
-    body = '<div class="m-list">' + items + '</div>'
+    items += '</div>';
+    items += '<button type="button" class="tm-del" data-act="rsheet-del"' + sidA + tidA + '>امسح ' + (isParent ? 'الفصل ومعاه ' + kids.length + ' عنصر' : 'العنصر') + '</button>';
+    body = '<div class="tm-wrap">' + items + '</div>'
       + (t.path ? '<div class="m-sub" dir="auto" style="margin:12px 2px 0">' + esc(t.path) + '</div>' : '');
   } else if (m.kind === 'move') {
     const t = m.tid ? topicById(s, m.tid) : null;
@@ -4421,6 +4430,7 @@ function renderModal() {
   el.modalBody.innerHTML = body;
   const isPop = !!(m.kind === 'topic-menu' && m.anchor);
   el.modalWrap.classList.toggle('is-pop', isPop);
+  try { el.modalWrap.classList.toggle('tm-sheet', m.kind === 'topic-menu'); } catch (eTM) {}
   if (!isPop) {
     const bx = el.modalWrap.querySelector('.modal');
     if (bx) { bx.style.left = ''; bx.style.top = ''; bx.style.width = ''; bx.style.maxHeight = ''; }
@@ -5087,10 +5097,114 @@ function restoreNavWhenReady(raw, tries) {
   try { document.documentElement.classList.remove('is-booting'); } catch (e) {}
 }
 
+/* ===== v481: وضع ترتيب بالسحب — نفس التفاعل في أي مكان فيه ترتيب ===== */
+function reorderPageHtml(s) {
+  const parentId = (ui.reorder && ui.reorder.parentId) || null;
+  const list = parentId ? childrenOf(s, parentId) : topTopics(s);
+  const head = parentId ? 'ترتيب عناصر الفصل' : 'ترتيب الفصول';
+  return `
+    <div class="pg-top">
+      <button type="button" class="pg-back" data-act="reorder-cancel" aria-label="إلغاء">→</button>
+      <div class="pg-head">
+        <h1 class="pg-title">تغيير الترتيب</h1>
+        <div class="pg-kicker">اسحب الشريط من المقبض اللي على اليمين</div>
+      </div>
+    </div>
+    <div class="ro-wrap" data-sid="${esc(s.id)}" data-parent="${parentId ? esc(parentId) : ''}">
+      ${list.map(function (t, i) {
+        return '<div class="ro-strip" data-id="' + esc(t.id) + '">'
+          + '<span class="ro-hand" aria-hidden="true">≡</span>'
+          + '<span class="ro-body"><b dir="auto">' + esc(t.title) + '</b></span>'
+          + '<span class="ro-num">' + (i + 1) + '</span>'
+          + '</div>';
+      }).join('')}
+    </div>
+    <div class="sheet-actions" style="margin-top:14px"><button type="button" class="btn primary" data-act="reorder-done">تم</button></div>`;
+}
+
+let roWire = null;
+function wireReorder() {
+  const wrap = el.sheet.querySelector('.ro-wrap');
+  if (!wrap || wrap.__wired) return;
+  wrap.__wired = true;
+  let dragEl = null, startY = 0, curY = 0;
+  const strips = function () { return Array.prototype.slice.call(wrap.querySelectorAll('.ro-strip')); };
+  function onStart(ev) {
+    const t = ev.target.closest ? ev.target.closest('.ro-strip') : null;
+    if (!t) return;
+    dragEl = t; startY = (ev.touches ? ev.touches[0].clientY : ev.clientY); curY = startY;
+    t.classList.add('is-drag');
+    ev.preventDefault();
+  }
+  function onMove(ev) {
+    if (!dragEl) return;
+    const y = (ev.touches ? ev.touches[0].clientY : ev.clientY);
+    curY = y;
+    const dy = y - startY;
+    dragEl.style.transform = 'translateY(' + dy + 'px)';
+    const all = strips();
+    const i = all.indexOf(dragEl);
+    const r = dragEl.getBoundingClientRect();
+    const mid = r.top + r.height / 2;
+    if (dy > 0 && i < all.length - 1) {
+      const nxt = all[i + 1].getBoundingClientRect();
+      if (mid > nxt.top + nxt.height / 2) { wrap.insertBefore(all[i + 1], dragEl); startY += nxt.height; dragEl.style.transform = 'translateY(' + (y - startY) + 'px)'; }
+    } else if (dy < 0 && i > 0) {
+      const prv = all[i - 1].getBoundingClientRect();
+      if (mid < prv.top + prv.height / 2) { wrap.insertBefore(dragEl, all[i - 1]); startY -= prv.height; dragEl.style.transform = 'translateY(' + (y - startY) + 'px)'; }
+    }
+    ev.preventDefault();
+  }
+  function onEnd() {
+    if (!dragEl) return;
+    dragEl.classList.remove('is-drag');
+    dragEl.style.transform = '';
+    dragEl = null;
+    strips().forEach(function (el2, i) { const n = el2.querySelector('.ro-num'); if (n) n.textContent = String(i + 1); });
+  }
+  wrap.addEventListener('touchstart', onStart, { passive: false });
+  wrap.addEventListener('touchmove', onMove, { passive: false });
+  wrap.addEventListener('touchend', onEnd);
+  wrap.addEventListener('mousedown', onStart);
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('mouseup', onEnd);
+  roWire = { wrap: wrap };
+}
+
+function reorderApply() {
+  const wrap = el.sheet.querySelector('.ro-wrap');
+  if (!wrap) return;
+  const sid = wrap.getAttribute('data-sid');
+  const parentId = wrap.getAttribute('data-parent') || null;
+  const s = reviewSubject(sid);
+  if (!s) return;
+  const ids = Array.prototype.slice.call(wrap.querySelectorAll('.ro-strip')).map(function (x) { return x.getAttribute('data-id'); });
+  const group = parentId ? childrenOf(s, parentId) : topTopics(s);
+  const posOf = group.map(function (t) { return s.topics.indexOf(t); }).sort(function (a, b) { return a - b; });
+  const byId = {};
+  group.forEach(function (t) { byId[t.id] = t; });
+  ids.forEach(function (id, i) {
+    const idx = posOf[i];
+    if (idx != null && byId[id]) s.topics[idx] = byId[id];
+  });
+  saveStore();
+  ui.reorder = null;
+  renderReviewSheet();
+  render();
+  snack('الترتيب اتحفظ', null);
+}
+
 function renderReviewSheet() {
   if (ui.savedPage) { renderSavedPage(); return; }
   const s = reviewSubject(ui.reviewSubject);
   if (!s) return;
+  if (ui.reorder && ui.reorder.sid === s.id) {
+    el.sheet.style.setProperty('--sc', subjectColor(s.course));
+    el.sheet.classList.add('is-page');
+    el.sheet.innerHTML = reorderPageHtml(s);
+    setTimeout(function () { try { wireReorder(); } catch (eW) {} }, 30);
+    return;
+  }
   if (ui.reviewItem) {
     const it = topicById(s, ui.reviewItem);
     if (it) { renderItemPage(s, it); return; }
@@ -5120,13 +5234,12 @@ function renderReviewSheet() {
   /* v480: المادة بقت صفحة كاملة ليها مكانها — نفس نظام صفحات الفصل والعنصر */
   el.sheet.classList.add('is-page');
   el.sheet.innerHTML = `
-    <div class="pg-top">
+    <div class="pg-top subj-top">
       <button type="button" class="pg-back" data-act="sheet-close" aria-label="رجوع">→</button>
       <div class="pg-head">
-        <div class="pg-kicker">${esc(s.course || 'مادة')} · ${tops.length} فصل</div>
         <h1 class="pg-title" dir="auto">${esc(s.title)}</h1>
+        <div class="pg-kicker">${esc(s.course || 'مادة')} · ${tops.length} فصل</div>
       </div>
-      <div class="pg-ring"><b>${sp.pct}%</b><small>${sp.done}/${sp.total}</small></div>
     </div>
     ${sp.pct ? '<div class="pg-bar"><i style="width:' + sp.pct + '%"></i></div>' : ''}
     <div class="pg-meta">
@@ -14200,6 +14313,14 @@ document.addEventListener('click', function (event) {
     render();
     return;
   }
+  if (act === 'reorder-open') {
+    const sidR = btn.getAttribute('data-subject');
+    ui.reorder = { sid: sidR, parentId: btn.getAttribute('data-parent') || null };
+    renderReviewSheet();
+    return;
+  }
+  if (act === 'reorder-done') { reorderApply(); return; }
+  if (act === 'reorder-cancel') { ui.reorder = null; renderReviewSheet(); return; }
   if (act === 'rsheet-up' || act === 'rsheet-down') {
     const s = reviewSubject(btn.getAttribute('data-subject'));
     const t = s ? topicById(s, btn.getAttribute('data-topic')) : null;
@@ -14322,8 +14443,8 @@ document.addEventListener('click', function (event) {
   if (act === 'note-noop') { return; }
   if (act === 'topic-menu') {
     const ar = btn.getBoundingClientRect();
-    openModal({ kind: 'topic-menu', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic'),
-      anchor: { left: ar.left, top: ar.top, bottom: ar.bottom, width: ar.width, height: ar.height } });
+    /* v481: قائمة الخيارات بقت شيت سفلي بعرض الشاشة — مش بوب صغير ملزوق في جنب */
+    openModal({ kind: 'topic-menu', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic') });
     return;
   }
   if (act === 'rtopic-note') {

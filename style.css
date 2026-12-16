@@ -2742,3 +2742,38 @@ body.has-nstrip #fab { bottom: calc(env(safe-area-inset-bottom) + 134px); transi
 .rev-sync-btn:active { background: var(--bg-soft); }
 .rev-sync-when { font-size: .68rem; color: var(--ink-3); }
 .rev-sync-when.is-err { color: var(--danger); }
+
+/* v481: هيدر صفحة المادة — الاسم هو البطل، سطر ميتا هادي تحته، والرجوع في مكانه، ومفيش أرقام مكررة */
+.pg-top.subj-top { align-items: flex-start; gap: 12px; padding: 12px 0 8px; }
+.pg-top.subj-top .pg-head { display: block; text-align: right; }
+.pg-top.subj-top .pg-title { font-size: 1.32rem; font-weight: 800; margin: 0; }
+.pg-top.subj-top .pg-kicker { margin-top: 4px; font-size: .72rem; }
+
+/* v481: قاعدة اللون البنفسجي — لون ثانوي واحد معناه واحد: التقدم والاختيار.
+   بيستخدم في أشرطة التقدم والأزرار المختارة بس، ومش بيتحط على عناصر مالهاش علاقة. */
+:root { --prog: #7b5bd6; --prog-soft: rgba(123, 91, 214, .12); }
+.pg-bar > i, .pg-prog-bar > i, .ch-mini > i, .bar > i, .progress > i, .ch-bar > i { background: var(--prog); }
+.pg-step.is-on { background: var(--prog); border-color: transparent; color: #fff; }
+.pg-ring b { color: var(--prog); }
+
+/* v481: قائمة خيارات العنصر كشيت سفلي بعرض الشاشة، وصفوف متراصة */
+#modalWrap.tm-sheet { align-items: flex-end; padding: 0; }
+#modalWrap.tm-sheet .modal { width: 100%; max-width: 100%; border-radius: 22px 22px 0 0; padding-bottom: calc(env(safe-area-inset-bottom) + 12px); animation: sheetUp .22s var(--ease) both; }
+.tm-wrap { display: flex; flex-direction: column; gap: 10px; }
+.tm-card { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--card); }
+.tm-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--line); background: transparent; font: inherit; color: var(--ink); text-align: right; }
+.tm-row:last-child { border-bottom: 0; }
+.tm-row > span:first-child { flex: 1; font-size: .9rem; font-weight: 600; }
+.tm-val { flex: 0 0 auto; font-size: .8rem; font-weight: 600; color: var(--ink-3); }
+.tm-go { flex: 0 0 auto; font-style: normal; color: var(--ink-3); font-size: 1rem; }
+.tm-del { align-self: stretch; min-height: 48px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--danger); font: inherit; font-size: .88rem; font-weight: 600; }
+.tm-del:active { background: rgba(190,60,60,.06); }
+/* أشرطة الترتيب */
+.ro-wrap { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; touch-action: none; }
+.ro-strip { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: var(--shadow-1); will-change: transform; }
+.ro-strip.is-drag { box-shadow: var(--shadow-2); border-color: var(--prog); z-index: 2; }
+.ro-hand { flex: 0 0 auto; font-size: 1.1rem; color: var(--ink-3); letter-spacing: -1px; }
+.ro-body { flex: 1; min-width: 0; }
+.ro-body b { font-size: .9rem; font-weight: 600; }
+.ro-num { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%; background: var(--bg-soft); color: var(--ink-3); font-size: .7rem; font-weight: 700; display: grid; place-items: center; }
+@keyframes sheetUp { from { transform: translateY(14px); opacity: .6; } to { transform: none; opacity: 1; } }
