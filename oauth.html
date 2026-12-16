@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ربط جوجل — المطلوب مني</title>
+<meta name="robots" content="noindex">
+<style>
+  :root { --bg:#f6f1ec; --card:#fff; --ink:#2a2320; --ink2:#6b5f57; --accent:#b4553f; --line:#e8ded6; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--ink);
+         font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; padding:24px; }
+  .box { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:22px; max-width:420px; width:100%;
+         box-shadow:0 6px 24px rgba(0,0,0,.06); text-align:center; }
+  h1 { font-size:1.05rem; margin:0 0 8px; }
+  p { font-size:.86rem; line-height:1.7; color:var(--ink2); margin:0 0 16px; }
+  button, a.btn { display:inline-block; width:100%; padding:13px 16px; border-radius:12px; border:0; font:inherit;
+         font-weight:700; background:var(--accent); color:#fff; text-decoration:none; cursor:pointer; }
+  .ghost { background:transparent; color:var(--ink2); border:1px solid var(--line); margin-top:10px; }
+  .ok { color:#2e7d52; font-weight:700; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1 id="t">بنجهّز ربط جوجل…</h1>
+  <p id="s">لو المتصفح سألك عن الحساب، اختار حسابك الأساسي.</p>
+  <div id="act"></div>
+</div>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var back = params.get('back') === '1';
+  var q = location.hash || '';
+  var t = document.getElementById('t'), s = document.getElementById('s'), act = document.getElementById('act');
+
+  function fail(msg) { t.textContent = 'مش قادر أكمل الربط'; s.textContent = msg; }
+
+  /* 1) رجوع من جوجل بعد الموافقة (لو استخدمنا مسار الـredirect) */
+  var m = q.match(/access_token=([^&]+)/);
+  if (m) { location.replace('mataloub://oauth#access_token=' + m[1] + '&expires_in=' + ((q.match(/expires_in=(\d+)/) || [])[1] || 3600)); return; }
+
+  /* 2) المسار الأساسي: نجيب التوكن هنا في المتصفح بالـGIS ثم نرجّعه للتطبيق */
+  function cfg(cb) {
+    fetch('./config.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); })
+      .then(function (j) { cb((j && j.googleClientId) || ''); }).catch(function () { cb(''); });
+  }
+  function gis(cb) {
+    if (window.google && google.accounts && google.accounts.oauth2) return cb();
+    var sc = document.createElement('script');
+    sc.src = 'https://accounts.google.com/gsi/client';
+    sc.onload = cb;
+    sc.onerror = function () { fail('مش قادر أوصل لجوجل. اتأكد من النت وجرّب تاني.'); };
+    document.head.appendChild(sc);
+  }
+  cfg(function (cid) {
+    if (!cid) { fail('إعداد جوجل مش موجود في الموقع.'); return; }
+    gis(function () {
+      try {
+        var client = google.accounts.oauth2.initTokenClient({
+          client_id: cid,
+          scope: 'https://www.googleapis.com/auth/drive.file',
+          prompt: 'select_account',
+          callback: function (resp) {
+            if (resp && resp.access_token) {
+              t.textContent = 'تمام، رجعنا للتطبيق';
+              s.textContent = 'لو التطبيق مفتحش لوحده، دوس الزرار اللي تحت.';
+              act.innerHTML = '<a class="btn" id="go" href="mataloub://oauth#access_token=' +
+                encodeURIComponent(resp.access_token) + '&expires_in=' + (resp.expires_in || 3600) + '">افتح التطبيق</a>';
+              setTimeout(function () { location.href = document.getElementById('go').getAttribute('href'); }, 250);
+            } else {
+              fail('الموافقة مكملتش. جرّب تاني.');
+            }
+          }
+        });
+        client.requestAccessToken({ prompt: 'select_account' });
+      } catch (e) { fail('حصل خطأ: ' + (e && e.message ? e.message : e)); }
+    });
+  });
+})();
+</script>
+</body>
+</html>
