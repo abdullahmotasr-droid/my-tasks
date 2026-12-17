@@ -1406,12 +1406,9 @@ html.is-apk .pull-ind span:last-child { display: none; }
 .npage { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 89; background: var(--bg); display: flex; flex-direction: column; }
 .npage-in { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 14px 28px; max-width: var(--max); margin: 0 auto; width: 100%; }
 .nt-row { display: flex; align-items: stretch; gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); margin: 8px 0; box-shadow: var(--shadow-1); overflow: hidden; }
-.nt-row.is-unread { border-color: var(--line); }
-/* v498: علامة «مقروء/مش مقروء» بقت نقطة واحدة صغيرة جنب العنوان، مش إطار ملون على الكارت كله */
-.nt-row.is-unread .nt-title::before {
-  content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 999px;
-  background: var(--accent); margin-inline-end: 6px; vertical-align: middle;
-}
+/* v500: الإشارة للنقطة اتشالت — غير المقروء = عنوان أعرض شوية وخلفية أفتح بكتير، ومفيش أي علامة تانية */
+.nt-row.is-unread { border-color: var(--line); background: var(--bg-soft); }
+.nt-row.is-unread .nt-title { font-weight: 800; color: var(--ink); }
 .nt-main { flex: 1 1 auto; min-width: 0; display: flex; gap: 10px; align-items: flex-start; border: 0; background: transparent; font: inherit; text-align: start; padding: 11px; color: var(--ink); }
 .nt-ic { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
 .nt-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
