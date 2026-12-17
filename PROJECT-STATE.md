@@ -4,7 +4,7 @@
 this project: if every other context is lost, this file plus the code should be enough to pick
 the work up without asking the user to re-explain anything.
 
-Last updated: v496 (2026-12-17, ~10:45 EET) by the agent working under Main.
+Last updated: v497 (2026-12-17, ~10:50 EET) by the agent working under Main.
 
 ---
 
@@ -176,6 +176,7 @@ grant.
 | v494 | File icons follow the real file type (pdf/doc/sheet/slides/img/video/audio/zip), never "saved locally". A solution item ("حل X") can never be done before X: ticking it ticks X, un-ticking X un-ticks its solutions. | him, via Main |
 | v495 | A stale sync error must never be shown as current: the error clears on the next successful write, and About shows it only when it is newer than the last write. A network failure during token refresh aborts instead of creating a fresh anonymous identity (that split his data across accounts). | him, via Main |
 | v496 | About page rebuilt: hero with version chips, then quiet cards (التحديث / المزامنة / البيانات / التثبيت), no big filled red button, no stacked boxes. | him, via Main |
+| v497 | The viewer bar (ملاحظة / رسم / مقتطف / شارك / نزّل) must always show all five pills at 360px, and PDF detection also sniffs the file content (`%PDF`), not only the name/mime. | him, via Main |
 
 ## 7. Done / in progress / blocked
 
@@ -188,6 +189,10 @@ grant.
 - Firestore rules verified by probe; sync status line and sync error surfaced in «حول».
 
 ### In progress
+- Notifications list cleanup (single unread dot, user-facing copy, no changelog voice).
+- Study-plan block on the subject page (timeline to the first exam, remaining work per subject,
+  real exam dates, honest when a window is too short).
+- Old item:
 - Confirming v483+ actually fixed his Google→Firebase exchange on **his** phone (needs him to open
   a build and read «حول» → المزامنة السحابية).
 - Study-plan block: timeline from today to the first exam, remaining work per subject, real exam
@@ -200,6 +205,19 @@ grant.
 - Arabic course-name display.
 - APK 1.37 shipping (built, not shipped; auth flow frozen until he says otherwise).
 - Private channel + removing the public data files.
+
+## 7b. The viewer bottom bar (ملاحظة / رسم / مقتطف / شارك / نزّل) — history, so nobody re-litigates it
+
+- Added in **v78, commit `14e8560`, 2026-12-06**: markup in `index.html` (`#viewerTools` + the five
+  `.vt-btn` buttons), wiring in `app.js` (`showViewer` un-hides the bar, the note/share/save buttons,
+  and `viewerInk`/`viewerCut` for PDFs), styling in `style.css` (`.viewer-tools` / `.ink-tools`).
+- Later commits only touched cosmetics: `cc63aca` (v267, wording), `ff9d860` (restored index.html
+  after a bad write truncated it), `c740616` (v371, background colours only).
+- **It was never removed.** When he reported it missing, the real cause was layout: the five pills
+  did not fit 360px (the last one was clipped off-screen), and for files with no extension in the
+  name `viewerInk`/`viewerCut` stayed hidden. Fixed in **v497** (equal-width pills, PDF sniffing).
+- Lesson: a `grep` that finds no match in the current files is not evidence of deletion. Check
+  `git log -S"<string>" -- <file>` and quote commits, dates and diff lines.
 
 ## 8. Open bugs / watch list
 
