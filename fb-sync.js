@@ -28,6 +28,8 @@
   function anonSave(s) { try { global.localStorage.setItem('matloub.fbanon', JSON.stringify({ uid: s.uid, refreshToken: s.refreshToken || '', at: Date.now() })); } catch (e) {} }
   function anonForget() { try { global.localStorage.removeItem('matloub.fbanon'); } catch (e) {} }
   function noteErr(m) { try { global.localStorage.setItem('matloub.fberr', JSON.stringify({ m: String(m).slice(0, 160), at: Date.now() })); } catch (e) {} }
+  /* v495: الخطأ بيتشال أول ما الكتابة تنجح — السطر في «حول» لازم يقول الحالة الحالية مش خطأ قديم */
+  function clearErr() { try { global.localStorage.removeItem('matloub.fberr'); } catch (e) {} }
   function lastErr() { try { return JSON.parse(global.localStorage.getItem('matloub.fberr') || '{}') || {}; } catch (e) { return {}; } }
 
   /* هوية Firebase من توكن جوجل اللي التطبيق أخده أصلاً لدرايف — مفيش دخول تاني */
@@ -65,6 +67,7 @@
     /* 2) وإلا هوية مجهولة على الجهاز — بنجدد المحفوظة الأول عشان تفضل نفس الهوية */
     const saved = anonLoad();
     if (saved && saved.refreshToken) {
+      let netFail = null;
       try {
         const r3 = await fetch('https://securetoken.googleapis.com/v1/token?key=' + encodeURIComponent(key()), {
           method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -77,7 +80,13 @@
           return sess;
         }
         noteErr('anon-refresh: ' + ((j3.error && (j3.error.message || j3.error)) || 'no-token'));
-      } catch (e3) { noteErr('anon-refresh: ' + (e3 && e3.message || e3)); }
+      } catch (e3) {
+        /* v495: فشل شبكة مش سبب نعمل هوية مجهولة جديدة — كده البيانات بتتفرّق على حسابين.
+           بنفشل المحاولة ونسيب الهوية المحفوظة زي ما هي لحد ما الشبكة ترجع. */
+        netFail = String(e3 && e3.message || e3);
+        noteErr('anon-refresh: ' + netFail);
+      }
+      if (netFail) throw new Error('fb-net: ' + netFail);
     }
     const r2 = await fetch(ANON + encodeURIComponent(key()), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ returnSecureToken: true }) });
     const j2 = await r2.json().catch(function () { return {}; });
@@ -157,6 +166,7 @@
         await patch('users/' + s.uid + '/days/' + k, { done: doneN, total: Number(d.total) || items.length, at: now }, s);
       }
       lastAt = now;
+      clearErr();
     } catch (e) {
       /* مفيش تسجيل دخول أو مفيش نت: مفيش أثر على الشاشة، بس بنسجّل السبب للحالة */
       noteErr('push: ' + (e && e.message || e));
@@ -173,6 +183,7 @@
       const at = Date.now();
       const ua = (navigator.userAgent || '').slice(0, 80);
       await patch('users/' + s.uid + '/meta/app', { build: (typeof BUILD === 'string' ? BUILD : ''), at: at, ua: ua }, s);
+      clearErr();
       try { localStorage.setItem('matloub.fb', JSON.stringify({ uid: s.uid, at: at })); } catch (e) {}
       return { uid: s.uid, at: at };
     } catch (e) {

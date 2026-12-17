@@ -2836,3 +2836,7 @@ body.has-nstrip #fab { bottom: calc(env(safe-area-inset-bottom) + 134px); transi
 .wn-was { font-size: .66rem; font-weight: 700; color: var(--ink-3); }
 /* v493: شيت صفحة بمحتوى قصير بيقصر على قد محتواه بدل ما يسيب نص الشاشة فاضي */
 .sheet.is-page.is-fit { height: auto; max-height: 100dvh; }
+/* v494: أيقونة نوع الملف جوه زرار الفتح */
+.topic-row .t-src .t-src-ic { width: 15px; height: 15px; display: block; }
+.topic-row .t-src { color: var(--ink-2); }
+.topic-row .t-src.is-local { color: var(--sc, var(--accent)); background: var(--bg-soft); }

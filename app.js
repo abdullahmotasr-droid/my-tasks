@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v493';
+const BUILD = 'v495';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -5015,6 +5015,75 @@ function srcEmbedUrl(s, t) {
 
 
 
+
+/* v494: أيقونة الملف على حسب نوعه الحقيقي، مش على حسب إنه محفوظ ولا لأ */
+function fileExtOf(t) {
+  let name = '';
+  try { const m = localMeta(t); if (m && m.name) name = m.name; } catch (e) {}
+  if (!name) name = String((t && (t.path || t.fileName || t.name)) || '');
+  const m2 = /([A-Za-z0-9]{2,5})$/.exec(String(name).split('?')[0]);
+  return m2 ? m2[1].toLowerCase() : '';
+}
+function fileKindOf(t) {
+  let mime = '';
+  try { const m = localMeta(t); if (m && m.type) mime = String(m.type); } catch (e) {}
+  const ext = fileExtOf(t);
+  if (/^image\//.test(mime) || /^(png|jpe?g|gif|webp|bmp|heic|svg)$/.test(ext)) return 'img';
+  if (/^video\//.test(mime) || /^(mp4|mkv|mov|webm|avi|m4v)$/.test(ext)) return 'video';
+  if (/^audio\//.test(mime) || /^(mp3|m4a|wav|ogg|aac|opus)$/.test(ext)) return 'audio';
+  if (/pdf/.test(mime) || ext === 'pdf') return 'pdf';
+  if (/^(docx?|rtf|txt)$/.test(ext) || /word/.test(mime)) return 'doc';
+  if (/^(xlsx?|csv)$/.test(ext) || /sheet/.test(mime)) return 'sheet';
+  if (/^(pptx?)$/.test(ext) || /presentation/.test(mime)) return 'slides';
+  if (/^(zip|rar|7z)$/.test(ext)) return 'zip';
+  return 'file';
+}
+const FILE_ICONS = {
+  pdf: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 3v5h5M8.5 16.5h7M8.5 12.5h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+  doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 3v5h5M8.5 12h7M8.5 15.5h7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+  sheet: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 12h8M8 15.5h8M11.5 12v6.5" fill="none" stroke="currentColor" stroke-width="1.4"/>',
+  slides: '<rect x="4" y="5" width="16" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 16v3M9 20h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  img: '<rect x="4" y="5" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9" cy="10" r="1.4" fill="currentColor"/><path d="M5.5 17l4.5-4.5 3 3 2.5-2.5 3 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
+  video: '<rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10.5 9.5l4.5 2.5-4.5 2.5z" fill="currentColor"/>',
+  audio: '<path d="M9 17V6l9-2v11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="7" cy="17.5" r="2.3" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="16" cy="15.5" r="2.3" fill="none" stroke="currentColor" stroke-width="1.7"/>',
+  zip: '<rect x="5" y="4" width="14" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M11 4v2M13 6v2M11 8v2M13 10v2M11 12v2" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="10.6" y="14" width="2.8" height="3" rx=".6" fill="currentColor"/>',
+  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 3v5h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>'
+};
+function fileIconSvg(t) {
+  const k = fileKindOf(t);
+  return '<svg viewBox="0 0 24 24" aria-hidden="true" class="t-src-ic">' + (FILE_ICONS[k] || FILE_ICONS.file) + '</svg>';
+}
+
+
+/* v494: «حل شيت 1» مايسبقش «شيت 1» — تعليم الحل بيعلّم الأصل، وفك الأصل بيفك حلوله */
+function topicAllOf(s) {
+  const out = [];
+  (s.topics || []).forEach(function (t) {
+    out.push(t);
+    (t.children || []).forEach(function (k) { out.push(k); });
+  });
+  return out;
+}
+function topicBaseTitle(title) {
+  return normTitle(title).replace(/^(حل|حلول|اجابه|إجابة)\s+/, '');
+}
+function topicCascadeDone(s, t, on) {
+  const my = normTitle(t.title);
+  const base = topicBaseTitle(t.title);
+  const all = topicAllOf(s);
+  if (on) {
+    if (base && base !== my) {
+      all.forEach(function (o) {
+        if (normTitle(o.title) === base && leafPct(o) < 100) setLeafPct(o, 100);
+      });
+    }
+  } else {
+    all.forEach(function (o) {
+      if (normTitle(o.title) !== my && topicBaseTitle(o.title) === my && leafPct(o) >= 100) setLeafPct(o, 0);
+    });
+  }
+}
+
 function topicRowHtml(s, t, siblings, inner, opt) {
   opt = opt || {};
   const idx = siblings.indexOf(t);
@@ -5053,8 +5122,8 @@ function topicRowHtml(s, t, siblings, inner, opt) {
     + (notes.length ? '<span class="t-notedot" aria-hidden="true"></span>' : '')
     + '<span class="t-kind">' + esc(kindWord) + '</span>'
     + (hasLocal(t)
-      ? '<button type="button" class="t-src is-local" data-act="open-local" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="افتح من الجهاز">▶</button>'
-      : (srcUrl(s, t) ? '<button type="button" class="t-src" data-act="open-embed" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="افتح الملف جوه التطبيق">↗</button>' : ''))
+      ? '<button type="button" class="t-src is-local" data-act="open-local" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="افتح من الجهاز">' + fileIconSvg(t) + '</button>'
+      : (srcUrl(s, t) ? '<button type="button" class="t-src" data-act="open-embed" data-subject="' + sid + '" data-topic="' + tid + '" aria-label="افتح الملف جوه التطبيق">' + fileIconSvg(t) + '</button>' : ''))
     + '</div>'
     + (!opt.noPath && t.path ? '<div class="t-meta"><span class="t-path" dir="ltr">' + esc(t.path) + '</span>' + (hasLocal(t) ? '<span class="t-local">على الجهاز · ' + fmtBytes((localMeta(t) || {}).size) + '</span>' : '') + '</div>' : '')
     + '</div>'
@@ -10269,7 +10338,10 @@ function syncStatusRow() {
   let line;
   if (!uid) line = 'لسه مفيش كتابة على السحابة';
   else line = 'الهوية: ' + uid.slice(0, 8) + '… · آخر كتابة: ' + (at ? ampm(new Date(at)) : '—');
-  if (err) line += ' · آخر خطأ: ' + err;
+  /* v495: الخطأ بيبان بس لو أحدث من آخر كتابة ناجحة — خطأ قديم مش حالة حالية */
+  const errAt = Number(st.errAt || 0);
+  if (err && errAt > at) line += ' · آخر محاولة فشلت ' + (errAt ? ampm(new Date(errAt)) : '') + ': ' + err;
+  else if (at) line += ' · متزامن';
   return '<div class="set-row"><div><div class="label">المزامنة السحابية</div><div class="sub">' + esc(line) + '</div></div></div>';
 }
 
@@ -14433,7 +14505,10 @@ document.addEventListener('click', function (event) {
       const next = !kids.every(function (k) { return leafPct(k) >= 100; });
       kids.forEach(function (k) { setLeafPct(k, next ? 100 : 0); });
     } else {
-      setLeafPct(t, leafPct(t) >= 100 ? 0 : 100);
+      const wasDone = leafPct(t) >= 100;
+      setLeafPct(t, wasDone ? 0 : 100);
+      /* v494: الحل مايسبقش الشيت — تعليم واحد بيظبط التاني */
+      try { topicCascadeDone(s, t, !wasDone); } catch (eCD) {}
     }
     saveStore();
     renderReviewSheet();
