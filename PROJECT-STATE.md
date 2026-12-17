@@ -4,7 +4,7 @@
 this project: if every other context is lost, this file plus the code should be enough to pick
 the work up without asking the user to re-explain anything.
 
-Last updated: v490 (2026-12-17, ~01:40 EET) by the agent working under Main.
+Last updated: v496 (2026-12-17, ~10:45 EET) by the agent working under Main.
 
 ---
 
@@ -172,6 +172,10 @@ grant.
 | v489 | Version numbers come back WITH the plain-language what's-new text, not instead of it; the sheet always has two buttons (حدّث / بعدين). | him, via Main |
 | v489 | Stats sheet rebuilt: one fact per line, card language, numbers reconciled; the no-dead-space rule is now standing for every screen. | him, via Main |
 | v490 | The review update control stays a small quiet button beside the timestamp; its feedback is a short toast, not a full-width dark bar. One toast component for the whole app. | him, via Main |
+| v492 | Subject header figures live in one block at the far end of the row (left in RTL), each number on its own line, no absolute positioning; the row wraps instead of colliding. | him, via Main |
+| v494 | File icons follow the real file type (pdf/doc/sheet/slides/img/video/audio/zip), never "saved locally". A solution item ("حل X") can never be done before X: ticking it ticks X, un-ticking X un-ticks its solutions. | him, via Main |
+| v495 | A stale sync error must never be shown as current: the error clears on the next successful write, and About shows it only when it is newer than the last write. A network failure during token refresh aborts instead of creating a fresh anonymous identity (that split his data across accounts). | him, via Main |
+| v496 | About page rebuilt: hero with version chips, then quiet cards (التحديث / المزامنة / البيانات / التثبيت), no big filled red button, no stacked boxes. | him, via Main |
 
 ## 7. Done / in progress / blocked
 

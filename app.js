@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v495';
+const BUILD = 'v496';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -10331,39 +10331,83 @@ function lastOutText(meta) {
 }
 /* v473: سطر حالة المزامنة — بيقول الهوية وآخر كتابة وآخر خطأ من غير ما نفتح الكونسول */
 function syncStatusRow() {
+  /* v496: صفوف بدل سطر واحد طويل — الحساب، آخر كتابة، والحالة كل واحدة لوحدها */
   const st = (window.FBSync && window.FBSync.state) ? window.FBSync.state() : {};
   const uid = String(st.uid || '');
   const at = Number(st.at || 0);
   const err = String(st.err || '');
-  let line;
-  if (!uid) line = 'لسه مفيش كتابة على السحابة';
-  else line = 'الهوية: ' + uid.slice(0, 8) + '… · آخر كتابة: ' + (at ? ampm(new Date(at)) : '—');
-  /* v495: الخطأ بيبان بس لو أحدث من آخر كتابة ناجحة — خطأ قديم مش حالة حالية */
   const errAt = Number(st.errAt || 0);
-  if (err && errAt > at) line += ' · آخر محاولة فشلت ' + (errAt ? ampm(new Date(errAt)) : '') + ': ' + err;
-  else if (at) line += ' · متزامن';
-  return '<div class="set-row"><div><div class="label">المزامنة السحابية</div><div class="sub">' + esc(line) + '</div></div></div>';
+  const fresh = err && errAt > at;
+  const rows = [];
+  rows.push('<div class="ab-row"><span class="ab-k">الحساب</span><b class="ab-v">' + (uid ? esc(uid.slice(0, 8)) + '…' : 'لسه مفيش') + '</b></div>');
+  rows.push('<div class="ab-row"><span class="ab-k">آخر كتابة</span><b class="ab-v">' + (at ? ampm(new Date(at)) : '—') + '</b></div>');
+  rows.push('<div class="ab-row"><span class="ab-k">الحالة</span><b class="ab-v"' + (fresh ? ' style="color:var(--danger)"' : '') + '>'
+    + (fresh ? 'آخر محاولة فشلت' + (errAt ? ' ' + ampm(new Date(errAt)) : '') + ': ' + esc(err) : (uid ? 'متزامن' : 'مش متزامن')) + '</b></div>');
+  return rows.join('');
 }
 
+function apkRowText() {
+  const line = String(apkVersionLine() || '');
+  if (/متصفح|browser/i.test(line)) return '1.36 · بتفتح من المتصفح';
+  return line;
+}
+function apkShortLine() {
+  /* v496: الشريحة بتاعة نسخة التطبيق بتاخد الرقم بس، مش الجملة كلها */
+  const line = String(apkVersionLine() || '');
+  const m = /(\d+\.\d+)/.exec(line);
+  if (m) return m[1];
+  if (/متصفح|browser/i.test(line)) return 'متصفح';
+  return line.slice(0, 12);
+}
 function aboutPageHtml() {
+  /* v496: صفحة الإصدار اتعاد بناؤها — هيراركي واضح، كروت، ومفيش زرار أحمر كبير ولا صناديق متراكبة */
   const meta = (store && store.meta) || {};
   const u = updState();
+  const st = (window.FBSync && window.FBSync.state) ? window.FBSync.state() : {};
+  const syncOk = !!st.uid && !(Number(st.errAt || 0) > Number(st.at || 0));
+  const row = function (label, value, id) {
+    return '<div class="ab-row"><span class="ab-k">' + esc(label) + '</span>'
+      + '<b class="ab-v"' + (id ? ' id="' + id + '"' : '') + '>' + esc(value) + '</b></div>';
+  };
   return ''
-    + '<div class="set-card">'
-    + '<div class="set-row"><div><div class="label">نسخة الويب</div><div class="sub">' + esc(BUILD) + (listDateText(meta.updated) ? ' · تاريخ ملف البيانات: ' + esc(listDateText(meta.updated)) : '') + '</div></div></div>'
-    + '<div class="set-row"><div><div class="label">نسخة التطبيق (APK)</div><div class="sub">' + esc(apkVersionLine()) + '</div></div></div>'
-    + '<div class="set-row"><div><div class="label">آخر سحب للقائمة من النت</div><div class="sub">' + esc(lastPullRowText()) + '</div></div></div>'
-    + (dataEditText() ? '<div class="set-row"><div><div class="label">آخر تعديل في ملف القائمة نفسه</div><div class="sub">' + esc(dataEditText()) + ' · ده وقت ما الملف اتعدّل، مش وقت آخر سحب</div></div></div>' : '')
-    + '<div class="set-row"><div><div class="label">آخر فحص للتحديث</div><div class="sub" id="updSub">' + esc(updateSubText()) + '</div></div></div>'
-    + '<div class="set-row"><div><div class="label">آخر حفظ من التطبيق</div><div class="sub">' + esc(lastOutText(meta)) + '</div></div></div>'
+    + '<div class="ab-hero">'
+    + '<div class="ab-hero-t">متلوب</div>'
+    + '<div class="ab-hero-s">التطبيق اللي بتذاكر منه</div>'
+    + '<div class="ab-ver">'
+    + '<span class="ab-vchip">الويب ' + esc(BUILD) + '</span>'
+    + (apkVersionLine() ? '<span class="ab-vchip">التطبيق ' + esc(apkShortLine()) + '</span>' : '')
+    + '<span class="ab-vchip' + (syncOk ? ' is-ok' : '') + '">' + (st.uid ? (syncOk ? 'متزامن' : 'فيه مشكلة') : 'مش متزامن') + '</span>'
+    + '</div>'
+    + '</div>'
+
+    + '<div class="ab-card">'
+    + '<div class="ab-h">التحديث</div>'
+    + row('آخر فحص', updateSubText(), 'updSub')
+    + row('نسخة التطبيق (APK)', apkRowText())
+    + '<div class="ab-acts">'
+    + (u.avail
+      ? '<button type="button" class="ab-btn is-main" data-act="update-apply">حدّث لـ ' + esc(u.avail) + '</button>'
+      : '<button type="button" class="ab-btn" data-act="update-check">' + (u.busy ? 'بيفحص…' : 'افحص التحديث') + '</button>')
+    + (u.avail ? '<button type="button" class="ab-btn" data-act="update-check">' + (u.busy ? 'بيفحص…' : 'افحص تاني') + '</button>' : '')
+    + '<button type="button" class="ab-btn" data-act="apk-download">نزّل التطبيق (APK)</button>'
+    + '</div>'
+    + '</div>'
+
+    + '<div class="ab-card">'
+    + '<div class="ab-h">المزامنة</div>'
     + syncStatusRow()
     + '</div>'
-    + (u.avail ? '<div class="set-actions"><button type="button" class="btn primary" data-act="update-apply">حدّث لـ ' + esc(u.avail) + '</button></div>' : '')
-    + '<div class="set-actions"><button type="button" class="btn ' + (u.avail ? 'ghost' : 'primary') + '" data-act="update-check">' + (u.busy ? 'بيفحص…' : 'افحص التحديث') + '</button></div>'
-    + '<div class="set-actions"><button type="button" class="btn ghost" data-act="apk-download">نزّل التطبيق (APK)</button></div>'
+
+    + '<div class="ab-card">'
+    + '<div class="ab-h">البيانات</div>'
+    + row('آخر سحب للقائمة', lastPullRowText())
+    + (dataEditText() ? row('آخر تعديل في الملف', dataEditText()) : '')
+    + row('آخر حفظ من التطبيق', lastOutText(meta))
+    + '</div>'
+
     + installSettingsHtml()
     + relAnswersHtml()
-    + '<div class="set-card"><div class="set-row"><div class="sub">التطبيق بيتثبت من ملف APK على الأندرويد. لو نزّلته من المتصفح، افتح الملف ووافق على التثبيت — ملفاتك ونسختك بتفضل زي ما هي.</div></div></div>';
+    + '<div class="ab-note">التطبيق بيتثبت من ملف APK على الأندرويد. لو نزّلته من المتصفح، افتح الملف ووافق على التثبيت — ملفاتك ونسختك بتفضل زي ما هي.</div>';
 }
 /* v347: زرار تثبيت حقيقي في الإعدادات — اللي قفل سطر التثبيت يلاقي طريقة من غير ما يدور */
 function installSettingsHtml() {
@@ -10371,7 +10415,8 @@ function installSettingsHtml() {
     return '<div class="set-card"><div class="set-row"><div><div class="label">التطبيق على الشاشة الرئيسية</div>'
       + '<div class="sub">التطبيق متثبت بالفعل — بتفتحه من الأيقونة زي أي تطبيق تاني</div></div></div></div>';
   }
-  return '<div class="set-actions"><button type="button" class="btn primary" data-act="install">ثبّت التطبيق على الشاشة الرئيسية</button></div>';
+  return '<div class="ab-card"><div class="ab-h">التثبيت</div><div class="ab-acts">'
+    + '<button type="button" class="ab-btn is-main" data-act="install">ثبّت التطبيق على الشاشة الرئيسية</button></div></div>';
 }
 
 function paintAboutPage() {
