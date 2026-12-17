@@ -4,7 +4,7 @@
 this project: if every other context is lost, this file plus the code should be enough to pick
 the work up without asking the user to re-explain anything.
 
-Last updated: v497 (2026-12-17, ~10:50 EET) by the agent working under Main.
+Last updated: v499 (2026-12-17, ~10:55 EET) by the agent working under Main.
 
 ---
 
@@ -177,21 +177,22 @@ grant.
 | v495 | A stale sync error must never be shown as current: the error clears on the next successful write, and About shows it only when it is newer than the last write. A network failure during token refresh aborts instead of creating a fresh anonymous identity (that split his data across accounts). | him, via Main |
 | v496 | About page rebuilt: hero with version chips, then quiet cards (التحديث / المزامنة / البيانات / التثبيت), no big filled red button, no stacked boxes. | him, via Main |
 | v497 | The viewer bar (ملاحظة / رسم / مقتطف / شارك / نزّل) must always show all five pills at 360px, and PDF detection also sniffs the file content (`%PDF`), not only the name/mime. | him, via Main |
+| v498 | Unread notifications show one small dot before the title, not an accent border around the whole card. | him, via Main |
+| v499 | Subject page carries a study-plan card: days left to the final, items remaining, items per day to finish in time, the first exam in the timetable, and an explicit red warning when the window is too short. | him, via Main |
 
 ## 7. Done / in progress / blocked
 
 ### Done (live and verified)
 - v488: Firestore event log (`events/`) plus derived `state/app`, `subject_state/`, `file_state/`.
 - v489: stats sheet rebuilt; version numbers restored beside the plain text; two buttons.
+- v494-v499: file-type icons + solution/sheet rule, sync line honesty + no identity split on network
+  failure, About page rebuilt, unread dot, study-plan card.
 - v471–v487: account page, sync layer, header/typography passes, subject page, options sheet,
   purple rule, pointer-based drag-to-reorder, notification answers to Firestore, token
   validation/refresh, row separation, rename dialog, «إيه اللي اتغير» restored.
 - Firestore rules verified by probe; sync status line and sync error surfaced in «حول».
 
 ### In progress
-- Notifications list cleanup (single unread dot, user-facing copy, no changelog voice).
-- Study-plan block on the subject page (timeline to the first exam, remaining work per subject,
-  real exam dates, honest when a window is too short).
 - Old item:
 - Confirming v483+ actually fixed his Google→Firebase exchange on **his** phone (needs him to open
   a build and read «حول» → المزامنة السحابية).
