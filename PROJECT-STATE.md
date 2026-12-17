@@ -4,7 +4,7 @@
 this project: if every other context is lost, this file plus the code should be enough to pick
 the work up without asking the user to re-explain anything.
 
-Last updated: v499 (2026-12-17, ~10:55 EET) by the agent working under Main.
+Last updated: v501 (2026-12-17, ~11:25 EET) by the agent working under Main.
 
 ---
 
@@ -35,7 +35,8 @@ Plain HTML/CSS/JS. No build step, no framework, no bundler. Files served straigh
 | `notify.json` | One remote notification `{id,title,body,priority}`; `body` must end with `النسخة: vNNN.` |
 | `config.json` | Google OAuth client id + Firebase web config. |
 | `fb-sync.js` | Firestore sync layer (REST, no SDK). Writes under `users/{uid}/…`. Exposes `FBSync.tok()` for the event log. |
-| `fb-log.js` | Event log + derived state (v488). One small doc per event, plus cheap state docs. See section 3. |
+| `fb-log.js` | Event log + derived state (v488). One small doc per event, plus cheap state docs. `FBLog.writeState(coll, id, obj)` writes/merges a state doc (v501). See section 3. |
+| `AGENT-INSTRUCTIONS.md` | Machine-facing spec for outside agents: data model, Firestore paths, authorization modes, Teams dump mapping. Hand this file to a friend's agent. |
 | `fb-data.js` | Older, unused Firestore layer. Not loaded by `index.html`. Leave it alone. |
 | `firestore.rules` | Security rules (see §4). |
 | `tasks.json`, `review.json` | Public seed/list data. **Frozen** — see §7. |
@@ -179,6 +180,8 @@ grant.
 | v497 | The viewer bar (ملاحظة / رسم / مقتطف / شارك / نزّل) must always show all five pills at 360px, and PDF detection also sniffs the file content (`%PDF`), not only the name/mime. | him, via Main |
 | v498 | Unread notifications show one small dot before the title, not an accent border around the whole card. | him, via Main |
 | v499 | Subject page carries a study-plan card: days left to the final, items remaining, items per day to finish in time, the first exam in the timetable, and an explicit red warning when the window is too short. | him, via Main |
+| v500 | Unread notifications: no dot — a heavier title plus a very light row tint only, with identical row heights. | him, via Main |
+| v501 | The study plan is weighted by difficulty (per-item diff 1-5, editable), not by item count; every file in a subject is indexed (sheet/solution/lecture/recording/grades/other) and mirrored to file_state. | him, via Main |
 
 ## 7. Done / in progress / blocked
 
