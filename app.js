@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v500';
+const BUILD = 'v501';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -5380,6 +5380,7 @@ function renderReviewSheet() {
   }).join('');
   const sp = subjectPct(s);
   const leaves = leavesOf(s);
+  try { setTimeout(function () { pushFileIndex(s); }, 400); } catch (eFI) {}
   el.sheet.style.setProperty('--sc', subjectColor(s.course));
   /* v480: المادة بقت صفحة كاملة ليها مكانها — نفس نظام صفحات الفصل والعنصر */
   el.sheet.classList.add('is-page');
@@ -5399,6 +5400,7 @@ function renderReviewSheet() {
       ${subjectEstMin(s) > 0 ? '<span>تقديري ≈ <b>' + fmtEst(subjectEstMin(s)) + '</b></span>' : ''}
     </div>
     ${studyPlanHtml(s)}
+    ${fileIndexHtml(s)}
     <div class="pg-state">
       <button type="button" class="pg-pill" data-act="rsheet-new-open">موضوع +</button>
       <button type="button" class="pg-pill" data-act="session-toggle" data-subject="${esc(s.id)}">${s.startedAt ? 'اقفل الجلسة' : 'ابدأ جلسة'}</button>
@@ -8512,6 +8514,15 @@ function renderItemPage(s, t) {
     ${openUrl ? `<a class="pg-alt" href="${esc(openUrl)}" target="_blank" rel="noopener noreferrer"><span>افتح الأصل في شيربوينت</span><small>عشان تتأكد إن الملف اتغير</small></a>` : ''}
     ${saveBlockCardHtml(s, t)}
     ${local ? `<div class="pg-lib"><span>${esc(fmtBytes((lm && lm.size) || 0))} على الجهاز</span><button type="button" class="pg-lib-del" data-act="local-del" data-subject="${sid}" data-topic="${tid}">${ui.confirmLocalDel === localKey(t) ? 'متأكد؟ امسح النسخة' : 'حذف من المكتبة'}</button></div>` : ''}
+    <div class="pg-diff">
+      <div class="pg-diff-h">صعوبة العنصر<span>${topicDiff(t)} من 5</span></div>
+      <div class="pg-diff-row">
+        ${[1, 2, 3, 4, 5].map(function (v) {
+          return '<button type="button" class="pg-diff-b' + (topicDiff(t) === v ? ' is-on' : '') + '" data-act="item-diff" data-subject="' + sid + '" data-topic="' + tid + '" data-val="' + v + '">' + v + '</button>';
+        }).join('')}
+      </div>
+      <div class="pg-diff-note">${['سهل جدًا', 'سهل', 'متوسط', 'صعب', 'صعب جدًا'][topicDiff(t) - 1]} · بتحدد وزنها في خطة المذاكرة</div>
+    </div>
     <div class="pg-prog">
       <div class="pg-prog-top"><span>التقدم في الملف</span><b>${p}%</b></div>
       ${p ? `<div class="pg-prog-bar"><i style="width:${p}%"></i></div>` : ''}
@@ -8651,6 +8662,90 @@ function pickManyLocalFiles(sid, cid) {
 
 
 /* v499: بلوك خطة المذاكرة — من النهاردة لأول امتحان، وباقي الشغل في المادة دي */
+
+/* ===== v501: صعوبة العنصر + فهرسة الملفات ===== */
+const DIFF_BY_KIND = { sheet: 3, solution: 2, lecture: 3, rec: 2, grades: 1, file: 3, chapter: 3 };
+function topicDiff(t) {
+  const n = Number(t && t.diff);
+  if (n >= 1 && n <= 5) return Math.round(n);
+  return DIFF_BY_KIND[String((t && t.kind) || '')] || 3;
+}
+function setTopicDiff(s, t, n) {
+  const v = Math.max(1, Math.min(5, Math.round(Number(n) || 3)));
+  t.diff = v;
+  saveStore();
+  try { if (window.FBLog) window.FBLog.ev('topic_diff', { sid: s.id, tid: t.id, name: t.title, v: v }); } catch (e1) {}
+}
+/* نوع الملف من اسمه/مساره — ملفات الدرجات ليها نوع لوحدها */
+function topicFileKind(t) {
+  const s = (String((t && t.title) || '') + ' ' + String((t && t.path) || '') + ' ' + String((t && t.kind) || '')).toLowerCase();
+  if (/درجات|نتيجة|نتائج|grade|result|score/.test(s)) return 'grades';
+  if (/حل |حل_|solution|solve|اجاب|إجاب/.test(s)) return 'solution';
+  if (/شيت|sheet|اسايمنت|assignment|تكليف|homework/.test(s)) return 'sheet';
+  if (/تسجيل|record|فيديو|video|محاضرة مسجلة/.test(s)) return 'recording';
+  if (/محاضر|lecture|سلايد|slide|سكشن|section/.test(s)) return 'lecture';
+  return 'other';
+}
+const FILE_KIND_LABEL = { sheet: 'شيتات', solution: 'حلول', lecture: 'محاضرات', recording: 'تسجيلات', grades: 'درجات', other: 'ملفات تانية' };
+/* كل ملف في المادة: نوعه، حجمه، فصله، ولو محفوظ على الجهاز */
+function fileIndexOf(s) {
+  const out = [];
+  (s.topics || []).forEach(function (top) {
+    const kids = (top.children || []);
+    const list = kids.length ? kids : [top];
+    list.forEach(function (k) {
+      if (!k || (!k.path && !hasLocal(k))) return;
+      const lm = localMeta(k) || {};
+      const name = lm.name || baseName(k.path) || k.title || '';
+      out.push({
+        topicId: k.id,
+        chapterId: kids.length ? top.id : '',
+        chapterTitle: kids.length ? top.title : '',
+        title: k.title || name,
+        name: name,
+        ext: (String(name).split('.').pop() || '').toLowerCase().slice(0, 5),
+        kind: topicFileKind(k),
+        sizeBytes: Number(lm.size) || 0,
+        downloaded: hasLocal(k) ? true : false,
+        diff: topicDiff(k),
+        done: leafPct(k) >= 100
+      });
+    });
+  });
+  return out;
+}
+function fileIndexHtml(s) {
+  const files = fileIndexOf(s);
+  if (!files.length) return '';
+  const by = {};
+  let savedN = 0, savedBytes = 0;
+  files.forEach(function (f) {
+    by[f.kind] = (by[f.kind] || 0) + 1;
+    if (f.downloaded) { savedN++; savedBytes += f.sizeBytes; }
+  });
+  const chips = Object.keys(FILE_KIND_LABEL).filter(function (k) { return by[k]; }).map(function (k) {
+    return '<span class="fx-chip">' + FILE_KIND_LABEL[k] + ' <b>' + by[k] + '</b></span>';
+  }).join('');
+  return '<div class="fx-card">'
+    + '<div class="fx-h">ملفات المادة<span>' + files.length + '</span></div>'
+    + '<div class="fx-chips">' + chips + '</div>'
+    + '<div class="fx-line">' + (savedN ? savedN + ' محفوظ على الجهاز · ' + fmtBytes(savedBytes) : 'مفيش ملفات محفوظة على الجهاز لسه') + '</div>'
+    + '</div>';
+}
+/* الفهرسة بتتكتب في Firestore: users/{uid}/file_state/{id} */
+function pushFileIndex(s) {
+  try {
+    if (!window.FBLog || !window.FBLog.writeState) return;
+    const files = fileIndexOf(s);
+    files.forEach(function (f) {
+      window.FBLog.writeState('file_state', String(s.id) + '_' + String(f.topicId), {
+        subjectId: s.id, subjectTitle: s.title || '', chapterId: f.chapterId, chapterTitle: f.chapterTitle,
+        topicId: f.topicId, title: f.title, name: f.name, ext: f.ext, kind: f.kind,
+        sizeBytes: f.sizeBytes, downloaded: !!f.downloaded, diff: f.diff, done: !!f.done
+      });
+    });
+  } catch (e) {}
+}
 function studyPlanHtml(s) {
   const d = parseDue(s.examAt);
   if (!d) return '';
@@ -8658,15 +8753,19 @@ function studyPlanHtml(s) {
   const rem = Math.max(0, (sp.total || 0) - (sp.done || 0));
   const days = daysLeftOf(s);
   const dd = (days == null) ? null : Math.max(0, Number(days));
+  /* v501: الخطة بالصعوبة مش بعدد العناصر — كل عنصر له وزن من 5 */
+  let diffLeft = 0;
+  fileIndexOf(s).forEach(function (f) { if (!f.done) diffLeft += f.diff; });
+  const diffPerDay = (dd && dd > 0) ? Math.ceil(diffLeft / dd) : diffLeft;
   const perDay = (dd && dd > 0) ? Math.ceil(rem / dd) : rem;
   const first = firstExamOf();
-  const tight = (dd != null && dd <= 7 && perDay > 6) || (dd === 0 && rem > 0);
-  const doneTxt = rem === 0 ? 'خلصت كل عناصر المادة' : (rem + ' عنصر فاضل');
+  const tight = (diffPerDay > 12) || (dd != null && dd <= 7 && diffPerDay > 10) || (dd === 0 && rem > 0);
+  const doneTxt = rem === 0 ? 'خلصت كل عناصر المادة' : (rem + ' عنصر فاضل · صعوبة الباقي ' + diffLeft + ' من ' + (rem * 5));
   let line2;
   if (rem === 0) line2 = 'مفيش حاجة فاضلة هنا — راجع بس';
   else if (dd == null) line2 = doneTxt;
   else if (dd === 0) line2 = doneTxt + ' والامتحان النهاردة';
-  else line2 = doneTxt + ' · لو مشيت ' + perDay + ' في اليوم تخلص قبل الامتحان';
+  else line2 = 'محتاج ≈ ' + diffPerDay + ' من 10 كل يوم · ' + doneTxt;
   const head = dd == null ? 'الفاينل: ' + fmtDay(d)
     : dd === 0 ? 'الفاينل النهاردة' + (hasTime(s.examAt) ? ' · ' + hhmm(d) : '')
     : 'فاضل ' + dd + (dd === 1 ? ' يوم' : ' أيام') + ' للفاينل · ' + fmtDay(d) + (hasTime(s.examAt) ? ' · ' + hhmm(d) : '');
@@ -14595,6 +14694,12 @@ document.addEventListener('click', function (event) {
   }
   if (act === 'chp-note') {
     openModal({ kind: 'note-new', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic') || null });
+    return;
+  }
+  if (act === 'item-diff') {
+    const sD = reviewSubject(btn.getAttribute('data-subject'));
+    const tD = sD ? topicById(sD, btn.getAttribute('data-topic')) : null;
+    if (sD && tD) { setTopicDiff(sD, tD, btn.getAttribute('data-val')); renderReviewSheet(); }
     return;
   }
   if (act === 'rsheet-done') {

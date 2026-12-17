@@ -2878,3 +2878,18 @@ body.has-nstrip #fab { bottom: calc(env(safe-area-inset-bottom) + 134px); transi
 .mplan-line { margin-top: 8px; font-size: .76rem; color: var(--ink-2); line-height: 1.5; }
 .mplan-line.is-tight { color: var(--danger); }
 .mplan-first { margin-top: 6px; font-size: .7rem; color: var(--ink-3); }
+/* ---------- v501: صعوبة العنصر + فهرسة ملفات المادة ---------- */
+.pg-diff { border: 1px solid var(--line); border-radius: 16px; background: var(--card); padding: 11px 14px; margin: 8px 0 4px; }
+.pg-diff-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: .76rem; font-weight: 700; color: var(--ink-2); }
+.pg-diff-h span { font-size: .74rem; font-weight: 800; color: var(--prog); }
+.pg-diff-row { display: flex; gap: 6px; margin-top: 8px; }
+.pg-diff-b { flex: 1 1 0; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-soft); color: var(--ink-2); font: inherit; font-size: .82rem; font-weight: 800; }
+.pg-diff-b.is-on { background: var(--prog); border-color: var(--prog); color: #fff; }
+.pg-diff-note { margin-top: 7px; font-size: .68rem; color: var(--ink-3); }
+.fx-card { border: 1px solid var(--line); border-radius: 16px; background: var(--card); padding: 11px 14px; margin: 8px 0 4px; }
+.fx-h { display: flex; align-items: baseline; justify-content: space-between; font-size: .7rem; font-weight: 800; color: var(--ink-3); }
+.fx-h span { font-size: .72rem; font-weight: 800; color: var(--ink-2); }
+.fx-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.fx-chip { font-size: .68rem; font-weight: 700; color: var(--ink-2); background: var(--bg-soft); border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; }
+.fx-chip b { color: var(--ink); font-weight: 800; }
+.fx-line { margin-top: 8px; font-size: .7rem; color: var(--ink-3); }

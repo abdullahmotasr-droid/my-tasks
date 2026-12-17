@@ -251,8 +251,45 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);
   else wire();
 
+  /* v501: كتابة/تحديث مستند حالة مباشرة (فهرسة الملفات مثلًا) */
+  const pendingState = {};
+  let stateTimer = 0;
+  function writeState(coll, id, obj) {
+    try {
+      const key = String(coll) + '/' + String(id);
+      pendingState[key] = { coll: String(coll), id: String(id), obj: obj || {} };
+      if (stateTimer) return;
+      stateTimer = setTimeout(flushState, 1500);
+    } catch (e) {}
+  }
+  async function flushState() {
+    stateTimer = 0;
+    const keys = Object.keys(pendingState);
+    if (!keys.length) return;
+    const t = await tok();
+    if (!t || !t.uid || !t.idToken) return;
+    const base = 'users/' + t.uid + '/';
+    const writes = [];
+    keys.forEach(function (k) {
+      const it = pendingState[k];
+      delete pendingState[k];
+      writes.push(wMerge(base + it.coll + '/' + safeId(it.id), Object.assign({ updatedAt: nowMs() }, it.obj)));
+    });
+    try {
+      const r = await fetch(FS + ':commit', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + t.idToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ writes: writes })
+      });
+      if (!r.ok) throw new Error('state-' + r.status);
+    } catch (e2) {
+      try { localStorage.setItem('matloub.evErr', JSON.stringify({ m: String(e2 && e2.message || e2), at: nowMs() })); } catch (e3) {}
+    }
+  }
+
   global.FBLog = {
     ev: ev,
+    writeState: writeState,
     flush: flush,
     queued: function () { return q.length; },
     state: function () { return load(SKEY, {}); },
