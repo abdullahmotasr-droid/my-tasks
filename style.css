@@ -919,7 +919,14 @@ html, body { overscroll-behavior-y: contain; }
 .sheet, .modal { will-change: transform; }
 
 /* ---------- v78: أدوات العارض في بار تحت، والرسم والمقتطف ---------- */
-.viewer-tools, .ink-tools { display: flex; align-items: center; gap: 8px; padding: 8px 12px calc(env(safe-area-inset-bottom) + 8px); border-top: 1px solid var(--line); background: var(--card); flex-wrap: nowrap; overflow-x: auto; }
+.viewer-tools, .ink-tools {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 10px calc(env(safe-area-inset-bottom) + 8px);
+  border-top: 1px solid var(--line); background: var(--card);
+  flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+}
+/* v497: الخمس أزرار كلهم لازم يبانوا على 360 — كل واحد بياخد نصيبه من العرض */
+.viewer-tools .vt-btn { flex: 1 1 0; min-width: 0; padding: 0 6px; font-size: .74rem; }
 .vt-btn { flex: 1 0 auto; height: 38px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg-soft); color: var(--ink); font-family: inherit; font-size: .78rem; font-weight: 700; white-space: nowrap; }
 .vt-btn:active { transform: scale(.97); }
 .vt-btn.is-done { background: var(--accent); border-color: var(--accent); color: #fff; }

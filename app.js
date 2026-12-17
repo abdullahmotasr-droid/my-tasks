@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v496';
+const BUILD = 'v497';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -6757,6 +6757,18 @@ function showViewer(t, blob, s) {
   const isPdf0 = /pdf/i.test(type) || /\.pdf$/i.test(name);
   const inkB = document.getElementById('viewerInk'); if (inkB) inkB.hidden = !isPdf0;
   const cutB = document.getElementById('viewerCut'); if (cutB) cutB.hidden = !isPdf0;
+  /* v497: لو الاسم من غير امتداد والنوع مش معروف، بنبص على أول بايتات الملف —
+     الـPDF بيبدأ بـ%PDF، وساعتها لازم «رسم» و«مقتطف» يبانوا زي أي PDF */
+  if (!isPdf0 && !/^(image|video|audio)\//.test(String(type))) {
+    try {
+      blob.slice(0, 5).text().then(function (head) {
+        if (String(head).indexOf('%PDF') !== 0) return;
+        const i2 = document.getElementById('viewerInk'); if (i2) i2.hidden = false;
+        const c2 = document.getElementById('viewerCut'); if (c2) c2.hidden = false;
+        const t2 = document.getElementById('viewerTools'); if (t2) t2.hidden = false;
+      }).catch(function () {});
+    } catch (eSN) {}
+  }
   setViewerMode('read');
   wrap.hidden = false;
   /* v309: العارض بقى مسار كامل في الصفحة نفسها، مش طبقة فوقها */
