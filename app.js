@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v498';
+const BUILD = 'v499';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -5398,6 +5398,7 @@ function renderReviewSheet() {
       <span>الوقت: <b>${fmtDur(subjectTimeMs(s))}</b></span>
       ${subjectEstMin(s) > 0 ? '<span>تقديري ≈ <b>' + fmtEst(subjectEstMin(s)) + '</b></span>' : ''}
     </div>
+    ${studyPlanHtml(s)}
     <div class="pg-state">
       <button type="button" class="pg-pill" data-act="rsheet-new-open">موضوع +</button>
       <button type="button" class="pg-pill" data-act="session-toggle" data-subject="${esc(s.id)}">${s.startedAt ? 'اقفل الجلسة' : 'ابدأ جلسة'}</button>
@@ -8648,6 +8649,49 @@ function pickManyLocalFiles(sid, cid) {
   inp.click();
 }
 
+
+/* v499: بلوك خطة المذاكرة — من النهاردة لأول امتحان، وباقي الشغل في المادة دي */
+function studyPlanHtml(s) {
+  const d = parseDue(s.examAt);
+  if (!d) return '';
+  const sp = subjectPct(s);
+  const rem = Math.max(0, (sp.total || 0) - (sp.done || 0));
+  const days = daysLeftOf(s);
+  const dd = (days == null) ? null : Math.max(0, Number(days));
+  const perDay = (dd && dd > 0) ? Math.ceil(rem / dd) : rem;
+  const first = firstExamOf();
+  const tight = (dd != null && dd <= 7 && perDay > 6) || (dd === 0 && rem > 0);
+  const doneTxt = rem === 0 ? 'خلصت كل عناصر المادة' : (rem + ' عنصر فاضل');
+  let line2;
+  if (rem === 0) line2 = 'مفيش حاجة فاضلة هنا — راجع بس';
+  else if (dd == null) line2 = doneTxt;
+  else if (dd === 0) line2 = doneTxt + ' والامتحان النهاردة';
+  else line2 = doneTxt + ' · لو مشيت ' + perDay + ' في اليوم تخلص قبل الامتحان';
+  const head = dd == null ? 'الفاينل: ' + fmtDay(d)
+    : dd === 0 ? 'الفاينل النهاردة' + (hasTime(s.examAt) ? ' · ' + hhmm(d) : '')
+    : 'فاضل ' + dd + (dd === 1 ? ' يوم' : ' أيام') + ' للفاينل · ' + fmtDay(d) + (hasTime(s.examAt) ? ' · ' + hhmm(d) : '');
+  const firstTxt = (first && String(first.id) !== String(s.id) && first.days != null && first.days >= 0)
+    ? '<div class="mplan-first">أول امتحان في الجدول: ' + esc(first.title) + ' · ' + esc(first.when) + '</div>' : '';
+  return '<div class="mplan-card">'
+    + '<div class="mplan-h">خطة المذاكرة</div>'
+    + '<div class="mplan-head"><b>' + esc(head) + '</b><span>' + sp.pct + '%</span></div>'
+    + '<div class="mplan-bar"><i style="width:' + sp.pct + '%"></i></div>'
+    + '<div class="mplan-line' + (tight ? ' is-tight' : '') + '">' + esc(line2) + (tight ? ' · الوقت ضيق، ابدأ بالعناصر الأساسية' : '') + '</div>'
+    + firstTxt
+    + '</div>';
+}
+function firstExamOf() {
+  try {
+    const subs = reviewState().subjects || [];
+    let best = null;
+    subs.forEach(function (x) {
+      const d = parseDue(x.examAt);
+      if (!d) return;
+      if (!best || d < best.d) best = { d: d, title: x.title, id: x.id, days: daysLeftOf(x), when: fmtDay(d) + (hasTime(x.examAt) ? ' · ' + hhmm(d) : '') };
+    });
+    return best;
+  } catch (e) { return null; }
+}
 function renderChapterPage(s, c) {
   const tops = topTopics(s);
   const seq = tops.indexOf(c) + 1;
