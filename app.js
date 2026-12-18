@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v514';
+const BUILD = 'v515';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -16976,6 +16976,40 @@ function gradeImportRun(text) {
   try { n = gradeImportApply(data); } catch (e2) { return -1; }
   return n;
 }
+/* v515: صندوق الوارد — الأيجنت بيحط البيانات في صندوق المستخدم، والتطبيق بيقراه أول ما يفتح.
+   الكتابة من ناحية الأيجنت بس، والقراءة لهوية صاحب الجهاز بس (قواعد Firestore). */
+const FB_BASE = 'https://firestore.googleapis.com/v1/projects/mataloub/databases/(default)/documents/';
+async function inboxSync() {
+  try {
+    if (!window.FBSync || !window.FBSync.tok) return 0;
+    const t = await window.FBSync.tok();
+    if (!t || !t.uid || !t.idToken) return 0;
+    const h = { Authorization: 'Bearer ' + t.idToken, 'Content-Type': 'application/json' };
+    /* سطر تعريفي: الـuid والنسخة بس — عشان الأيجنت يعرف يبعت لمين، من غير أي بيانات شخصية */
+    try {
+      await fetch(FB_BASE + 'agent-link/' + t.uid, {
+        method: 'PATCH', headers: h,
+        body: JSON.stringify({ fields: { at: { integerValue: String(Date.now()) }, build: { stringValue: String(BUILD || '') } } })
+      });
+    } catch (eL) {}
+    const r = await fetch(FB_BASE + 'users/' + t.uid + '/inbox', { headers: h });
+    if (!r.ok) return 0;
+    const j = await r.json().catch(function () { return {}; });
+    const docs = j.documents || [];
+    let n = 0;
+    for (let i = 0; i < docs.length; i++) {
+      const d = docs[i];
+      const id = String(d.name || '').split('/').pop();
+      const f = d.fields || {};
+      const kind = f.kind ? f.kind.stringValue : '';
+      const payload = f.payload ? f.payload.stringValue : '';
+      if (kind === 'grades' && payload) { try { if (gradeImportRun(payload) > 0) n++; } catch (eG) {} }
+      try { await fetch(FB_BASE + 'users/' + t.uid + '/inbox/' + id, { method: 'DELETE', headers: h }); } catch (eD) {}
+    }
+    if (n) { try { render(); } catch (eR) {} snack('الدرجات وصلت', null); }
+    return n;
+  } catch (e) { return 0; }
+}
 function gradeImportWire() {
   const box = document.getElementById('giPaste');
   const file = document.getElementById('giFile');
@@ -17063,6 +17097,7 @@ async function boot() {
       try { subjCleanupPass(); } catch (eCR) {}
       try { creditsSeedPass(); } catch (eCS) {}
       try { gradeSeedPass(); } catch (eGS) {}
+      try { inboxSync(); } catch (eIB) {}
       reconcileSessions(); startTicker();
       if (hasNav) restoreNavWhenReady(navRaw, 0);
       else render();
