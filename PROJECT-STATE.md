@@ -4,7 +4,7 @@
 this project: if every other context is lost, this file plus the code should be enough to pick
 the work up without asking the user to re-explain anything.
 
-Last updated: v501 (2026-12-17, ~11:25 EET) by the agent working under Main.
+Last updated: v504 (2026-12-18, ~02:15 EET) by the agent working under Main.
 
 ---
 
@@ -89,6 +89,7 @@ Local keys worth knowing: `matloub.pos` (scroll), `matloub.timer`, `matloub.me` 
 | `users/{uid}/state/app` | `build, uid, lastEventAt, events, lastScreen, lastOpenAt, updatedAt` |
 | `users/{uid}/subject_state/{sid}` | `title, done, total, pct, chapters{}, active, running, timeMs, examAt, lastOpenedAt, lastItemId, lastItemName, lastEvent, updatedAt` |
 | `users/{uid}/file_state/{fileId}` | `name, downloaded, downloadedAt, openedAt, opens, downloads, updatedAt` |
+| `users/{uid}/plan_state/{sid}` | `days{ 'YYYY-MM-DD': [itemId…] }, regenAt, updatedAt` — the day-by-day study plan he edits (v502). |
 
 Firestore document paths alternate collection/document, so derived state uses `subject_state/`
 and `file_state/`; a nested `state/subjects/{sid}` path is invalid (five segments).
@@ -182,14 +183,19 @@ grant.
 | v499 | Subject page carries a study-plan card: days left to the final, items remaining, items per day to finish in time, the first exam in the timetable, and an explicit red warning when the window is too short. | him, via Main |
 | v500 | Unread notifications: no dot — a heavier title plus a very light row tint only, with identical row heights. | him, via Main |
 | v501 | The study plan is weighted by difficulty (per-item diff 1-5, editable), not by item count; every file in a subject is indexed (sheet/solution/lecture/recording/grades/other) and mirrored to file_state. | him, via Main |
+| v502 | The study card is a real dated plan: one row per day from today to the final ("النهاردة شابتر 1 …", then "بكرة …"), items per day and estimated time, editable per day (tap a row → خطة اليوم), saved on `plan_state`. No "X من 10" anywhere. The files card lists only saved files and their size. | him, via Main |
+| v503 | The viewer bar is `position: fixed` at the bottom of the screen while the viewer is open, and `showViewer`/`showEmbed` un-hide it before any renderer runs, so a failing renderer can never take the bar down with it. | agent, from the v504 root cause |
+| v504 | `body.overlay-open` hides the viewer bar only **outside** the viewer (`:not(.is-viewer)`). Before this, opening a file from the subject page hid the bar, because the subject sheet stays open under the viewer and keeps `overlay-open` on the body. | him, via Main (bar missing on his device) |
 
 ## 7. Done / in progress / blocked
 
 ### Done (live and verified)
 - v488: Firestore event log (`events/`) plus derived `state/app`, `subject_state/`, `file_state/`.
 - v489: stats sheet rebuilt; version numbers restored beside the plain text; two buttons.
-- v494-v499: file-type icons + solution/sheet rule, sync line honesty + no identity split on network
-  failure, About page rebuilt, unread dot, study-plan card.
+- v494-v501: file-type icons + solution/sheet rule, sync line honesty + no identity split on network
+  failure, About page rebuilt, unread dot, study-plan card, difficulty weights, file index.
+- v502-v504: dated editable study plan + files card (saved files only); the viewer bar shows in every
+  path, including opening a file from the subject page (live-verified at 360, five 63px pills, bar at 685/740).
 - v471–v487: account page, sync layer, header/typography passes, subject page, options sheet,
   purple rule, pointer-based drag-to-reorder, notification answers to Firestore, token
   validation/refresh, row separation, rename dialog, «إيه اللي اتغير» restored.
@@ -199,10 +205,8 @@ grant.
 - Old item:
 - Confirming v483+ actually fixed his Google→Firebase exchange on **his** phone (needs him to open
   a build and read «حول» → المزامنة السحابية).
-- Study-plan block: timeline from today to the first exam, remaining work per subject, real exam
-  dates (Dec 26 Circuits, Dec 28 Manufacturing, Jan 2 Drawing, Jan 12 German, Jan 14 Math 3,
-  Jan 17 Mechatronics, Ethics undated), today's position marked, honest when a window is short.
-- Notifications list cleanup: one unread dot, toast that reserves space, user-facing copy.
+- Watch the study plan on his real device: it fits 360px in the harness, but his font scale and
+  WebView are the real test (8 day rows, regen button, the per-day modal).
 
 ### Blocked on him
 - Offline files: all 177 vs on-demand.
@@ -222,6 +226,15 @@ grant.
   name `viewerInk`/`viewerCut` stayed hidden. Fixed in **v497** (equal-width pills, PDF sniffing).
 - Lesson: a `grep` that finds no match in the current files is not evidence of deletion. Check
   `git log -S"<string>" -- <file>` and quote commits, dates and diff lines.
+- **Reported missing again on 2026-12-18 (v502 live).** The bar was in the DOM (`hidden=false`) but
+  `display:none`, because a v315 rule (`body.overlay-open #viewerTools { display:none !important }`)
+  fired whenever any sheet was open — and the subject sheet stays open under the viewer when a file
+  is opened from the subject page (`overlay-open` + `is-viewer` + `vw-hide-page` on the body).
+  Fixed in **v504**: the rule is now `body.overlay-open:not(.is-viewer) #viewerTools`. **v503** added
+  the belt-and-braces part: the bar is fixed to the bottom of the screen and un-hidden at the top of
+  `showViewer`/`showEmbed`. Live proof at 360×740: `display:flex`, top 685, height 55, five 63px pills.
+  Lesson: when he says something is missing on his device, check the *computed* style along *his*
+  path (sheet open), not only the DOM flags along the agent's path (sheet closed).
 
 ## 8. Open bugs / watch list
 
