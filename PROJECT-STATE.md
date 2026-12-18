@@ -4,7 +4,7 @@
 this project: if every other context is lost, this file plus the code should be enough to pick
 the work up without asking the user to re-explain anything.
 
-Last updated: v514 (2026-12-18, ~17:55 EET) by the agent working under Main.
+Last updated: v515 (2026-12-18, ~18:00 EET) by the agent working under Main.
 
 ---
 
@@ -196,6 +196,7 @@ grant.
 | v512 | **No personal data in URLs.** The `?g=` grades route was removed: base64 in a query string is not access control (it lands in history and anyone with the link reads the marks). Grades are imported inside the app instead — «إستيراد» in «ملخص الدرجات» takes a pasted code or a picked file and applies it to `store.grades` on the device only. | Main (security), applied by the agent |
 | v513 | The import's file picker is styled («اختار ملف» + the chosen filename) instead of the browser's default English control. | agent |
 | v514 | The midterm maximum is 20 in every subject (his rule, fixed for the semester): a midterm stored without a maximum is computed out of 20 and labelled «الحد ثابت في كل المواد». | him, via Main |
+| v515 | The app now **receives** data pushed by the agent: on boot it writes a one-line handshake (`agent-link/{uid}`: uid + build only) and reads `users/{uid}/inbox/`, applies any `{kind:'grades', payload}` doc and deletes it. Firestore rules were updated in the console (owner session) to give the agent identity write access to any user's namespace and read access to `agent-link`; the previous rules were backed up to `/home/sandbox/mataloub-rules-backup-2026-12-18.txt`. Verified end to end on the live app: handshake → agent write → reload → marks on screen → inbox emptied. | him, via Main (data must arrive without him doing anything) |
 
 ## 7. Done / in progress / blocked
 
