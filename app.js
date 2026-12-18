@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v506';
+const BUILD = 'v507';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -8881,11 +8881,29 @@ function planDayLabel(iso) {
   if (diff === 1) return 'بكرة';
   return fmtDay(d);
 }
+/* v507: محطة على الخط = تاريخ تسليم اللفة (آخر يوم فيها).
+   «النهاردة» بتتكتب بس لو التاريخ فعلاً النهاردة — أي تاريخ تاني بياخد يوم الأسبوع والتاريخ. */
+function planStationDate(p) {
+  const end = String((p && (p.to || p.from)) || '');
+  const d = parseDue(end);
+  if (!d) return end;
+  if (dayDiff(d, new Date()) === 0) return 'النهاردة';
+  return fmtDay(d);
+}
+/* بداية اللفة بتتكتب بس لو مش النهاردة (عشان مفيش «النهاردة» على محطة مستقبلية) */
+function planStationFrom(p) {
+  const from = String((p && p.from) || '');
+  const to = String((p && (p.to || p.from)) || '');
+  if (!from || from === to) return '';
+  const d = parseDue(from);
+  if (!d) return '';
+  if (dayDiff(d, new Date()) === 0) return '';
+  return 'من ' + d.getDate() + ' ' + moName(d.getMonth());
+}
 function planPassRange(p) {
-  if (!p || !p.from) return '';
-  const a = planDayLabel(p.from);
-  const b = planDayLabel(p.to || p.from);
-  return a === b ? a : a + ' – ' + b;
+  const a = planStationFrom(p);
+  const b = planStationDate(p);
+  return a ? a + ' لحد ' + b : b;
 }
 function planPassDone(s, p) {
   const byId = {};
@@ -8920,8 +8938,9 @@ function planTimelineHtml(s) {
     return '<button type="button" class="tl-st' + (full ? ' is-done' : '') + (isNext ? ' is-next' : '') + '"'
       + ' data-act="plan-pass" data-subject="' + esc(s.id) + '" data-pass="' + esc(p.id) + '">'
       + '<i class="tl-dot"></i>'
-      + '<span class="tl-body"><b class="tl-when">' + esc(planPassRange(p)) + '</b>'
-      + '<span class="tl-what">' + esc(p.title) + ' · ' + doneN + '/' + (p.ids || []).length + ' عنصر</span></span>'
+      + '<span class="tl-body"><b class="tl-when">' + esc(planStationDate(p)) + '</b>'
+      + '<span class="tl-what">' + esc(p.title) + ' · ' + doneN + '/' + (p.ids || []).length + ' عنصر'
+      + (planStationFrom(p) ? ' · ' + esc(planStationFrom(p)) : '') + '</span></span>'
       + '<i class="tl-go">›</i></button>';
   }).join('');
   const passesN = passes.length;
@@ -8940,10 +8959,15 @@ function globalPlanStations() {
   subs.forEach(function (s) {
     const d = parseDue(s.examAt);
     if (!d) return;
-    planOf(s).forEach(function (p) { out.push({ s: s, p: p, from: String(p.from || ''), exam: d.getTime() }); });
+    planOf(s).forEach(function (p) { out.push({ s: s, p: p, from: String(p.from || ''), to: String(p.to || p.from || ''), exam: d.getTime() }); });
   });
+  /* v507: الترتيب بالتاريخ بصرامة — تاريخ تسليم اللفة، وبعده بدايتها، وبعده الفاينل */
+  const key = function (x) { return String((x.p && (x.p.to || x.p.from)) || ''); };
   out.sort(function (a, b) {
-    if (a.from !== b.from) return a.from < b.from ? -1 : 1;
+    const ka = key(a), kb = key(b);
+    if (ka !== kb) return ka < kb ? -1 : 1;
+    const fa = String((a.p && a.p.from) || ''), fb = String((b.p && b.p.from) || '');
+    if (fa !== fb) return fa < fb ? -1 : 1;
     return a.exam - b.exam;
   });
   return out;
@@ -8958,8 +8982,9 @@ function globalTimelineHtml(limit) {
     return '<button type="button" class="tl-st' + (full ? ' is-done' : '') + '"'
       + ' data-act="plan-pass" data-subject="' + esc(x.s.id) + '" data-pass="' + esc(x.p.id) + '">'
       + '<i class="tl-dot"></i>'
-      + '<span class="tl-body"><b class="tl-when">' + esc(planPassRange(x.p)) + '</b>'
-      + '<span class="tl-what">' + esc(x.s.title) + ' — ' + esc(x.p.title) + ' · ' + doneN + '/' + (x.p.ids || []).length + '</span></span>'
+      + '<span class="tl-body"><b class="tl-when">' + esc(planStationDate(x.p)) + '</b>'
+      + '<span class="tl-what">' + esc(x.s.title) + ' — ' + esc(x.p.title) + ' · ' + doneN + '/' + (x.p.ids || []).length
+      + (planStationFrom(x.p) ? ' · ' + esc(planStationFrom(x.p)) : '') + '</span></span>'
       + '<i class="tl-go">›</i></button>';
   }).join('') + '</div>';
 }
