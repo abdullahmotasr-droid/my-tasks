@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v515';
+const BUILD = 'v516';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -17122,6 +17122,11 @@ async function boot() {
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState !== 'visible') return;
   autoUpdTick();
+  /* v516: الصندوق بيتفحص كمان لما يرجع للتطبيق، مش بس عند الفتح — عشان اللي يتبعت يوصله بسرعة */
+  try {
+    const now = Date.now();
+    if (!window.__inboxAt || now - window.__inboxAt > 120000) { window.__inboxAt = now; inboxSync(); }
+  } catch (eIB2) {}
 });
 window.addEventListener('focus', function () { autoUpdTick(); });
 window.addEventListener('pageshow', function () { setTimeout(autoUpdTick, 1500); });
