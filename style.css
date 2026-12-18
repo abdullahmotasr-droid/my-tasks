@@ -1826,7 +1826,10 @@ body.is-viewer .viewer-tools { background: var(--card); }
 .vw-none-d { direction: ltr; text-align: left; font: 11px/1.5 ui-monospace, Menlo, monospace; color: #7a6f66; background: #f3ece6; border: 1px solid #e6dbd2; border-radius: 8px; padding: 6px 8px; margin: 8px 0; white-space: pre-wrap; word-break: break-word; }
 
 /* v315: أدوات العارض مش بتظهر فوق صفحة الملف — بتختفي أول ما نافذة تفتح */
-body.overlay-open #viewerTools { display: none !important; }
+/* v504: القاعدة القديمة كانت بتخفي البار لما أي شيت مفتوح — وكانت بتخفيه كمان في مسار
+   «افتح الملف من صفحة المادة»، لأن الشيت بيفضل مفتوح تحت العارض. دلوقتي بتخفي البار
+   بس بره العارض؛ جوه العارض البار دايمًا ظاهر والشيت/المودال بيغطوه لأن z-index أعلى. */
+body.overlay-open:not(.is-viewer) #viewerTools { display: none !important; }
 
 /* v327: فاصل مواقيت الصلاة بين الحصص */
 .tt-prayer { display: flex; align-items: center; gap: 8px; margin: 10px 2px; }
