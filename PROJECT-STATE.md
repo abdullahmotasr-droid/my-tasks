@@ -4,7 +4,7 @@
 this project: if every other context is lost, this file plus the code should be enough to pick
 the work up without asking the user to re-explain anything.
 
-Last updated: v513 (2026-12-18, ~17:26 EET) by the agent working under Main.
+Last updated: v514 (2026-12-18, ~17:55 EET) by the agent working under Main.
 
 ---
 
@@ -195,6 +195,7 @@ grant.
 | v511 | Coursework totals and provisional grades appear only when every coursework component is recorded with a known maximum (`gradeCwComplete`); otherwise the headline reads «ناقص بنود» or «فيه بند مسجل من غير حد أقصى — المجموع مش محسوب». | agent, from the v510 data |
 | v512 | **No personal data in URLs.** The `?g=` grades route was removed: base64 in a query string is not access control (it lands in history and anyone with the link reads the marks). Grades are imported inside the app instead — «إستيراد» in «ملخص الدرجات» takes a pasted code or a picked file and applies it to `store.grades` on the device only. | Main (security), applied by the agent |
 | v513 | The import's file picker is styled («اختار ملف» + the chosen filename) instead of the browser's default English control. | agent |
+| v514 | The midterm maximum is 20 in every subject (his rule, fixed for the semester): a midterm stored without a maximum is computed out of 20 and labelled «الحد ثابت في كل المواد». | him, via Main |
 
 ## 7. Done / in progress / blocked
 
@@ -256,6 +257,18 @@ grant.
 - Exam dates in `review.json` are typed by hand in the automated `update review.json` commits and nothing
   validates them against the official PDF. They were wrong twice (أخلاقيات had none, ألماني 13:00 instead of
   10:15). If the timetable/PDF changes again, correct `review.json` and the app follows.
+- **RESOLVED ~17:50 EET 2026-12-18:** the `mataloub` project answers again (anonymous sign-in 200, real
+  write+read in a user's own namespace 200); the earlier 403 "Permission denied on the service" is gone.
+  Sync resumes by itself on his next launch. Cross-user reads stay 403 (rules hold).
+- **Agent → app delivery (planned, blocked on one rules paste).** The app's data sits under
+  `users/{uid}` and only that identity may read/write it (verified: cross-user 403). The rules already
+  reserve `shared/{agentId}` with `allow ... if false` — "space for an external agent until the owner
+  grants explicit access". An agent Firebase identity now exists (`4o5obIj7Hsc7cbkdtJQbn0Tap383`,
+  credentials in `/home/sandbox/.vault/mataloub-agent/cred.json`, never in the client). With a one-time
+  rules paste granting the agent write access to `users/{uid}/inbox/{doc}` plus an `agent-link/{uid}`
+  handshake (so the agent can learn his uid without asking him), delivery becomes fully automatic and
+  private. Deploying rules needs project-owner access, which the agent does not have. Until then the
+  only automatic channel is the public repo file, which his own rule forbids for personal data.
 - **2026-12-18, ~02:06 EET: the Google Cloud project `mataloub` was disabled by Google.** Every Google API
   for it answers 403 `ACCESS_DENIED` "Permission denied on the service." (identitytoolkit, securetoken,
   firestore), while a bogus API key still answers 400 `API_KEY_INVALID` (so the key is fine) and Maps
