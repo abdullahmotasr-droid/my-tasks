@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v526';
+const BUILD = 'v527';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -17815,6 +17815,17 @@ async function boot() {
       try { creditsSeedPass(); } catch (eCS) {}
       try { gradeSeedPass(); } catch (eGS) {}
       try { inboxSync(); } catch (eIB) {}
+      /* v527: إعادة محاولة قراءة نسخته الخاصة بعد ما الهوية تبقى جاهزة */
+      setTimeout(function () {
+        try {
+          if (!(state.items || []).length) {
+            loadTasks().then(function () { try { render(); } catch (e) {} }).catch(function () {});
+          }
+          if (!((reviewState().subjects || []).length)) {
+            loadReview().then(function () { try { render(); } catch (e) {} }).catch(function () {});
+          }
+        } catch (eR) {}
+      }, 4000);
       /* v521: الجدول من القناة الخاصة، وبعدها رفع نسخة من اللي على الجهاز */
       try { loadPersonalPrivate().then(function () { try { render(); } catch (ePR) {} }); } catch (ePE) {}
       try { loadTimetablePrivate(); } catch (eTT) {}
