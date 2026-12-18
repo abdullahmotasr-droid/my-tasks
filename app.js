@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v520';
+const BUILD = 'v521';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -58,17 +58,15 @@ const WEEKDAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Fr
 const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEKDAYS = ['الأحد', 'الاثنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-const SUBJECTS = [
-  { name: 'ميكاترونكس', color: '#3b6fd4' },
-  { name: 'دوائر', color: '#7b5bd6' },
-  { name: 'رسم', color: '#c98a2b' },
-  { name: 'ماث', color: '#1f9e8f' },
-  { name: 'تصنيع', color: '#d2691e' },
-  { name: 'أخلاقيات', color: '#c9506f' },
-  { name: 'ألماني', color: '#4b8b3b' }
-];
+/* v521: المواد وألوانها وساعاتها بقت في القناة الخاصة (users/{uid}/data/personal)،
+   مش في الكود. حد غريب بيفتح التطبيق مش شايف ولا مادة. */
+let SUBJECTS = [];
 const SUBJECT_COLOR = {};
-SUBJECTS.forEach(function (s) { SUBJECT_COLOR[s.name] = s.color; });
+function applySubjectList(list) {
+  SUBJECTS = Array.isArray(list) ? list.filter(function (x) { return x && x.name; }) : [];
+  Object.keys(SUBJECT_COLOR).forEach(function (k) { delete SUBJECT_COLOR[k]; });
+  SUBJECTS.forEach(function (x) { SUBJECT_COLOR[x.name] = x.color || ''; });
+}
 const KINDS = { exam: 'امتحان', quiz: 'كويز', sheet: 'شيت', project: 'مشروع', mid: 'ميدتيرم', final: 'فاينل', submit: 'تسليم', task: 'مهمة' };
 const KIND_ORDER = ['task', 'sheet', 'quiz', 'project', 'mid', 'final', 'exam', 'submit'];
 const PRIOS = { high: 'عالية', normal: 'عادية', low: 'منخفضة' };
@@ -226,7 +224,8 @@ function subjCleanupPass() {
 function creditsSeedPass() {
   if (!store || !state.items || !state.items.length) return 0;
   if (store.meta && store.meta.creditsV1) return 0;
-  const map = { 'دوائر': 2, 'ميكاترونكس': 3, 'رسم': 3, 'ألماني': 1, 'أخلاقيات': 1, 'ماث': 3, 'تصنيع': 3 };
+  const map = CREDITS_MAP;
+  if (!map || !Object.keys(map).length) return 0;
   let set = 0;
   subjReg().forEach(function (e) {
     if (!e || Number(e.credits) > 0) return;
@@ -569,12 +568,9 @@ let snackTimer = null;
 
 /* v318: أربع مواعيد امتحانات على الجهاز بس — بتتحفظ في store.added المحلي، ومش بتتكتب في
    tasks.json ولا review.json ولا أي ملف عام. الظهور في «النهاردة» و«الأسبوع» من نفس القائمة. */
-const LOCAL_EXAMS = [
-  { id: 'loc-quiz-met2', title: 'كويز ميكاترونكس 2', course: 'ميكاترونكس', due: '2026-12-12T11:00', end: '11:45', place: 'E422', note: 'على شيت 3', kind: 'quiz', priority: 'high', done: false },
-  { id: 'loc-prac-prod', title: 'عملي الإنتاج (Manufacturing) - B3', course: 'تصنيع', due: '2026-12-15T14:15', end: '15:00', place: 'E419', note: 'سكشن الإنتاج · بنك الأسئلة ص 1-64', kind: 'quiz', priority: 'high', done: false },
-  { id: 'loc-quiz-math3', title: 'كويز ماث 3 (مؤجل)', course: 'ماث', due: '2026-12-15T12:45', end: '14:15', place: 'E419', note: 'مؤجل', kind: 'quiz', priority: 'normal', done: false },
-  { id: 'loc-exam-de', title: 'امتحان تحسين الألماني (متوقع)', course: 'ألماني', due: '2026-12-16T14:00', end: '15:00', place: '', note: 'متوقع · ورقي · المنهج لحد الميدتيرم · القاعة لسه مش معروفة', kind: 'exam', priority: 'normal', done: false }
-];
+/* v521: مواعيده المحلية بقت في القناة الخاصة كمان (نفس مستند personal) */
+let LOCAL_EXAMS = [];
+let CREDITS_MAP = {};
 function seedLocalExams() {
   try {
     if (!store) return;
@@ -668,6 +664,7 @@ function fbAfterSave() {
   } catch (e) {}
 }
 function persist() {
+  try { privatePushAll(); } catch (ePU) {}
   try {
     if (!store) store = emptyStore();
     const baseById = {};
@@ -834,13 +831,65 @@ function fetchT(url, opts, ms) {
   });
 }
 
+/* ===== v521: البيانات الشخصية بقت على مساره هو في Firebase (users/{uid}/data/*)،
+   مش في ملفات عامة في الريبو. حد غريب بيفتح التطبيق بيلاقي فاضي، وصاحب الجهاز
+   بيلاقي نسخته المحفوظة أو نسخته الخاصة على السيرفر. ===== */
+const FB_DATA = 'https://firestore.googleapis.com/v1/projects/mataloub/databases/(default)/documents/';
+async function privateRead(name) {
+  try {
+    if (!window.FBSync || !window.FBSync.tok) return null;
+    const t = await window.FBSync.tok();
+    if (!t || !t.uid || !t.idToken) return null;
+    const r = await fetch(FB_DATA + 'users/' + t.uid + '/data/' + name, { headers: { Authorization: 'Bearer ' + t.idToken } });
+    if (!r.ok) return null;
+    const j = await r.json().catch(function () { return null; });
+    const pl = j && j.fields && j.fields.payload && j.fields.payload.stringValue;
+    if (!pl) return null;
+    return JSON.parse(pl);
+  } catch (e) { return null; }
+}
+const privatePending = {};
+let privateTimer = 0;
+function privateWrite(name, obj) {
+  privatePending[name] = obj;
+  if (privateTimer) return;
+  privateTimer = setTimeout(async function () {
+    privateTimer = 0;
+    const keys = Object.keys(privatePending);
+    if (!keys.length) return;
+    try {
+      if (!window.FBSync || !window.FBSync.tok) return;
+      const t = await window.FBSync.tok();
+      if (!t || !t.uid || !t.idToken) return;
+      const h = { Authorization: 'Bearer ' + t.idToken, 'Content-Type': 'application/json' };
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        const obj = privatePending[k];
+        delete privatePending[k];
+        try {
+          await fetch(FB_DATA + 'users/' + t.uid + '/data/' + k, {
+            method: 'PATCH', headers: h,
+            body: JSON.stringify({ fields: { payload: { stringValue: JSON.stringify(obj) }, at: { integerValue: String(Date.now()) } } })
+          });
+        } catch (eW) {}
+      }
+    } catch (e) {}
+  }, 2500);
+}
+function privatePushAll() {
+  /* مفيش رفع لنسخة فاضية فوق نسخته — الرفع بس لما يكون فيه بيانات فعلاً */
+  try { if ((state.items || []).length) privateWrite('tasks', { items: state.items.map(function (it) { const c = Object.assign({}, it); delete c.fresh; return c; }), updated: new Date().toISOString() }); } catch (e1) {}
+  try { const subs = reviewState().subjects || []; if (subs.length) privateWrite('review', { sig: '', subjects: subs, updated: new Date().toISOString() }); } catch (e2) {}
+  try { privateWrite('timetable', { grid: TT_GRID, extra: TT_EXTRA, events: TT_EVENTS }); } catch (e3) {}
+  try { privateWrite('grades', gradesStore()); } catch (e4) {}
+}
+
 function loadTasks() {
   netSlowStart();
-  return fetchT(TASKS_URL + '?t=' + Date.now(), { cache: 'no-store' }, 15000)
-    .then(function (r) {
-      if (r.status === 404 || r.status === 410) return { missing: true };
-      if (!r.ok) throw new Error('http ' + r.status);
-      return r.json();
+  return privateRead('tasks')
+    .then(function (j) {
+      if (!j || !Array.isArray(j.items)) return { missing: true };
+      return j;
     })
     .then(function (j) {
       if (j && j.missing) {
@@ -855,7 +904,7 @@ function loadTasks() {
         netLoadedOk();
         return false;
       }
-      if (!j || !Array.isArray(j.items)) throw new Error('bad tasks.json');
+      if (!j || !Array.isArray(j.items)) throw new Error('no private copy');
       applyBase(j.items, { updated: j.updated || '', fetchedAt: Date.now(), offline: !navigator.onLine });
       seedReview();
       netLoadedOk();
@@ -877,6 +926,31 @@ function loadTasks() {
     });
 }
 
+/* v521: المواد وألوانها وساعاتها ومواعيده المحلية — من القناة الخاصة */
+async function loadPersonalPrivate() {
+  const p = await privateRead('personal');
+  if (!p) return false;
+  if (Array.isArray(p.subjects)) applySubjectList(p.subjects);
+  if (p.credits && typeof p.credits === 'object') CREDITS_MAP = p.credits;
+  if (Array.isArray(p.localExams)) LOCAL_EXAMS = p.localExams;
+  /* البذور اللي كانت في الكود بقت من هنا — بنعيد تشغيلها بعد التحميل */
+  try { seedLocalExams(); } catch (eSL) {}
+  try { creditsSeedPass(); } catch (eCP) {}
+  return true;
+}
+
+/* v521: تحميل الجدول من القناة الخاصة */
+async function loadTimetablePrivate() {
+  const tt = await privateRead('timetable');
+  if (tt && tt.grid && typeof tt.grid === 'object') {
+    TT_GRID = tt.grid;
+    TT_EXTRA = Array.isArray(tt.extra) ? tt.extra : [];
+    TT_EVENTS = Array.isArray(tt.events) ? tt.events : [];
+    try { render(); } catch (e) {}
+    return true;
+  }
+  return false;
+}
 function refreshNow(manual) {
   if (ui.refreshing) return;
   ui.refreshing = true;
@@ -2263,17 +2337,9 @@ const TT_DAYS = [
   { k: 'sat', n: 'السبت' }, { k: 'sun', n: 'الأحد' }, { k: 'mon', n: 'الاثنين' },
   { k: 'tue', n: 'الثلاثاء' }, { k: 'wed', n: 'الأربعاء' }, { k: 'thu', n: 'الخميس' }, { k: 'fri', n: 'الجمعة' }
 ];
-/* الجدول اللي عندي دلوقتي (مجموعة B3). اللي مش معروف سايبه فاضي عن قصد بدل ما أخمّنه. */
-const TT_EXTRA = [
-  { id: 'bx-mon-prod-lab', day: 'mon', from: '13:30', to: '14:15', s: 'Manufacturing Processes & Engineering Metrology', p: 'E122', grp: 'A4 \u00b7 \u0623\u062d\u0645\u062f \u0639\u064a\u062f \u00b7 \u0644\u0627\u0628', builtin: true },
-  { id: 'bx-mon-prod-sec', day: 'mon', from: '14:15', to: '15:00', s: 'Manufacturing Processes & Engineering Metrology', p: 'A401', grp: 'A4 \u00b7 \u0623\u062d\u0645\u062f \u0639\u064a\u062f \u00b7 \u0633\u0643\u0634\u0646', builtin: true },
-  { id: 'bx-tue-draw-lab', day: 'tue', from: '09:30', to: '11:00', s: 'Mechanical Drawing', p: 'E415', grp: 'A1 \u00b7 \u0623\u062d\u0645\u062f \u0639\u064a\u062f \u00b7 \u0644\u0627\u0628', builtin: true },
-  { id: 'bx-tue-draw-sec', day: 'tue', from: '11:00', to: '12:30', s: 'Mechanical Drawing', p: 'E429', grp: 'A1 \u00b7 \u0623\u062d\u0645\u062f \u0639\u064a\u062f \u00b7 \u0633\u0643\u0634\u0646', builtin: true },
-  { id: 'bx-mon-a1-prod-sec', day: 'mon', from: '13:30', to: '14:15', s: 'Manufacturing Processes & Engineering Metrology', p: 'A401', grp: 'A1 \u00b7 \u0627\u0644\u0632\u0647\u0631\u0627\u0621 \u00b7 \u0633\u0643\u0634\u0646', builtin: true },
-  { id: 'bx-mon-a1-prod-lab', day: 'mon', from: '14:15', to: '15:00', s: 'Manufacturing Processes & Engineering Metrology', p: 'E122', grp: 'A1 \u00b7 \u0627\u0644\u0632\u0647\u0631\u0627\u0621 \u00b7 \u0644\u0627\u0628', builtin: true },
-  { id: 'bx-tue-a2-prod-sec', day: 'tue', from: '09:30', to: '10:15', s: 'Manufacturing Processes & Engineering Metrology', p: 'E418', grp: 'A2 \u00b7 \u0627\u0644\u0632\u0647\u0631\u0627\u0621 \u00b7 \u0633\u0643\u0634\u0646', builtin: true },
-  { id: 'bx-tue-a2-prod-lab', day: 'tue', from: '10:15', to: '11:00', s: 'Manufacturing Processes & Engineering Metrology', p: 'E122', grp: 'A2 \u00b7 \u0627\u0644\u0632\u0647\u0631\u0627\u0621 \u00b7 \u0644\u0627\u0628', builtin: true }
-];
+/* v521: الجدول بقى في القناة الخاصة (users/{uid}/data/timetable)، مش في الكود.
+   اللي بيشوفه حد غريب = جدول فاضي. */
+let TT_EXTRA = [];
 function ttAllExtras() {
   const hid = prefs.extraHidden || [];
   return TT_EXTRA.concat(prefs.extraClasses || []).filter(function (x) { return hid.indexOf(x.id) < 0; });
@@ -2285,53 +2351,8 @@ function ttSlotsFor(key) {
   });
   return own.concat(prefs.hideExtra ? [] : ex).sort(function (a, b) { return ttMinutes(a.from) - ttMinutes(b.from); });
 }
-const TT_GRID = {
-  sat: [
-    { s: 'Introduction to Mechatronics', kind: 'سكشن', from: '11:00', to: '11:45', p: 'E422' },
-    { s: 'Introduction to Mechatronics', kind: 'لاب', from: '11:45', to: '12:30', p: 'E226' },
-    { s: 'Introduction to Mechatronics', kind: 'محاضرة', from: '12:45', to: '14:15', p: 'E412' }
-  ],
-  sun: [
-    { s: 'Mathematics 3', kind: 'محاضرة', from: '11:00', to: '12:30', p: 'E412' },
-    { s: 'Electrical Circuits 1', kind: 'محاضرة', from: '12:30', to: '13:30', p: 'E412' },
-    { s: 'Professional Ethics', kind: 'محاضرة', from: '19:00', to: '20:00', p: 'ENG-online-1' }
-  ],
-  mon: [
-    { s: 'Electrical Circuits 1', kind: 'سكشن', from: '09:30', to: '10:15', p: 'E419' },
-    { s: 'Electrical Circuits 1', kind: 'لاب', from: '10:15', to: '11:00', p: 'E213' },
-    { s: 'Manufacturing Processes and Engineering Metrology', kind: 'محاضرة', from: '11:00', to: '12:30', p: 'E412' }
-  ],
-  tue: [
-    { s: 'Mathematics 3', kind: 'سكشن', from: '12:45', to: '14:15', p: 'E419' },
-    { s: 'Manufacturing Processes and Engineering Metrology', kind: 'سكشن', from: '14:15', to: '15:00', p: 'E419' },
-    { s: 'Manufacturing Processes and Engineering Metrology', kind: 'لاب', from: '15:00', to: '15:45', p: 'E122-B' }
-  ],
-  wed: [
-    { s: 'Mechanical Drawing', kind: 'لاب', from: '09:30', to: '11:00', p: 'E425' },
-    { s: 'Mechanical Drawing', kind: 'سكشن', from: '11:00', to: '12:30', p: 'E204' },
-    { s: 'Mechanical Drawing', kind: 'محاضرة', from: '12:45', to: '13:45', p: 'E428' },
-    { s: 'German', kind: 'محاضرة', from: '15:00', to: '16:00', p: 'E326' }
-  ],
-  thu: [],
-  fri: []
-};
-const TT_EVENTS = [
-  { d: '2026-12-07', from: '09:30', to: '10:30', s: 'امتحان معمل Electrical Circuits 1', kind: 'امتحان' },
-  { d: '2026-12-08', from: '12:45', to: '14:15', s: 'كويز ماث 2 (B3)', kind: 'كويز' },
-  { d: '2026-12-09', from: '09:30', to: '11:00', s: 'SolidWorks', kind: 'امتحان عملي', p: 'E425' },
-  { d: '2026-12-09', from: '11:00', to: '12:30', s: 'تسليم مشروع SolidWorks (Mechanical Drawing Assembly and CAD)', kind: 'تسليم', p: 'E204' },
-  { d: '2026-12-09', from: '11:00', to: '12:30', s: 'كويز رسم (التفاوتات)', kind: 'كويز', p: 'E204' },
-  { d: '2026-12-10', all: true, s: 'إعادة ميد الرسم (الوقت والمكان لسه)', kind: 'امتحان' },
-  { d: '2026-12-12', from: '11:00', to: '11:45', s: 'كويز 2 مؤجل — Introduction to Mechatronics', kind: 'كويز', p: 'E422' },
-  { d: '2026-12-13', all: true, s: 'تسليم ومناقشة مشروع الدوائر (Brochure)', kind: 'تسليم' },
-  { d: '2026-12-26', from: '13:00', to: '15:00', s: 'فاينل Electrical Circuits', kind: 'فاينل' },
-  { d: '2026-12-28', from: '13:00', to: '15:00', s: 'فاينل Manufacturing', kind: 'فاينل' },
-  { d: '2027-01-02', from: '13:00', to: '15:00', s: 'فاينل Mechanical Drawing', kind: 'فاينل' },
-  { d: '2027-01-05', from: '10:00', s: 'فاينل Ethics', kind: 'فاينل' },
-  { d: '2027-01-12', from: '13:00', s: 'فاينل German', kind: 'فاينل' },
-  { d: '2027-01-14', from: '13:00', s: 'فاينل Mathematics 3', kind: 'فاينل' },
-  { d: '2027-01-17', from: '10:00', s: 'فاينل Mechatronics', kind: 'فاينل' }
-];
+let TT_GRID = {};
+let TT_EVENTS = [];
 function ttDayKey(d) { return ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][(d || new Date()).getDay()]; }
 function ttMinutes(hm) { const p = String(hm || '').split(':'); return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0); }
 function ttNowMin() { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); }
@@ -3428,9 +3449,7 @@ function seedReview() {
       topics: []
     });
   });
-  const extras = [
-    { id: 'subj-ethics', course: 'أخلاقيات', title: 'أخلاقيات', examAt: '' }
-  ];
+  const extras = [];
   extras.forEach(function (e) {
     if (rev.subjects.some(function (s) { return s.title === e.title; })) return;
     rev.subjects.push({ id: e.id, course: e.course, title: e.title, examAt: e.examAt, topics: [] });
@@ -3695,11 +3714,10 @@ function mergeReview(json, opts) {
 
 function loadReview() {
   const rev = reviewState();
-  return fetch(REVIEW_URL + '?t=' + Date.now(), { cache: 'no-store' })
-    .then(function (r) {
-      if (r.status === 404 || r.status === 410) return { missing: true };
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
+  return privateRead('review')
+    .then(function (j) {
+      if (!j || !Array.isArray(j.subjects)) return { missing: true };
+      return j;
     })
     .then(function (j) {
       if (j && j.missing) {
@@ -17198,6 +17216,10 @@ async function boot() {
       try { creditsSeedPass(); } catch (eCS) {}
       try { gradeSeedPass(); } catch (eGS) {}
       try { inboxSync(); } catch (eIB) {}
+      /* v521: الجدول من القناة الخاصة، وبعدها رفع نسخة من اللي على الجهاز */
+      try { loadPersonalPrivate().then(function () { try { render(); } catch (ePR) {} }); } catch (ePE) {}
+      try { loadTimetablePrivate(); } catch (eTT) {}
+      setTimeout(function () { try { privatePushAll(); } catch (ePP) {} }, 4000);
       reconcileSessions(); startTicker();
       if (hasNav) restoreNavWhenReady(navRaw, 0);
       else render();
