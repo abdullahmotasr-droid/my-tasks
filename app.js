@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v523';
+const BUILD = 'v524';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -3657,6 +3657,11 @@ function mergeReview(json, opts) {
       if (est != null && t.est !== est) { t.est = est; res.changed = true; }
       const pth = item && item.path ? String(item.path) : '';
       if (pth && t.path !== pth) { t.path = pth; res.changed = true; }
+      /* v524: جزء من كتاب بيبدأ من صفحة، وممكن يحدد اسم الملف كمان */
+      const pg = item && item.page != null ? Number(item.page) : null;
+      if (pg != null && isFinite(pg) && t.page !== pg) { t.page = pg; res.changed = true; }
+      const fl = item && item.file ? String(item.file) : '';
+      if (fl && t.file !== fl) { t.file = fl; res.changed = true; }
       return t;
     };
     const keepState = function (t, item) {
@@ -6468,10 +6473,20 @@ async function deleteLocal(sid, tid) {
   snack('النسخة اتمسحت من الجهاز', null);
 }
 
+/* v524: جزء من كتاب بيبدأ من صفحة معيّنة — بنحطّ موضع القراءة بتاعه قبل ما يتفتح،
+   وكل جزء ليه مفتاحه الخاص فمفيش جزء بيلخبط موضع التاني. */
+function seedPagePos(t) {
+  try {
+    if (!t || !Number(t.page)) return;
+    const k = 'p:' + localKey(t);
+    if (!playbackMap()[k]) setPlayback(k, Number(t.page));
+  } catch (e) {}
+}
 async function openEmbedTopic(sid, tid) {
   const s = reviewSubject(sid);
   const t = s ? topicById(s, tid) : null;
   if (!t) return;
+  seedPagePos(t);
   const src = srcEmbedUrl(s, t);
   if (!src) { snack('مفيش لينك للملف ده', null); return; }
   showEmbed(s, t, src);
