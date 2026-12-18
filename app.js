@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v524';
+const BUILD = 'v525';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -878,6 +878,67 @@ function privateWrite(name, obj) {
 }
 /* v523: النسخة اللي بتترفع للسيرفر لازم تكون بنفس شكل ملف المراجعة (chapters/items)،
    مش الشكل الداخلي (topics) — وإلا الاسترجاع مش هيلاقي شباتر. */
+/* v525: الملاحظة بتتنقل بكل حاجة فيها — النص، الصور، وموضع المقتطف أو الرسم على الملف */
+function noteForSync(n) {
+  return {
+    id: n.id, text: String(n.text || ''), at: n.createdAt || n.at || '',
+    pos: n.pos || null, done: !!n.done, imp: !!n.imp,
+    images: Array.isArray(n.images) ? n.images.slice() : []
+  };
+}
+function allImageKeys() {
+  const seen = {}, out = [];
+  try {
+    const rev = reviewState();
+    Object.keys(rev.noteMap || {}).forEach(function (k) {
+      (rev.noteMap[k] || []).forEach(function (n) {
+        (n && Array.isArray(n.images) ? n.images : []).forEach(function (ik) { if (ik && !seen[ik]) { seen[ik] = 1; out.push(ik); } });
+      });
+    });
+    (rev.subjects || []).forEach(function (s) {
+      (s.notes || []).forEach(function (n) {
+        (n && Array.isArray(n.images) ? n.images : []).forEach(function (ik) { if (ik && !seen[ik]) { seen[ik] = 1; out.push(ik); } });
+      });
+    });
+  } catch (e) {}
+  return out;
+}
+function b64OfBlob(blob) {
+  return new Promise(function (resolve) {
+    try {
+      const fr = new FileReader();
+      fr.onload = function () { const s2 = String(fr.result || ''); resolve(s2.indexOf(',') > -1 ? s2.split(',')[1] : s2); };
+      fr.onerror = function () { resolve(''); };
+      fr.readAsDataURL(blob);
+    } catch (e) { resolve(''); }
+  });
+}
+async function pushImages() {
+  try {
+    if (!window.FBSync || !window.FBSync.tok) return 0;
+    const tk = await window.FBSync.tok();
+    if (!tk || !tk.uid || !tk.idToken) return 0;
+    const h = { Authorization: 'Bearer ' + tk.idToken, 'Content-Type': 'application/json' };
+    const keys = allImageKeys();
+    let n = 0;
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      try {
+        const blob = await fileGet(k);
+        if (!blob || !blob.size) continue;
+        if (blob.size > 700000) continue;      /* صورة كبيرة أوي: تتخطى دلوقتي وتفضل على الجهاز */
+        const b64 = await b64OfBlob(blob);
+        if (!b64) continue;
+        const r2 = await fetch(FB_DATA + 'users/' + tk.uid + '/imgs/' + encodeURIComponent(k), {
+          method: 'PATCH', headers: h,
+          body: JSON.stringify({ fields: { d: { stringValue: b64 }, t: { stringValue: String(blob.type || 'image/jpeg') }, at: { integerValue: String(Date.now()) } } })
+        });
+        if (r2.ok) n++;
+      } catch (eI) {}
+    }
+    return n;
+  } catch (e) { return 0; }
+}
 function reviewToFileShape() {
   const rev = reviewState();
   return {
@@ -891,14 +952,36 @@ function reviewToFileShape() {
           const kids = (s.topics || []).filter(function (k) { return k.parentId === t.id; });
           return {
             title: t.title, kind: 'chapter',
+            pct: Number(t.pct) || 0, done: !!t.done, doneAt: t.doneAt || '',
+            note: t.note || '',
+            notes: (topicNotesOf(s, t) || []).map(noteForSync),
             items: kids.map(function (k) {
-              return { title: k.title, kind: k.kind || 'file', path: k.path || '', est: Number(k.est) || 0 };
+              return {
+                title: k.title, kind: k.kind || 'file', path: k.path || '', est: Number(k.est) || 0,
+                pct: Number(k.pct) || 0, done: !!k.done, doneAt: k.doneAt || '',
+                page: k.page || null, file: k.file || '',
+                notes: (topicNotesOf(s, k) || []).map(noteForSync)
+              };
             })
           };
-        })
+        }),
+        notes: (notesOf(s) || []).map(noteForSync)
       };
     })
   };
+}
+function localStateSnapshot() {
+  const out = { at: Date.now(), doneLog: [], files: {}, prefs: {}, sessions: null };
+  try { out.doneLog = (store && store.doneLog) || []; } catch (e1) {}
+  try { out.files = localFilesMap(); } catch (e2) {}
+  try {
+    out.prefs = {
+      theme: prefs.theme, fs: prefs.fs, weekStart: prefs.weekStart, deferDays: prefs.deferDays,
+      lang: LANG, hideExtra: !!prefs.hideExtra, extraClasses: prefs.extraClasses || [], extraHidden: prefs.extraHidden || []
+    };
+  } catch (e3) {}
+  try { out.sessions = (store && store.sessions) || null; } catch (e4) {}
+  return out;
 }
 function privatePushAll() {
   /* مفيش رفع لنسخة فاضية فوق نسخته — الرفع بس لما يكون فيه بيانات فعلاً */
@@ -906,6 +989,8 @@ function privatePushAll() {
   try { if ((reviewState().subjects || []).length) privateWrite('review', reviewToFileShape()); } catch (e2) {}
   try { privateWrite('timetable', { grid: TT_GRID, extra: TT_EXTRA, events: TT_EVENTS }); } catch (e3) {}
   try { privateWrite('grades', gradesStore()); } catch (e4) {}
+  try { privateWrite('state', localStateSnapshot()); } catch (e5) {}
+  try { pushImages(); } catch (e6) {}
 }
 
 function loadTasks() {
@@ -3619,6 +3704,19 @@ function mergeReview(json, opts) {
       res.changed = true;
     }
     if (js.note && s.srcNote !== js.note) { s.srcNote = js.note; res.changed = true; }
+    if (Array.isArray(js.notes) && js.notes.length) {
+      try {
+        const list = notesOf(s);
+        const have = {};
+        list.forEach(function (x) { if (x && x.id) have[x.id] = 1; });
+        js.notes.forEach(function (n) {
+          if (!n || !n.id || have[n.id]) return;
+          list.push({ id: n.id, text: String(n.text || ''), createdAt: n.at || '' });
+          have[n.id] = 1;
+          res.changed = true;
+        });
+      } catch (eSN) {}
+    }
     if (js.srcSite && s.srcSite !== js.srcSite) { s.srcSite = js.srcSite; res.changed = true; }
     if (!Array.isArray(s.topics)) s.topics = [];
 
@@ -3658,10 +3756,46 @@ function mergeReview(json, opts) {
       const pth = item && item.path ? String(item.path) : '';
       if (pth && t.path !== pth) { t.path = pth; res.changed = true; }
       /* v524: جزء من كتاب بيبدأ من صفحة، وممكن يحدد اسم الملف كمان */
+      const pc = item && item.pct != null ? Number(item.pct) : null;
+      if (pc != null && isFinite(pc) && t.pct !== pc) { t.pct = pc; res.changed = true; }
+      if (item && typeof item.done === 'boolean' && !!t.done !== item.done) {
+        t.done = item.done; t.doneAt = item.doneAt || ''; res.changed = true;
+      }
       const pg = item && item.page != null ? Number(item.page) : null;
       if (pg != null && isFinite(pg) && t.page !== pg) { t.page = pg; res.changed = true; }
       const fl = item && item.file ? String(item.file) : '';
       if (fl && t.file !== fl) { t.file = fl; res.changed = true; }
+      /* v525: الملاحظات بترجع مع العنصر اللي اتكتبت عليه — من غير تكرار */
+      if (item && Array.isArray(item.notes) && item.notes.length) {
+        try {
+          const revN = reviewState();
+          if (!revN.noteMap || typeof revN.noteMap !== 'object') revN.noteMap = {};
+          const nk = 't:' + (t.srcKey || ('id:' + t.id));
+          if (!Array.isArray(revN.noteMap[nk])) revN.noteMap[nk] = [];
+          const have = {};
+          revN.noteMap[nk].forEach(function (x) { if (x && x.id) have[x.id] = 1; });
+          item.notes.forEach(function (n) {
+            if (!n || !n.id) return;
+            const rec = {
+              id: n.id, text: String(n.text || ''), createdAt: n.at || '',
+              pos: n.pos || null, done: !!n.done, imp: !!n.imp,
+              images: Array.isArray(n.images) ? n.images.slice() : []
+            };
+            if (have[n.id]) {
+              /* موجودة: نكمّل الصور الناقصة بس */
+              const cur = revN.noteMap[nk].filter(function (x) { return x && x.id === n.id; })[0];
+              if (cur && rec.images.length) {
+                cur.images = cur.images || [];
+                rec.images.forEach(function (ik) { if (cur.images.indexOf(ik) < 0) { cur.images.push(ik); res.changed = true; } });
+              }
+              return;
+            }
+            revN.noteMap[nk].push(rec);
+            have[n.id] = 1;
+            res.changed = true;
+          });
+        } catch (eN) {}
+      }
       return t;
     };
     const keepState = function (t, item) {
@@ -3702,6 +3836,8 @@ function mergeReview(json, opts) {
         parent.srcKey = chKey;
         res.changed = true;
       }
+      /* v525: تقدّم الفصل وملاحظاته */
+      applySrc(parent, ch);
       (ch.items || []).forEach(function (item, ii) {
         if (!item || !item.title) return;
         const itKey = chKey + '||item:' + normTitle(item.title);
@@ -5656,7 +5792,7 @@ function localFilesMap() {
 }
 function localKey(t) { return t ? (t.srcKey || ('p:' + (t.path || t.id))) : ''; }
 function localMeta(t) { return localFilesMap()[localKey(t)] || null; }
-function hasLocal(t) { return !!localMeta(t); }
+function hasLocal(t) { return !!localMeta(t) || !!(t && t.book && localFilesMap()['book:' + t.book]); }
 
 function fileGet(key) {
   return new Promise(function (resolve) {
@@ -6473,6 +6609,49 @@ async function deleteLocal(sid, tid) {
   snack('النسخة اتمسحت من الجهاز', null);
 }
 
+
+/* ===== v525: كتاب المادة في مساره الخاص =====
+   الملف نفسه كبير على مستند واحد، فبيتخزن أجزاء تحت users/{uid}/books/{name}/parts/*.
+   التطبيق بينزّله مرة واحدة أول ما يفتح جزء، وبيحفظه على الجهاز، وبعد كده بيفتح من غير نت. */
+function bookKeyOf(t) { return (t && t.book) ? ('book:' + String(t.book)) : ''; }
+async function bookBlob(t) {
+  const name = t && t.book ? String(t.book) : '';
+  if (!name) return null;
+  const key = 'book:' + name;
+  let cached = null;
+  try { cached = await fileGet(key); } catch (e) {}
+  if (cached && cached.size) return cached;
+  try {
+    if (!window.FBSync || !window.FBSync.tok) return null;
+    const tk = await window.FBSync.tok();
+    if (!tk || !tk.uid || !tk.idToken) return null;
+    const h = { Authorization: 'Bearer ' + tk.idToken };
+    const base = FB_DATA + 'users/' + tk.uid + '/books/' + encodeURIComponent(name) + '/parts/';
+    const rm = await fetch(base + 'meta', { headers: h });
+    if (!rm.ok) return null;
+    const mj = await rm.json().catch(function () { return null; });
+    const n = Number((mj && mj.fields && mj.fields.n && mj.fields.n.integerValue) || 0);
+    if (!n) return null;
+    let b64 = '';
+    for (let i = 0; i < n; i++) {
+      const ri = await fetch(base + 'p' + i, { headers: h });
+      if (!ri.ok) return null;
+      const ji = await ri.json().catch(function () { return null; });
+      const d = ji && ji.fields && ji.fields.d && ji.fields.d.stringValue;
+      if (!d) return null;
+      b64 += d;
+    }
+    const bin = atob(b64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    const blob = new Blob([arr], { type: 'application/pdf' });
+    try { await filePut(key, blob); } catch (e1) {}
+    localFilesMap()[key] = { name: name, type: 'application/pdf', size: blob.size, at: Date.now() };
+    try { saveStore(); } catch (e2) {}
+    return blob;
+  } catch (e) { return null; }
+}
+
 /* v524: جزء من كتاب بيبدأ من صفحة معيّنة — بنحطّ موضع القراءة بتاعه قبل ما يتفتح،
    وكل جزء ليه مفتاحه الخاص فمفيش جزء بيلخبط موضع التاني. */
 function seedPagePos(t) {
@@ -6487,6 +6666,10 @@ async function openEmbedTopic(sid, tid) {
   const t = s ? topicById(s, tid) : null;
   if (!t) return;
   seedPagePos(t);
+  if (t.book) {
+    const bl = await bookBlob(t);
+    if (bl) { showViewer(t, bl, s); return; }
+  }
   const src = srcEmbedUrl(s, t);
   if (!src) { snack('مفيش لينك للملف ده', null); return; }
   showEmbed(s, t, src);
@@ -6723,7 +6906,8 @@ async function openLocalTopic(sid, tid) {
   const s = reviewSubject(sid);
   const t = s ? topicById(s, tid) : null;
   if (!t) return;
-  const blob = await fileGet(localKey(t));
+  let blob = await fileGet(localKey(t));
+  if (!blob && t.book) { try { blob = await fileGet(bookKeyOf(t)); } catch (eB) {} }
   try {
     const mm = localMeta(t) || {};
     diagLog('open', { key: String(localKey(t)).slice(0, 20), blob: blob ? (blob.size || 0) : 0, type: (blob && blob.type) || '-', meta: mm.size || 0, name: String(mm.name || t.title || '').slice(0, 24) });
@@ -10523,6 +10707,84 @@ window.__refreshGoogleToken = function () {
   });
 };
 
+
+/* ===== v525: حالة تسجيل الدخول =====
+   مش مسجل دخول: شريط واضح فوق + علامة صغيرة. لو قال «مش دلوقتي» بنسكت عنه 3 أيام
+   والتطبيق بيفضل شغال عادي — مفيش أي حجب. وبعد ما يسجل، بياناته بتترفع لحسابه
+   واللي على السيرفر بيتدمج مع اللي على الجهاز من غير تكرار. */
+function signinConnected() {
+  try { if (driveTokenLive()) return true; } catch (e) {}
+  return false;
+}
+function signinSnoozed() {
+  const t = Number(prefs.signinSnooze) || 0;
+  return t > Date.now();
+}
+function renderSigninUi() {
+  const on = signinConnected();
+  const show = !on && !signinSnoozed();
+  const b = document.getElementById('signinBanner');
+  if (b) b.hidden = !show;
+  try { document.documentElement.classList.toggle('no-signin', !on); } catch (e) {}
+}
+function signinSkip() {
+  try { savePrefs({ signinSnooze: Date.now() + (3 * 86400000) }, { quiet: true }); } catch (e) {}
+  renderSigninUi();
+  snack('تمام، التطبيق شغال عادي. تقدر تربط من الإعدادات في أي وقت', null);
+}
+async function privatePushNow() {
+  privateTimer = 0;
+  try { privatePushAll(); } catch (e) {}
+  privateTimer = 0;
+  const keys = Object.keys(privatePending);
+  if (!keys.length) return;
+  try {
+    if (!window.FBSync || !window.FBSync.tok) return;
+    const t = await window.FBSync.tok();
+    if (!t || !t.uid || !t.idToken) return;
+    const h = { Authorization: 'Bearer ' + t.idToken, 'Content-Type': 'application/json' };
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const obj = privatePending[k];
+      delete privatePending[k];
+      try {
+        await fetch(FB_DATA + 'users/' + t.uid + '/data/' + k, {
+          method: 'PATCH', headers: h,
+          body: JSON.stringify({ fields: { payload: { stringValue: JSON.stringify(obj) }, at: { integerValue: String(Date.now()) } } })
+        });
+      } catch (eW) {}
+    }
+  } catch (e) {}
+}
+async function afterSignIn() {
+  try { if (window.FBSync && window.FBSync.reset) window.FBSync.reset(); } catch (e0) {}
+  /* 1) اللي على حسابه (لو موجود) يتدمج مع اللي على الجهاز — من غير تكرار */
+  try {
+    const remote = await privateRead('tasks');
+    if (remote && Array.isArray(remote.items)) {
+      const have = {};
+      state.items.forEach(function (i) { have[String(i.id)] = 1; have['t:' + normTitle(i.title)] = 1; });
+      let added = 0;
+      remote.items.forEach(function (ri) {
+        if (!ri || !ri.id) return;
+        if (have[String(ri.id)] || have['t:' + normTitle(ri.title)]) return;
+        const copy = Object.assign({}, ri);
+        delete copy.fresh;
+        state.items.push(copy);
+        added++;
+      });
+      if (added) { try { persist(); } catch (eP) {} }
+    }
+  } catch (e1) {}
+  /* 2) المراجعة: نفس دمج الملفات بالعنوان، مش تكرار */
+  try { await loadReview(); } catch (e2) {}
+  try { await loadTimetablePrivate(); } catch (e3) {}
+  /* 3) نرفع النسخة المدمجة لحسابه */
+  try { await privatePushNow(); } catch (e4) {}
+  try { render(); } catch (e5) {}
+  snack('اتوصل — بياناتك بقت على حسابك', null);
+}
+
 function driveTokenLive() {
   const c = driveCfg();
   return c.token && c.exp && Date.now() < c.exp - 60000 ? c.token : '';
@@ -10578,7 +10840,7 @@ async function driveConnect() {
     if (!window.Mataloub || !window.Mataloub.googleSignIn) { snack('حدّث التطبيق من زرار التحديث الأول', null); return; }
     snack('فتحنا صفحة الربط في المتصفح — اختار حسابك وارجع', null);
     const got = await nativeGoogle();
-    if (got) { render(); snack('درايف اتوصل', null); try { if (window.FBSync && window.FBSync.probe) window.FBSync.probe(); } catch (e) {} fetchGoogleProfile().then(function (ok) { if (ok) render(); }); return; }
+    if (got) { try { await afterSignIn(); } catch (eAS) {} fetchGoogleProfile().then(function (ok) { if (ok) render(); }); return; }
     snack('الربط ما كملش — جرّب تاني من نفس الزرار', null);
     return;
   }
@@ -12024,6 +12286,7 @@ function scrRestoreKey(k) {
 
 function render(animate) {
   try { if (__lastScreenKey) scrSaveKey(__lastScreenKey); } catch (e) {}
+  try { renderSigninUi(); } catch (eSI) {}
   try { growResetForTab(); } catch (e) {}
   try { schedulePushReminders(); } catch (e) {}
   renderHeader();
@@ -15314,6 +15577,8 @@ document.addEventListener('click', function (event) {
     openModal({ kind: 'plan-pass', sid: btn.getAttribute('data-subject'), pass: btn.getAttribute('data-pass') });
     return;
   }
+  if (act === 'signin-go') { driveConnect(); return; }
+  if (act === 'signin-skip') { signinSkip(); return; }
   if (act === 'plan-all') { openModal({ kind: 'plan-all' }); return; }
   if (act === 'plan-days') { openModal({ kind: 'plan-days' }); return; }
   if (act === 'plan-day') { openModal({ kind: 'plan-day', date: btn.getAttribute('data-date') }); return; }

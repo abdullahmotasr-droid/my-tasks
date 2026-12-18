@@ -2959,3 +2959,29 @@ body.has-nstrip #fab { bottom: calc(env(safe-area-inset-bottom) + 134px); transi
 .gi-pick-t { font-weight: 700; color: var(--ink); }
 .gi-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .gi-fname { font-size: .68rem; color: var(--ink-3); max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* v525: شريط حالة تسجيل الدخول — بيبان بس لما يكون مش مسجل، ومش بيمنع أي حاجة */
+.signin-banner {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 12px 8px; padding: 9px 11px;
+  background: color-mix(in srgb, var(--warn, #c98a2b) 12%, var(--card, #fff));
+  border: 1px solid color-mix(in srgb, var(--warn, #c98a2b) 34%, transparent);
+  border-radius: 14px; font-size: 12.5px; line-height: 1.5;
+}
+.signin-banner[hidden] { display: none; }
+.signin-banner .sb-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn, #c98a2b); flex: 0 0 auto; }
+.signin-banner .sb-text { flex: 1 1 auto; }
+.signin-banner .sb-go {
+  flex: 0 0 auto; border: 0; border-radius: 10px; padding: 6px 12px; font: inherit; font-weight: 700;
+  background: var(--warn, #c98a2b); color: #fff;
+}
+.signin-banner .sb-x {
+  flex: 0 0 auto; border: 0; background: transparent; color: inherit; opacity: .6;
+  font-size: 18px; line-height: 1; padding: 0 4px;
+}
+html.no-signin .tb-end #btnNotif::after {
+  content: ''; position: absolute; inset-inline-end: 4px; top: 6px;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--warn, #c98a2b);
+}
+.tb-end #btnNotif { position: relative; }
