@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v501';
+const BUILD = 'v503';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -4414,6 +4414,22 @@ function renderModal() {
     title = 'تغيير الاسم';
     body = '<input class="m-input" type="text" data-rename-input data-focus value="' + esc(t.title) + '" autocomplete="off">'
       + '<div class="m-actions"><button type="button" class="btn primary" data-act="rename-save"' + sidA + tidA + '>حفظ</button></div>';
+  } else if (m.kind === 'plan-day') {
+    /* v502: تعديل يوم في خطة المذاكرة — التاريخ + العناصر اللي هتتذاكر فيه */
+    const day = String(m.day || '');
+    const row = (Array.isArray(s.plan) ? s.plan : []).filter(function (r) { return r.d === day; })[0] || { d: day, ids: [] };
+    const chosen = {};
+    (row.ids || []).forEach(function (id) { chosen[id] = 1; });
+    const items = planUnits(s).filter(function (x) { return leafPct(x.it) < 100 || chosen[x.it.id]; });
+    title = 'خطة اليوم';
+    body = '<input class="m-input" id="planDate" type="date" value="' + esc(day) + '">'
+      + '<div class="plan-pick-h">اختار اللي هتذاكره في اليوم ده</div>'
+      + '<div class="plan-pick-list">' + items.map(function (x) {
+          return '<label class="plan-pick-row"><input type="checkbox" class="plan-pick" data-id="' + esc(x.it.id) + '"' + (chosen[x.it.id] ? ' checked' : '') + '>'
+            + '<span>' + esc(x.it.title) + '</span><i>' + esc(x.chapterTitle) + '</i></label>';
+        }).join('') + '</div>'
+      + '<div class="m-actions"><button type="button" class="btn primary" data-act="plan-save"' + sidA + ' data-old="' + esc(day) + '">حفظ</button>'
+      + '<button type="button" class="btn ghost" data-act="modal-close">إلغاء</button></div>';
   } else if (m.kind === 'new-topic') {
     title = 'موضوع جديد';
     const parentOptions = topTopics(s).map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.title) + '</option>'; }).join('');
@@ -6675,6 +6691,12 @@ function showViewer(t, blob, s) {
   const wrap = document.getElementById('viewerWrap');
   const body = document.getElementById('viewerBody');
   if (!wrap || !body) return;
+  /* v503: البار بيظهر من أول لحظة — قبل أي عارض، عشان لو أي مسار رسم فشل البار مايغيبش */
+  const toolsEarly = document.getElementById('viewerTools');
+  if (toolsEarly) toolsEarly.hidden = false;
+  const noteEarly = document.getElementById('viewerNote'); if (noteEarly) noteEarly.hidden = !(t && s);
+  const shareEarly = document.getElementById('viewerShare'); if (shareEarly) shareEarly.hidden = false;
+  const saveEarly = document.getElementById('viewerSave'); if (saveEarly) saveEarly.hidden = false;
   document.getElementById('viewerName').textContent = name;
   if (viewerUrl) { try { URL.revokeObjectURL(viewerUrl); } catch (e) {} }
   viewerZoom = 1;
@@ -6795,6 +6817,11 @@ function showEmbed(s, t, src) {
   body.innerHTML = '<iframe class="vw-embed" src="' + esc(src) + '" title="' + esc(t.title || '') + '" loading="lazy" referrerpolicy="no-referrer"></iframe>'
     + (direct ? '<div class="vw-embed-bar"><a class="mini" href="' + esc(direct) + '" target="_blank" rel="noopener noreferrer">افتح في تاب جديد</a><span class="vw-embed-note">بيفتح بحساب الجامعة</span></div>' : '');
   wrap.hidden = false;
+  /* v503: نفس البار في مسار العرض المدمج كمان */
+  const toolsE = document.getElementById('viewerTools'); if (toolsE) toolsE.hidden = false;
+  const noteE = document.getElementById('viewerNote'); if (noteE) noteE.hidden = false;
+  const shareE = document.getElementById('viewerShare'); if (shareE) shareE.hidden = false;
+  const saveE = document.getElementById('viewerSave'); if (saveE) saveE.hidden = false;
   try { document.body.classList.add('is-viewer'); } catch (eIV2) {}
   try { document.body.classList.add('vw-hide-page'); } catch (eIV2b) {}
   try { viewerStudyPaint(); } catch (eIV2c) {}
@@ -8715,21 +8742,17 @@ function fileIndexOf(s) {
   return out;
 }
 function fileIndexHtml(s) {
-  const files = fileIndexOf(s);
-  if (!files.length) return '';
-  const by = {};
-  let savedN = 0, savedBytes = 0;
-  files.forEach(function (f) {
-    by[f.kind] = (by[f.kind] || 0) + 1;
-    if (f.downloaded) { savedN++; savedBytes += f.sizeBytes; }
-  });
-  const chips = Object.keys(FILE_KIND_LABEL).filter(function (k) { return by[k]; }).map(function (k) {
-    return '<span class="fx-chip">' + FILE_KIND_LABEL[k] + ' <b>' + by[k] + '</b></span>';
+  const files = fileIndexOf(s).filter(function (f) { return f.downloaded; });
+  if (!files.length) return '<div class="fx-card is-empty"><div class="fx-line">مفيش ملفات محفوظة على الجهاز لسه — أول ما تحفظ ملف هيبان هنا بحجمه</div></div>';
+  let bytes = 0;
+  files.forEach(function (f) { bytes += f.sizeBytes; });
+  const shown = files.slice(0, 4).map(function (f) {
+    return '<div class="fx-row"><span class="fx-n" dir="auto">' + esc(f.name) + '</span><b class="fx-s">' + esc(fmtBytes(f.sizeBytes)) + '</b></div>';
   }).join('');
   return '<div class="fx-card">'
-    + '<div class="fx-h">ملفات المادة<span>' + files.length + '</span></div>'
-    + '<div class="fx-chips">' + chips + '</div>'
-    + '<div class="fx-line">' + (savedN ? savedN + ' محفوظ على الجهاز · ' + fmtBytes(savedBytes) : 'مفيش ملفات محفوظة على الجهاز لسه') + '</div>'
+    + '<div class="fx-h">ملفات محفوظة على الجهاز<span>' + files.length + ' · ' + esc(fmtBytes(bytes)) + '</span></div>'
+    + shown
+    + (files.length > 4 ? '<div class="fx-more">+' + (files.length - 4) + ' ملف كمان</div>' : '')
     + '</div>';
 }
 /* الفهرسة بتتكتب في Firestore: users/{uid}/file_state/{id} */
@@ -8746,37 +8769,125 @@ function pushFileIndex(s) {
     });
   } catch (e) {}
 }
+function pushPlan(s) {
+  try {
+    if (!window.FBLog || !window.FBLog.writeState) return;
+    window.FBLog.writeState('plan_state', String(s.id), {
+      subjectId: s.id, subjectTitle: s.title || '', examAt: s.examAt || '',
+      days: (s.plan || []).map(function (r) { return { d: r.d, ids: r.ids || [] }; })
+    });
+  } catch (e) {}
+}
+function planItemsOf(s) {
+  const out = [];
+  (s.topics || []).forEach(function (top) {
+    const kids = (top.children || []);
+    if (kids.length) kids.forEach(function (k) { out.push({ it: k, chapterId: top.id, chapterTitle: top.title }); });
+    else out.push({ it: top, chapterId: top.id, chapterTitle: top.title });
+  });
+  return out;
+}
+function planDaysLeft(s) {
+  const d = parseDue(s.examAt);
+  if (!d) return [];
+  const out = [];
+  const cur = startOfDay(new Date());
+  const end = startOfDay(d);
+  for (let x = new Date(cur); x < end; x.setDate(x.getDate() + 1)) out.push(isoDate(new Date(x)));
+  return out;
+}
+function planDiffOf(it) { return topicDiff(it); }
+/* v502: خطة يوم بيوم — بنوزّع العناصر الفاضلة على الأيام بصعوبة متساوية، وكل يوم بياخد شباتر ورا بعض */
+function planUnits(s) {
+  /* نفس المجموعة اللي الهيدر بيعدّها (كل مواضيع المادة) — عشان الأرقام تطابق */
+  return (s.topics || []).map(function (t) { return { it: t, chapterId: t.id, chapterTitle: t.title }; });
+}
+function planBuild(s) {
+  const days = planDaysLeft(s);
+  const left = planUnits(s).filter(function (x) { return leafPct(x.it) < 100; });
+  if (!days.length || !left.length) return [];
+  let totalDiff = 0;
+  left.forEach(function (x) { totalDiff += planDiffOf(x.it); });
+  const budget = Math.max(1, Math.ceil(totalDiff / days.length));
+  const plan = [];
+  let i = 0;
+  days.forEach(function (dd) {
+    if (i >= left.length) return;
+    let used = 0;
+    const ids = [];
+    while (i < left.length) {
+      const w = planDiffOf(left[i].it);
+      if (ids.length && used + w > budget) break;
+      ids.push(left[i].it.id);
+      used += w;
+      i++;
+    }
+    if (ids.length) plan.push({ d: dd, ids: ids });
+  });
+  return plan;
+}
+function planOf(s) {
+  if (!Array.isArray(s.plan) || !s.plan.length) {
+    s.plan = planBuild(s);
+    try { saveStore(); } catch (e) {}
+  }
+  return s.plan;
+}
+function planDayLabel(iso) {
+  const d = parseDue(iso);
+  if (!d) return iso;
+  const today = startOfDay(new Date());
+  const that = startOfDay(d);
+  const diff = Math.round((that - today) / 86400000);
+  if (diff === 0) return 'النهاردة';
+  if (diff === 1) return 'بكرة';
+  return fmtDay(d);
+}
+function planRowText(s, row) {
+  const byId = {};
+  planUnits(s).forEach(function (x) { byId[x.it.id] = x; });
+  const chaps = [];
+  (row.ids || []).forEach(function (id) {
+    const x = byId[id];
+    if (!x) return;
+    if (chaps.indexOf(x.chapterTitle) < 0) chaps.push(x.chapterTitle);
+  });
+  if (!chaps.length) return 'مفيش عناصر';
+  const shown = chaps.slice(0, 2).join('، ');
+  const n = (row.ids || []).length;
+  return shown + (chaps.length > 2 ? ' +' + (chaps.length - 2) : '') + ' · ' + n + (n === 1 ? ' عنصر' : ' عناصر');
+}
 function studyPlanHtml(s) {
   const d = parseDue(s.examAt);
   if (!d) return '';
   const sp = subjectPct(s);
-  const rem = Math.max(0, (sp.total || 0) - (sp.done || 0));
-  const days = daysLeftOf(s);
-  const dd = (days == null) ? null : Math.max(0, Number(days));
-  /* v501: الخطة بالصعوبة مش بعدد العناصر — كل عنصر له وزن من 5 */
-  let diffLeft = 0;
-  fileIndexOf(s).forEach(function (f) { if (!f.done) diffLeft += f.diff; });
-  const diffPerDay = (dd && dd > 0) ? Math.ceil(diffLeft / dd) : diffLeft;
-  const perDay = (dd && dd > 0) ? Math.ceil(rem / dd) : rem;
-  const first = firstExamOf();
-  const tight = (diffPerDay > 12) || (dd != null && dd <= 7 && diffPerDay > 10) || (dd === 0 && rem > 0);
-  const doneTxt = rem === 0 ? 'خلصت كل عناصر المادة' : (rem + ' عنصر فاضل · صعوبة الباقي ' + diffLeft + ' من ' + (rem * 5));
-  let line2;
-  if (rem === 0) line2 = 'مفيش حاجة فاضلة هنا — راجع بس';
-  else if (dd == null) line2 = doneTxt;
-  else if (dd === 0) line2 = doneTxt + ' والامتحان النهاردة';
-  else line2 = 'محتاج ≈ ' + diffPerDay + ' من 10 كل يوم · ' + doneTxt;
-  const head = dd == null ? 'الفاينل: ' + fmtDay(d)
-    : dd === 0 ? 'الفاينل النهاردة' + (hasTime(s.examAt) ? ' · ' + hhmm(d) : '')
-    : 'فاضل ' + dd + (dd === 1 ? ' يوم' : ' أيام') + ' للفاينل · ' + fmtDay(d) + (hasTime(s.examAt) ? ' · ' + hhmm(d) : '');
-  const firstTxt = (first && String(first.id) !== String(s.id) && first.days != null && first.days >= 0)
-    ? '<div class="mplan-first">أول امتحان في الجدول: ' + esc(first.title) + ' · ' + esc(first.when) + '</div>' : '';
+  const items = planUnits(s);
+  const left = items.filter(function (x) { return leafPct(x.it) < 100; });
+  const days = planDaysLeft(s);
+  const perDay = days.length ? Math.ceil(left.length / days.length) : left.length;
+  let estMin = 0;
+  left.forEach(function (x) { estMin += Number(x.it.est) || 0; });
+  const perDayTxt = days.length && left.length
+    ? ' · حوالي ' + perDay + (perDay === 1 ? ' عنصر' : ' عناصر') + ' في اليوم' + (estMin ? ' (≈ ' + fmtEst(Math.round(estMin / days.length)) + ' كل يوم)' : '')
+    : '';
+  const head = days.length
+    ? 'فاضل ' + days.length + (days.length === 1 ? ' يوم' : ' أيام') + ' للفاينل · ' + fmtDay(d) + (hasTime(s.examAt) ? ' · ' + hhmm(d) : '')
+    : 'الفاينل ' + fmtDay(d);
+  const plan = planOf(s);
+  const rows = plan.length ? plan.map(function (row) {
+    return '<button type="button" class="plan-row" data-act="plan-edit" data-subject="' + esc(s.id) + '" data-day="' + esc(row.d) + '">'
+      + '<span class="plan-d">' + esc(planDayLabel(row.d)) + '</span>'
+      + '<span class="plan-t">' + esc(planRowText(s, row)) + '</span>'
+      + '<i class="plan-go">›</i></button>';
+  }).join('') : '<div class="plan-empty">مفيش أيام متبقية قبل الفاينل — أو مفيش عناصر فاضلة</div>';
   return '<div class="mplan-card">'
-    + '<div class="mplan-h">خطة المذاكرة</div>'
-    + '<div class="mplan-head"><b>' + esc(head) + '</b><span>' + sp.pct + '%</span></div>'
-    + '<div class="mplan-bar"><i style="width:' + sp.pct + '%"></i></div>'
-    + '<div class="mplan-line' + (tight ? ' is-tight' : '') + '">' + esc(line2) + (tight ? ' · الوقت ضيق، ابدأ بالعناصر الأساسية' : '') + '</div>'
-    + firstTxt
+    + '<div class="mplan-h">خطة المذاكرة<span>' + sp.pct + '%</span></div>'
+    + '<div class="mplan-head"><b>' + esc(head) + '</b></div>'
+    + '<div class="plan-line">' + (left.length ? left.length + ' عنصر فاضل' + perDayTxt : 'خلصت كل حاجة — راجع بس') + '</div>'
+    + '<div class="plan-list">' + rows + '</div>'
+    + '<div class="plan-acts">'
+    + '<button type="button" class="plan-btn" data-act="plan-regen" data-subject="' + esc(s.id) + '">أعد توليد الخطة</button>'
+    + '</div>'
     + '</div>';
 }
 function firstExamOf() {
@@ -14694,6 +14805,40 @@ document.addEventListener('click', function (event) {
   }
   if (act === 'chp-note') {
     openModal({ kind: 'note-new', sid: btn.getAttribute('data-subject'), tid: btn.getAttribute('data-topic') || null });
+    return;
+  }
+  if (act === 'plan-regen') {
+    const sP = reviewSubject(btn.getAttribute('data-subject'));
+    if (sP) {
+      sP.plan = planBuild(sP);
+      saveStore();
+      try { pushPlan(sP); } catch (ePR) {}
+      renderReviewSheet();
+      snack('الخطة اتجددت على الأيام الفاضلة', null);
+    }
+    return;
+  }
+  if (act === 'plan-edit') {
+    const sP = reviewSubject(btn.getAttribute('data-subject'));
+    if (sP) openModal({ kind: 'plan-day', sid: sP.id, day: btn.getAttribute('data-day') });
+    return;
+  }
+  if (act === 'plan-save') {
+    const sP = reviewSubject(btn.getAttribute('data-subject'));
+    if (!sP) return;
+    const day = document.getElementById('planDate') ? document.getElementById('planDate').value : '';
+    const ids = [].slice.call(document.querySelectorAll('.plan-pick:checked')).map(function (x) { return x.getAttribute('data-id'); });
+    const plan = Array.isArray(sP.plan) ? sP.plan : [];
+    const oldDay = btn.getAttribute('data-old') || '';
+    const idx = plan.findIndex(function (r) { return r.d === oldDay; });
+    const row = { d: day || oldDay, ids: ids };
+    if (idx >= 0) plan[idx] = row; else plan.push(row);
+    sP.plan = plan.filter(function (r) { return r.d && (r.ids || []).length; }).sort(function (a, b) { return String(a.d) < String(b.d) ? -1 : 1; });
+    saveStore();
+    try { pushPlan(sP); } catch (ePS2) {}
+    closeModalNow();
+    renderReviewSheet();
+    snack('اليوم اتحفظ', null);
     return;
   }
   if (act === 'item-diff') {
