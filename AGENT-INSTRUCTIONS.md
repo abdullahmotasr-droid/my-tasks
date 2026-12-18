@@ -332,3 +332,22 @@ Rules that matter:
 | date | change |
 | --- | --- |
 | 2026-12-17 | First version. Covers tasks, review tree, notes, difficulty weights, `file_state`, both handoff modes, Teams mapping rules. |
+
+
+## v521: where his personal data lives now
+
+Nothing personal is published any more. The public deploy carries the app only.
+
+Private per-user documents (read/write: that uid and the agent uid only):
+
+- `users/{uid}/data/tasks` — `{items:[...],updated}` (his task list; the same shape `tasks.json` used to have)
+- `users/{uid}/data/review` — `{sig,subjects:[...],updated}` (the review tree with chapters and file paths)
+- `users/{uid}/data/timetable` — `{grid:{sat..fri},extra:[...],events:[...]}` (his weekly classes, rooms, extra classes, dated quizzes/exams)
+- `users/{uid}/data/personal` — `{subjects:[{name,color}],credits:{...},localExams:[...]}`
+- `users/{uid}/data/grades` — the grades store
+- `users/{uid}/state/app`, `state/progress`, `subject_state/*`, `file_state/*`, `events/*` — activity log and derived state
+- `users/{uid}/inbox/{kind}` — delivery from the agent: `kind: grades` (import code) or `kind: items` (`{items:[{id,title,course,due,end,place,note,kind,priority}]}`). The app applies it on boot/foreground and deletes the doc.
+
+The app's identity is the Firebase user on that device (anonymous unless he signs into Google), so the data is keyed to the device's uid, not to a public file. `agent-link/{uid}` records `{at,build}` on every open.
+
+Public files that remain: the app, `version.json`, `notify.json`, `notes.json` (release notes), `config.json` (Firebase/Google keys), the APK. No personal data in any of them.

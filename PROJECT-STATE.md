@@ -4,7 +4,7 @@
 this project: if every other context is lost, this file plus the code should be enough to pick
 the work up without asking the user to re-explain anything.
 
-Last updated: v517 (2026-12-18, ~19:12 EET) by the agent working under Main.
+Last updated: v521 (2026-12-19, ~00:15 EET) by the agent working under Main.
 
 ---
 
@@ -199,6 +199,10 @@ grant.
 | v515 | The app now **receives** data pushed by the agent: on boot it writes a one-line handshake (`agent-link/{uid}`: uid + build only) and reads `users/{uid}/inbox/`, applies any `{kind:'grades', payload}` doc and deletes it. Firestore rules were updated in the console (owner session) to give the agent identity write access to any user's namespace and read access to `agent-link`; the previous rules were backed up to `/home/sandbox/mataloub-rules-backup-2026-12-18.txt`. Verified end to end on the live app: handshake → agent write → reload → marks on screen → inbox emptied. | him, via Main (data must arrive without him doing anything) |
 | v516 | The inbox is also checked when the app returns to the foreground (throttled to 2 minutes), not only at boot, so a push lands on his next look. | agent |
 | v517 | Drive linking asks for **explicit consent** (`prompt: consent`) so the token always carries `drive.file`, and a token without that scope is rejected instead of saved. The Google Drive API was enabled on project `mataloub` (it was off — every upload failed 403 "API has not been used"). Verified with a real upload to his Drive: create 200 (`mataloub-oauth-test.txt`, id `1ZBUyUMkpVZ6G8scearSRzOGJdL49C4iE`), read back 200, delete 204, gone 404. | him, via Main (is Drive fixed?) |
+| v518 | Midterm: raw mark out of 20, its contribution to the total capped at **12** (his reading, labelled as such). No conversion formula invented; the coursework frame shows only what is actually recorded (42 of 50 for Circuits) and says so. | him, via Main |
+| v519 | One done-state across the review tree and the task list: marking a topic done marks the matching task item done (and back, with undo on both sides). Progress snapshot `users/{uid}/state/progress` (per-subject counts, last 40 completions) written on every flush. | him (completed items still showed as late) |
+| v520 | Every completion logs `item_done`/`item_undo` from `setDone` — the single choke point behind the circle, the notification, the swipe and the sheet (the main circle used `act=toggle`, which was never in the event map, so completions produced no event at all). The inbox also accepts an `items` payload and says what landed. | him, via Main |
+| v521 | **Personal data moved off the public deploy.** Subjects, tasks, the review tree, the timetable, his local exams and his credit hours now live in `users/{uid}/data/{tasks,review,timetable,personal}` in Firestore; the app reads them from his own uid and pushes them back on every edit. `tasks.json` and `review.json` on Pages are now empty, and the hardcoded timetable/subjects/exams are gone from the bundle. A clean browser with no cookies and no sign-in shows no subjects, no tasks, no notes, no timetable and no grades. | him, via Main (privacy) |
 
 ## 7. Done / in progress / blocked
 
