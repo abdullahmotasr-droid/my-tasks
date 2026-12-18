@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v516';
+const BUILD = 'v517';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -10213,6 +10213,8 @@ window.__refreshGoogleToken = function () {
           scope: 'https://www.googleapis.com/auth/drive.file email profile',
           prompt: '',
           callback: function (resp) {
+            /* v517: توكن من غير إذن درايف مش نافع للرفع — بنرفضه بدل ما نحفظه */
+            if (resp && resp.access_token && resp.scope && resp.scope.indexOf('drive.file') < 0) { fin(''); return; }
             if (resp && resp.access_token) {
               driveSaveCfg({ token: resp.access_token, exp: Date.now() + ((resp.expires_in || 3600) * 1000), at: Date.now() });
               fin(resp.access_token);
@@ -10289,8 +10291,13 @@ async function driveConnect() {
     const client = google.accounts.oauth2.initTokenClient({
       client_id: cfgUse.clientId,
       scope: 'https://www.googleapis.com/auth/drive.file email profile',
-      prompt: '',
+      /* v517: prompt consent عشان جوجل ما ترجّعش توكن من غير إذن درايف لو كان وافق قبل كده على الإيميل بس */
+      prompt: 'consent',
       callback: function (resp) {
+        if (resp && resp.access_token && resp.scope && resp.scope.indexOf('drive.file') < 0) {
+          snack('جوجل ما ادّتش إذن درايف — جرّب تربط تاني ووافق على الوصول لملفاتك', null);
+          return;
+        }
         if (resp && resp.access_token) {
           driveSaveCfg({ token: resp.access_token, exp: Date.now() + ((resp.expires_in || 3600) * 1000), at: Date.now() });
           render();

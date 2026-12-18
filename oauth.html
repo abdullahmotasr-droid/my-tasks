@@ -85,37 +85,37 @@
           var c2 = google.accounts.oauth2.initTokenClient({
             client_id: cid,
             scope: 'https://www.googleapis.com/auth/drive.file email profile',
-            prompt: 'select_account',
+            prompt: 'consent',
             ux_mode: 'redirect',
             redirect_uri: REDIRECT,
             callback: finish
           });
-          c2.requestAccessToken({ prompt: 'select_account' });
+          c2.requestAccessToken({ prompt: 'consent' });
         };
         try {
           var c3 = google.accounts.oauth2.initTokenClient({
             client_id: cid,
             scope: 'https://www.googleapis.com/auth/drive.file email profile',
-            prompt: 'select_account',
+            prompt: 'consent',
             ux_mode: 'redirect',
             redirect_uri: REDIRECT,
             callback: finish
           });
-          c3.requestAccessToken({ prompt: 'select_account' });
+          c3.requestAccessToken({ prompt: 'consent' });
         } catch (e3) {}
       }
       try {
         var client = google.accounts.oauth2.initTokenClient({
           client_id: cid,
           scope: 'https://www.googleapis.com/auth/drive.file email profile',
-          prompt: 'select_account',
+          prompt: 'consent',
           callback: finish,
           error_callback: function (e) {
             if (e && (e.type === 'popup_failed_to_open' || e.type === 'popup_closed')) redirectMode();
             else fail('الموافقة مكملتش (' + ((e && e.type) || '') + '). جرّب تاني.');
           }
         });
-        client.requestAccessToken({ prompt: 'select_account' });
+        client.requestAccessToken({ prompt: 'consent' });
       } catch (e) { fail('حصل خطأ: ' + (e && e.message ? e.message : e)); }
     });
   });
