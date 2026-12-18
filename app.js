@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v504';
+const BUILD = 'v505';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -10596,6 +10596,17 @@ function lastOutText(meta) {
   return kind + ' · ' + (o.n || '') + ' · ' + kb + ' · ' + when + (o.x ? ' · ' + o.x : '');
 }
 /* v473: سطر حالة المزامنة — بيقول الهوية وآخر كتابة وآخر خطأ من غير ما نفتح الكونسول */
+/* v505: رسالة الخطأ اللي بتظهر له لازم تكون بالمصري — مش نص الخدمة الإنجليزي.
+   ولو جوجل قافلة المشروع نفسه، بنقولها بصراحة ونطمّنه إن بياناته على الجهاز. */
+function syncErrText(err) {
+  const s = String(err || '');
+  if (/Permission denied on the service|ACCESS_DENIED|PERMISSION_DENIED|disabled the use of APIs/i.test(s)) {
+    return 'جوجل قافلة مشروع المزامنة — بياناتك على جهازك زي ما هي، والمزامنة هترجع لوحدها لما المشروع يترجع';
+  }
+  if (/INVALID_REFRESH_TOKEN|TOKEN_EXPIRED|USER_DISABLED/i.test(s)) return 'جلسة المزامنة القديمة بطلت — بيعمل جلسة جديدة';
+  if (/fb-net|Failed to fetch|NetworkError|Load failed/i.test(s)) return 'النت قطع — هيعيد المحاولة لوحده';
+  return s;
+}
 function syncStatusRow() {
   /* v496: صفوف بدل سطر واحد طويل — الحساب، آخر كتابة، والحالة كل واحدة لوحدها */
   const st = (window.FBSync && window.FBSync.state) ? window.FBSync.state() : {};
@@ -10608,7 +10619,7 @@ function syncStatusRow() {
   rows.push('<div class="ab-row"><span class="ab-k">الحساب</span><b class="ab-v">' + (uid ? esc(uid.slice(0, 8)) + '…' : 'لسه مفيش') + '</b></div>');
   rows.push('<div class="ab-row"><span class="ab-k">آخر كتابة</span><b class="ab-v">' + (at ? ampm(new Date(at)) : '—') + '</b></div>');
   rows.push('<div class="ab-row"><span class="ab-k">الحالة</span><b class="ab-v"' + (fresh ? ' style="color:var(--danger)"' : '') + '>'
-    + (fresh ? 'آخر محاولة فشلت' + (errAt ? ' ' + ampm(new Date(errAt)) : '') + ': ' + esc(err) : (uid ? 'متزامن' : 'مش متزامن')) + '</b></div>');
+    + (fresh ? 'آخر محاولة فشلت' + (errAt ? ' ' + ampm(new Date(errAt)) : '') + ': ' + esc(syncErrText(err)) : (uid ? 'متزامن' : 'مش متزامن')) + '</b></div>');
   return rows.join('');
 }
 
