@@ -2985,3 +2985,15 @@ html.no-signin .tb-end #btnNotif::after {
   background: var(--warn, #c98a2b);
 }
 .tb-end #btnNotif { position: relative; }
+
+/* v526: كارت الحساب — حالة واضحة + عدادات + أزرار في مكان واحد */
+.acc-card { padding-top: 4px; }
+.acc-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px 6px; }
+.acc-head .acc-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger, #c9506f); box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger, #c9506f) 16%, transparent); flex: 0 0 auto; }
+.acc-head.is-on .acc-dot { background: var(--ok, #1f9e8f); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok, #1e9e8f) 16%, transparent); }
+.acc-head .acc-txt { display: flex; flex-direction: column; min-width: 0; }
+.acc-head .acc-txt b { font-size: 15px; }
+.acc-head .acc-txt small { opacity: .65; font-size: 12px; word-break: break-all; }
+.acc-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 4px 12px 10px; }
+.acc-stats span { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 12px; background: var(--soft, rgba(0,0,0,.04)); font-size: 11px; opacity: .85; }
+.acc-stats b { font-size: 15px; opacity: 1; }

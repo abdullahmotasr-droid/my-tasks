@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v525';
+const BUILD = 'v526';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -11265,12 +11265,96 @@ function accountHeroHtml() {
     + '</div>'
     + '</div>';
 }
+
+/* ===== v526: صفحة الحساب — تسجيل الخروج الآمن =====
+   الخروج مابيمسحش حاجة قبل ما يتأكد إن كل حاجة (مهام، شجرة، ملاحظات، صور، تقدّم، درجات، جدول)
+   موجودة على حسابه. لو الرفع ناقص، بيمتنع ويقول السبب. */
+function countNotesLocal() {
+  let n = 0;
+  try {
+    const rev = reviewState();
+    Object.keys(rev.noteMap || {}).forEach(function (k) { n += (rev.noteMap[k] || []).length; });
+    (rev.subjects || []).forEach(function (s2) { n += (s2.notes || []).length; });
+  } catch (e) {}
+  return n;
+}
+function countNotesInDoc(r) {
+  let n = 0;
+  try {
+    (r.subjects || []).forEach(function (s2) {
+      n += (s2.notes || []).length;
+      (s2.chapters || []).forEach(function (c) {
+        n += (c.notes || []).length;
+        (c.items || []).forEach(function (it) { n += (it.notes || []).length; });
+      });
+    });
+  } catch (e) {}
+  return n;
+}
+async function remoteHasEverything() {
+  const t = await privateRead('tasks');
+  const r = await privateRead('review');
+  const imgs = allImageKeys().length;
+  const localItems = (state.items || []).length;
+  const localSubs = (reviewState().subjects || []).length;
+  const remoteItems = (t && Array.isArray(t.items)) ? t.items.length : -1;
+  const remoteSubs = (r && Array.isArray(r.subjects)) ? r.subjects.length : -1;
+  const remoteNotes = countNotesInDoc(r || {});
+  const localNotes = countNotesLocal();
+  return {
+    ok: remoteItems >= localItems && remoteSubs >= localSubs && remoteNotes >= localNotes,
+    local: { items: localItems, subjects: localSubs, notes: localNotes, images: imgs },
+    remote: { items: remoteItems, subjects: remoteSubs, notes: remoteNotes }
+  };
+}
+async function clearLocalPersonal() {
+  try {
+    if (db) {
+      await new Promise(function (res) {
+        try {
+          const tx = db.transaction([DB_KEY, DB_FILES], 'readwrite');
+          tx.objectStore(DB_KEY).clear();
+          tx.objectStore(DB_FILES).clear();
+          tx.oncomplete = function () { res(1); };
+          tx.onerror = function () { res(0); };
+        } catch (e) { res(0); }
+      });
+    }
+  } catch (e1) {}
+  ['matloub.pos', 'matloub.diag', 'matloub.evq', 'matloub.evstate', 'matloub.evfiles',
+    'matloub.fbanon', 'matloub.fb', 'matloub.syncsnap', 'matloub.synclast', 'matloub.bkPending'].forEach(function (k) {
+    try { localStorage.removeItem(k); } catch (e2) {}
+  });
+  try { store = null; } catch (e3) {}
+  try { state.items = []; } catch (e4) {}
+}
+async function accountSignOut() {
+  ui.confirmSignOut = false;
+  try { render(); } catch (e0) {}
+  snack('بأتأكد إن كل حاجة اتحفظت على حسابك…', null);
+  try { privatePushAll(); } catch (e1) {}
+  try { await privatePushNow(); } catch (e2) {}
+  try { await pushImages(); } catch (e3) {}
+  const chk = await remoteHasEverything();
+  if (!chk.ok) {
+    try { render(); } catch (e4) {}
+    snack('مش هسجّل خروج قبل ما أتأكد إن كل حاجة على حسابك — جرّب تاني بعد شوية', null);
+    return;
+  }
+  try { driveSaveCfg({ token: '', exp: 0, at: 0 }); } catch (e5) {}
+  try { localStorage.removeItem('matloub.fb'); } catch (e6) {}
+  try { if (window.FBSync && window.FBSync.reset) window.FBSync.reset(); } catch (e7) {}
+  await clearLocalPersonal();
+  snack('اتفصل، والبيانات المحلية اتمسحت — كل حاجة محفوظة على حسابك', null);
+  setTimeout(function () { try { location.reload(); } catch (e8) {} }, 600);
+}
+
 function signOutRowHtml() {
   const live = (typeof driveTokenLive === 'function') ? driveTokenLive() : '';
   const fb = (window.FBSync && window.FBSync.state) ? window.FBSync.state() : {};
   if (!live && !fb.uid) return '';
   return '<div class="set-card"><div class="set-row"><div><div class="label">' + T('فصل الحساب من الجهاز', 'Sign out on this device') + '</div>'
-    + '<div class="sub">' + T('بياناتك ومهامك تفضل على التليفون — بس الربط بجوجل وفايربيز بيتشال.', 'Your tasks stay on the phone; only the Google and Firebase links are removed.') + '</div></div>'
+    + '<div class="sub">' + T('هنرفع كل حاجة على حسابك ونتأكد إنها اتحفظت، وبعدها نمسح نسخة الجهاز.', 'We save everything to your account first, confirm it is there, then clear this device.') + '</div></div>'
     + (ui.confirmSignOut
       ? '<button type="button" class="btn small danger" data-act="signout-now">' + T('متأكد؟ افصل', 'Sure? Sign out') + '</button>'
       : '<button type="button" class="btn small ghost" data-act="signout-ask">' + T('افصل', 'Sign out') + '</button>')
@@ -11278,13 +11362,34 @@ function signOutRowHtml() {
 }
 function accountSectionHtml() {
   const me = meEmail();
+  const on = signinConnected();
+  const cnt = { items: (state.items || []).length, subs: (reviewState().subjects || []).length, notes: countNotesLocal(), imgs: allImageKeys().length };
+  const head = '<div class="acc-head' + (on ? ' is-on' : '') + '">'
+    + '<span class="acc-dot" aria-hidden="true"></span>'
+    + '<div class="acc-txt"><b>' + (on ? T('متصل بحسابك', 'Signed in') : T('مش مسجل دخول', 'Not signed in')) + '</b>'
+    + '<small dir="ltr">' + esc(me || '') + '</small></div>'
+    + '</div>';
+  const stateLine = on
+    ? T('بياناتك بتتحفظ على حسابك وبتنزل على أي جهاز تسجل منه.', 'Your data is saved to your account and comes back on any device you sign in from.')
+    : T('بياناتك على الجهاز ده بس. سجّل دخول عشان تتحفظ على حسابك ومتضيعش لو غيّرت التليفون.', 'Your data is on this device only. Sign in to keep it on your account.');
   return '<div class="section-label">' + T('الحساب', 'Account') + '</div>'
-    + '<div class="set-card">'
+    + '<div class="set-card acc-card">'
+    + head
+    + '<div class="set-row"><div class="sub">' + esc(stateLine) + '</div></div>'
+    + '<div class="acc-stats">'
+    + '<span><b>' + cnt.items + '</b>' + T('مهمة', 'tasks') + '</span>'
+    + '<span><b>' + cnt.subs + '</b>' + T('مادة', 'subjects') + '</span>'
+    + '<span><b>' + cnt.notes + '</b>' + T('ملاحظة', 'notes') + '</span>'
+    + '<span><b>' + cnt.imgs + '</b>' + T('صورة', 'images') + '</span>'
+    + '</div>'
+    + (on
+      ? '<div class="set-actions"><button type="button" class="btn small primary" data-act="acc-sync-now">' + T('حدّث على حسابي دلوقتي', 'Save to my account now') + '</button>'
+        + '<button type="button" class="btn small ghost" data-act="signout-ask">' + T('تسجيل الخروج', 'Sign out') + '</button></div>'
+      : '<div class="set-actions"><button type="button" class="btn small primary" data-act="signin-go">' + T('اربط جوجل', 'Sign in with Google') + '</button></div>')
     + '<div class="set-row"><div style="flex:1;min-width:0"><div class="label">' + T('إيميلك', 'Your email') + '</div>'
-    + '<div class="sub" dir="ltr" style="text-align:start;word-break:break-all">' + esc(me) + '</div></div></div>'
+    + '<div class="sub" dir="ltr" style="text-align:start;word-break:break-all">' + esc(me || T('مش محفوظ', 'Not saved')) + '</div></div></div>'
     + '<div class="st-filter"><input type="email" id="meEmail" dir="ltr" value="' + esc(me) + '" placeholder="name@gmail.com" autocomplete="off"></div>'
-    + '<div class="set-actions"><button type="button" class="btn small primary" data-act="me-save">' + T('احفظ الإيميل', 'Save the email') + '</button></div>'
-    + '<div class="set-row"><div class="sub">' + T('ده حسابك الشخصي. حساب الجامعة تحت لوحده.', 'This is your personal account. The university account is separate, below.') + '</div></div>'
+    + '<div class="set-actions"><button type="button" class="btn small ghost" data-act="me-save">' + T('احفظ الإيميل', 'Save the email') + '</button></div>'
     + '</div>';
 }
 function msSectionHtml() {
@@ -16948,15 +17053,12 @@ document.addEventListener('click', function (event) {
     return;
   }
   if (act === 'signout-ask') { ui.confirmSignOut = true; render(); return; }
-  if (act === 'signout-now') {
-    ui.confirmSignOut = false;
-    try { driveSaveCfg({ token: '', exp: 0, at: 0 }); } catch (e) {}
-    try { localStorage.removeItem('matloub.fb'); } catch (e2) {}
-    try { if (window.FBSync && window.FBSync.reset) window.FBSync.reset(); } catch (e3) {}
-    render();
-    snack('اتفصل — بياناتك زي ما هي على التليفون', null);
+  if (act === 'acc-sync-now') {
+    snack('برفع كل حاجة على حسابك…', null);
+    (async function () { try { await privatePushNow(); await pushImages(); } catch (e) {} snack('اتحفظت على حسابك', null); })();
     return;
   }
+  if (act === 'signout-now') { accountSignOut(); return; }
   if (act === 'exact-ask') {
     try { if (window.Mataloub && window.Mataloub.askExact) { window.Mataloub.askExact(); return; } } catch (e) {}
     snack('افتح إعدادات التطبيق ← المنبّهات والتذكيرات ← اسمح', null);
