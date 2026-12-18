@@ -114,7 +114,7 @@
   /* ---------- خريطة التابات → أحداث ---------- */
   const TYPE = {
     'subject-open': 'subject_open', 'chapter-open': 'chapter_open', 'item-open': 'item_open',
-    'item-toggle': 'item_toggle', 'topic-done': 'item_done', 'topic-again': 'item_undo',
+    'item-toggle': 'item_toggle', 'toggle': 'item_toggle', 'topic-done': 'item_done', 'topic-again': 'item_undo',
     'day-done': 'item_done', 'notif-done': 'notif_done',
     'note-save': 'note_add', 'note-add': 'note_add', 'note-done': 'note_add', 'chp-note': 'note_add', 'rtopic-note': 'note_add',
     'rename-save': 'rename', 'reorder-done': 'reorder',
@@ -323,8 +323,18 @@
     }
   }
 
+  /* v520: الإتمام بيتسجل من مكان واحد (setDone) — كل الطرق (الدائرة، الإشعار، السحب، الشيت)
+     بتعدي من هنا، فمبقاش ينفع حاجة تتعلّم خلص من غير ما تتسجل. */
+  function logDone(it, done) {
+    if (!it) return;
+    ev(done ? 'item_done' : 'item_undo', {
+      iid: String(it.id || ''), name: short(it.title, 90),
+      s: short(it.course, 60), v: short(it.due, 20), act: 'setDone'
+    });
+  }
   global.FBLog = {
     ev: ev,
+    done: logDone,
     writeState: writeState,
     flush: flush,
     queued: function () { return q.length; },

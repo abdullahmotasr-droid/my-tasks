@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v519';
+const BUILD = 'v520';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -12218,6 +12218,7 @@ function setDone(id, done, animateCard) {
   if (done) doneLogAdd(it); else doneLogRemove(it.id);
   logBump(done ? 1 : -1);
   persist();
+  try { if (window.FBLog && FBLog.done) FBLog.done(it, done); } catch (eLG) {}
   try { linkTopicDoneFromItem(it, done); } catch (eLK) {}
   try { gradeOnTaskDone(it, done); } catch (eGD) {}
   if (animateCard && done) {
@@ -17036,6 +17037,32 @@ function gradeImportApply(data) {
 }
 /* v512: الاستيراد بقى محلي بالكامل — كود بيتلصق أو ملف بيتختار جوه التطبيق.
    مفيش أي بيانات شخصية في لينك، ومفيش حاجة بتتكتب في العنوان أو الهيستوري. */
+/* v520: صندوق الوارد بيقبل بنود كمان، مش الدرجات بس — عشان الإضافة توصله من غير أي لينك. */
+function inboxAddItems(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return 0;
+  let data = null;
+  try { data = raw.charAt(0) === '{' ? JSON.parse(raw) : gradeImportDecode(raw); } catch (e) { return 0; }
+  const list = (data && (data.items || data.i)) || [];
+  if (!Array.isArray(list)) return 0;
+  const okKind = ['exam', 'quiz', 'sheet', 'project', 'mid', 'final', 'submit', 'task'];
+  let n = 0;
+  list.forEach(function (o) {
+    if (!o || !o.title) return;
+    const id = String(o.id || ('in' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)));
+    if (find(id)) return;
+    const kd = okKind.indexOf(String(o.kind || 'task')) >= 0 ? String(o.kind) : 'task';
+    state.items.push({
+      id: id, title: String(o.title), course: String(o.course || ''), due: String(o.due || ''),
+      end: String(o.end || ''), place: String(o.place || ''), note: String(o.note || ''),
+      kind: kd, priority: Number(o.priority) || 0, done: false,
+      src: 'assistant', srcAt: new Date().toISOString()
+    });
+    n++;
+  });
+  if (n) { try { persist(); } catch (eP) {} try { render(); } catch (eR) {} }
+  return n;
+}
 function gradeImportRun(text) {
   const raw = String(text || '').trim();
   if (!raw) return -1;
@@ -17068,16 +17095,18 @@ async function inboxSync() {
     const j = await r.json().catch(function () { return {}; });
     const docs = j.documents || [];
     let n = 0;
+    const said = [];
     for (let i = 0; i < docs.length; i++) {
       const d = docs[i];
       const id = String(d.name || '').split('/').pop();
       const f = d.fields || {};
       const kind = f.kind ? f.kind.stringValue : '';
       const payload = f.payload ? f.payload.stringValue : '';
-      if (kind === 'grades' && payload) { try { if (gradeImportRun(payload) > 0) n++; } catch (eG) {} }
+      if (kind === 'grades' && payload) { try { if (gradeImportRun(payload) > 0) { n++; said.push('الدرجات وصلت'); } } catch (eG) {} }
+      if (kind === 'items' && payload) { try { const ni = inboxAddItems(payload); if (ni > 0) { n++; said.push(ni === 1 ? 'وصلت حاجة جديدة' : ('وصلوا ' + ni + ' حاجات جديدة')); } } catch (eI) {} }
       try { await fetch(FB_BASE + 'users/' + t.uid + '/inbox/' + id, { method: 'DELETE', headers: h }); } catch (eD) {}
     }
-    if (n) { try { render(); } catch (eR) {} snack('الدرجات وصلت', null); }
+    if (n) { try { render(); } catch (eR) {} snack(said.join(' · ') || 'وصل جديد', null); }
     return n;
   } catch (e) { return 0; }
 }
