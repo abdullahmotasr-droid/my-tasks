@@ -4,7 +4,7 @@
 this project: if every other context is lost, this file plus the code should be enough to pick
 the work up without asking the user to re-explain anything.
 
-Last updated: v515 (2026-12-18, ~18:00 EET) by the agent working under Main.
+Last updated: v517 (2026-12-18, ~19:12 EET) by the agent working under Main.
 
 ---
 
@@ -197,6 +197,8 @@ grant.
 | v513 | The import's file picker is styled («اختار ملف» + the chosen filename) instead of the browser's default English control. | agent |
 | v514 | The midterm maximum is 20 in every subject (his rule, fixed for the semester): a midterm stored without a maximum is computed out of 20 and labelled «الحد ثابت في كل المواد». | him, via Main |
 | v515 | The app now **receives** data pushed by the agent: on boot it writes a one-line handshake (`agent-link/{uid}`: uid + build only) and reads `users/{uid}/inbox/`, applies any `{kind:'grades', payload}` doc and deletes it. Firestore rules were updated in the console (owner session) to give the agent identity write access to any user's namespace and read access to `agent-link`; the previous rules were backed up to `/home/sandbox/mataloub-rules-backup-2026-12-18.txt`. Verified end to end on the live app: handshake → agent write → reload → marks on screen → inbox emptied. | him, via Main (data must arrive without him doing anything) |
+| v516 | The inbox is also checked when the app returns to the foreground (throttled to 2 minutes), not only at boot, so a push lands on his next look. | agent |
+| v517 | Drive linking asks for **explicit consent** (`prompt: consent`) so the token always carries `drive.file`, and a token without that scope is rejected instead of saved. The Google Drive API was enabled on project `mataloub` (it was off — every upload failed 403 "API has not been used"). Verified with a real upload to his Drive: create 200 (`mataloub-oauth-test.txt`, id `1ZBUyUMkpVZ6G8scearSRzOGJdL49C4iE`), read back 200, delete 204, gone 404. | him, via Main (is Drive fixed?) |
 
 ## 7. Done / in progress / blocked
 
