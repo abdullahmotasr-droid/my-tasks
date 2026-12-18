@@ -4,7 +4,7 @@
 this project: if every other context is lost, this file plus the code should be enough to pick
 the work up without asking the user to re-explain anything.
 
-Last updated: v507 (2026-12-18, ~02:46 EET) by the agent working under Main.
+Last updated: v508 (2026-12-18, ~02:52 EET) by the agent working under Main.
 
 ---
 
@@ -189,6 +189,7 @@ grant.
 | v505 | Sync errors are shown in plain Egyptian Arabic, never as the raw service string; a 403 `ACCESS_DENIED` reads as "جوجل قافلة مشروع المزامنة" plus the reassurance that his data is on the device. | agent (root cause: the Google project itself was disabled) |
 | v506 | The study plan is a **vertical timeline of passes**, not a day-by-day calendar: stations carry a date range, a pass name and its item count; tapping a station opens its items and each item can open/download its file. Passes are split by difficulty (المراجعة الأولى / اللفة التانية / آخر لفة before the final) so a subject can be studied now and revisited before its own final. The review tab carries the cross-subject schedule (nearest 3 stations + «الجدول كله»). The files card shows name + size (falls back to the topic name when the saved file has none). | him, via Main (wants a timeline, compact, multi-pass) |
 | v507 | A timeline station is dated by its **deadline** (the last day of the pass), the schedule sorts strictly by that date (then start, then final), and «النهاردة» is printed only when the station's date really is today; a pass that starts on a later day shows «من 18 ديسمبر», never a relative word. | him, via Main (full schedule was out of order and said النهاردة on future dates) |
+| v508 | `review.json` is the reference for a subject's final date: a differing `examAt` in the file overrides the stored one, unless he edited it himself (`examUser`). Every plan is bound to the date it was built on (`planFor`) and is rebuilt when that date changes. Exam dates corrected to the official table: أخلاقيات 2027-01-05T10:00 (was empty), ألماني 2027-01-12T10:15 (was 13:00). | him, via Main (official exam PDF, Dec 13) |
 
 ## 7. Done / in progress / blocked
 
@@ -244,6 +245,9 @@ grant.
 
 ## 8. Open bugs / watch list
 
+- Exam dates in `review.json` are typed by hand in the automated `update review.json` commits and nothing
+  validates them against the official PDF. They were wrong twice (أخلاقيات had none, ألماني 13:00 instead of
+  10:15). If the timetable/PDF changes again, correct `review.json` and the app follows.
 - **2026-12-18, ~02:06 EET: the Google Cloud project `mataloub` was disabled by Google.** Every Google API
   for it answers 403 `ACCESS_DENIED` "Permission denied on the service." (identitytoolkit, securetoken,
   firestore), while a bogus API key still answers 400 `API_KEY_INVALID` (so the key is fine) and Maps
