@@ -4,7 +4,7 @@
 this project: if every other context is lost, this file plus the code should be enough to pick
 the work up without asking the user to re-explain anything.
 
-Last updated: v511 (2026-12-18, ~16:39 EET) by the agent working under Main.
+Last updated: v513 (2026-12-18, ~17:26 EET) by the agent working under Main.
 
 ---
 
@@ -193,6 +193,8 @@ grant.
 | v509 | Grade components can be renamed per course (`g.labels`) so the rows read like the doctor's sheet (نشاط / أعمال السنة / شفوي) while the numbers stay the same. Grades can be imported from a private link (`?g=<base64>`, stashed in sessionStorage so a heal-reload doesn't lose it) and land only on the device — never in a public file. Before a final is entered a course shows its coursework out of 50 with a **provisional** standing, not a course grade: no F, and it is not counted in the GPA. | him, via Main (coursework marks for Circuits) |
 | v510 | A mark whose maximum is not printed on the sheet is stored as `{score, max:0, noMax:true}` and shown as the raw number with «من غير حد» / «الحد الأقصى مش مكتوب في الكشف». No invented denominator, no percentage from a guessed maximum. | him, via Main (doctors' sheets print a bare number) |
 | v511 | Coursework totals and provisional grades appear only when every coursework component is recorded with a known maximum (`gradeCwComplete`); otherwise the headline reads «ناقص بنود» or «فيه بند مسجل من غير حد أقصى — المجموع مش محسوب». | agent, from the v510 data |
+| v512 | **No personal data in URLs.** The `?g=` grades route was removed: base64 in a query string is not access control (it lands in history and anyone with the link reads the marks). Grades are imported inside the app instead — «إستيراد» in «ملخص الدرجات» takes a pasted code or a picked file and applies it to `store.grades` on the device only. | Main (security), applied by the agent |
+| v513 | The import's file picker is styled («اختار ملف» + the chosen filename) instead of the browser's default English control. | agent |
 
 ## 7. Done / in progress / blocked
 
@@ -247,6 +249,9 @@ grant.
   path (sheet open), not only the DOM flags along the agent's path (sheet closed).
 
 ## 8. Open bugs / watch list
+
+- Never put personal data (grades, marks, notes) in a URL, query string or hash: it lands in history and
+  travels with any screenshot or copy of the link. Import goes through the in-app paste/file route (v512).
 
 - Exam dates in `review.json` are typed by hand in the automated `update review.json` commits and nothing
   validates them against the official PDF. They were wrong twice (أخلاقيات had none, ألماني 13:00 instead of
