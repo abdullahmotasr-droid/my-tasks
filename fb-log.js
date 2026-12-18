@@ -45,6 +45,40 @@
     return { update: { name: BASE + path, fields: f }, updateMask: { fieldPaths: Object.keys(f) } };
   }
 
+  /* v519: ملخص تقدّم واحد مقروء من بره — كل مادة خلص كام من كام، وآخر اللي خلصه بالاسم والوقت. */
+  function progressDoc() {
+    try {
+      const items = (global.state && global.state.items) || [];
+      const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+      let late = 0;
+      items.forEach(function (it) {
+        if (it.done) return;
+        const d = it.due ? new Date(it.due) : null;
+        if (d && !isNaN(d.getTime()) && d.getTime() < t0.getTime()) late++;
+      });
+      const dl = (((global.store && global.store.doneLog) || [])).slice(-40).map(function (r) {
+        return { id: String(r.id || ''), title: short(r.title, 90), course: short(r.course, 60), at: Number(r.at) || (Date.parse(r.at) || 0) };
+      });
+      const subs = [];
+      const rev = (typeof global.reviewState === 'function') ? global.reviewState() : null;
+      if (rev && rev.subjects) rev.subjects.forEach(function (s) {
+        let d = 0, tot = 0;
+        (s.topics || []).forEach(function (t) {
+          const kids = t.children || t.items || [];
+          if (kids.length) { tot += kids.length; d += kids.filter(function (c) { return !!c.done; }).length; }
+          else { tot += 1; d += (Number(t.pct) >= 100 || t.done) ? 1 : 0; }
+        });
+        subs.push({ id: String(s.id || ''), title: short(s.title, 90), done: d, total: tot });
+      });
+      return {
+        at: nowMs(), build: buildName(),
+        itemsDone: items.filter(function (it) { return !!it.done; }).length,
+        itemsTotal: items.length, late: late,
+        doneLog: dl, subjects: subs
+      };
+    } catch (e) { return null; }
+  }
+
   /* ---------- الحالة المشتقة ---------- */
   function subjAgg(sid) {
     try {
@@ -189,6 +223,8 @@
     st.lastEventAt = lastAt;
     if (lastScr) st.lastScreen = lastScr;
     save(SKEY, st);
+    const pr = progressDoc();
+    if (pr) writes.push(wMerge(base + 'state/progress', pr));
     writes.push(wMerge(base + 'state/app', {
       build: buildName(), uid: t.uid, lastEventAt: lastAt, events: st.events,
       lastScreen: st.lastScreen || '', lastOpenAt: st.lastOpenAt || 0, updatedAt: nowMs()

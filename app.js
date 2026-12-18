@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v518';
+const BUILD = 'v519';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -4960,6 +4960,49 @@ function subjectOfTopic(t) {
 function topicById(s, id) {
   for (let i = 0; i < (s.topics || []).length; i++) if (s.topics[i].id === id) return s.topics[i];
   return null;
+}
+/* v519: الإتمام كان بيتسجل في مكانين منفصلين — شجرة المراجعة (t.done) وقائمة المهام (it.done).
+   عشان كده بند كان بيتعلّم خلص في المراجعة ويفضل «متأخر» في القائمة. أي تعليم دلوقتي بيعلم التاني. */
+function revAllTopics() {
+  const out = [];
+  try {
+    const rev = reviewState();
+    (rev.subjects || []).forEach(function (s) {
+      (s.topics || []).forEach(function (t) { out.push({ s: s, t: t }); });
+    });
+  } catch (e) {}
+  return out;
+}
+function sameTitle(a, b) {
+  const x = normTitle(a || ''), y = normTitle(b || '');
+  if (!x || !y) return false;
+  return x === y || x.indexOf(y) >= 0 || y.indexOf(x) >= 0;
+}
+/* موضوع اتعلّم في المراجعة -> البنود المطابقة في قائمة المهام */
+function linkItemsDoneFromTopic(s, t, done) {
+  let n = 0;
+  (state.items || []).forEach(function (it) {
+    if (!!it.done === !!done) return;
+    if (!sameTitle(it.title, t.title)) return;
+    if (s && s.title && it.course && !sameTitle(it.course, s.title)) return;
+    it.done = !!done;
+    it.doneAt = done ? new Date().toISOString() : '';
+    if (done) { try { doneLogAdd(it); } catch (e) {} } else { try { doneLogRemove(it.id); } catch (e) {} }
+    n++;
+  });
+  if (n) { try { persist(); } catch (e2) {} }
+  return n;
+}
+/* بند اتعلّم في قائمة المهام -> موضوع المراجعة المطابق */
+function linkTopicDoneFromItem(it, done) {
+  if (!it) return 0;
+  const hit = revAllTopics().filter(function (r) { return sameTitle(r.t.title, it.title); })[0];
+  if (!hit) return 0;
+  const want = done ? 100 : 0;
+  if (leafPct(hit.t) === want) return 0;
+  setLeafPct(hit.t, want);
+  try { saveStore(); } catch (e) {}
+  return 1;
 }
 
 
@@ -12175,6 +12218,7 @@ function setDone(id, done, animateCard) {
   if (done) doneLogAdd(it); else doneLogRemove(it.id);
   logBump(done ? 1 : -1);
   persist();
+  try { linkTopicDoneFromItem(it, done); } catch (eLK) {}
   try { gradeOnTaskDone(it, done); } catch (eGD) {}
   if (animateCard && done) {
     const card = el.view.querySelector('.card[data-id="' + id + '"]');
@@ -14874,8 +14918,9 @@ document.addEventListener('click', function (event) {
       const was = leafPct(t);
       setLeafPct(t, 100);
       saveStore();
+      linkItemsDoneFromTopic(s, t, true);
       render(true);
-      snack('خلصت: ' + t.title, function () { setLeafPct(t, was); saveStore(); render(); });
+      snack('خلصت: ' + t.title, function () { setLeafPct(t, was); saveStore(); linkItemsDoneFromTopic(s, t, was >= 100); render(); });
     }
     return;
   }
@@ -14889,8 +14934,9 @@ document.addEventListener('click', function (event) {
       t.done = false;
       t.doneAt = '';
       saveStore();
+      linkItemsDoneFromTopic(s, t, false);
       render(true);
-      snack('هيرجع بكرة: ' + t.title, function () { t.again = false; t.againAt = ''; t.done = wasDone; saveStore(); render(); });
+      snack('هيرجع بكرة: ' + t.title, function () { t.again = false; t.againAt = ''; t.done = wasDone; saveStore(); linkItemsDoneFromTopic(s, t, wasDone); render(); });
     }
     return;
   }
@@ -14986,8 +15032,10 @@ document.addEventListener('click', function (event) {
     const sid2 = btn.getAttribute('data-subject'), tid2 = btn.getAttribute('data-topic');
     const ss = reviewSubject(sid2), tt = ss ? topicById(ss, tid2) : null;
     if (!tt) return;
-    setLeafPct(tt, leafPct(tt) >= 100 ? 0 : 100);
+    const willDone = leafPct(tt) < 100;
+    setLeafPct(tt, willDone ? 100 : 0);
     saveStore();
+    linkItemsDoneFromTopic(ss, tt, willDone);
     renderReviewSheet();
     render();
     return;
