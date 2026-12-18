@@ -4,7 +4,7 @@
 this project: if every other context is lost, this file plus the code should be enough to pick
 the work up without asking the user to re-explain anything.
 
-Last updated: v521 (2026-12-19, ~00:15 EET) by the agent working under Main.
+Last updated: v523 (2026-12-19, ~00:22 EET) by the agent working under Main.
 
 ---
 
@@ -203,6 +203,8 @@ grant.
 | v519 | One done-state across the review tree and the task list: marking a topic done marks the matching task item done (and back, with undo on both sides). Progress snapshot `users/{uid}/state/progress` (per-subject counts, last 40 completions) written on every flush. | him (completed items still showed as late) |
 | v520 | Every completion logs `item_done`/`item_undo` from `setDone` — the single choke point behind the circle, the notification, the swipe and the sheet (the main circle used `act=toggle`, which was never in the event map, so completions produced no event at all). The inbox also accepts an `items` payload and says what landed. | him, via Main |
 | v521 | **Personal data moved off the public deploy.** Subjects, tasks, the review tree, the timetable, his local exams and his credit hours now live in `users/{uid}/data/{tasks,review,timetable,personal}` in Firestore; the app reads them from his own uid and pushes them back on every edit. `tasks.json` and `review.json` on Pages are now empty, and the hardcoded timetable/subjects/exams are gone from the bundle. A clean browser with no cookies and no sign-in shows no subjects, no tasks, no notes, no timetable and no grades. | him, via Main (privacy) |
+| v522 | Interleaved day-by-day plan across all subjects («خطة الأيام» in the review tab): the subject with the nearest exam gets the most days, the next exams get days inside the gaps, spare days go to the subject with the most items per day, heaviest chapters first, last day of each subject is a review. Each day opens its chapters, each chapter opens its files. Rebuilds itself when an exam date changes. | him, via Main ("نظم لي خطة كاملة متكاملة") |
+| v523 | The review copy pushed to the private channel is written in the review-file shape (`chapters`/`items`), not the app's internal `topics`, so a restore actually finds the chapters. | own fix |
 
 ## 7. Done / in progress / blocked
 

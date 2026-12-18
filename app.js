@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v522';
+const BUILD = 'v523';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -876,10 +876,34 @@ function privateWrite(name, obj) {
     } catch (e) {}
   }, 2500);
 }
+/* v523: النسخة اللي بتترفع للسيرفر لازم تكون بنفس شكل ملف المراجعة (chapters/items)،
+   مش الشكل الداخلي (topics) — وإلا الاسترجاع مش هيلاقي شباتر. */
+function reviewToFileShape() {
+  const rev = reviewState();
+  return {
+    sig: 'local',
+    subjects: (rev.subjects || []).map(function (s) {
+      const tops = (s.topics || []).filter(function (t) { return !t.parentId; });
+      return {
+        title: s.title, course: s.course || s.title, examAt: s.examAt || '',
+        srcSite: s.srcSite || '', sig: s.srcSig || 1,
+        chapters: tops.map(function (t) {
+          const kids = (s.topics || []).filter(function (k) { return k.parentId === t.id; });
+          return {
+            title: t.title, kind: 'chapter',
+            items: kids.map(function (k) {
+              return { title: k.title, kind: k.kind || 'file', path: k.path || '', est: Number(k.est) || 0 };
+            })
+          };
+        })
+      };
+    })
+  };
+}
 function privatePushAll() {
   /* مفيش رفع لنسخة فاضية فوق نسخته — الرفع بس لما يكون فيه بيانات فعلاً */
   try { if ((state.items || []).length) privateWrite('tasks', { items: state.items.map(function (it) { const c = Object.assign({}, it); delete c.fresh; return c; }), updated: new Date().toISOString() }); } catch (e1) {}
-  try { const subs = reviewState().subjects || []; if (subs.length) privateWrite('review', { sig: '', subjects: subs, updated: new Date().toISOString() }); } catch (e2) {}
+  try { if ((reviewState().subjects || []).length) privateWrite('review', reviewToFileShape()); } catch (e2) {}
   try { privateWrite('timetable', { grid: TT_GRID, extra: TT_EXTRA, events: TT_EVENTS }); } catch (e3) {}
   try { privateWrite('grades', gradesStore()); } catch (e4) {}
 }
