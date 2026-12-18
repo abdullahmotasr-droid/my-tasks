@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v527';
+const BUILD = 'v528';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -993,6 +993,28 @@ function privatePushAll() {
   try { pushImages(); } catch (e6) {}
 }
 
+
+/* ===== v528: علاج القايمة الفاضية =====
+   لما الملف العام فضى، التطبيق سجّل كل بنوده كـ«متشالة» في store.removed.
+   فأي قراءة بعد كده لنسخته الخاصة كانت بترجع البنود وترميها تاني قبل ما تتعرض.
+   الحل: أي بند راجع من نسخته الخاصة بيتشال من قايمة المتشال. */
+function healRemoteItems(items) {
+  try {
+    if (!store || !Array.isArray(items) || !items.length) return 0;
+    const ids = {};
+    items.forEach(function (i) { if (i && i.id) ids[String(i.id)] = 1; });
+    let n = 0;
+    if (Array.isArray(store.removed) && store.removed.length) {
+      const before = store.removed.length;
+      store.removed = store.removed.filter(function (id) { return !ids[String(id)]; });
+      n += before - store.removed.length;
+    }
+    if (!(store.base || []).length) { store.base = items.slice(); n += 1; }
+    if (n) { try { saveStore(); } catch (e) {} }
+    return n;
+  } catch (e) { return 0; }
+}
+
 function loadTasks() {
   netSlowStart();
   return privateRead('tasks')
@@ -1014,6 +1036,7 @@ function loadTasks() {
         return false;
       }
       if (!j || !Array.isArray(j.items)) throw new Error('no private copy');
+      try { healRemoteItems(j.items); } catch (eH) {}
       applyBase(j.items, { updated: j.updated || '', fetchedAt: Date.now(), offline: !navigator.onLine });
       seedReview();
       netLoadedOk();
