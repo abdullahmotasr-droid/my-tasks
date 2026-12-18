@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v528';
+const BUILD = 'v529';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -11352,6 +11352,8 @@ async function clearLocalPersonal() {
   try { state.items = []; } catch (e4) {}
 }
 async function accountSignOut() {
+  /* v529: تسجيل الخروج بقى بيتسجل — بداية ومحاولة ونهاية */
+  try { if (window.FBLog) FBLog.ev('signout_start', { scr: (ui && ui.tab) || '' }); } catch (eS0) {}
   ui.confirmSignOut = false;
   try { render(); } catch (e0) {}
   snack('بأتأكد إن كل حاجة اتحفظت على حسابك…', null);
@@ -11360,12 +11362,14 @@ async function accountSignOut() {
   try { await pushImages(); } catch (e3) {}
   const chk = await remoteHasEverything();
   if (!chk.ok) {
+    try { if (window.FBLog) { FBLog.ev('signout_blocked', { name: (chk.why || chk.reason || '') + '' }); FBLog.flush(); } } catch (eS1) {}
     try { render(); } catch (e4) {}
     snack('مش هسجّل خروج قبل ما أتأكد إن كل حاجة على حسابك — جرّب تاني بعد شوية', null);
     return;
   }
   try { driveSaveCfg({ token: '', exp: 0, at: 0 }); } catch (e5) {}
   try { localStorage.removeItem('matloub.fb'); } catch (e6) {}
+  try { if (window.FBLog) { FBLog.ev('signout_ok', { scr: (ui && ui.tab) || '' }); await FBLog.flush(); } } catch (eS2) {}
   try { if (window.FBSync && window.FBSync.reset) window.FBSync.reset(); } catch (e7) {}
   await clearLocalPersonal();
   snack('اتفصل، والبيانات المحلية اتمسحت — كل حاجة محفوظة على حسابك', null);

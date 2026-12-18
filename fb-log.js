@@ -126,7 +126,11 @@
     'lang-set': 'settings_change', 'gr-weights': 'settings_change', 'gr-quizmode': 'settings_change', 'color-set': 'settings_change',
     'about-open': 'screen_open', 'app-settings-open': 'screen_open', 'settings-close': 'screen_open',
     'storage-open-page': 'screen_open', 'sync-open': 'screen_open', 'trash-open': 'screen_open',
-    'notif-open-page': 'screen_open', 'notif-close-page': 'screen_open', 'rsheet-done': 'screen_open'
+    'notif-open-page': 'screen_open', 'notif-close-page': 'screen_open', 'rsheet-done': 'screen_open',
+    /* v529: أحداث الحساب كانت بتضيع — الدوسة على الخروج أو الدخول ماكانش ليها أي أثر في السجل */
+    'signout-ask': 'signout_ask', 'signout-now': 'signout_now', 'acc-sync-now': 'acc_sync',
+    'signin-go': 'signin_go', 'drive-connect': 'signin_go', 'ms-login': 'signin_go',
+    'ms-signin': 'signin_go', 'viewer-signin': 'signin_go', 'drive-open-page': 'screen_open'
   };
 
   function logTap(act, el, pre) {
