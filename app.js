@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v517';
+const BUILD = 'v518';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -2656,7 +2656,10 @@ function gradeLabelOf(g, t) {
 }
 const CW_MAX = 50;     /* أعمال السنة من 50 */
 const FINAL_MAX = 50;  /* الفاينل من 50 */
-const DEFAULT_WEIGHTS = { sheet: 10, quiz: 10, mid: 20, practical: 10, project: 0, final: FINAL_MAX };
+/* v518: الميدتيرم درجته الخام من 20، لكن مساهمته في المجموع بتتقفل عند 12 (كلامه). */
+const DEFAULT_WEIGHTS = { sheet: 10, quiz: 10, mid: 12, practical: 10, project: 0, final: FINAL_MAX };
+const MID_RAW_MAX = 20;   /* الدرجة الخام للميدتيرم من 20 */
+const MID_CAP = 12;       /* أقصى مساهمة للميدتيرم في المجموع */
 const DEFAULT_SCALE = [
   { l: 'A+', min: 96, pts: 4.0 }, { l: 'A', min: 92, pts: 3.7 }, { l: 'A-', min: 88, pts: 3.4 },
   { l: 'B+', min: 84, pts: 3.2 }, { l: 'B', min: 80, pts: 3.0 }, { l: 'B-', min: 76, pts: 2.8 },
@@ -2685,6 +2688,8 @@ function gradeOf(subjId) {
   if (!g || typeof g !== 'object') g = all[subjId] = {};
   if (!g.weights) g.weights = Object.assign({}, DEFAULT_WEIGHTS);
   GRADE_TYPES.forEach(function (t) { if (typeof g.weights[t] !== 'number') g.weights[t] = DEFAULT_WEIGHTS[t] || 0; });
+  /* v518: أي مادة اتسجل فيها وزن الميدتيرم 20 (الافتراضي القديم) بيتحول لـ12 مرة واحدة. */
+  if (!g.midCap12) { if (Number(g.weights.mid) === 20) g.weights.mid = MID_CAP; g.midCap12 = true; }
   if (!g.sheets || typeof g.sheets !== 'object') g.sheets = { count: 0, done: [] };
   if (!Array.isArray(g.sheets.done)) g.sheets.done = [];
   if (!Array.isArray(g.quizzes)) g.quizzes = [];
@@ -2751,7 +2756,7 @@ function gradeComponents(subjId) {
     /* v514: الميدتيرم حدّه الأقصى 20 في كل المواد — ده قاله بنفسه، فمش تخمين.
        لو الدرجة متسجلة من غير حد، بنحسبها على 20 وبنقول إن الحد ثابت. */
     let assumedMax = false;
-    if (t === 'mid' && rawMax <= 0 && raw > 0) { rawMax = 20; assumedMax = true; }
+    if (t === 'mid' && rawMax <= 0 && raw > 0) { rawMax = MID_RAW_MAX; assumedMax = true; }
     /* v510: درجة مكتوبة في الكشف من غير حد أقصى — بنعرض الرقم زي ما هو،
        ومبنخترعش مقام ولا نسبة. الحساب بيقف عند البند ده لحد ما الحد يتكتب. */
     const noMax = !assumedMax && (!!(m.noMax) || (rawMax <= 0 && raw > 0));
@@ -2759,10 +2764,10 @@ function gradeComponents(subjId) {
     const got = has ? max * Math.min(1, raw / rawMax) : 0;
     let extra = 'لسه';
     if (noMax) extra = 'الحد الأقصى مش مكتوب في الكشف';
-    else if (assumedMax) extra = raw + ' من 20 · الحد ثابت في كل المواد';
+    else if (assumedMax) extra = raw + ' من 20' + (max && max !== MID_RAW_MAX ? ' = ' + r1(got) + ' من ' + max : '') + ' · الحد ثابت في كل المواد';
     else if (has) {
       extra = raw + ' من ' + rawMax;
-      if (rawMax !== max) extra += ' = ' + r1(got) + ' من ' + max;
+      if (rawMax !== max) extra += ' = ' + r1(got) + ' من ' + max + (t === 'mid' ? ' · تحويل تقريبي' : '');
     }
     rows.push({ k: t, label: gradeLabelOf(g, t), got: got, max: max, has: has, noMax: noMax, assumedMax: assumedMax, raw: raw, rawMax: rawMax, extra: extra });
   });
@@ -2780,14 +2785,18 @@ function subjGrade(subjId) {
     cwGot += r.got;
     if (r.has) { cwEntered += r.max; cwAny = true; }
   });
-  const cwScore = (cwWeight && !cwMissing) ? (cwGot / cwWeight) * CW_MAX : null;
+  /* v518: مساهمة الميدتيرم بتتقفل عند 12، فمجموع أوزان أعمال السنة ممكن يبقى أقل من 50.
+     التكبير التناسبي القديم كان بيخلي الميدتيرم يساهم بأكتر من 12، فبنحسب المسجّل زي ما هو
+     وبنقول كام نقطة من الـ50 مش مسجّلة. */
+  const cwGap = Math.max(0, CW_MAX - cwWeight);
+  const cwScore = (cwWeight && !cwMissing) ? (cwWeight <= CW_MAX ? cwGot : (cwGot / cwWeight) * CW_MAX) : null;
   const fScore = fWeight ? (fGot / fWeight) * FINAL_MAX : null;
   const total = (cwScore || 0) + (fHas ? (fScore || 0) : 0);
-  const activeMax = (cwAny ? CW_MAX : 0) + (fHas ? FINAL_MAX : 0);
+  const activeMax = (cwAny ? (cwWeight || CW_MAX) : 0) + (fHas ? FINAL_MAX : 0);
   const activeTotal = (cwAny ? (cwScore || 0) : 0) + (fHas ? (fScore || 0) : 0);
   const out = {
     weights: g.weights, rows: rows,
-    cwScore: cwScore, cwWeight: cwWeight, cwEntered: cwEntered, cwAny: cwAny, cwMissing: cwMissing,
+    cwScore: cwScore, cwWeight: cwWeight, cwEntered: cwEntered, cwAny: cwAny, cwMissing: cwMissing, cwGap: cwGap,
     fScore: fScore, fWeight: fWeight, fHas: fHas,
     contrib: cwGot, totalWeight: cwWeight + fWeight, enteredWeight: cwEntered + (fHas ? fWeight : 0),
     total: total,
@@ -2809,7 +2818,8 @@ function gradeHeadline(st) {
   /* v510: المجموع مابيتحسبش غير لما كل بنود أعمال السنة تكون مسجلة وبمقام معروف */
   const complete = gradeCwComplete(st);
   const num = hasF ? fmtPct(st.coursePct) : (complete ? String(Math.round((st.cwScore || 0) * 10) / 10) : '—');
-  const sub = hasF ? 'من 100' : 'أعمال السنة من 50';
+  const totMax = Math.round((Number(st.cwWeight) || 0) + (Number(st.fWeight) || 0));
+  const sub = hasF ? ('من ' + (totMax || 100)) : ('أعمال السنة من ' + (Math.round(Number(st.cwWeight) || 0) || 50));
   const chip = hasF ? st.grade : (complete ? st.gradeActive : null);
   const note = hasF
     ? (st.gradeActive ? 'المتاح لحد دلوقتي ' + fmtPct(st.soFarPct) + ' (' + st.gradeActive.l + ')' : 'لسه مفيش درجات')
@@ -2914,16 +2924,17 @@ function needParts(id, target) {
     return { v: '—', note: 'وزن الفاينل صفر، فمفيش حاجة محتاجها فيه. ظبطه من «الأوزان».', extra: '', nd: null, tRow: tRow };
   }
   const cw = Math.round((st.cwScore || 0) * 10) / 10;
+  const cwMax = Math.round(Number(st.cwWeight) || 50);
   let v, note;
   if (nd.already) {
     v = 'خلاص جبته';
-    note = 'معاك في أعمال السنة ' + cw + ' من 50، وده كفاية لـ' + tRow.min + '%. الفاينل مش لازم يزوّد.';
+    note = 'معاك في أعمال السنة ' + cw + ' من ' + cwMax + '، وده كفاية لـ' + tRow.min + '%. الفاينل مش لازم يزوّد.';
   } else if (nd.impossible) {
     v = 'مش ممكن';
     note = 'محتاج ' + nd.needMark + ' من 50 في الفاينل، وده أكتر من الدرجة الكاملة — يعني ' + tRow.min + '% مش في المتناول بالفاينل لوحده.';
   } else {
     v = nd.needMark + ' من 50';
-    note = 'معاك في أعمال السنة ' + cw + ' من 50. عشان توصل ' + tRow.min + '% محتاج ' + nd.needMark + ' من 50 في الفاينل (يعني ' + nd.needPct + '% من الفاينل).';
+    note = 'معاك في أعمال السنة ' + cw + ' من ' + cwMax + '. عشان توصل ' + tRow.min + '% محتاج ' + nd.needMark + ' من 50 في الفاينل (يعني ' + nd.needPct + '% من الفاينل).';
   }
   const extra = tRow.min >= 50 ? 'وكمان لازم تجيب 30% على الأقل في التحريري عشان تنجح في المادة.' : '';
   return { v: v, note: note, extra: extra, nd: nd, tRow: tRow };
@@ -13182,7 +13193,8 @@ function renderSheet() {
         return '<label class="gr-wi"><span>' + esc(gradeLabelOf(g, t)) + '</span><input type="number" min="0" max="100" value="' + (Number(g.weights[t]) || 0) + '" data-gr-w="' + t + '"></label>';
       }).join('')}</div>
       <div class="gr-wsum${cwSum === 50 ? ' ok' : ''}">أعمال السنة: ${cwSum} من 50${cwSum === 50 ? ' ✓' : ''} · الفاينل: ${fSum} من 50</div>
-      <div class="gr-hint">المجموع = أعمال السنة (من 50) + الفاينل (من 50). لو مجموع أعمال السنة مش 50، كل مكوّن بياخد نسبته من الـ50.</div>
+      <div class="gr-hint">المجموع = أعمال السنة (من 50) + الفاينل (من 50).</div>
+      <div class="gr-hint">الميدتيرم: الدرجة الخام من 20، ومساهمتها في المجموع بتتقفل عند 12. طريقة التحويل (نسبة 20 لـ12) دي فهمك، مش نص مؤكد من اللائحة.</div>
       <div class="gr-sec"><b>الكويز المعيد</b>
         <div class="seg gr-mode">
           <button type="button" data-act="gr-quizmode" data-v="best" class="${g.quizMode === 'best' ? 'is-on' : ''}">أعلى درجة تحل محل التانية</button>
@@ -13266,8 +13278,9 @@ function renderSheet() {
         <div class="ss-total-g">${gradeHeadline(st).chip ? grGradeChip(gradeHeadline(st).chip) : '—'}<small>${gradeHeadline(st).note}</small></div>
       </div>
       <div class="ss-half">
-        <div class="ss-half-h"><span>أعمال السنة</span><b dir="ltr">${(gradeCwComplete(st) ? Math.round(st.cwScore * 10) / 10 : '—')} / 50</b></div>
+        <div class="ss-half-h"><span>أعمال السنة</span><b dir="ltr">${(gradeCwComplete(st) ? Math.round(st.cwScore * 10) / 10 : '—')} / ${Math.round(st.cwWeight || CW_MAX)}</b></div>
         <div class="ss-bar"><i style="width:${cwPct}%"></i></div>
+        ${st.cwGap ? '<div class="gr-need-note">أعلى مجموع للمكوّنات المسجّلة ' + st.cwWeight + ' من 50 (الميدتيرم بيتحسب ' + MID_CAP + ' بدل ' + MID_RAW_MAX + ')، فالمجموع محسوب على الـ' + st.cwWeight + '.</div>' : ''}
       </div>
       <div class="gr-sec">
         <div class="gr-sec-h"><b>المكوّنات</b><button type="button" class="gr-wbtn" data-act="gr-weights">الأوزان</button></div>
@@ -16950,7 +16963,10 @@ function gradeImportApply(data) {
     if (!e) return;
     const g = gradeOf(e.id);
     const w = c.w || c.weights;
-    if (w) Object.keys(w).forEach(function (k) { g.weights[k] = Number(w[k]) || 0; });
+    if (w) Object.keys(w).forEach(function (k) {
+      /* v518: رقم الميدتيرم في الكشف (20) هو الدرجة الخام، ومساهمته في المجموع بتتقفل عند 12 */
+      g.weights[k] = (k === 'mid') ? MID_CAP : (Number(w[k]) || 0);
+    });
     const lb = c.l || c.labels;
     if (lb) { if (!g.labels) g.labels = {}; Object.keys(lb).forEach(function (k) { g.labels[k] = String(lb[k]); }); }
     const sh = c.s || c.sheets;
