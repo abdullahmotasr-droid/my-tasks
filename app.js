@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v507';
+const BUILD = 'v508';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -3512,7 +3512,13 @@ function mergeReview(json, opts) {
       res.changed = true;
     }
     res.matched.push([js.title, s.title]);
-    if (!s.examAt && js.examAt) { s.examAt = js.examAt; res.changed = true; }
+    /* v508: تاريخ الفاينل اللي في ملف المراجعة هو المرجع — إلا لو هو عدّله بنفسه في التطبيق.
+       قبل كده كان بيتملأ بس لو فاضي، فتاريخ غلط كان بيفضل غلط للأبد وكل الخطة مبنية عليه. */
+    if (js.examAt && !s.examUser && String(s.examAt || '') !== String(js.examAt)) {
+      s.examAt = js.examAt;
+      s.planFor = '';
+      res.changed = true;
+    }
     if (js.note && s.srcNote !== js.note) { s.srcNote = js.note; res.changed = true; }
     if (js.srcSite && s.srcSite !== js.srcSite) { s.srcSite = js.srcSite; res.changed = true; }
     if (!Array.isArray(s.topics)) s.topics = [];
@@ -8864,8 +8870,14 @@ function planPasses(s) {
 }
 function planOf(s) {
   const p = s.plan;
-  const ok = Array.isArray(p) && p.length && p.every(function (r) { return r && typeof r.id === 'string' && Array.isArray(r.ids) && r.from; });
-  if (!ok) { s.plan = planPasses(s); try { saveStore(); } catch (e) {} }
+  const shape = Array.isArray(p) && p.every(function (r) { return r && typeof r.id === 'string' && Array.isArray(r.ids) && r.from; });
+  /* v508: الخطة بتبقى مربوطة بتاريخ الفاينل اللي اتبنت عليه — أي تغيير في التاريخ بيعيد بناءها */
+  const fresh = shape && String(s.planFor || '') === String(s.examAt || '');
+  if (!fresh) {
+    s.plan = planPasses(s);
+    s.planFor = s.examAt || '';
+    try { saveStore(); } catch (e) {}
+  }
   return Array.isArray(s.plan) ? s.plan : [];
 }
 function planPassById(s, id) {
@@ -16412,7 +16424,12 @@ el.sheet.addEventListener('change', function (event) {
     const date = dateEl ? dateEl.value : '';
     const time = timeEl ? timeEl.value : '';
     s.examAt = date ? (time ? date + 'T' + time : date) : '';
+    /* v508: ده تعديل منه بنفسه — بيمنع ملف المراجعة إنه يكتبله تاريخ تاني فوقه، وبيعيد بناء الخطة */
+    s.examUser = 1;
+    s.planFor = '';
     saveStore();
+    try { planOf(s); } catch (ePO) {}
+    try { pushPlan(s); } catch (ePP) {}
     renderReviewSheet();
     render();
     return;
