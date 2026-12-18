@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v513';
+const BUILD = 'v514';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -2746,20 +2746,25 @@ function gradeComponents(subjId) {
   ['mid', 'practical', 'project', 'final'].forEach(function (t) {
     const max = Number(w[t]) || 0;
     const m = g.marks[t] || {};
-    const rawMax = Number(m.max) || 0;
+    let rawMax = Number(m.max) || 0;
     const raw = Number(m.score) || 0;
+    /* v514: الميدتيرم حدّه الأقصى 20 في كل المواد — ده قاله بنفسه، فمش تخمين.
+       لو الدرجة متسجلة من غير حد، بنحسبها على 20 وبنقول إن الحد ثابت. */
+    let assumedMax = false;
+    if (t === 'mid' && rawMax <= 0 && raw > 0) { rawMax = 20; assumedMax = true; }
     /* v510: درجة مكتوبة في الكشف من غير حد أقصى — بنعرض الرقم زي ما هو،
        ومبنخترعش مقام ولا نسبة. الحساب بيقف عند البند ده لحد ما الحد يتكتب. */
-    const noMax = !!(m.noMax) || (rawMax <= 0 && raw > 0);
+    const noMax = !assumedMax && (!!(m.noMax) || (rawMax <= 0 && raw > 0));
     const has = rawMax > 0;
     const got = has ? max * Math.min(1, raw / rawMax) : 0;
     let extra = 'لسه';
     if (noMax) extra = 'الحد الأقصى مش مكتوب في الكشف';
+    else if (assumedMax) extra = raw + ' من 20 · الحد ثابت في كل المواد';
     else if (has) {
       extra = raw + ' من ' + rawMax;
       if (rawMax !== max) extra += ' = ' + r1(got) + ' من ' + max;
     }
-    rows.push({ k: t, label: gradeLabelOf(g, t), got: got, max: max, has: has, noMax: noMax, raw: raw, rawMax: rawMax, extra: extra });
+    rows.push({ k: t, label: gradeLabelOf(g, t), got: got, max: max, has: has, noMax: noMax, assumedMax: assumedMax, raw: raw, rawMax: rawMax, extra: extra });
   });
   return rows;
 }
