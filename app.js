@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v529';
+const BUILD = 'v530';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -836,17 +836,29 @@ function fetchT(url, opts, ms) {
    بيلاقي نسخته المحفوظة أو نسخته الخاصة على السيرفر. ===== */
 const FB_DATA = 'https://firestore.googleapis.com/v1/projects/mataloub/databases/(default)/documents/';
 async function privateRead(name) {
-  try {
-    if (!window.FBSync || !window.FBSync.tok) return null;
-    const t = await window.FBSync.tok();
-    if (!t || !t.uid || !t.idToken) return null;
-    const r = await fetch(FB_DATA + 'users/' + t.uid + '/data/' + name, { headers: { Authorization: 'Bearer ' + t.idToken } });
-    if (!r.ok) return null;
-    const j = await r.json().catch(function () { return null; });
-    const pl = j && j.fields && j.fields.payload && j.fields.payload.stringValue;
-    if (!pl) return null;
-    return JSON.parse(pl);
-  } catch (e) { return null; }
+  /* v530: القراءة كانت بتفشل في أول ثانية قبل ما الهوية تجهز، فالتطبيق كان بيفتح فاضي
+     والقراءة مش بتتكرر. دلوقتي بتستنى الهوية شوية وبتحاول تاني — والنتيجة الفاضية
+     الحقيقية (مفيش مستند) بترجع على طول من غير انتظار. */
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      if (!window.FBSync || !window.FBSync.tok) return null;
+      let t = null;
+      try { t = await window.FBSync.tok(); } catch (eT) { t = null; }
+      if (!t || !t.uid || !t.idToken) {
+        await new Promise(function (res) { setTimeout(res, 700 + attempt * 900); });
+        continue;
+      }
+      const r = await fetch(FB_DATA + 'users/' + t.uid + '/data/' + name, { headers: { Authorization: 'Bearer ' + t.idToken } });
+      if (!r.ok) return null;
+      const j = await r.json().catch(function () { return null; });
+      const pl = j && j.fields && j.fields.payload && j.fields.payload.stringValue;
+      if (!pl) return null;
+      return JSON.parse(pl);
+    } catch (e) {
+      await new Promise(function (res) { setTimeout(res, 600 + attempt * 700); });
+    }
+  }
+  return null;
 }
 const privatePending = {};
 let privateTimer = 0;
@@ -1071,6 +1083,29 @@ async function loadPersonalPrivate() {
   return true;
 }
 
+/* v530: الجدول والمواد بيتحفظوا كمان على الجهاز — أول فتحة من غير قراءة ناجحة
+   كانت بتوري جدول فاضي تمامًا لأن الجدول مكانش بيتخزن محليًا خالص. */
+const TT_CACHE = 'matloub.ttcache';
+function ttCacheSave() {
+  try {
+    if (!TT_GRID || !Object.keys(TT_GRID || {}).length) return;
+    localStorage.setItem(TT_CACHE, JSON.stringify({ grid: TT_GRID, extra: TT_EXTRA || [], events: TT_EVENTS || [], at: Date.now() }));
+  } catch (e) {}
+}
+function ttCacheApply() {
+  try {
+    const c = JSON.parse(localStorage.getItem(TT_CACHE) || 'null');
+    if (!c || !c.grid || !Object.keys(c.grid || {}).length) return false;
+    if (!TT_GRID || !Object.keys(TT_GRID || {}).length) {
+      TT_GRID = c.grid;
+      if (!(TT_EXTRA || []).length) TT_EXTRA = c.extra || [];
+      if (!(TT_EVENTS || []).length) TT_EVENTS = c.events || [];
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
 /* v521: تحميل الجدول من القناة الخاصة */
 async function loadTimetablePrivate() {
   const tt = await privateRead('timetable');
@@ -1078,11 +1113,36 @@ async function loadTimetablePrivate() {
     TT_GRID = tt.grid;
     TT_EXTRA = Array.isArray(tt.extra) ? tt.extra : [];
     TT_EVENTS = Array.isArray(tt.events) ? tt.events : [];
+    try { ttCacheSave(); } catch (eTC) {}
     try { render(); } catch (e) {}
     return true;
   }
   return false;
 }
+/* v530: الدرجات كانت عايشة على التليفون بس — بقت بتتقرأ من نسخته الخاصة كمان */
+async function loadGradesPrivate() {
+  try {
+    const g = await privateRead('grades');
+    if (!g || typeof g !== 'object') return false;
+    if (!store) return false;
+    const local = (store.grades && typeof store.grades === 'object') ? store.grades : null;
+    if (local && Object.keys(local).length) return false; /* اللي على الجهاز أدق */
+    store.grades = g;
+    try { saveStore(); } catch (e) {}
+    return true;
+  } catch (e) { return false; }
+}
+
+/* v530: لو الجدول أو المواد ماوصلوش في أول ثانية، بنعيد المحاولة بعد ما الهوية تجهز */
+async function loadPrivateExtras() {
+  const out = { tt: false, pe: false, gr: false };
+  try { out.pe = await loadPersonalPrivate(); } catch (e1) {}
+  try { out.tt = await loadTimetablePrivate(); } catch (e2) {}
+  try { out.gr = await loadGradesPrivate(); } catch (e3) {}
+  if (out.gr) { try { render(); } catch (e4) {} }
+  return out;
+}
+
 function refreshNow(manual) {
   if (ui.refreshing) return;
   ui.refreshing = true;
@@ -4487,6 +4547,9 @@ function renderModal() {
       + '<button type="button" class="btn ghost" data-act="note-attach"' + sidA + tidA + '>أضف صورة</button>'
       + '</div>'
       + '<div class="m-actions">'
+      + '<button type="button" class="btn ghost" data-act="note-draft-snip"' + sidA + tidA + '>أضف مقتطف من الصفحة</button>'
+      + '</div>'
+      + '<div class="m-actions">'
       + '<button type="button" class="btn ghost" data-act="note-camera"' + sidA + tidA + '>صورة بالكاميرا</button>'
       + '<button type="button" class="btn ghost" data-act="note-photo"' + sidA + tidA + '>صورة لوحدها</button>'
       + '</div>';
@@ -4589,9 +4652,11 @@ function renderModal() {
       + '<button type="button" class="btn ghost" data-act="crop-clear">امسح الكل</button>'
       + '</div>'
       + '<div class="m-actions">'
-      + (pendingCrop && pendingCrop.attachNote
-        ? '<button type="button" class="btn primary" data-act="crop-attach">ضيف المقتطف للملاحظة</button>'
-        : '<button type="button" class="btn primary" data-act="crop-save">احفظ المقتطف في ملاحظة</button>')
+      + (pendingCrop && pendingCrop.draft
+        ? '<button type="button" class="btn primary" data-act="crop-draft">حط المقتطف في الملاحظة</button>'
+        : (pendingCrop && pendingCrop.attachNote
+          ? '<button type="button" class="btn primary" data-act="crop-attach">ضيف المقتطف للملاحظة</button>'
+          : '<button type="button" class="btn primary" data-act="crop-save">احفظ المقتطف في ملاحظة</button>'))
       + '<button type="button" class="btn ghost" data-act="crop-share">شارك</button>'
       + '</div>'
       + '<div class="m-actions"><button type="button" class="btn ghost" data-act="crop-gallery">احفظ في معرض التليفون</button></div>';
@@ -4613,9 +4678,12 @@ function renderModal() {
         + '</div>';
     } else {
       title = 'الملاحظة';
+      const hideD = prefs.noteDetails === 'hide' && !ui.noteExpanded;
       body = '<div class="m-sub">' + esc(modalWhere(s, t)) + '</div>'
         + '<div class="m-note-text">' + esc(n.text || '📷 صورة') + '</div>'
-        + (n.detail ? '<div class="m-note-detail">' + esc(n.detail) + '</div>' : '')
+        + (hideD
+          ? '<div class="m-actions"><button type="button" class="btn ghost" data-act="note-show-details">اعرض التفاصيل والصور</button></div>'
+          : ((n.detail ? '<div class="m-note-detail">' + esc(n.detail) + '</div>' : '')
         + ((Array.isArray(n.images) && n.images.length)
           ? '<div class="nt-imgs">' + n.images.map(function (k) {
               const tsI = n.imgT && typeof n.imgT[k] === 'number' ? n.imgT[k] : null;
@@ -4625,6 +4693,7 @@ function renderModal() {
                 + '</button>';
             }).join('') + '</div>'
           : '')
+        + ''))
         + ((m.fromVideo && document.querySelector('#viewerBody video'))
           ? '<div class="m-actions"><button type="button" class="btn ghost" data-act="note-shot-add"' + sidA + tidA + nA + '>زوّد لقطة من الفيديو دلوقتي</button></div>'
           : '')
@@ -7882,7 +7951,9 @@ function wireInkPage(pg) {
       : { c: viewerPen, w: 3 / (p.w || 360), p: [[p.x, p.y]] };
     paintInk(ink, page, cur);
   });
+  let lastPtrAt = 0;
   ink.addEventListener('pointermove', function (e) {
+    lastPtrAt = Date.now();
     if (!viewerDraw && !viewerCut) {
       if (holdAt && (Math.abs(e.clientX - holdAt.x) > 10 || Math.abs(e.clientY - holdAt.y) > 10)) clearHold();
       return;
@@ -7940,6 +8011,26 @@ function wireInkPage(pg) {
   };
   ink.addEventListener('pointerup', fin);
   ink.addEventListener('pointercancel', fin);
+  /* v530: بعض الأجهزة بتقطع سلسلة الـpointer في نص الخط (سكرول أو فيو)،
+     والخط كان بيقف عند أول حركة. هنا بنكمل من أحداث اللمس نفسها. */
+  ink.addEventListener('touchmove', function (e) {
+    if (!viewerDraw || !cur) return;
+    if (Date.now() - lastPtrAt < 140) return;
+    const t0 = e.touches && e.touches[0];
+    if (!t0) return;
+    if (e.cancelable) e.preventDefault();
+    const p = rel(t0);
+    cur.p.push([p.x, p.y]);
+    paintInk(ink, page, cur);
+  }, { passive: false });
+  ink.addEventListener('touchend', function () {
+    if (!viewerDraw || !cur) return;
+    const all = inkGet(page);
+    all.push(cur);
+    inkSet(page, all);
+    cur = null;
+    paintInk(ink, page, null);
+  });
 }
 
 function segDist(px, py, ax, ay, bx, by) {
@@ -8031,7 +8122,8 @@ function makeCrop(pg, page, rect) {
     sid: currentViewerSubject ? currentViewerSubject.id : '',
     tid: currentViewerTopic ? currentViewerTopic.id : '',
     page: page + 1,
-    attachNote: ui.snippetFor || null
+    attachNote: ui.snippetFor || null,
+    draft: ui.noteDraft || null
   };
   ui.snippetFor = null;
   setViewerMode('read');
@@ -8089,6 +8181,58 @@ function initCropEditor() {
 }
 
 /* المقتطف بقى بيتحفظ جوه ملاحظة، وبيكتب معاه الملاحظة بتاعته */
+/* v530: المقتطف لازم يكون الملف مفتوح قدامه الأول */
+async function snippetStartCut(sid, tid, n) {
+  const wrap = document.getElementById('viewerWrap');
+  const isOpen = !!(wrap && !wrap.hidden);
+  const same = isOpen && currentViewerTopic && String(currentViewerTopic.id) === String(tid || '');
+  if (!same) {
+    if (!tid) {
+      ui.snippetFor = null;
+      ui.noteDraft = null;
+      snack('الملاحظة دي على المادة نفسها — افتح الملف اللي عايز تقتص منه الأول', null);
+      return;
+    }
+    snack('بفتح الملف…', null);
+    try { await openFileFlow(sid, tid); } catch (e0) {}
+    await new Promise(function (res) { setTimeout(res, 1400); });
+  }
+  const wrap2 = document.getElementById('viewerWrap');
+  if (!wrap2 || wrap2.hidden) {
+    ui.snippetFor = null;
+    ui.noteDraft = null;
+    snack('الملف مش مفتوح — نزّله الأول وبعدها اعمل المقتطف', null);
+    return;
+  }
+  const pgNo = n && n.pos && Number(n.pos.page) ? Number(n.pos.page) : 0;
+  if (pgNo > 1) {
+    try {
+      const pg = document.querySelectorAll('#viewerBody .vw-pg')[pgNo - 1];
+      if (pg) { pg.scrollIntoView({ block: 'start' }); currentViewerPage = pgNo; }
+    } catch (eP) {}
+  }
+  setViewerMode('cut');
+  snack('اسحب على الجزء اللي عايزه يبقى مقتطف', null);
+}
+
+async function cropIntoDraft() {
+  const cv = document.getElementById('cropCanvas');
+  const d = ui.noteDraft;
+  if (!cv || !pendingCrop || !d) return;
+  try {
+    const blob = await new Promise(function (res) { cv.toBlob(function (b) { res(b); }, 'image/png'); });
+    if (!blob) throw new Error('noblob');
+    const url = URL.createObjectURL(blob);
+    ui.noteDraftImgs = [{ blob: blob, url: url }];
+    const pos = (pendingCrop && pendingCrop.page) ? { page: pendingCrop.page } : (d.pos || null);
+    const draft = Object.assign({}, d, { pos: pos });
+    pendingCrop = null;
+    ui.noteDraft = null;
+    closeModal();
+    setTimeout(function () { openModal({ kind: 'note-new', sid: draft.sid, tid: draft.tid, pos: draft.pos, text: draft.text, detail: draft.detail, imp: draft.imp }); }, 120);
+  } catch (e) { snack('مقدرتش أجهز المقتطف', null); }
+}
+
 async function snippetToNote() {
   const cv = document.getElementById('cropCanvas');
   if (!cv || !pendingCrop) return;
@@ -11317,6 +11461,14 @@ function countNotesInDoc(r) {
 async function remoteHasEverything() {
   const t = await privateRead('tasks');
   const r = await privateRead('review');
+  const ttR = await privateRead('timetable');
+  const grR = await privateRead('grades');
+  const ttLocal = !!(TT_GRID && Object.keys(TT_GRID || {}).length);
+  const ttRemote = !!(ttR && ttR.grid && Object.keys(ttR.grid || {}).length);
+  const grLocal = !!(store && store.grades && Object.keys(store.grades || {}).length);
+  const grRemote = !!(grR && Object.keys(grR || {}).length);
+  if (ttLocal && !ttRemote) return { ok: false, why: 'timetable' };
+  if (grLocal && !grRemote) return { ok: false, why: 'grades' };
   const imgs = allImageKeys().length;
   const localItems = (state.items || []).length;
   const localSubs = (reviewState().subjects || []).length;
@@ -11345,7 +11497,8 @@ async function clearLocalPersonal() {
     }
   } catch (e1) {}
   ['matloub.pos', 'matloub.diag', 'matloub.evq', 'matloub.evstate', 'matloub.evfiles',
-    'matloub.fbanon', 'matloub.fb', 'matloub.syncsnap', 'matloub.synclast', 'matloub.bkPending'].forEach(function (k) {
+    'matloub.fbanon', 'matloub.fb', 'matloub.syncsnap', 'matloub.synclast', 'matloub.bkPending',
+    'matloub.ttcache'].forEach(function (k) {
     try { localStorage.removeItem(k); } catch (e2) {}
   });
   try { store = null; } catch (e3) {}
@@ -11671,6 +11824,14 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
       <div class="set-row">
         <div><div class="label">حجم الخط</div><div class="sub">على الجهاز ده</div></div>
         ${seg([{ id: 'sm', label: 'صغير' }, { id: 'md', label: 'عادي' }, { id: 'lg', label: 'كبير' }], prefs.fs, 'pref-fs')}
+      </div>
+    </div>
+
+    <div class="section-label">الملاحظات</div>
+    <div class="set-card">
+      <div class="set-row">
+        <div><div class="label">تفاصيل الملاحظة</div><div class="sub">${prefs.noteDetails === 'hide' ? 'مخفية — بتفتح على نص الملاحظة وبس، وتقدر توريها' : 'ظاهرة — الملاحظة بتفتح بتفاصيلها وصورها'}</div></div>
+        ${seg([{ id: 'show', label: 'ظاهرة' }, { id: 'hide', label: 'مخفية' }], prefs.noteDetails === 'hide' ? 'hide' : 'show', 'pref-noteopen')}
       </div>
     </div>
 
@@ -13339,6 +13500,14 @@ document.addEventListener('click', function (event) {
 
 window.addEventListener('popstate', function () {
   if (navBackPending > 0) { navBackPending--; return; }
+  /* v530: الرجوع وإحنا بنرسم أو بنقتطف كان بيقفل العارض كله. بقى بيخرج من الوضع بس. */
+  if (viewerDraw || viewerCut) {
+    const wasDraw = viewerDraw;
+    setViewerMode('read');
+    try { history.pushState({ nav: navStack.length, k: navTopKind() || 'viewer' }, ''); } catch (eB1) {}
+    snack(wasDraw ? 'قفلت الرسم — الرسم محفوظ على الصفحة' : 'قفلت المقتطف', null);
+    return;
+  }
   const top = navStack.pop();
   if (top) { try { top.c(); } catch (e) {} return; }
   /* v282: لو فيه شباك مفتوح من غير طبقة، نقفله بدل ما الرجوع يخرج من التطبيق */
@@ -14782,6 +14951,8 @@ document.addEventListener('click', function (event) {
   if (act === 'pref-theme') { savePrefs({ theme: btn.getAttribute('data-val') }); return; }
   if (act === 'pref-fs') { savePrefs({ fs: btn.getAttribute('data-val') }); return; }
   if (act === 'pref-week') { savePrefs({ weekStart: Number(btn.getAttribute('data-val')) }); render(true); return; }
+  if (act === 'pref-noteopen') { savePrefs({ noteDetails: btn.getAttribute('data-val') || 'show' }); ui.noteExpanded = false; return; }
+  if (act === 'note-show-details') { ui.noteExpanded = true; renderModal(); return; }
   if (act === 'pref-defer') { savePrefs({ deferDays: Number(btn.getAttribute('data-val')) }); render(true); return; }
   if (act === 'install') { doInstall(); return; }
   if (act === 'install-hide') { ui.installBannerHidden = true; savePrefs({ hideInstall: true }); render(); return; }
@@ -16367,11 +16538,30 @@ document.addEventListener('click', function (event) {
     const nidS = btn.getAttribute('data-note') || '';
     if (!sS || !nidS) return;
     ui.snippetFor = { sid: sS.id, tid: tidS, nid: nidS };
+    const nS = noteByIdIn(noteListFor(sS, tidS), nidS);
     closeModal();
-    setViewerMode('cut');
-    snack('اسحب على الجزء اللي عايزه يبقى مقتطف', null);
+    /* v530: الزرار كان بيحطّ وضع المقتطف من غير ما يفتح الملف، فمكانش بيحصل أي حاجة */
+    snippetStartCut(sS.id, tidS, nS);
     return;
   }
+  if (act === 'note-draft-snip') {
+    const sD = reviewSubject(btn.getAttribute('data-subject'));
+    if (!sD) return;
+    const tInD = el.modalBody.querySelector('[data-note-input]');
+    const dInD = el.modalBody.querySelector('[data-note-detail]');
+    const tidD = btn.getAttribute('data-topic') || null;
+    ui.noteDraft = {
+      sid: sD.id, tid: tidD,
+      text: tInD ? tInD.value : '',
+      detail: dInD ? dInD.value : '',
+      imp: !!(ui.modal && ui.modal.imp),
+      pos: (ui.modal && ui.modal.pos) || null
+    };
+    closeModal();
+    snippetStartCut(sD.id, tidD, { pos: ui.noteDraft.pos });
+    return;
+  }
+  if (act === 'crop-draft') { cropIntoDraft(); return; }
   if (act === 'page-note-up' || act === 'page-note-down') {
     const sO = reviewSubject(btn.getAttribute('data-subject'));
     const tidO = btn.getAttribute('data-topic') || null;
@@ -16708,6 +16898,7 @@ document.addEventListener('click', function (event) {
     }
     list.push(note);
     ui.noteDraftImgs = [];
+    ui.noteDraft = null;
     closeModal();
     notesChanged(s.id);
     if (currentViewerTopic) { try { renderVideoNotes(currentViewerTopic); } catch (e) {} }
@@ -17824,6 +18015,8 @@ async function boot() {
     if (s && s.savedAt) safetyInfo = { savedAt: s.savedAt };
   } catch (e) {}
   if (!store) store = emptyStore();
+  /* v530: الجدول المحفوظ على الجهاز يظهر فورًا قبل أي شبكة */
+  try { ttCacheApply(); } catch (eTT0) {}
   if (store && store.base.length) state.items = mergeItems(store.base);
   try { trashPurge(); } catch (eTP) {}
   try { localStorage.removeItem(NAV_KEY); } catch (e) {}
@@ -17854,8 +18047,15 @@ async function boot() {
         } catch (eR) {}
       }, 4000);
       /* v521: الجدول من القناة الخاصة، وبعدها رفع نسخة من اللي على الجهاز */
-      try { loadPersonalPrivate().then(function () { try { render(); } catch (ePR) {} }); } catch (ePE) {}
-      try { loadTimetablePrivate(); } catch (eTT) {}
+      try { loadPrivateExtras(); } catch (ePE) {}
+      /* v530: إعادة محاولة للجدول والمواد والدرجات بعد ما الهوية تجهز */
+      setTimeout(function () { try { loadPrivateExtras(); } catch (e1) {} }, 4500);
+      setTimeout(function () {
+        try {
+          if (!TT_GRID || !Object.keys(TT_GRID || {}).length) { loadTimetablePrivate(); }
+          if (!store || !store.grades || !Object.keys(store.grades || {}).length) { loadGradesPrivate().then(function () { try { render(); } catch (e) {} }); }
+        } catch (e2) {}
+      }, 12000);
       setTimeout(function () { try { privatePushAll(); } catch (ePP) {} }, 4000);
       reconcileSessions(); startTicker();
       if (hasNav) restoreNavWhenReady(navRaw, 0);
