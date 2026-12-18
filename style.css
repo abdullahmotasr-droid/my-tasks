@@ -2950,3 +2950,5 @@ body.has-nstrip #fab { bottom: calc(env(safe-area-inset-bottom) + 134px); transi
 .pp-t i { font-style: normal; font-size: .64rem; font-weight: 500; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pp-file { flex: 0 0 auto; font: inherit; font-size: .68rem; font-weight: 700; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink-2); }
 .pp-row.is-done .pp-t { color: var(--ink-3); }
+/* v510: بند مسجل من غير حد أقصى — الرقم بيبان لوحده ومفيش مقام مخترع */
+.gc-nomax { font-size: .58rem; font-weight: 700; color: var(--ink-3); }
