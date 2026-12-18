@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v531';
+const BUILD = 'v532';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -13019,12 +13019,55 @@ function updateNotifOnce(ver) {
   } catch (e) {}
 }
 
+/* v532: الغفوة — التنبيه اللي اتأجل مش بيرجع قبل وقته، وبعدها يرجع عادي */
+function reminderIsFresh(r) {
+  if (!r || !r.key || !store) return false;
+  if (store.notified && store.notified[r.key]) return false;
+  if (!store.snoozeUntil || typeof store.snoozeUntil !== 'object') store.snoozeUntil = {};
+  const su = store.snoozeUntil[r.key];
+  if (su) {
+    if (su > Date.now()) return false;
+    delete store.snoozeUntil[r.key];
+    if (store.notified) delete store.notified[r.key];
+  }
+  return true;
+}
+
+/* v532: «تم» و«غفوة» اللي اتعلّموا من تنبيه المتصفح (السيرفس ووركر) بيتنفّذوا هنا */
+function applySwActions() {
+  try {
+    if (!store) return false;
+    let changed = false;
+    const pd = store.pendingDone;
+    if (pd && typeof pd === 'object') {
+      Object.keys(pd).forEach(function (id) {
+        const it = find(id);
+        if (it && !it.done) { setDone(id, true, true); changed = true; }
+      });
+      delete store.pendingDone;
+    }
+    const sn = store.snooze;
+    if (sn && typeof sn === 'object') {
+      store.snoozeUntil = store.snoozeUntil || {};
+      Object.keys(sn).forEach(function (k) {
+        store.snoozeUntil[k] = sn[k];
+        if (store.notified) delete store.notified[k];
+      });
+      delete store.snooze;
+      changed = true;
+    }
+    if (changed) { saveStore(); try { render(); } catch (e) {} }
+    return changed;
+  } catch (e) { return false; }
+}
+
 async function checkReminders(force) {
   if (notifSupport() !== 'granted') return 0;
   if (!store) store = emptyStore();
   if (!store.notified) store.notified = {};
+  try { applySwActions(); } catch (eSA) {}
   const due = reminderList(state.items, new Date());
-  const fresh = due.filter(function (r) { return !store.notified[r.key]; });
+  const fresh = due.filter(function (r) { return reminderIsFresh(r); });
   if (!fresh.length) return 0;
   const limit = force ? 3 : 2;
   for (let i = 0; i < Math.min(limit, fresh.length); i++) {
@@ -18198,6 +18241,7 @@ async function boot() {
   try { document.documentElement.classList.remove('is-booting'); } catch (e) {}
   /* v531: مسار التنبيه بيتقرأ بدري عشان الشاشة تفتح على الحاجة الصح */
   try { routeBoot(); } catch (eRT0) {}
+  try { applySwActions(); } catch (eSW2) {}
   netBootGuess();
   loadTasks().then(function () {
     try { subjRegBuild(); } catch (eSR) {}
