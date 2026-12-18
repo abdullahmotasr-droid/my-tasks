@@ -3,11 +3,11 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v530';
+const BUILD = 'v531';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
-const APK_VERSION = '1.36';
+const APK_VERSION = '1.38';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
 /* ================= v214: التطبيق يصلّح نفسه لو الصفحة أو الملفات من نسخة قديمة في الكاش ================= */
@@ -811,6 +811,21 @@ function netLoadedOk() { netSlowStop(); netSet(navigator.onLine === false ? 'off
 function netLoadedFail() { netSlowStop(); netSet(navigator.onLine === false ? 'offline' : 'weak'); }
 
 window.addEventListener('online', function () { netSlowStop(); netSet('ok'); try { refreshNow(false); } catch (e) {} });
+
+/* v531: لو الصفحة مفتوحة والتنبيه اتداس، السيرفس ووركر بيبعت المسار هنا */
+try {
+  if (navigator.serviceWorker) {
+    navigator.serviceWorker.addEventListener('message', function (ev) {
+      try { if (ev && ev.data && ev.data.mt === 'route' && ev.data.route) routeOpen(ev.data.route); } catch (e) {}
+    });
+  }
+} catch (eSWM) {}
+
+/* v531: لو رجع للتطبيق من تنبيه وهو مفتوح، المسار بيتنفّذ فورًا */
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState !== 'visible') return;
+  setTimeout(function () { try { routeBoot(); } catch (e) {} }, 400);
+});
 window.addEventListener('offline', function () { netSet('offline'); });
 
 /* تحميل بحد أقصى للوقت — الطلب المعلّق مايفضلش معلق للأبد على نت ضعيف */
@@ -1006,7 +1021,124 @@ function privatePushAll() {
 }
 
 
-/* ===== v528: علاج القايمة الفاضية =====
+/* ===== v531: التنبيهات بتفتح الحاجة اللي هي عنها =====
+   المسار نص بسيط من غير أي بيانات شخصية: file:<id> · tab:<name> · subject:<id> · item:<id> · done:<id> · update */
+function routeFindTopic(tid) {
+  try {
+    const subs = (reviewState().subjects || []);
+    for (let i = 0; i < subs.length; i++) {
+      const t = topicById(subs[i], tid);
+      if (t) return { s: subs[i], t: t };
+    }
+  } catch (e) {}
+  return null;
+}
+
+let routeLocked = false;
+function routeOpen(raw) {
+  const r0 = String(raw || '').trim();
+  if (!r0) return false;
+  const cut = r0.indexOf(':');
+  const kind = cut < 0 ? r0 : r0.slice(0, cut);
+  const arg = cut < 0 ? '' : r0.slice(cut + 1);
+  try {
+    if (kind === 'tab') {
+      routeLocked = true; setTimeout(function () { routeLocked = false; }, 5000);
+      ui.sub = null; ui.drivePage = false; ui.storagePage = false; ui.aboutPage = false;
+      ui.tab = arg || 'today';
+      render();
+      return true;
+    }
+    if (kind === 'update') {
+      routeLocked = true; setTimeout(function () { routeLocked = false; }, 5000);
+      ui.tab = 'settings'; ui.sub = null; ui.drivePage = false; ui.storagePage = false; ui.aboutPage = true;
+      render();
+      return true;
+    }
+    if (kind === 'settings') {
+      routeLocked = true; setTimeout(function () { routeLocked = false; }, 5000);
+      ui.tab = 'settings'; ui.sub = null; ui.aboutPage = false; render(); return true;
+    }
+    if (kind === 'file') {
+      const f = routeFindTopic(arg);
+      if (!f) return false;
+      openFileFlow(f.s.id, f.t.id);
+      return true;
+    }
+    if (kind === 'subject') {
+      if (!reviewSubject(arg)) return false;
+      openSheet('subject', arg);
+      return true;
+    }
+    if (kind === 'item') {
+      if (!find(arg)) return false;
+      openSheet('detail', arg);
+      return true;
+    }
+    if (kind === 'done') {
+      if (!find(arg)) return false;
+      setDone(arg, true, true);
+      render();
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
+window.__mtRoute = function (r) { try { return routeOpen(r) ? '1' : '0'; } catch (e) { return '0'; } };
+
+function routeFromHash() {
+  try {
+    const m = /[#&]r=([^&]+)/.exec(String(location.hash || ''));
+    if (!m) return '';
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    return decodeURIComponent(m[1]);
+  } catch (e) { return ''; }
+}
+
+/* بينفّذ «تم» اللي اتعلّمت من التنبيه والتطبيق مقفول، وبعدها يفتح المسار */
+let routeWanted = '';
+function routeCapture() {
+  if (routeWanted) return routeWanted;
+  let r = '';
+  try { if (window.Mataloub && window.Mataloub.takeRoute) r = window.Mataloub.takeRoute() || ''; } catch (e1) {}
+  if (!r) r = routeFromHash();
+  routeWanted = r || '';
+  return routeWanted;
+}
+
+function routeApply(tries) {
+  if (!routeWanted) return;
+  let ok = false;
+  try { ok = routeOpen(routeWanted); } catch (e) { ok = false; }
+  if (ok) {
+    routeWanted = '';
+    try { saveNav(); } catch (e2) {}
+    return;
+  }
+  if ((tries || 0) < 8) setTimeout(function () { routeApply((tries || 0) + 1); }, 700);
+}
+
+function routeBoot() {
+  routeCapture();
+  let acts = [];
+  try { if (window.Mataloub && window.Mataloub.takeActions) acts = JSON.parse(window.Mataloub.takeActions() || '[]') || []; } catch (e2) {}
+  if (acts.length) {
+    let changed = false;
+    acts.forEach(function (a) {
+      try {
+        if (!a || a.act !== 'done' || !a.route) return;
+        const id = String(a.route).replace(/^done:/, '').replace(/^item:/, '');
+        if (find(id)) { setDone(id, true, true); changed = true; }
+      } catch (e3) {}
+    });
+    if (changed) { try { render(); } catch (e4) {} }
+  }
+  routeApply(0);
+  return !!routeWanted || acts.length > 0;
+}
+
+/* ===== v530: علاج القايمة الفاضية =====
    لما الملف العام فضى، التطبيق سجّل كل بنوده كـ«متشالة» في store.removed.
    فأي قراءة بعد كده لنسخته الخاصة كانت بترجع البنود وترميها تاني قبل ما تتعرض.
    الحل: أي بند راجع من نسخته الخاصة بيتشال من قايمة المتشال. */
@@ -1143,6 +1275,21 @@ async function loadPrivateExtras() {
   return out;
 }
 
+/* v531: نفس التنزيل، ومعاه مسار — التنبيه بيفتح الملف نفسه */
+function nativeFetch(url, name, mime, route) {
+  try {
+    if (window.Mataloub && window.Mataloub.fetchIntoLibraryRoute) {
+      window.Mataloub.fetchIntoLibraryRoute(url, name, mime || '', route || '');
+      return true;
+    }
+    if (window.Mataloub && window.Mataloub.fetchIntoLibrary) {
+      window.Mataloub.fetchIntoLibrary(url, name, mime || '');
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
 function refreshNow(manual) {
   if (ui.refreshing) return;
   ui.refreshing = true;
@@ -1220,6 +1367,7 @@ function checkUpdate(manual) {
       paintAboutPage();
       if (u.avail && ui.tab === 'settings' && !ui.aboutPage) render();
       if (u.avail) updPrefetch(u.avail);   /* v454: بينزّل النسخة الجديدة في الخلفية */
+      if (u.avail) { try { updateNotifOnce(u.avail); } catch (eUN) {} }   /* v531: تنبيه بيفتح شاشة التحديث */
 
       if (manual) snack(u.avail ? 'في نسخة جديدة ' + u.avail : 'إنت على آخر نسخة ' + BUILD, null);
       return u.avail;
@@ -2849,9 +2997,9 @@ function classReminders(days) {
       const warn = ev ? ' — خلي بالك، هنا ' + ev.kind : (evs.length ? ' — خلي بالك، النهاردة فيه ' + evs[0].kind : '');
       [[60, 'فاضل ساعة على'], [30, 'فاضل نص ساعة على'], [10, 'اطلع دلوقتي —']].forEach(function (pp) {
         const at = new Date(at0.getTime() - pp[0] * 60000);
-        if (at > now && at < horizon) out.push({ at: at.getTime(), title: pp[1] + ' ' + sl.s, body: sl.kind + place + warn, key: 'tt|' + ds + '|' + idx + '|' + pp[0] });
+        if (at > now && at < horizon) out.push({ at: at.getTime(), title: pp[1] + ' ' + sl.s, body: sl.kind + place + warn, key: 'tt|' + ds + '|' + idx + '|' + pp[0], route: 'tab:timetable' });
       });
-      if (at0 > now && at0 < horizon) out.push({ at: at0.getTime(), title: 'بدأت ' + sl.s, body: sl.kind + place + warn, key: 'tt|' + ds + '|' + idx + '|0', alarm: true });
+      if (at0 > now && at0 < horizon) out.push({ at: at0.getTime(), title: 'بدأت ' + sl.s, body: sl.kind + place + warn, key: 'tt|' + ds + '|' + idx + '|0', alarm: true, route: 'tab:timetable' });
     });
   }
   return out;
@@ -5613,7 +5761,7 @@ function restoreNavWhenReady(raw, tries) {
   try { n = JSON.parse(raw || navStoreGet(NAV_KEY) || 'null'); } catch (e) { n = null; }
   /* v215: بنرجع للتبويب اللي كان فيه بس — الشيتات بتقفل مع كل فتح أو تحديث */
   const okTab = ['today', 'all', 'review', 'timetable', 'stats', 'settings'];
-  if (n && n.tab && okTab.indexOf(n.tab) !== -1) ui.tab = n.tab;
+  if (!routeLocked && n && n.tab && okTab.indexOf(n.tab) !== -1) ui.tab = n.tab;
   /* v273: لو كان فاتح صفحة جوه الإعدادات (زي الشكل والتنبيهات) نرجعها زي ما كانت */
   if (n && n.sub && ui.tab === 'settings') ui.sub = n.sub;
   ui.sheet = null;
@@ -6925,7 +7073,7 @@ async function openFileFlow(sid, tid) {
   }
   ui.pendingOpen = { key: localKey(t), sid: s.id, tid: t.id };
   try { diagLog('dl', { why: String(why), name: String(baseName(t.path) || t.title || '').slice(0, 22) }); } catch (e) {}
-  window.Mataloub.fetchIntoLibrary(url4, baseName(t.path) || t.title, '');
+  nativeFetch(url4, baseName(t.path) || t.title, '', 'file:' + t.id);
   snack(ambMsg || 'بينزل الملف… هيفتح لوحده أول ما يخلص', null);
 }
 
@@ -12845,8 +12993,30 @@ async function showReminder(r) {
     tag: r.key,
     dir: 'rtl',
     lang: 'ar',
-    data: { url: './' }
+    actions: [
+      { action: 'done', title: 'تم' },
+      { action: 'snooze', title: 'غفوة ٣٠ دقيقة' }
+    ],
+    data: { url: './', route: r.route || '', key: r.key || '' }
   });
+}
+
+/* v531: تنبيه التحديث — بيفتح شاشة الإصدار والتحديث */
+function updateNotifOnce(ver) {
+  try {
+    if (!ver) return;
+    const key = 'matloub.updNotif';
+    if (localStorage.getItem(key) === String(ver)) return;
+    if (!document.hidden) return;
+    localStorage.setItem(key, String(ver));
+    const title = 'في تحديث جديد';
+    const body = 'النسخة ' + ver + ' جاهزة — دوس تفتح شاشة التحديث';
+    if (isAndroidApp() && window.Mataloub && window.Mataloub.notifyRoute) {
+      window.Mataloub.notifyRoute(title, body, 'update');
+    } else if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification(title, { body: body, tag: 'matloub-update' });
+    }
+  } catch (e) {}
 }
 
 async function checkReminders(force) {
@@ -12897,13 +13067,13 @@ function futureReminders(days) {
     const tail = whenText(it) + (it.place ? ' · ' + it.place : '');
     const eve = atHM(addDays(day, -1), np.eve);
     const morn = atHM(day, np.day);
-    if (eve > now && eve < horizon && !inQuietHours(eve, np.quiet)) out.push({ at: eve.getTime(), title: 'بكرة: ' + it.title, body: tail, key: it.id + '|eve|' + isoDate(day) });
-    if (morn > now && morn < horizon && !inQuietHours(morn, np.quiet)) out.push({ at: morn.getTime(), title: 'النهاردة: ' + it.title, body: tail, key: it.id + '|morn|' + isoDate(day) });
+    if (eve > now && eve < horizon && !inQuietHours(eve, np.quiet)) out.push({ at: eve.getTime(), title: 'بكرة: ' + it.title, body: tail, key: it.id + '|eve|' + isoDate(day), route: 'item:' + it.id });
+    if (morn > now && morn < horizon && !inQuietHours(morn, np.quiet)) out.push({ at: morn.getTime(), title: 'النهاردة: ' + it.title, body: tail, key: it.id + '|morn|' + isoDate(day), route: 'item:' + it.id });
   });
   if (np.daily && np.daily.on) {
     for (let i = 0; i < (days || 7); i++) {
       const at = atHM(addDays(startOfDay(now), i), np.daily.at);
-      if (at > now && at < horizon && !inQuietHours(at, np.quiet)) out.push({ at: at.getTime(), title: 'مراجعة النهاردة', body: 'شوف اللي مستني النهاردة', key: 'daily|' + isoDate(at) });
+      if (at > now && at < horizon && !inQuietHours(at, np.quiet)) out.push({ at: at.getTime(), title: 'مراجعة النهاردة', body: 'شوف اللي مستني النهاردة', key: 'daily|' + isoDate(at), route: 'tab:today' });
     }
   }
   out.sort(function (a, b) { return a.at - b.at; });
@@ -12917,7 +13087,7 @@ function pushRemindersToApp() {
     const list = futureReminders(7).concat(classReminders(7))
       .sort(function (a, b) { return a.at - b.at; })
       .slice(0, 160)
-      .map(function (r) { return { at: r.at, title: r.title, body: r.body, key: r.key, alarm: !!r.alarm }; });
+      .map(function (r) { return { at: r.at, title: r.title, body: r.body, key: r.key, alarm: !!r.alarm, route: r.route || '' }; });
     window.Mataloub.setReminders(JSON.stringify(list));
   } catch (e) {}
 }
@@ -15529,7 +15699,7 @@ document.addEventListener('click', function (event) {
     const u4 = s4 && t4 ? srcUrl(s4, t4) : '';
     const why4 = s4 && t4 ? libBlockReason(s4, t4) : 'nourl';
     if (why4) { snack(why4 === 'oldapp' ? 'نسخة التطبيق اللي عندك قديمة ومفيهاش التنزيل. نزّل آخر نسخة من نفس اللينك' : (why4 === 'nourl' ? 'الملف ده مش مربوط بمسار في شيربوينت' : 'ده بيشتغل جوه التطبيق بس'), null); return; }
-    window.Mataloub.fetchIntoLibrary(u4, baseName(t4.path) || t4.title, '');
+    nativeFetch(u4, baseName(t4.path) || t4.title, '', 'file:' + t4.id);
     snack('بينزل ويستقر في المكتبة…', null);
     return;
   }
@@ -16192,7 +16362,7 @@ document.addEventListener('click', function (event) {
       if (!k || hasLocal(k)) return;
       const u = srcUrl(sC, k);
       if (!u) return;
-      window.Mataloub.fetchIntoLibrary(u, baseName(k.path) || k.title, '');
+      nativeFetch(u, baseName(k.path) || k.title, '', 'file:' + k.id);
       n++;
     });
     snack(n ? 'بينزل ' + n + ' ملف… هيظهروا في المكتبة أول ما يخلصوا' : 'مفيش حاجة جديدة تتحفظ', null);
@@ -18026,6 +18196,8 @@ async function boot() {
   if (!hasNav) render();
   /* v333: الشاشة بتظهر من المخزون المحلي فورًا — الشبكة بتيجي بعدها */
   try { document.documentElement.classList.remove('is-booting'); } catch (e) {}
+  /* v531: مسار التنبيه بيتقرأ بدري عشان الشاشة تفتح على الحاجة الصح */
+  try { routeBoot(); } catch (eRT0) {}
   netBootGuess();
   loadTasks().then(function () {
     try { subjRegBuild(); } catch (eSR) {}
@@ -18057,6 +18229,7 @@ async function boot() {
         } catch (e2) {}
       }, 12000);
       setTimeout(function () { try { privatePushAll(); } catch (ePP) {} }, 4000);
+      try { routeBoot(); } catch (eRT) {}
       reconcileSessions(); startTicker();
       if (hasNav) restoreNavWhenReady(navRaw, 0);
       else render();

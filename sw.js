@@ -1,4 +1,4 @@
-const CACHE = 'matloub-v530';
+const CACHE = 'matloub-v531';
 /* v335: رقم النسخة بيتاخد من اسم الكاش — عشان الملفات المحفوظة دايمًا تبقى بنفس نسخة الصفحة */
 const BUILD_NUM = CACHE.replace('matloub-v', '');
 const ASSETS = [
@@ -353,7 +353,12 @@ async function runReminders() {
           tag: r.key,
           dir: 'rtl',
           lang: 'ar',
-          data: { url: './' }
+          /* v531: أزرار + مسار — الدوسة على التنبيه بتفتح الحاجة اللي هو عنها */
+          actions: [
+            { action: 'done', title: 'تم' },
+            { action: 'snooze', title: 'غفوة ٣٠ دقيقة' }
+          ],
+          data: { url: './', route: r.route || '', key: r.key || '', at: Date.now() }
         });
         notified[r.key] = Date.now();
         sent++;
@@ -375,14 +380,49 @@ self.addEventListener('sync', function (event) {
   if (event.tag === 'reminders') event.waitUntil(runReminders());
 });
 
+/* v531: دوسة على التنبيه = افتح الحاجة اللي هو عنها.
+   «تم» بتعلّم الحاجة خلصت، و«غفوة» بتعيد نفس التنبيه بعد نص ساعة. */
 self.addEventListener('notificationclick', function (event) {
-  event.notification.close();
-  event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
-      for (let i = 0; i < list.length; i++) {
-        if ('focus' in list[i]) return list[i].focus();
+  const n = event.notification;
+  const d = (n && n.data) || {};
+  const route = String(d.route || '');
+  const act = String(event.action || '');
+  n.close();
+  event.waitUntil((async function () {
+    let target = './';
+    if (act === 'done') {
+      if (route) {
+        const db = await openDb();
+        const state = await readState(db) || {};
+        const r0 = route.replace(/^item:/, '');
+        state.edits = state.edits || {};
+        state.edits[r0] = Object.assign({}, state.edits[r0] || {}, { done: true, doneAt: new Date().toISOString() });
+        state.pendingDone = state.pendingDone || {};
+        state.pendingDone[r0] = Date.now();
+        await writeState(db, state);
       }
-      if (self.clients.openWindow) return self.clients.openWindow('./');
-    })
-  );
+      return;
+    }
+    if (act === 'snooze') {
+      const db = await openDb();
+      const state = await readState(db) || {};
+      state.snooze = state.snooze || {};
+      state.snooze[d.key || route] = Date.now() + 30 * 60000;
+      if (d.key) delete (state.notified || {})[d.key];
+      await writeState(db, state);
+      return;
+    }
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      try {
+        if (c.url && c.url.indexOf(self.registration.scope) === 0) {
+          if (route && c.postMessage) c.postMessage({ mt: 'route', route: route });
+          if ('focus' in c) return c.focus();
+        }
+      } catch (e) {}
+    }
+    if (route) target = './#r=' + encodeURIComponent(route);
+    if (self.clients.openWindow) return self.clients.openWindow(target);
+  })());
 });
