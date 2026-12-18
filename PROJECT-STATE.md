@@ -4,7 +4,7 @@
 this project: if every other context is lost, this file plus the code should be enough to pick
 the work up without asking the user to re-explain anything.
 
-Last updated: v504 (2026-12-18, ~02:15 EET) by the agent working under Main.
+Last updated: v506 (2026-12-18, ~02:45 EET) by the agent working under Main.
 
 ---
 
@@ -89,7 +89,7 @@ Local keys worth knowing: `matloub.pos` (scroll), `matloub.timer`, `matloub.me` 
 | `users/{uid}/state/app` | `build, uid, lastEventAt, events, lastScreen, lastOpenAt, updatedAt` |
 | `users/{uid}/subject_state/{sid}` | `title, done, total, pct, chapters{}, active, running, timeMs, examAt, lastOpenedAt, lastItemId, lastItemName, lastEvent, updatedAt` |
 | `users/{uid}/file_state/{fileId}` | `name, downloaded, downloadedAt, openedAt, opens, downloads, updatedAt` |
-| `users/{uid}/plan_state/{sid}` | `days{ 'YYYY-MM-DD': [itemId…] }, regenAt, updatedAt` — the day-by-day study plan he edits (v502). |
+| `users/{uid}/plan_state/{sid}` | `passes[{ id, title, from, to, ids[] }], examAt` — the revision timeline (v506; v502 wrote `days{date: [ids]}`, rebuilt automatically). |
 
 Firestore document paths alternate collection/document, so derived state uses `subject_state/`
 and `file_state/`; a nested `state/subjects/{sid}` path is invalid (five segments).
@@ -186,6 +186,8 @@ grant.
 | v502 | The study card is a real dated plan: one row per day from today to the final ("النهاردة شابتر 1 …", then "بكرة …"), items per day and estimated time, editable per day (tap a row → خطة اليوم), saved on `plan_state`. No "X من 10" anywhere. The files card lists only saved files and their size. | him, via Main |
 | v503 | The viewer bar is `position: fixed` at the bottom of the screen while the viewer is open, and `showViewer`/`showEmbed` un-hide it before any renderer runs, so a failing renderer can never take the bar down with it. | agent, from the v504 root cause |
 | v504 | `body.overlay-open` hides the viewer bar only **outside** the viewer (`:not(.is-viewer)`). Before this, opening a file from the subject page hid the bar, because the subject sheet stays open under the viewer and keeps `overlay-open` on the body. | him, via Main (bar missing on his device) |
+| v505 | Sync errors are shown in plain Egyptian Arabic, never as the raw service string; a 403 `ACCESS_DENIED` reads as "جوجل قافلة مشروع المزامنة" plus the reassurance that his data is on the device. | agent (root cause: the Google project itself was disabled) |
+| v506 | The study plan is a **vertical timeline of passes**, not a day-by-day calendar: stations carry a date range, a pass name and its item count; tapping a station opens its items and each item can open/download its file. Passes are split by difficulty (المراجعة الأولى / اللفة التانية / آخر لفة before the final) so a subject can be studied now and revisited before its own final. The review tab carries the cross-subject schedule (nearest 3 stations + «الجدول كله»). The files card shows name + size (falls back to the topic name when the saved file has none). | him, via Main (wants a timeline, compact, multi-pass) |
 
 ## 7. Done / in progress / blocked
 
@@ -196,6 +198,8 @@ grant.
   failure, About page rebuilt, unread dot, study-plan card, difficulty weights, file index.
 - v502-v504: dated editable study plan + files card (saved files only); the viewer bar shows in every
   path, including opening a file from the subject page (live-verified at 360, five 63px pills, bar at 685/740).
+- v505-v506: sync errors in plain Arabic; the plan rebuilt as a pass-based vertical timeline (card 225px,
+  3 stations ~50px at 360), the cross-subject schedule sheet (16 stations), files opening from a station.
 - v471–v487: account page, sync layer, header/typography passes, subject page, options sheet,
   purple rule, pointer-based drag-to-reorder, notification answers to Firestore, token
   validation/refresh, row separation, rename dialog, «إيه اللي اتغير» restored.
@@ -205,8 +209,9 @@ grant.
 - Old item:
 - Confirming v483+ actually fixed his Google→Firebase exchange on **his** phone (needs him to open
   a build and read «حول» → المزامنة السحابية).
-- Watch the study plan on his real device: it fits 360px in the harness, but his font scale and
-  WebView are the real test (8 day rows, regen button, the per-day modal).
+- Watch the timeline on his real device (font scale + WebView): the card is 225px with 3 stations at 360.
+- Waiting on him: whether the timeline reads right and whether the pass split (difficulty 15%/25%) matches
+  what he wants in the last pass.
 
 ### Blocked on him
 - Offline files: all 177 vs on-demand.
@@ -237,6 +242,14 @@ grant.
   path (sheet open), not only the DOM flags along the agent's path (sheet closed).
 
 ## 8. Open bugs / watch list
+
+- **2026-12-18, ~02:06 EET: the Google Cloud project `mataloub` was disabled by Google.** Every Google API
+  for it answers 403 `ACCESS_DENIED` "Permission denied on the service." (identitytoolkit, securetoken,
+  firestore), while a bogus API key still answers 400 `API_KEY_INVALID` (so the key is fine) and Maps
+  answers "Google has disabled the use of APIs from this API project." Sync (and the Drive OAuth client,
+  which lives in the same project) stays down until he restores the project in the Cloud console
+  (`console.cloud.google.com/projectselector2/home/dashboard` → `mataloub` → Restore/Reactivate) and
+  answers any abuse notice by email. Data on the device is untouched; the app retries on every launch.
 
 - Reorder drag must be re-checked on his real device after v487 (pointer behaviour in the Android
   WebView). Agent-side simulation passes at 360px; a real thumb is the real test.
