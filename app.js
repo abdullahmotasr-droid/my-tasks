@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v521';
+const BUILD = 'v522';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -4243,6 +4243,29 @@ function renderModal() {
     gradeImportWire();
     return;
   }
+  /* v522: خطة الأيام — كل يوم بمادته وشباتره */
+  if (m.kind === 'plan-days') {
+    el.modalTitle.textContent = 'خطة الأيام';
+    el.modalBody.innerHTML = '<div class="m-sub">كل يوم بمادته وشباتره: الأقرب امتحاناً بياخد أكبر عدد أيام، واللي بعده بياخد يومين قبل امتحانه، وآخر يوم لكل مادة مراجعة.</div>'
+      + crossTimelineHtml(0)
+      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="modal-close">تمام</button></div>';
+    return;
+  }
+  if (m.kind === 'plan-day') {
+    const day = crossPlan().filter(function (x) { return x.date === m.date; })[0];
+    const sD = day ? reviewSubject(day.sid) : null;
+    const chs = day ? crossDayChapters(day) : [];
+    el.modalTitle.textContent = day ? planDayLabel(day.date) : 'اليوم';
+    el.modalBody.innerHTML = '<div class="m-sub">' + esc(sD ? sD.title : '') + (day && day.kind === 'review' ? ' · مراجعة' : '') + '</div>'
+      + (chs.length ? '<div class="tl">' + chs.map(function (c) {
+        const pct = leafPct(c);
+        return '<button type="button" class="tl-st' + (pct >= 100 ? ' is-done' : '') + '" data-act="plan-chapter" data-topic="' + esc(c.id) + '" data-subject="' + esc(day.sid) + '">'
+          + '<i class="tl-dot"></i><span class="tl-body"><b class="tl-when">' + esc(c.title) + '</b>'
+          + '<span class="tl-what">' + pct + '% · ' + ((c.children || []).length) + ' ملف</span></span><i class="tl-go">›</i></button>';
+      }).join('') + '</div>' : '<div class="mplan-line">مفيش شباتر في اليوم ده</div>')
+      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="modal-close">تمام</button></div>';
+    return;
+  }
   /* v506: جدول المراجعة الشامل مش تابع لمادة واحدة — بيتعرض قبل شرط المادة */
   if (m.kind === 'plan-all') {
     el.modalTitle.textContent = 'جدول المراجعة';
@@ -4781,7 +4804,8 @@ function viewReview() {
     if (globalPlanStations().length) {
       html += '<div class="mplan-card gs-card">'
         + '<div class="mplan-top"><b class="mplan-t">جدول المراجعة</b>'
-        + '<button type="button" class="plan-btn" data-act="plan-all">الجدول كله</button></div>'
+        + '<button type="button" class="plan-btn" data-act="plan-all">الجدول كله</button>'
+        + '<button type="button" class="plan-btn" data-act="plan-days">خطة الأيام</button></div>'
         + globalTimelineHtml(3)
         + '</div>';
     }
@@ -9058,6 +9082,167 @@ function planNextPass(s) {
   }
   return null;
 }
+
+/* ===== v522: خطة أيام متشابكة على مستوى كل المواد =====
+   مش «المادة اللي امتحانها قريب تاخد كل الأيام». المادة الأقرب تاخد أكبر عدد أيام،
+   واللي بعدها تاخد يومين في الفراغ اللي قبلها، عشان مفيش مادة تفضل مقفولة لحد أسبوعها.
+   كل يوم بيسمّي المادة والشباتر بتاعتها، وآخر يوم لكل مادة مراجعة. */
+function crossChapters(s) {
+  const tops = (s.topics || []).filter(function (t) { return !t.parentId; });
+  const out = tops.map(function (t) {
+    let est = 0, n = 0;
+    (function walk(x) {
+      const kids = (s.topics || []).filter(function (k) { return k.parentId === x.id; });
+      if (!kids.length) { n += 1; est += Number(estOf(s, x)) || 0; return; }
+      kids.forEach(walk);
+    })(t);
+    return { id: t.id, title: t.title, est: est, n: n };
+  });
+  out.sort(function (a, b) { return (b.est || b.n) - (a.est || a.n); });
+  return out;
+}
+function crossPlanBuild() {
+  const subs = (reviewState().subjects || []).filter(function (x) { return parseDue(x.examAt); });
+  subs.sort(function (a, b) { return parseDue(a.examAt) - parseDue(b.examAt); });
+  const today = startOfDay(new Date());
+  const plan = [];   /* {date, s, ids:[], kind} */
+  const dayList = [];  /* لكل مادة: أيامها */
+  let cursor = today;
+  for (let i = 0; i < subs.length; i++) {
+    const exam = startOfDay(parseDue(subs[i].examAt));
+    const win = [];
+    for (let d = new Date(cursor); d < exam; d = addDays(d, 1)) win.push(isoDate(d));
+    if (!win.length) { cursor = addDays(exam, 1); continue; }
+    let tail = 0;
+    if (subs[i + 1] && win.length >= 5) tail = Math.min(2, win.length - 3);
+    dayList.push({ s: subs[i], days: win.slice(0, win.length - tail), spare: [], exam: exam });
+    if (tail) {
+      const nxt = dayList[dayList.length - 1].s === subs[i + 1] ? null : subs[i + 1];
+      const tailDays = win.slice(win.length - tail);
+      /* الأيام دي بتتسجل للمادة اللي بعدها لما نوصلها */
+      if (!dayList.__pre) dayList.__pre = {};
+      (dayList.__pre[subs[i + 1].id] = dayList.__pre[subs[i + 1].id] || []).push.apply(dayList.__pre[subs[i + 1].id], tailDays);
+    }
+    cursor = addDays(exam, 1);
+  }
+  /* الأيام اللي سبقت المادة (من الفراغ اللي قبلها) بتتضاف لأيامها */
+  const pre = dayList.__pre || {};
+  dayList.forEach(function (row) {
+    const add = pre[row.s.id];
+    if (add && add.length) {
+      const set = {};
+      row.days.forEach(function (d) { set[d] = 1; });
+      add.forEach(function (d) { if (!set[d]) { row.days.push(d); set[d] = 1; } });
+      row.days.sort();
+    }
+  });
+  /* لو مادة شباترها أقل من أيامها، الأيام الزيادة تتوزع على المادة الأكتر احتياجاً
+     (بنود أكتر لكل يوم) من المواد اللي امتحانها لسه جاي — مش بالضرورة اللي بعدها بالترتيب */
+  const pressure = {};
+  dayList.forEach(function (row) {
+    const chs = crossChapters(row.s);
+    pressure[row.s.id] = { row: row, items: chs.reduce(function (a, c) { return a + (c.n || 1); }, 0), days: Math.max(1, row.days.length) };
+  });
+  const examOf = {};
+  dayList.forEach(function (row) { examOf[row.s.id] = row.exam; });
+  const spare = [];
+  dayList.forEach(function (row) {
+    const chs = crossChapters(row.s);
+    const cap = Math.max(1, chs.length) + 1;
+    if (row.days.length > cap) spare.push.apply(spare, row.days.splice(cap));
+  });
+  spare.sort();
+  spare.forEach(function (d) {
+    let best = null, bestScore = -1;
+    dayList.forEach(function (row) {
+      if (String(isoDate(row.exam)) <= String(d)) return;   /* امتحانها عدّى */
+      const pr = pressure[row.s.id];
+      const score = pr.items / (pr.days + 1);
+      if (score > bestScore) { bestScore = score; best = row; }
+    });
+    if (best) { best.days.push(d); best.days.sort(); pressure[best.s.id].days++; }
+  });
+  /* التوزيع: الشباتر الأثقل على أول الأيام، وآخر يوم مراجعة */
+  dayList.forEach(function (row) {
+    const chs = crossChapters(row.s);
+    if (!chs.length) return;
+    const days = row.days.slice().sort();
+    if (!days.length) return;
+    /* يوم المراجعة بس لو فيه على الأقل يومين دراسة — لو الأيام قليلة، اليومين دراسة */
+    const wantReview = days.length >= 3;
+    const study = wantReview ? days.slice(0, days.length - 1) : days;
+    const reviewDay = wantReview ? days[days.length - 1] : null;
+    const buckets = study.map(function () { return []; });
+    chs.forEach(function (c, i) { buckets[i % buckets.length].push(c); });
+    /* لو الشباتر أقل من الأيام، اليوم الفاضي بياخد نفس الشباتر كلفة تانية (مراجعة) */
+    buckets.forEach(function (b, i) { if (!b.length) buckets[i] = [chs[i % chs.length]]; });
+    study.forEach(function (d, i) {
+      plan.push({ date: d, sid: row.s.id, title: row.s.title, ids: buckets[i].map(function (c) { return c.id; }), kind: 'study' });
+    });
+    if (reviewDay) {
+      const heavy = chs.slice(0, 4).map(function (c) { return c.id; });
+      plan.push({ date: reviewDay, sid: row.s.id, title: row.s.title, ids: heavy, kind: 'review' });
+    }
+    plan.push({ date: isoDate(row.exam), sid: row.s.id, title: row.s.title, ids: [], kind: 'exam', at: row.s.examAt });
+  });
+  plan.sort(function (a, b) { return String(a.date) < String(b.date) ? -1 : (String(a.date) > String(b.date) ? 1 : 0); });
+  return plan;
+}
+function crossPlan() {
+  const sig = (reviewState().subjects || []).map(function (x) { return x.id + ':' + (x.examAt || ''); }).join('|') + '|' + isoDate(new Date());
+  if (!store) return [];
+  if (!store.crossPlan || store.crossPlan.sig !== sig) {
+    store.crossPlan = { sig: sig, days: crossPlanBuild() };
+    try { saveStore(); } catch (e) {}
+  }
+  return (store.crossPlan && store.crossPlan.days) || [];
+}
+function crossDayChapters(d) {
+  const s = reviewSubject(d.sid);
+  if (!s) return [];
+  return (d.ids || []).map(function (id) { return topicById(s, id); }).filter(Boolean);
+}
+function crossTimelineHtml(limit) {
+  const days = crossPlan();
+  if (!days.length) return '';
+  const today = isoDate(new Date());
+  const rows = (limit ? days.slice(0, limit) : days).map(function (d) {
+    if (d.kind === 'exam') {
+      const dd = parseDue(d.at || d.date);
+      return '<div class="tl-st is-exam"><i class="tl-dot"></i><span class="tl-body">'
+        + '<b class="tl-when">' + esc(planDayLabel(d.date)) + (dd ? ' · ' + esc(hhmm(dd)) : '') + '</b>'
+        + '<span class="tl-what">امتحان ' + esc(d.title) + '</span></span></div>';
+    }
+    const chs = crossDayChapters(d);
+    const names = chs.map(function (c) { return c.title; }).join(' · ');
+    const doneN = chs.filter(function (c) { return leafPct(c) >= 100; }).length;
+    const isToday = d.date === today;
+    return '<button type="button" class="tl-st' + (doneN && doneN === chs.length ? ' is-done' : '') + (isToday ? ' is-next' : '') + '"'
+      + ' data-act="plan-day" data-date="' + esc(d.date) + '">'
+      + '<i class="tl-dot"></i>'
+      + '<span class="tl-body"><b class="tl-when">' + esc(planDayLabel(d.date)) + '</b>'
+      + '<span class="tl-what">' + esc(d.title) + ' · ' + (d.kind === 'review' ? 'مراجعة: ' : '') + esc(names)
+      + ' · ' + doneN + '/' + chs.length + '</span></span><i class="tl-go">›</i></button>';
+  }).join('');
+  return '<div class="tl">' + rows + '</div>';
+}
+function crossDaySheetHtml(date) {
+  const d = crossPlan().filter(function (x) { return x.date === date; })[0];
+  if (!d) return '<div class="sheet-grab"></div><h2>اليوم مش في الخطة</h2>';
+  const s = reviewSubject(d.sid);
+  const chs = crossDayChapters(d);
+  const rows = chs.map(function (c) {
+    const pct = leafPct(c);
+    return '<button type="button" class="tl-st' + (pct >= 100 ? ' is-done' : '') + '" data-act="chapter-open" data-topic="' + esc(c.id) + '" data-subject="' + esc(d.sid) + '">'
+      + '<i class="tl-dot"></i><span class="tl-body"><b class="tl-when">' + esc(c.title) + '</b>'
+      + '<span class="tl-what">' + pct + '% · ' + ((c.children || []).length) + ' ملف</span></span><i class="tl-go">›</i></button>';
+  }).join('');
+  return '<div class="sheet-grab"></div>'
+    + '<div class="ss-head"><h2>' + esc(planDayLabel(date)) + '</h2><span class="ss-head-btns"><button type="button" class="ss-tab" data-act="sheet-close">تمام</button></span></div>'
+    + '<div class="ss-sub">' + esc(s ? s.title : d.title) + (d.kind === 'review' ? ' · مراجعة' : '') + '</div>'
+    + (rows || '<div class="mplan-line">مفيش شباتر في اليوم ده</div>');
+}
+
 function planTimelineHtml(s) {
   const d = parseDue(s.examAt);
   if (!d) return '';
@@ -15091,6 +15276,14 @@ document.addEventListener('click', function (event) {
     return;
   }
   if (act === 'plan-all') { openModal({ kind: 'plan-all' }); return; }
+  if (act === 'plan-days') { openModal({ kind: 'plan-days' }); return; }
+  if (act === 'plan-day') { openModal({ kind: 'plan-day', date: btn.getAttribute('data-date') }); return; }
+  if (act === 'plan-chapter') {
+    const tidP = btn.getAttribute('data-topic');
+    try { closeModalNow(); } catch (eMC) {}
+    openChapterPage(tidP);
+    return;
+  }
   if (act === 'pp-toggle') {
     const sT = reviewSubject(btn.getAttribute('data-subject'));
     const tT = sT ? topicById(sT, btn.getAttribute('data-topic')) : null;
