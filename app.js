@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v511';
+const BUILD = 'v513';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -11,14 +11,6 @@ const APK_VERSION = '1.36';
 try { document.documentElement.classList.add('is-booting'); } catch (e) {}
 try { if (/MataloubApp\//.test(navigator.userAgent)) document.documentElement.classList.add('is-apk'); } catch (e) {}
 /* ================= v214: التطبيق يصلّح نفسه لو الصفحة أو الملفات من نسخة قديمة في الكاش ================= */
-/* v509: لينك الدرجات لازم يفضل شغال حتى لو الصفحة عملت reload لتصحيح النسخة،
-   فبنحتفظ بالحمولة في sessionStorage قبل أي حاجة تلمس العنوان. */
-(function gradeParamStash() {
-  try {
-    const m = /[?&]g=([A-Za-z0-9_\-]+)/.exec(location.search || '');
-    if (m) sessionStorage.setItem('matloub.gradeImport', m[1]);
-  } catch (e) {}
-})();
 function healStaleBuild() {
   try {
     if (Date.now() - Number(sessionStorage.getItem('matloub.heal') || 0) < 90000) return;
@@ -4205,6 +4197,16 @@ function renderModal() {
       + '<input class="m-input" data-x="grp" type="text" placeholder="اسم المجموعة (اختياري)" autocomplete="off" value="' + esc(d.grp || '') + '">'
       + '<div class="m-actions"><button type="button" class="btn primary" data-act="extra-save">احفظ الحصة</button></div>';
     el.modalTitle.textContent = 'حصة إضافية';
+    return;
+  }
+  /* v512: استيراد الدرجات — لصق كود أو اختيار ملف، كله محلي على الجهاز */
+  if (m.kind === 'grade-import') {
+    el.modalTitle.textContent = 'استيراد درجات';
+    el.modalBody.innerHTML = '<div class="m-sub">الصق كود الدرجات اللي جالك، أو اختار ملف. بيتحفظ على جهازك بس ومش بيتبعت لحاجة.</div>'
+      + '<textarea class="m-input gi-paste" id="giPaste" rows="4" spellcheck="false" placeholder="الصق الكود هنا"></textarea>'
+      + '<label class="gi-pick"><span class="gi-pick-t">أو اختار ملف</span><span class="gi-fname" id="giFname">مفيش ملف</span><input type="file" id="giFile" accept=".json,.txt,application/json,text/plain"></label>'
+      + '<div class="m-actions"><button type="button" class="btn primary" data-act="grade-import-apply">طبّق</button></div>';
+    gradeImportWire();
     return;
   }
   /* v506: جدول المراجعة الشامل مش تابع لمادة واحدة — بيتعرض قبل شرط المادة */
@@ -13225,7 +13227,7 @@ function renderSheet() {
       }).join('');
       el.sheet.innerHTML = `
         <div class="sheet-grab"></div>
-        <div class="ss-head"><h2>ملخص الدرجات</h2><button type="button" class="ss-tab" data-act="gr-mode" data-v="detail">تفاصيل المادة</button></div>
+        <div class="ss-head"><h2>ملخص الدرجات</h2><span class="ss-head-btns"><button type="button" class="ss-tab" data-act="grade-import">استيراد</button><button type="button" class="ss-tab" data-act="gr-mode" data-v="detail">تفاصيل المادة</button></span></div>
         <div class="ss-sub">المجموع من 100 = أعمال السنة (من 50) + الفاينل (من 50). دوس على أي مادة تفتحها بالتفصيل.</div>
         <div class="ss-list">${rowsS}</div>`;
       return;
@@ -16144,6 +16146,21 @@ document.addEventListener('click', function (event) {
   if (act === 'gr-back-list') { closeSheet(); return; }
   if (act === 'gr-pick') { ui.grMode = 'detail'; ui.editingId = btn.getAttribute('data-id'); renderSheet(); return; }
   if (act === 'gr-weights') { openSheet('grade-weights', ui.editingId); return; }
+  if (act === 'grade-import') {
+    openModal({ kind: 'grade-import' });
+    return;
+  }
+  if (act === 'grade-import-apply') {
+    const box = document.getElementById('giPaste');
+    const n = gradeImportRun(box ? box.value : '');
+    if (n < 0) { snack('الكود مش مقروء — اتأكد إنه كامل', null); return; }
+    if (!n) { snack('مفيش مادة في الكود اتطابقت مع موادك', null); return; }
+    closeModalNow();
+    try { render(); } catch (eG) {}
+    try { if (ui.sheet === 'subj-grade') renderSheet(); } catch (eS) {}
+    snack('الدرجات اتضافت على الجهاز', null);
+    return;
+  }
   if (act === 'gr-open') {
     const k = btn.getAttribute('data-k');
     const list = el.sheet.querySelector('.gc-list');
@@ -16941,20 +16958,34 @@ function gradeImportApply(data) {
   if (n) { try { saveStore(); } catch (eS) {} try { render(); } catch (eR) {} }
   return n;
 }
-function gradeImportBoot(tries) {
-  const raw = window.__gradeImport;
-  if (!raw) return;
-  const n0 = Number(tries || 0);
-  if (!store || !(subjReg() || []).length) {
-    if (n0 < 12) setTimeout(function () { gradeImportBoot(n0 + 1); }, 600);
-    return;
-  }
+/* v512: الاستيراد بقى محلي بالكامل — كود بيتلصق أو ملف بيتختار جوه التطبيق.
+   مفيش أي بيانات شخصية في لينك، ومفيش حاجة بتتكتب في العنوان أو الهيستوري. */
+function gradeImportRun(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return -1;
+  let data = null;
+  try {
+    data = raw.charAt(0) === '{' ? JSON.parse(raw) : gradeImportDecode(raw);
+  } catch (e) { return -1; }
   let n = 0;
-  try { n = gradeImportApply(gradeImportDecode(raw)); } catch (e) {}
-  window.__gradeImport = null;
-  try { sessionStorage.removeItem('matloub.gradeImport'); } catch (eC) {}
-  try { render(); } catch (e2) {}
-  if (n) snack('الدرجات اتضافت على الجهاز', null);
+  try { n = gradeImportApply(data); } catch (e2) { return -1; }
+  return n;
+}
+function gradeImportWire() {
+  const box = document.getElementById('giPaste');
+  const file = document.getElementById('giFile');
+  if (file && !file.__wired) {
+    file.__wired = 1;
+    file.addEventListener('change', function () {
+      const f = file.files && file.files[0];
+      if (!f) return;
+      const nm = document.getElementById('giFname');
+      if (nm) nm.textContent = f.name;
+      const r = new FileReader();
+      r.onload = function () { if (box) box.value = String(r.result || ''); };
+      r.readAsText(f);
+    });
+  }
 }
 function applyUrlParams() {
   try {
@@ -16970,9 +17001,6 @@ function applyUrlParams() {
       try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {}
       u2del('lang');
     }
-    let gRaw = p.get('g');
-    if (!gRaw) { try { gRaw = sessionStorage.getItem('matloub.gradeImport') || ''; } catch (eG) {} }
-    if (gRaw) { window.__gradeImport = gRaw; u2del('g'); setTimeout(function () { gradeImportBoot(0); }, 900); }
     const tab = p.get('tab');
     if (['today', 'all', 'review', 'timetable', 'stats', 'settings'].indexOf(tab) >= 0) ui.tab = tab;
     if (p.get('noanim') === '1') document.documentElement.classList.add('noanim');

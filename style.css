@@ -2952,3 +2952,10 @@ body.has-nstrip #fab { bottom: calc(env(safe-area-inset-bottom) + 134px); transi
 .pp-row.is-done .pp-t { color: var(--ink-3); }
 /* v510: بند مسجل من غير حد أقصى — الرقم بيبان لوحده ومفيش مقام مخترع */
 .gc-nomax { font-size: .58rem; font-weight: 700; color: var(--ink-3); }
+/* v512: استيراد الدرجات محليًا — لصق أو ملف، مفيش بيانات في لينك */
+.gi-paste { min-height: 92px; font-family: inherit; font-size: .74rem; line-height: 1.5; resize: vertical; direction: ltr; text-align: left; }
+.gi-pick { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; font-size: .74rem; color: var(--ink-2); }
+.gi-pick { position: relative; cursor: pointer; }
+.gi-pick-t { font-weight: 700; color: var(--ink); }
+.gi-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.gi-fname { font-size: .68rem; color: var(--ink-3); max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
