@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v538';
+const BUILD = 'v539';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -67,8 +67,8 @@ function applySubjectList(list) {
   Object.keys(SUBJECT_COLOR).forEach(function (k) { delete SUBJECT_COLOR[k]; });
   SUBJECTS.forEach(function (x) { SUBJECT_COLOR[x.name] = x.color || ''; });
 }
-const KINDS = { exam: 'امتحان', quiz: 'كويز', sheet: 'شيت', project: 'مشروع', mid: 'ميدتيرم', final: 'فاينل', submit: 'تسليم', task: 'مهمة' };
-const KIND_ORDER = ['task', 'sheet', 'quiz', 'project', 'mid', 'final', 'exam', 'submit'];
+const KINDS = { exam: 'امتحان', quiz: 'كويز', sheet: 'شيت', project: 'مشروع', mid: 'ميدتيرم', final: 'فاينل', submit: 'تسليم', event: 'موعد', task: 'مهمة' };
+const KIND_ORDER = ['task', 'event', 'sheet', 'quiz', 'project', 'mid', 'final', 'exam', 'submit'];
 const PRIOS = { high: 'عالية', normal: 'عادية', low: 'منخفضة' };
 const PRIO_RANK = { high: 0, normal: 1, low: 2 };
 /* v536: المادة الافتراضية — لازم تبقى أول خيار في منتقي المادة */
@@ -2330,7 +2330,7 @@ function cardHtml(it, index) {
   return `
   <div class="card-wrap" data-id="${esc(it.id)}">
     <div class="swipe-hint start"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>خلصت</div>
-    <div class="swipe-hint end"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2"></path><circle cx="12" cy="12" r="8"></circle></svg>بكرة</div>
+    ${isFixed(it) ? '' : '<div class="swipe-hint end"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2"></path><circle cx="12" cy="12" r="8"></circle></svg>بكرة</div>'}
     <article class="card${it.done ? ' is-done' : ''}${event ? ' is-event' : ''}" data-id="${esc(it.id)}" style="--sc:${color};--i:${index}">
       <div class="card-stripe"></div>
       <button type="button" class="check" data-act="check" data-id="${esc(it.id)}" aria-label="${it.done ? 'شيل التعليم' : (event ? 'علّم حضرت' : 'علّم خلص')}" aria-pressed="${it.done ? 'true' : 'false'}">
@@ -2347,7 +2347,8 @@ function cardHtml(it, index) {
           ${it.place ? '<span>· ' + esc(it.place) + '</span>' : ''}
           ${it.moved === 'out' ? '<span class="mv-pill out">اتنقلت</span>' : ''}
           ${it.moved === 'in' ? '<span class="mv-pill in">منقولة</span>' : ''}
-          ${late ? '<span class="late">متأخر</span>' : ''}
+          ${late && !isFixed(it) ? '<span class="late">متأخر</span>' : ''}
+          ${fixedPassed(it) ? '<span class="late">فات</span>' : ''}
         </div>
         ${it.note ? '<div class="card-note">' + esc(it.note) + '</div>' : ''}
         <div class="chips">
@@ -2403,6 +2404,34 @@ function emptyHtml(title, sub) {
 
 function isEvent(it) {
   return it && (it.type === 'موعد' || it.type === 'event' || it.type === 'calendar');
+}
+/* v539: «موعد» ميعاده ثابت ومش بيتأجل — امتحان/كويز/فاينل/تسليم/موعد في الكالندر.
+   أي حاجة تانية شغل مفتوح بيتأجل عادي. */
+function isFixed(it) {
+  if (!it) return false;
+  if (it.event === true) return true;
+  if (isEvent(it)) return true;
+  const k = String(it.kind || '');
+  return k === 'exam' || k === 'quiz' || k === 'mid' || k === 'final' || k === 'submit' || k === 'event';
+}
+function fixedEndAt(it) {
+  const d = parseDue(it && it.due);
+  if (!d) return null;
+  const e = parseDue(it.end);
+  if (e && e.getTime() > d.getTime()) return e;
+  const hm = hmAny(it.end);
+  if (hm) {
+    const p = hm.split(':');
+    const t = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Number(p[0]) || 0, Number(p[1]) || 0);
+    if (t.getTime() > d.getTime()) return t;
+  }
+  return new Date(d.getTime() + 2 * 3600000);
+}
+/* الموعد عدّى؟ (وقت نهايته خلص) */
+function fixedPassed(it) {
+  if (!isFixed(it) || it.done) return false;
+  const e = fixedEndAt(it);
+  return !!e && e.getTime() < Date.now();
 }
 
 function dayGroups(list) {
@@ -13678,6 +13707,8 @@ function logMove(it, fromDue, toDue) {
   if (it.moves.length > 20) it.moves = it.moves.slice(-20);
 }
 function deferTo(id, target) {
+  /* v539: الموعد الثابت مش بيتأجل — ميعاده راح خلاص */
+  try { if (isFixed(find(id))) { snack('ده موعد بميعاد ثابت — مينفعش يتأجل', null); return; } } catch (eDF) {}
   const it = find(id);
   if (!it) return;
   const before = { due: it.due || '', end: it.end || '' };
@@ -13713,7 +13744,8 @@ function draftFrom(it) {
     date: d ? isoDate(d) : '',
     time: d && hasTime(it.due) ? hhmm(d) : '',
     note: it ? [it.place, it.note].filter(Boolean).join(' · ') : '',
-    priority: it ? it.priority || 'normal' : 'normal'
+    priority: it ? it.priority || 'normal' : 'normal',
+    kind: it && it.kind ? it.kind : 'task'
   };
 }
 
@@ -14562,7 +14594,7 @@ function renderSheet() {
       <div class="dt-acts dt-acts-one">
         <button type="button" class="btn primary dt-ico-btn" data-act="dt-edit" aria-label="تعديل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="1.9"/></svg></button>
         <button type="button" class="btn ghost dt-ico-btn dt-del-btn" data-act="dt-del" data-id="${esc(it.id)}" aria-label="حذف"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        <button type="button" class="btn ghost" data-act="defer-open" data-id="${esc(it.id)}">اتأجل</button>
+        ${isFixed(it) ? '' : `<button type="button" class="btn ghost" data-act="defer-open" data-id="${esc(it.id)}">اتأجل</button>`}
         <button type="button" class="btn ghost" data-act="sheet-close">تمام</button>
       </div>
       ${relFilesList(it).length ? '<div class="dt-files-card">'
@@ -15033,6 +15065,12 @@ function renderSheet() {
           }).join('')}</div>
         </div>
       </div>
+      <div class="field fm-kind"><span>النوع</span>
+        <div class="seg">
+          <button type="button" data-act="fm-kind" data-k="task" class="${(d.kind || 'task') === 'task' ? 'is-on' : ''}">حاجة بعملها</button>
+          <button type="button" data-act="fm-kind" data-k="event" class="${(d.kind || 'task') !== 'task' ? 'is-on' : ''}">موعد باحضره</button>
+        </div>
+      </div>
       <div class="fieldrow fm-dates">
         <label class="field"><span>التاريخ</span><input type="date" id="f-date" readonly value="${esc(d.date)}"></label>
         <label class="field"><span>الساعة</span><input type="time" id="f-time" readonly value="${esc(d.time)}"></label>
@@ -15291,10 +15329,12 @@ function saveForm() {
       it.title = d.title.trim();
       it.course = d.course;
       it.due = due;
-      it.end = '';
+      /* v539: وقت النهاية مابقاش يتمسح لما نعدّل — كان بيضيع من المواعيد */
+      it.end = it.end || '';
       it.place = '';
       it.note = d.note.trim();
       it.priority = d.priority;
+      it.kind = d.kind || it.kind || 'task';
       if (beforeDue !== due) logMove(it, beforeDue, due);
       persist();
       snack('اتحفظ', function () {
@@ -15308,7 +15348,7 @@ function saveForm() {
   } else {
     const row = {
       id: uid(), title: d.title.trim(), course: d.course, due: due, end: '', place: '',
-      note: d.note.trim(), kind: 'task', priority: d.priority, done: false
+      note: d.note.trim(), kind: d.kind || 'task', priority: d.priority, done: false
     };
     state.items.push(row);
     persist();
@@ -15478,6 +15518,7 @@ document.addEventListener('click', function (event) {
     render();
     return;
   }
+  if (act === 'fm-kind') { if (ui.draft) { ui.draft.kind = btn.getAttribute('data-k') || 'task'; renderSheet(); } return; }
   if (act === 'save') { saveForm(); return; }
   if (act === 'mark-moved') { markMoved(btn.getAttribute('data-id')); return; }
   if (act === 'delete-ask') { ui.confirmDelete = true; renderSheet(); return; }
@@ -18159,7 +18200,7 @@ el.importFile.addEventListener('change', function () {
 el.view.addEventListener('pointerdown', function (e) {
   const card = e.target.closest('.card');
   if (!card || e.target.closest('.check')) return;
-  drag = { card: card, wrap: card.closest('.card-wrap'), id: card.getAttribute('data-id'), x: e.clientX, y: e.clientY, dx: 0, active: false };
+  drag = { card: card, wrap: card.closest('.card-wrap'), id: card.getAttribute('data-id'), x: e.clientX, y: e.clientY, dx: 0, active: false, fixed: isFixed(find(card.getAttribute('data-id'))) };
 });
 
 el.view.addEventListener('pointermove', function (e) {
@@ -18173,7 +18214,9 @@ el.view.addEventListener('pointermove', function (e) {
     drag.card.classList.add('is-dragging');
   }
   drag.dx = dx;
-  const x = Math.max(-130, Math.min(130, dx));
+  /* v539: الموعد الثابت مابيتسحبش للتأجيل — الاتجاه الشمال مقفول */
+  const minX = (drag.fixed ? 0 : -130);
+  const x = Math.max(minX, Math.min(130, dx));
   drag.card.style.transform = 'translateX(' + x + 'px)';
   drag.wrap.classList.toggle('drag-complete', x > 20);
   drag.wrap.classList.toggle('drag-defer', x < -20);
@@ -18190,7 +18233,7 @@ function endDrag() {
   suppressClick = true;
   setTimeout(function () { suppressClick = false; }, 350);
   if (d.dx > 88) { setDone(d.id, true, true); return; }
-  if (d.dx < -88) {
+  if (d.dx < -88 && !d.fixed) {
     deferTo(d.id, addDays(new Date(), prefs.deferDays || 1));
   }
 }

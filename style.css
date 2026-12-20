@@ -3027,3 +3027,8 @@ html.no-signin .tb-end #btnNotif::after {
 /* v537: التوست والزرار + مابيعتمدوش فوق بعض */
 #fab { transition: opacity .18s var(--ease), transform .18s var(--ease); }
 body.has-snack #fab { opacity: 0; transform: translateY(10px); pointer-events: none; }
+/* v539: سطر النوع في فورم الإضافة */
+.fm-kind { display: block; margin: 10px 0 4px; }
+.fm-kind > span { display: block; font-size: .72rem; color: var(--ink-3); margin-bottom: 6px; }
+.fm-kind .seg { display: flex; gap: 6px; }
+.fm-kind .seg button { flex: 1; }
