@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v534';
+const BUILD = 'v535';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1661,6 +1661,16 @@ function parseDue(v) {
 function hasTime(v) { return !!v && /T\d{2}:\d{2}/.test(v); }
 function pad(n) { return String(n).padStart(2, '0'); }
 function hhmm(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+/* v535: أي وقت جاي من البيانات ممكن يكون ISO كامل (2026-12-20T12:00) —
+   بنعرضه HH:MM بس، عشان مانسرّبش نص ISO في الكارت. */
+function hmAny(v) {
+  const str = String(v == null ? '' : v).trim();
+  if (!str) return '';
+  const m = /^(\d{1,2}):(\d{2})/.exec(str);
+  if (m) return pad(m[1]) + ':' + m[2];
+  const d = parseDue(str);
+  return d ? hhmm(d) : '';
+}
 function ampm(d) {
   const h = d.getHours();
   const t = (h % 12 === 0 ? 12 : h % 12) + ':' + pad(d.getMinutes());
@@ -2358,7 +2368,7 @@ function toolbarHtml() {
       const on = ui.filters.courses.indexOf(c) >= 0;
       return `<button type="button" class="chip${on ? ' is-on' : ''}" data-act="course" data-course="${esc(c)}">${esc(c)}</button>`;
     }).join('')}
-    <button type="button" class="chip sortbtn" data-act="sort">${esc(sortLabel)}</button>
+    <button type="button" class="chip sortbtn" data-act="sort" aria-label="الترتيب: ${esc(sortLabel)}"><svg class="sort-ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5v14M4 16l3 3 3-3M17 19V5M14 8l3-3 3 3"/></svg><span>${esc(sortLabel)}</span></button>
   </div>`;
 }
 
@@ -2512,7 +2522,11 @@ function groupsHtml(groups) {
          </button>`
       : `<div class="section-label">${esc(g.label)}<span class="count">${g.rows.length}</span></div>`;
     const body = open ? g.rows.map(function (it, i) { return cardHtml(it, i); }).join('') : '';
-    return '<div class="day-head-row">' + head + dayDoneChip(g.key) + '</div>' + dayDoneList(g.key) + body;
+    /* v535: مجموعة مفيهاش حاجة مفتوحة (زي «متأخر» اللي فيها بس اللي خلص) —
+       منعرضش عنوانها بعدّاد صفر، سيب بس شيب «اللي خلص». */
+    const emptyGroup = !g.rows.length;
+    return '<div class="day-head-row' + (emptyGroup ? ' is-chiponly' : '') + '">'
+      + (emptyGroup ? '' : head) + dayDoneChip(g.key) + '</div>' + dayDoneList(g.key) + body;
   }).join('');
 }
 
@@ -2755,7 +2769,9 @@ function viewToday() {
   /* v341: كارت الهدف اتشال من أول الشاشة — الدايرة فوق بقت بتقول التقدّم، والكارت في صفحة الهدف */
   let html = toolbarHtml();
   if (today.length || todayDone) {
-    html += '<div class="day-head-row"><div class="section-label">النهاردة<span class="count">' + today.length + '</span></div>' + dayDoneChip(tKey) + '</div>';
+    html += today.length
+      ? '<div class="day-head-row"><div class="section-label">النهاردة<span class="count">' + today.length + '</span></div>' + dayDoneChip(tKey) + '</div>'
+      : '<div class="day-head-row is-chiponly">' + dayDoneChip(tKey) + '</div>';
     html += dayDoneList(tKey);
     html += sortItems(today).map(function (it, i) { return cardHtml(it, i); }).join('');
   }
@@ -2818,7 +2834,10 @@ function ttNowMin() { const n = new Date(); return n.getHours() * 60 + n.getMinu
 function ttEventsOn(ds) {
   /* v322: «مطلوب في اليوم ده» بقى بياخد كمان أي عنصر في القايمة ميعاده اليوم ده —
      مش بس المواعيد الجاهزة، فمواعيده المحلية بتظهر في الأسبوع. */
-  const out = TT_EVENTS.filter(function (e) { return e.d === ds; }).slice();
+  /* v535: توحيد صيغة الوقت — from/to ممكن يجوا ISO من عنصر في القايمة. */
+  const out = TT_EVENTS.filter(function (e) { return e.d === ds; }).map(function (e) {
+    return { d: e.d, kind: e.kind, s: e.s, from: hmAny(e.from), to: hmAny(e.to), p: e.p, id: e.id, all: e.all };
+  });
   try {
     const seen = {};
     out.forEach(function (o) { if (o && o.s) seen[String(o.s)] = 1; });
@@ -2833,7 +2852,7 @@ function ttEventsOn(ds) {
         kind: KINDS[it.kind] || 'مهمة',
         s: ttl,
         from: hasTime(it.due) ? pad(d.getHours()) + ':' + pad(d.getMinutes()) : '',
-        to: it.end || '',
+        to: hmAny(it.end),
         p: it.place || '',
         id: it.id,
         all: false
@@ -2841,6 +2860,20 @@ function ttEventsOn(ds) {
     });
   } catch (e) {}
   return out;
+}
+/* v535: أول يوم امتحانات فاينل = أقرب ميعاد امتحان في تاب المراجعة.
+   من اليوم ده مفيش محاضرات — الجدول بيعرض بس الحصص الإضافية والمطلوب في اليوم. */
+function ttFinalsStart() {
+  let best = '';
+  try {
+    (store.review.subjects || []).forEach(function (s) {
+      const d = parseDue(s.examAt);
+      if (!d) return;
+      const k = isoDate(d);
+      if (!best || k < best) best = k;
+    });
+  } catch (e) {}
+  return best;
 }
 function ttDateForDayKey(key) {
   const idx = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].indexOf(key);
@@ -2965,10 +2998,14 @@ function viewTimetable() {
   const allSlots = (TT_GRID[sel] || []).concat(extraList).sort(function (a, b) { return ttMinutes(a.from) - ttMinutes(b.from); });
   const hasExtra = allSlots.some(function (x) { return !!x.extra; });
   const hideExtra = !!prefs.hideExtra;
-  const slots = hideExtra ? allSlots.filter(function (x) { return !x.extra; }) : allSlots;
-  const curIdx = sel === todayK ? ttCurrentIdx(slots) : -1;
+  let slots = hideExtra ? allSlots.filter(function (x) { return !x.extra; }) : allSlots;
   const dayDate = ttDateForDayKey(sel);
   const ds = isoDate(dayDate);
+  /* v535: من أول امتحان فاينل مفيش محاضرات — مانعرضش «محاضرة Circuits 12:30» يوم امتحان Circuits. */
+  const finalsStart = ttFinalsStart();
+  const classesOver = !!(finalsStart && ds >= finalsStart);
+  if (classesOver) slots = slots.filter(function (x) { return !!x.extra; });
+  const curIdx = sel === todayK ? ttCurrentIdx(slots) : -1;
   const evs = ttEventsOn(ds);
   const chips = TT_DAYS.map(function (d) {
     return '<button type="button" class="tt-chip' + (d.k === sel ? ' is-on' : '') + (d.k === todayK ? ' is-today' : '') + '" data-act="tt-day" data-day="' + d.k + '">' + d.n + '</button>';
@@ -3045,6 +3082,7 @@ function viewTimetable() {
     + '<button type="button" class="tt-add-btn" data-act="extra-add-open">+ حصة إضافية</button>'
     + '</div>'
     + ((prefs.extraHidden && prefs.extraHidden.length) ? '<button type="button" class="tt-extra-toggle" data-act="extra-restore">رجّع الحصص المحذوفة</button>' : '')
+    + (classesOver ? '<div class="tt-over">المحاضرات وقفت — فترة الامتحانات</div>' : '')
     + '<div class="tt-list">' + cards + '</div>'
     + (evHtml ? '<div class="tt-ev-box"><div class="tt-ev-head">مطلوب في اليوم ده</div>' + evHtml + '</div>' : '')
     + (nxt ? '<div class="tt-next"><span>الجاي:</span><b>' + esc(nxt.kind) + '</b> ' + esc(nxt.s) + ' <small>' + esc(fmtDay(new Date(nxt.d + 'T00:00:00'))) + (nxt.from ? ' · ' + esc(nxt.from) : '') + '</small></div>' : '')

@@ -176,7 +176,8 @@ button.ring:active { transform: scale(.96); }
   background: var(--bg-soft); border-radius: 999px; padding: 1px 8px;
 }
 
-.toolbar { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; overflow-x: auto; padding-bottom: 2px; }
+/* v535: الفلاتر بتلف على سطرين بدل ما تتقطع عند طرف الشاشة (كان نص شيب بيبان) */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 4px; padding-bottom: 2px; }
 .toolbar::-webkit-scrollbar { display: none; }
 .chip {
   flex: 0 0 auto;
@@ -780,8 +781,11 @@ html, body { overscroll-behavior-y: contain; }
 .vw-embed-bar { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 8px 14px; }
 .vw-embed-bar .mini { text-decoration: none; }
 .vw-embed-note { font-size: .7rem; color: var(--ink-3); }
-.day-head-row { display: flex; align-items: center; gap: 8px; margin: 2px 2px 6px; }
-.day-head-row > .section-label, .day-head-row > .day-head { flex: 1 1 auto; margin: 0; }
+/* v535: صف العنوان (العدّاد + «اللي خلص») بقى له مسافة فوق وتحت، ومايلزقش في الكارت */
+.day-head-row { display: flex; align-items: center; gap: 8px; margin: 14px 2px 10px; min-height: 26px; }
+.day-head-row:first-child { margin-top: 10px; }
+.day-head-row.is-chiponly { justify-content: flex-start; margin-bottom: 8px; }
+.day-head-row > .section-label, .day-head-row > .day-head { flex: 1 1 auto; margin: 0; min-width: 0; }
 .day-done-btn { flex: 0 0 auto; }
 .day-done-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px dashed rgba(0,0,0,.16); background: transparent; color: var(--ink-3); font-size: .7rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; }
 .day-done-btn.is-on { background: var(--bg-soft); color: var(--ink-2); border-style: solid; }
@@ -1275,7 +1279,8 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .tt-head { margin-bottom: 10px; }
 .tt-title { font-size: 1.15rem; font-weight: 800; }
 .tt-sub { font-size: .8rem; color: var(--ink-3); margin-top: 2px; }
-.tt-chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; }
+/* v535: شرايط أيام الجدول بتلف بدل ما تتقطع */
+.tt-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 10px; }
 .tt-slot.is-extra { border-top: 2px solid var(--accent); border-bottom: 2px solid var(--accent); background: var(--accent-soft); }
 .tt-extra-tag { font-size: .66rem; color: var(--accent); border: 1px solid var(--accent); border-radius: 6px; padding: 1px 5px; margin-inline-start: 5px; white-space: nowrap; }
 .tt-extra-toggle { display: block; width: 100%; margin: 0 0 10px; padding: 9px 12px; border-radius: 12px; border: 1px dashed var(--line); background: var(--card); color: var(--ink-2); font-size: .82rem; text-align: center; }
@@ -2999,3 +3004,8 @@ html.no-signin .tb-end #btnNotif::after {
 .acc-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 4px 12px 10px; }
 .acc-stats span { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 12px; background: var(--soft, rgba(0,0,0,.04)); font-size: 11px; opacity: .85; }
 .acc-stats b { font-size: 15px; opacity: 1; }
+/* v535: شريط صغير فوق جدول اليوم لما تكون المحاضرات وقفت في فترة الامتحانات */
+.tt-over { margin: 0 0 10px; padding: 9px 12px; border-radius: 12px; border: 1px dashed var(--line); background: var(--card); color: var(--ink-3); font-size: .78rem; text-align: center; }
+/* v535: زرار الترتيب بقى ليه أيقونة وحدود منقّطة — يبان كنترول مش فلتر لما ينزل سطر لوحده */
+.sortbtn { border-style: dashed; }
+.sortbtn .sort-ic { width: 14px; height: 14px; flex: 0 0 auto; opacity: .75; }
