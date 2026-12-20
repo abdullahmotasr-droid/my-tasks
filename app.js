@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v543';
+const BUILD = 'v544';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -18784,6 +18784,15 @@ async function boot() {
   setTimeout(function () { try { daySnapTick(); } catch (eDS) {} }, 1200);
   /* v540: محاولة تجديد توكن درايف بهدوء بعد ما التطبيق يقوم */
   setTimeout(function () { try { driveAutoRenew(); } catch (eDR0) {} }, 4000);
+  /* v544: لو التوكن شغال دلوقتي ومفيش جلسة محفوظة، بناخد الجلسة على طول —
+     عشان الدخول يبقى مرة واحدة على الجهاز ومش يطلب تاني بعد ما التوكن يخلص. */
+  setTimeout(function () {
+    try {
+      if (!driveTokenLive()) return;
+      if (window.FBSync && FBSync.googleSaved && FBSync.googleSaved()) return;
+      if (window.FBSync && FBSync.tok) { Promise.resolve(FBSync.tok()).catch(function () {}); }
+    } catch (eCap) {}
+  }, 2500);
   applyUrlParams();
   applyPrefs();
   try { if (faceMuteOn()) faceWatchStart(); } catch (eFM2) {}
