@@ -407,7 +407,7 @@ button.ring:active { transform: scale(.96); }
   position: fixed; z-index: 70;
   bottom: calc(env(safe-area-inset-bottom) + 78px);
   left: 50%; transform: translateX(-50%);
-  width: auto; max-width: calc(100% - 32px);
+  width: calc(100% - 24px); max-width: calc(var(--max) - 24px);
   display: flex; align-items: center; gap: 12px;
   padding: 11px 16px;
   background: var(--card); color: var(--ink);
@@ -421,7 +421,6 @@ button.ring:active { transform: scale(.96); }
 .snackbar button { color: var(--accent); font-weight: 800; background: none; border: 0; padding: 0; font-size: .84rem; }
 /* v491: التوست بيقعد فوق الكروت العايمة (شريط التحديث وكارت الإشعارات) */
 body.has-updbar .snackbar { bottom: calc(env(safe-area-inset-bottom) + 142px); }
-body.has-nstrip .snackbar { bottom: calc(env(safe-area-inset-bottom) + 196px); }
 
 /* ---------- motion ---------- */
 @keyframes rise { from { transform: translateY(8px); } to { transform: none; } }
@@ -1397,7 +1396,8 @@ html.is-apk .pull-ind span:last-child { display: none; }
 /* ---------- v187: مركز الإشعارات ---------- */
 #btnNotif { position: relative; }
 .nbadge { position: absolute; top: -1px; inset-inline-start: -1px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 10.5px; line-height: 17px; text-align: center; font-weight: 700; box-shadow: 0 0 0 2px var(--bg); }
-.nstrip { position: fixed; z-index: 44; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 74px); width: calc(100% - 24px); max-width: calc(var(--max) - 24px); padding: 0; background: transparent; box-sizing: border-box; pointer-events: none; }
+/* v537: شريط الإشعارات بقى تحت الهيدر مش عايم فوق القايمة في الآخر */
+.nstrip { position: static; margin: 0 12px; padding: 0; background: transparent; box-sizing: border-box; }
 .nstrip .ns-slim { pointer-events: auto; }
 .ns-hi { box-sizing: border-box; max-width: 100%; display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--accent); border-radius: var(--r-md); padding: 9px 11px; margin: 6px 0 4px; box-shadow: var(--shadow-2); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .ns-hi:active { background: var(--accent-soft); }
@@ -2753,14 +2753,13 @@ button.rc-cell.rc-wide { width: 100%; display: flex; }
 .idle-bar > i { display: block; height: 100%; border-radius: 999px; background: var(--sc, var(--accent)); }
 
 /* v473: لو الاتنين ظاهرين، بار التحديث يطلع فوق كارت الإشعار */
-body.has-nstrip .upd-bar { bottom: calc(env(safe-area-inset-bottom) + 140px); }
 
 /* v474: كارت الإشعار بيحجز مكانه — المحتوى بياخد مسافة تحت بمقدار الكارت
    عشان مفيش حاجة تتغطى وهو ظاهر، والمسافة بتتشال أول ما يختفي */
-body.has-nstrip #view, body.has-updbar #view { padding-bottom: 128px; }
-body.has-nstrip.has-updbar #view { padding-bottom: 212px; }
+body.has-updbar #view { padding-bottom: 128px; }
+
 /* v473: كارت الإشعار العايم — الزرار الدائري بيطلع فوقه بدل ما يتغطى */
-body.has-nstrip #fab { bottom: calc(env(safe-area-inset-bottom) + 134px); transition: bottom .18s var(--ease); }
+
 
 /* v478: سطر تحديث المواضيع — في آخر القايمة، هادي، وبيبان بس لما له لازمة */
 .rev-sync-foot { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; padding: 16px 0 10px; }
@@ -3025,3 +3024,6 @@ html.no-signin .tb-end #btnNotif::after {
 /* v537: شيت فصل الحساب — اختيارين واضحين */
 .so-btn { display: block; width: 100%; margin: 10px 0 4px; }
 .so-note { font-size: .74rem; color: var(--ink-3); line-height: 1.5; margin: 0 2px 14px; }
+/* v537: التوست والزرار + مابيعتمدوش فوق بعض */
+#fab { transition: opacity .18s var(--ease), transform .18s var(--ease); }
+body.has-snack #fab { opacity: 0; transform: translateY(10px); pointer-events: none; }

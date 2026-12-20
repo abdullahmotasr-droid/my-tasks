@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v537';
+const BUILD = 'v538';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -13501,14 +13501,20 @@ function snack(msg, undoFn) {
   el.snackText.textContent = msg;
   el.snackUndo.hidden = !undoFn;
   el.snackbar.hidden = false;
+  /* v537: زرار + بيختفي والتوست ظاهر — كانوا بيعتمدوا فوق بعض في آخر الشاشة */
+  try { document.body.classList.add('has-snack'); } catch (eSK) {}
+  const snackHide = function () {
+    el.snackbar.hidden = true;
+    try { document.body.classList.remove('has-snack'); } catch (eSK2) {}
+  };
   el.snackUndo.onclick = function (ev) {
     if (ev) ev.stopPropagation();
-    el.snackbar.hidden = true;
+    snackHide();
     if (undoFn) undoFn();
   };
-  el.snackbar.onclick = function () { el.snackbar.hidden = true; clearTimeout(snackTimer); };
+  el.snackbar.onclick = function () { snackHide(); clearTimeout(snackTimer); };
   clearTimeout(snackTimer);
-  snackTimer = setTimeout(function () { el.snackbar.hidden = true; }, undoFn ? 6000 : 3400);
+  snackTimer = setTimeout(snackHide, undoFn ? 6000 : 3400);
 }
 
 /* ================= mutations ================= */
