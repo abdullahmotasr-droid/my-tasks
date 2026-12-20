@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v535';
+const BUILD = 'v536';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -71,6 +71,8 @@ const KINDS = { exam: 'امتحان', quiz: 'كويز', sheet: 'شيت', project
 const KIND_ORDER = ['task', 'sheet', 'quiz', 'project', 'mid', 'final', 'exam', 'submit'];
 const PRIOS = { high: 'عالية', normal: 'عادية', low: 'منخفضة' };
 const PRIO_RANK = { high: 0, normal: 1, low: 2 };
+/* v536: المادة الافتراضية — لازم تبقى أول خيار في منتقي المادة */
+const GENERAL_COURSE = 'عام';
 const SORTS = [
   { id: 'due', label: 'الأقرب أولاً' },
   { id: 'prio', label: 'الأولوية' },
@@ -1779,6 +1781,10 @@ function coursesInData() {
     if (it.course && set.indexOf(it.course) < 0) set.push(it.course);
   });
   SUBJECTS.forEach(function (s) { if (set.indexOf(s.name) < 0) set.push(s.name); });
+  /* v536: «عام» أول خيار في قايمة المادة */
+  const gi = set.indexOf(GENERAL_COURSE);
+  if (gi >= 0) set.splice(gi, 1);
+  set.unshift(GENERAL_COURSE);
   return set;
 }
 
@@ -2324,7 +2330,7 @@ function cardHtml(it, index) {
     <div class="swipe-hint end"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2"></path><circle cx="12" cy="12" r="8"></circle></svg>بكرة</div>
     <article class="card${it.done ? ' is-done' : ''}${event ? ' is-event' : ''}" data-id="${esc(it.id)}" style="--sc:${color};--i:${index}">
       <div class="card-stripe"></div>
-      <button type="button" class="check" data-act="toggle" data-id="${esc(it.id)}" aria-label="${it.done ? 'شيل التعليم' : (event ? 'علّم حضرت' : 'علّم خلص')}" aria-pressed="${it.done ? 'true' : 'false'}">
+      <button type="button" class="check" data-act="check" data-id="${esc(it.id)}" aria-label="${it.done ? 'شيل التعليم' : (event ? 'علّم حضرت' : 'علّم خلص')}" aria-pressed="${it.done ? 'true' : 'false'}">
         <svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
       </button>
       <div class="card-main" data-act="open" data-id="${esc(it.id)}">
@@ -2362,13 +2368,27 @@ function cardHtml(it, index) {
 function toolbarHtml() {
   const courses = coursesInData();
   const sortLabel = (SORTS.find(function (s) { return s.id === ui.sort; }) || SORTS[0]).label;
+  /* v536: سطر رفيع واحد بدل حيطة شرايط — الكل + ٣ مواد + «+N مادة» اللي بيفتح شيت الفلتر كامل.
+     اللي مش ظاهر مش مخفي، هو في شيت الفلتر. */
+  const countOpen = function (c) {
+    let n = 0;
+    state.items.forEach(function (it) { if (!it.done && it.course === c) n++; });
+    return n;
+  };
+  const shown = [];
+  ui.filters.courses.forEach(function (c) { if (shown.indexOf(c) < 0) shown.push(c); });
+  courses.slice().sort(function (a, b) { return countOpen(b) - countOpen(a); }).forEach(function (c) {
+    if (shown.length < 2 && shown.indexOf(c) < 0) shown.push(c);
+  });
+  const rest = courses.filter(function (c) { return shown.indexOf(c) < 0; });
   return `<div class="toolbar">
     <button type="button" class="chip${ui.filters.courses.length === 0 ? ' is-on' : ''}" data-act="course-all">الكل</button>
-    ${courses.map(function (c) {
+    ${shown.map(function (c) {
       const on = ui.filters.courses.indexOf(c) >= 0;
       return `<button type="button" class="chip${on ? ' is-on' : ''}" data-act="course" data-course="${esc(c)}">${esc(c)}</button>`;
     }).join('')}
-    <button type="button" class="chip sortbtn" data-act="sort" aria-label="الترتيب: ${esc(sortLabel)}"><svg class="sort-ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5v14M4 16l3 3 3-3M17 19V5M14 8l3-3 3 3"/></svg><span>${esc(sortLabel)}</span></button>
+    ${rest.length ? `<button type="button" class="chip chip-more" data-act="filter-open" aria-label="كل المواد">+${rest.length} مادة</button>` : ''}
+    <button type="button" class="chip sortbtn" data-act="sort" aria-label="الترتيب: ${esc(sortLabel)}"><svg class="sort-ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5v14M4 16l3 3 3-3M17 19V5M14 8l3-3 3 3"/></svg></button>
   </div>`;
 }
 
@@ -2512,22 +2532,28 @@ function dayDoneList(key) {
 }
 
 function groupsHtml(groups) {
-  return groups.map(function (g) {
+  /* v536: عنوان اليوم والعدّاد و«اللي خلص» على سطر رفيع واحد.
+     المجموعة اللي مفيهاش حاجة مفتوحة (زي «متأخر» اللي كلها خلصت) مابتاخدش سطر لوحدها —
+     شيب «اللي خلص» بتتنقل لسطر اليوم اللي بعدها. */
+  let carry = '';
+  let out = '';
+  groups.forEach(function (g) {
     const open = !g.collapsible || !!ui.openDays[g.key];
+    const chip = dayDoneChip(g.key);
+    if (!g.rows.length) { carry += chip; return; }
     const head = g.collapsible
       ? `<button type="button" class="day-head is-collapsible${open ? ' is-open' : ''}" data-act="day-toggle" data-key="${esc(g.key)}">
            <span class="dh-label">${esc(g.label)}</span>
            <span class="count">${g.rows.length}</span>
            <span class="chev" aria-hidden="true">›</span>
          </button>`
-      : `<div class="section-label">${esc(g.label)}<span class="count">${g.rows.length}</span></div>`;
+      : `<div class="section-label is-tap" data-act="day-add" data-key="${esc(g.key)}" role="button" tabindex="0" aria-label="أضف حاجة يوم ${esc(g.label)}">${esc(g.label)}<span class="count">${g.rows.length}</span></div>`;
     const body = open ? g.rows.map(function (it, i) { return cardHtml(it, i); }).join('') : '';
-    /* v535: مجموعة مفيهاش حاجة مفتوحة (زي «متأخر» اللي فيها بس اللي خلص) —
-       منعرضش عنوانها بعدّاد صفر، سيب بس شيب «اللي خلص». */
-    const emptyGroup = !g.rows.length;
-    return '<div class="day-head-row' + (emptyGroup ? ' is-chiponly' : '') + '">'
-      + (emptyGroup ? '' : head) + dayDoneChip(g.key) + '</div>' + dayDoneList(g.key) + body;
-  }).join('');
+    out += '<div class="day-head-row">' + head + carry + chip + '</div>' + dayDoneList(g.key) + body;
+    carry = '';
+  });
+  if (carry) out += '<div class="day-head-row is-chiponly">' + carry + '</div>';
+  return out;
 }
 
 function installBanner() {
@@ -2770,7 +2796,7 @@ function viewToday() {
   let html = toolbarHtml();
   if (today.length || todayDone) {
     html += today.length
-      ? '<div class="day-head-row"><div class="section-label">النهاردة<span class="count">' + today.length + '</span></div>' + dayDoneChip(tKey) + '</div>'
+      ? '<div class="day-head-row"><div class="section-label is-tap" data-act="day-add" data-key="' + tKey + '" role="button" tabindex="0" aria-label="أضف حاجة النهاردة">النهاردة<span class="count">' + today.length + '</span></div>' + dayDoneChip(tKey) + '</div>'
       : '<div class="day-head-row is-chiponly">' + dayDoneChip(tKey) + '</div>';
     html += dayDoneList(tKey);
     html += sortItems(today).map(function (it, i) { return cardHtml(it, i); }).join('');
@@ -13525,7 +13551,8 @@ function setDone(id, done, animateCard) {
       setTimeout(function () { render(); }, 360);
     } else render();
   } else render();
-  try { if (ui.sheet === 'detail') renderSheet(); } catch (eDT) {}
+  /* v536: شيت «اللي خلص» لازم يتحدّث كمان، وإلا العنصر يفضل ظاهر بعد ما نشيل تعليمه */
+  try { if (ui.sheet === 'detail' || ui.sheet === 'done') renderSheet(); } catch (eDT) {}
   snack(done ? 'تمام، اتعلّم خلص' : 'رجع للجدول', function () {
     const cur = find(id);
     if (!cur) return;
@@ -13536,6 +13563,7 @@ function setDone(id, done, animateCard) {
     persist();
     try { gradeOnTaskDone(cur, before.done); } catch (eGU) {}
     render();
+    try { if (ui.sheet === 'detail' || ui.sheet === 'done') renderSheet(); } catch (eGU2) {}
   });
 }
 
@@ -15418,10 +15446,20 @@ document.addEventListener('click', function (event) {
   if (act === 'delete-ask') { ui.confirmDelete = true; renderSheet(); return; }
   if (act === 'delete-now') { deleteItem(ui.editingId); return; }
   if (act === 'prio') { captureDraft(); ui.draft.priority = btn.getAttribute('data-p'); renderSheet(); return; }
+  if (act === 'day-add') {
+    const dk = btn.getAttribute('data-key') || '';
+    if (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(dk)) {
+      openSheet('form');
+      if (ui.draft) { ui.draft.date = dk; ui.draft.time = ''; renderSheet(); }
+    }
+    return;
+  }
+  if (act === 'filter-open') { openSheet('filters'); return; }
   if (act === 'sort') {
     const i = SORTS.findIndex(function (s) { return s.id === ui.sort; });
     ui.sort = SORTS[(i + 1) % SORTS.length].id;
     render();
+    snack('الترتيب: ' + (SORTS.find(function (s2) { return s2.id === ui.sort; }) || SORTS[0]).label);
     return;
   }
   if (act === 'course-all') { ui.filters.courses = []; render(); return; }
@@ -15596,6 +15634,15 @@ document.addEventListener('click', function (event) {
       return;
     }
     testNotification();
+    return;
+  }
+  if (act === 'pick-none') {
+    const stN = pickState;
+    if (stN && stN.inp) {
+      stN.inp.value = '';
+      try { stN.inp.dispatchEvent(new Event('input', { bubbles: true })); stN.inp.dispatchEvent(new Event('change', { bubbles: true })); } catch (ePN) {}
+    }
+    closePicker();
     return;
   }
   if (act === 'pick-cancel') { closePicker(); return; }
@@ -17522,6 +17569,25 @@ document.addEventListener('click', function (event) {
     openModal({ kind: 'note-view', sid: s.id, tid: btn.getAttribute('data-topic') || null, nid: n.id });
     return;
   }
+  /* v536: دايرة الشيك — دوسة قصيرة تعلّم خلص، ضغطة مطوّلة (520ms) تشيل التعليم */
+  if (act === 'check') {
+    if (Date.now() - checkLongFired < 900) return;
+    const curC = find(id);
+    if (!curC) return;
+    if (curC.done) { snack('دي متعلمة خلص — دوس مطوّل عشان ترجّعها'); return; }
+    setTimeout(function () { try { daySnapTick(); } catch (e) {} }, 260);
+    let cardC = null;
+    try { cardC = btn.closest('.t-item') || btn.closest('.card'); } catch (eC) {}
+    const calmC = document.documentElement.classList.contains('noanim') ||
+      (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (cardC && !calmC && !cardC.classList.contains('is-out')) {
+      cardC.classList.add('is-out');
+      setTimeout(function () { setDone(id, true, true); }, 150);
+      return;
+    }
+    setDone(id, true, true);
+    return;
+  }
   if (act === 'toggle') {
     setTimeout(function () { try { daySnapTick(); } catch (e) {} }, 260);
     const cur = find(id);
@@ -18742,6 +18808,7 @@ function renderPicker() {
   }
   html += '<div class="pick-actions">'
     + (st.kind === 'date' ? '<button type="button" class="btn ghost" data-act="pick-today">' + T('النهاردة', 'Today') + '</button>' : '')
+    + '<button type="button" class="btn ghost" data-act="pick-none">' + (st.kind === 'date' ? 'بدون تاريخ' : 'بدون وقت') + '</button>'
     + '<button type="button" class="btn primary" data-act="pick-ok">' + T('تم', 'Done') + '</button>'
     + '<button type="button" class="btn ghost" data-act="pick-cancel">' + T('إلغاء', 'Cancel') + '</button></div>';
   card.innerHTML = html;
@@ -18811,6 +18878,35 @@ function commitPicker() {
     inp.dispatchEvent(new Event('change', { bubbles: true }));
   } catch (e) {}
 }
+
+/* ================= v536: الضغطة المطوّلة على دايرة الشيك تشيل التعليم =================
+   دوسة قصيرة = علّم خلص، ضغطة مطوّلة (520ms) = رجّعها. نفس الزرار، إيماءتين. */
+let checkLongFired = 0;
+let checkPressTimer = null;
+(function installLongPressUndone() {
+  const stop = function () { if (checkPressTimer) { clearTimeout(checkPressTimer); checkPressTimer = null; } };
+  document.addEventListener('pointerdown', function (e) {
+    const b = e.target && e.target.closest ? e.target.closest('.check[data-act="check"]') : null;
+    if (!b) return;
+    const id = b.getAttribute('data-id');
+    stop();
+    checkPressTimer = setTimeout(function () {
+      checkPressTimer = null;
+      checkLongFired = Date.now();
+      try { if (navigator.vibrate) navigator.vibrate(22); } catch (eV) {}
+      const it = find(id);
+      if (it && it.done) setDone(id, false, false);
+      else snack('دي مش متعلمة أصلاً — دوسة قصيرة تعلّمها خلص');
+    }, 520);
+  }, { passive: true });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) {
+    document.addEventListener(ev, stop, { passive: true });
+  });
+  document.addEventListener('scroll', stop, { passive: true, capture: true });
+  document.addEventListener('contextmenu', function (e) {
+    if (e.target && e.target.closest && e.target.closest('.check')) e.preventDefault();
+  });
+})();
 
 document.addEventListener('click', function (e) {
   const inp = e.target && e.target.closest ? e.target.closest('input[type="date"],input[type="time"]') : null;

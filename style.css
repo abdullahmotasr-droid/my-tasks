@@ -3009,3 +3009,16 @@ html.no-signin .tb-end #btnNotif::after {
 /* v535: زرار الترتيب بقى ليه أيقونة وحدود منقّطة — يبان كنترول مش فلتر لما ينزل سطر لوحده */
 .sortbtn { border-style: dashed; }
 .sortbtn .sort-ic { width: 14px; height: 14px; flex: 0 0 auto; opacity: .75; }
+/* ===== v536: شرايط الفلاتر بقت رفيعة، وعنوان اليوم بقى يتداس ===== */
+.toolbar { gap: 6px; margin: 8px 0 2px; }
+.toolbar .chip { height: 28px; padding: 0 11px; font-size: .78rem; border-radius: 999px; }
+.toolbar .chip-more { border-style: dashed; color: var(--ink-3); }
+.toolbar .sortbtn { width: 30px; padding: 0; justify-content: center; border-style: dashed; }
+.toolbar .sortbtn .sort-ic { width: 15px; height: 15px; opacity: .8; }
+.day-head-row { margin: 8px 2px 8px; min-height: 22px; }
+.day-head-row > .section-label { font-size: .74rem; }
+.day-head-row .day-done-btn { font-size: .66rem; padding: 3px 9px; }
+.section-label.is-tap { cursor: pointer; border-radius: 8px; }
+.section-label.is-tap:active { background: var(--bg-soft); }
+/* الضغطة المطوّلة على الدايرة ما تفتحش قايمة النسخ في iOS */
+.check { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
