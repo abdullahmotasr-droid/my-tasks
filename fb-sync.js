@@ -27,6 +27,16 @@
   function anonLoad() { try { return JSON.parse(global.localStorage.getItem('matloub.fbanon') || '{}') || {}; } catch (e) { return {}; } }
   function anonSave(s) { try { global.localStorage.setItem('matloub.fbanon', JSON.stringify({ uid: s.uid, refreshToken: s.refreshToken || '', at: Date.now() })); } catch (e) {} }
   function anonForget() { try { global.localStorage.removeItem('matloub.fbanon'); } catch (e) {} }
+  /* v537: جلسة جوجل بقت تتحفظ — توكن جوجل بيموت بعد ساعة، وكان التطبيق يعتبره
+     مسجّل خروج كل ساعة ويطلب منه يسجّل دخول تاني. بنحفظ refresh token بتاع Firebase
+     اللي طلع من تحويل جوجل، ونجدد بيه الجلسة من غير ما نطلب منه حاجة. */
+  function gLoad() { try { return JSON.parse(global.localStorage.getItem('matloub.fbgoogle') || '{}') || {}; } catch (e) { return {}; } }
+  function gSave(o) { try { global.localStorage.setItem('matloub.fbgoogle', JSON.stringify({ uid: o.uid || '', refreshToken: o.refreshToken || '', at: Date.now() })); } catch (e) {} }
+  function gForget() { try { global.localStorage.removeItem('matloub.fbgoogle'); } catch (e) {} }
+  /* v537: «افصل وسيب البيانات» — بنوقف أي رفع للسحابة لحد ما يسجّل دخول تاني */
+  function localOnlyNow() {
+    try { return JSON.parse(global.localStorage.getItem('matloub.theme') || '{}').localOnly === true; } catch (e) { return false; }
+  }
   function noteErr(m) { try { global.localStorage.setItem('matloub.fberr', JSON.stringify({ m: String(m).slice(0, 160), at: Date.now() })); } catch (e) {} }
   /* v495: الخطأ بيتشال أول ما الكتابة تنجح — السطر في «حول» لازم يقول الحالة الحالية مش خطأ قديم */
   function clearErr() { try { global.localStorage.removeItem('matloub.fberr'); } catch (e) {} }
@@ -57,12 +67,33 @@
         const r = await fetch(IDB + encodeURIComponent(key()), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         const j = await r.json().catch(function () { return {}; });
         if (j.idToken && j.localId) {
-          sess = { uid: j.localId, idToken: j.idToken, exp: Date.now() + (Number(j.expiresIn || 3600) * 1000), kind: 'google' };
+          sess = { uid: j.localId, idToken: j.idToken, exp: Date.now() + (Number(j.expiresIn || 3600) * 1000), kind: 'google', refreshToken: j.refreshToken || '' };
+          if (j.refreshToken) gSave({ uid: j.localId, refreshToken: j.refreshToken });
           anonForget();
           return sess;
         }
         noteErr('google: ' + ((j.error && j.error.message) || 'no-token'));
       } catch (e2) { noteErr('google: ' + (e2 && e2.message || e2)); }
+    }
+    /* 1.5) جلسة جوجل محفوظة — بنجددها بالـrefresh token بتاعها.
+       ده اللي بيمنع إن التطبيق يطلب منه يسجّل دخول كل ما توكن جوجل يخلص. */
+    const gs = gLoad();
+    if (gs && gs.refreshToken) {
+      try {
+        const rg = await fetch('https://securetoken.googleapis.com/v1/token?key=' + encodeURIComponent(key()), {
+          method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(gs.refreshToken)
+        });
+        const jg = await rg.json().catch(function () { return {}; });
+        if (jg.id_token && jg.user_id) {
+          sess = { uid: jg.user_id, idToken: jg.id_token, exp: Date.now() + (Number(jg.expires_in || 3600) * 1000), kind: 'google', refreshToken: jg.refresh_token || gs.refreshToken };
+          gSave({ uid: jg.user_id, refreshToken: sess.refreshToken });
+          return sess;
+        }
+        /* الـrefresh token اترفض (اتلغى أو الحساب اتغير) — بنشيله ونكمل بالطرق التانية */
+        if (jg && jg.error && String(jg.error).toUpperCase().indexOf('INVALID') >= 0) gForget();
+        noteErr('google-refresh: ' + ((jg.error && (jg.error.message || jg.error)) || 'no-token'));
+      } catch (eGR) { noteErr('google-refresh-net: ' + (eGR && eGR.message || eGR)); }
     }
     /* 2) وإلا هوية مجهولة على الجهاز — بنجدد المحفوظة الأول عشان تفضل نفس الهوية */
     const saved = anonLoad();
@@ -135,6 +166,7 @@
 
   /* كتابة كل الحاجات (مهامه وتعديلاته) — دفعة صغيرة في كل مرة، ومن غير أي مسح */
   async function pushAll() {
+    if (localOnlyNow()) return { skipped: 'local-only' };
     if (!on() || busy) return;
     busy = true;
     try {
@@ -188,6 +220,7 @@
   /* فحص الاتصال: بيحوّل توكن جوجل لهوية Firebase ويكتب مستند واحد صغير.
      مش بينقل أي بيانات — بس بنعرف منه إن الدخول والكتابة شغالين. */
   async function probe() {
+    if (localOnlyNow()) return { skipped: 'local-only' };
     try {
       const s = await auth();
       const at = Date.now();
@@ -234,6 +267,8 @@
     state: fbState,
     enabled: on,
     push: pushAll,
-    lastAt: function () { return lastAt; }
+    lastAt: function () { return lastAt; },
+    googleSaved: function () { const g = gLoad(); return !!(g && g.uid && g.refreshToken); },
+    googleForget: function () { gForget(); }
   };
 })(window);

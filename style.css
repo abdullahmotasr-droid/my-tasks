@@ -3022,3 +3022,6 @@ html.no-signin .tb-end #btnNotif::after {
 .section-label.is-tap:active { background: var(--bg-soft); }
 /* الضغطة المطوّلة على الدايرة ما تفتحش قايمة النسخ في iOS */
 .check { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* v537: شيت فصل الحساب — اختيارين واضحين */
+.so-btn { display: block; width: 100%; margin: 10px 0 4px; }
+.so-note { font-size: .74rem; color: var(--ink-3); line-height: 1.5; margin: 0 2px 14px; }

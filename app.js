@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v536';
+const BUILD = 'v537';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -856,6 +856,7 @@ async function privateRead(name) {
   /* v530: القراءة كانت بتفشل في أول ثانية قبل ما الهوية تجهز، فالتطبيق كان بيفتح فاضي
      والقراءة مش بتتكرر. دلوقتي بتستنى الهوية شوية وبتحاول تاني — والنتيجة الفاضية
      الحقيقية (مفيش مستند) بترجع على طول من غير انتظار. */
+  try { if (prefs && prefs.localOnly) return null; } catch (eLO1) {}
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
       if (!window.FBSync || !window.FBSync.tok) return null;
@@ -884,6 +885,8 @@ let lastRemoteTt = -1;
 const privatePending = {};
 let privateTimer = 0;
 function privateWrite(name, obj) {
+  /* v537: فصل وسبت البيانات على الجهاز — مفيش كتابة على السحابة لحد ما يسجّل دخول تاني */
+  try { if (prefs && prefs.localOnly) return; } catch (eLO0) {}
   privatePending[name] = obj;
   if (privateTimer) return;
   privateTimer = setTimeout(async function () {
@@ -11333,6 +11336,9 @@ window.__refreshGoogleToken = function () {
    واللي على السيرفر بيتدمج مع اللي على الجهاز من غير تكرار. */
 function signinConnected() {
   try { if (driveTokenLive()) return true; } catch (e) {}
+  /* v537: توكن جوجل بيموت بعد ساعة — الجلسة المحفوظة بتتحسب دخول برضه،
+     وإلا التطبيق يفضل يقول «مش مسجل دخول» كل ساعة وبياناته شغالة عادي. */
+  try { if (window.FBSync && window.FBSync.googleSaved && window.FBSync.googleSaved()) return true; } catch (e2) {}
   return false;
 }
 function signinSnoozed() {
@@ -11377,6 +11383,8 @@ async function privatePushNow() {
 }
 async function afterSignIn() {
   try { if (window.FBSync && window.FBSync.reset) window.FBSync.reset(); } catch (e0) {}
+  /* v537: رجع يسجّل دخول — وضع «البيانات على الجهاز لوحده» بيتشال والمزامنة ترجع */
+  try { if (prefs.localOnly) savePrefs({ localOnly: false }, { quiet: true }); } catch (eLO) {}
   /* 1) اللي على حسابه (لو موجود) يتدمج مع اللي على الجهاز — من غير تكرار */
   try {
     const remote = await privateRead('tasks');
@@ -11956,16 +11964,19 @@ async function clearLocalPersonal() {
   try { store = null; } catch (e3) {}
   try { state.items = []; } catch (e4) {}
 }
-async function accountSignOut() {
+async function accountSignOut(mode) {
+  const erase = mode !== 'keep';
   /* v529: تسجيل الخروج بقى بيتسجل — بداية ومحاولة ونهاية */
-  try { if (window.FBLog) FBLog.ev('signout_start', { scr: (ui && ui.tab) || '' }); } catch (eS0) {}
+  try { if (window.FBLog) FBLog.ev('signout_start', { scr: (ui && ui.tab) || '', mode: erase ? 'erase' : 'keep' }); } catch (eS0) {}
   ui.confirmSignOut = false;
   try { render(); } catch (e0) {}
   snack('بأتأكد إن كل حاجة اتحفظت على حسابك…', null);
   try { privatePushAll(); } catch (e1) {}
   try { await privatePushNow(); } catch (e2) {}
   try { await pushImages(); } catch (e3) {}
-  const chk = await remoteHasEverything();
+  /* لو هيمسح نسخة الجهاز لازم نتأكد إن حسابه فيه كل حاجة الأول.
+     لو هيسيبها، مفيش خطر إن حاجة تضيع منه على الجهاز. */
+  const chk = erase ? await remoteHasEverything() : { ok: true };
   if (!chk.ok) {
     try { if (window.FBLog) { FBLog.ev('signout_blocked', { name: (chk.why || chk.reason || '') + '' }); FBLog.flush(); } } catch (eS1) {}
     try { render(); } catch (e4) {}
@@ -11975,9 +11986,16 @@ async function accountSignOut() {
   try { driveSaveCfg({ token: '', exp: 0, at: 0 }); } catch (e5) {}
   try { localStorage.removeItem('matloub.fb'); } catch (e6) {}
   try { if (window.FBLog) { FBLog.ev('signout_ok', { scr: (ui && ui.tab) || '' }); await FBLog.flush(); } } catch (eS2) {}
+  try { if (window.FBSync && window.FBSync.googleForget) window.FBSync.googleForget(); } catch (eG) {}
   try { if (window.FBSync && window.FBSync.reset) window.FBSync.reset(); } catch (e7) {}
-  await clearLocalPersonal();
-  snack('اتفصل، والبيانات المحلية اتمسحت — كل حاجة محفوظة على حسابك', null);
+  if (erase) {
+    await clearLocalPersonal();
+    snack('اتفصل، والبيانات المحلية اتمسحت — كل حاجة محفوظة على حسابك', null);
+  } else {
+    /* v537: البيانات تفضل على الجهاز، والمزامنة تتوقف لحد ما يسجّل دخول تاني */
+    try { savePrefs({ localOnly: true }, { quiet: true }); } catch (eLK) {}
+    snack('اتفصل — بياناتك فضلت على الجهاز ومش بترفع لحد ما تسجّل دخول تاني', null);
+  }
   setTimeout(function () { try { location.reload(); } catch (e8) {} }, 600);
 }
 
@@ -11986,7 +12004,7 @@ function signOutRowHtml() {
   const fb = (window.FBSync && window.FBSync.state) ? window.FBSync.state() : {};
   if (!live && !fb.uid) return '';
   return '<div class="set-card"><div class="set-row"><div><div class="label">' + T('فصل الحساب من الجهاز', 'Sign out on this device') + '</div>'
-    + '<div class="sub">' + T('هنرفع كل حاجة على حسابك ونتأكد إنها اتحفظت، وبعدها نمسح نسخة الجهاز.', 'We save everything to your account first, confirm it is there, then clear this device.') + '</div></div>'
+    + '<div class="sub">' + T('تقدر تمسح نسخة الجهاز أو تسيبها — هنسألك الأول.', 'You can erase this device or keep it — we ask first.') + '</div></div>'
     + (ui.confirmSignOut
       ? '<button type="button" class="btn small danger" data-act="signout-now">' + T('متأكد؟ افصل', 'Sure? Sign out') + '</button>'
       : '<button type="button" class="btn small ghost" data-act="signout-ask">' + T('افصل', 'Sign out') + '</button>')
@@ -14346,6 +14364,19 @@ window.addEventListener('focus', function () { setTimeout(vnRecheckMic, 350); })
 
 function renderSheet() {
   if (!ui.sheet) return;
+  /* v537: فصل الحساب بقى باختيار — يمسح نسخة الجهاز ولا يسيبها */
+  if (ui.sheet === 'signout') {
+    el.sheet.innerHTML = `
+      <div class="sheet-grab"></div>
+      <h2>فصل الحساب</h2>
+      <div class="m-sub">اختار هيحصل إيه في نسخة الجهاز.</div>
+      <button type="button" class="btn danger so-btn" data-act="signout-now">افصل وامسح بيانات الجهاز</button>
+      <div class="so-note">بنرفع كل حاجة على حسابك ونتأكد إنها اتحفظت هناك الأول، وبعدها نمسح نسخة الجهاز.</div>
+      <button type="button" class="btn ghost so-btn" data-act="signout-keep">افصل وسيب البيانات على الجهاز</button>
+      <div class="so-note">بياناتك تفضل زي ما هي على التليفون، ومش هتترفع على حسابك لحد ما تسجّل دخول تاني.</div>
+      <div class="sheet-actions"><button type="button" class="btn ghost" data-act="sheet-close">إلغاء</button></div>`;
+    return;
+  }
   if (ui.sheet === 'goal') {
     const goal = dailyGoal();
     const done = todayDoneCount();
@@ -17859,13 +17890,14 @@ document.addEventListener('click', function (event) {
     });
     return;
   }
-  if (act === 'signout-ask') { ui.confirmSignOut = true; render(); return; }
+  if (act === 'signout-ask') { openSheet('signout'); return; }
   if (act === 'acc-sync-now') {
     snack('برفع كل حاجة على حسابك…', null);
     (async function () { try { await privatePushNow(); await pushImages(); } catch (e) {} snack('اتحفظت على حسابك', null); })();
     return;
   }
-  if (act === 'signout-now') { accountSignOut(); return; }
+  if (act === 'signout-now') { accountSignOut('erase'); return; }
+  if (act === 'signout-keep') { accountSignOut('keep'); return; }
   if (act === 'exact-ask') {
     try { if (window.Mataloub && window.Mataloub.askExact) { window.Mataloub.askExact(); return; } } catch (e) {}
     snack('افتح إعدادات التطبيق ← المنبّهات والتذكيرات ← اسمح', null);
