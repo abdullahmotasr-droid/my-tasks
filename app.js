@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v541';
+const BUILD = 'v543';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -515,6 +515,28 @@ function saveStore() {
     try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {}
   }
   scheduleAutoBackup();
+  backupSnapshotSoon();
+}
+/* v542: نسخة احتياطية كاملة على حسابه هو (نفس المكان اللي البيانات بتتحفظ فيه)،
+   مش محتاجة توكن جوجل ولا أي دوس — بتتكتب لوحدها بعد أي تعديل. */
+let backupTimer = 0;
+function backupSnapshotSoon() {
+  try { if (prefs && prefs.localOnly) return; } catch (eB0) {}
+  if (backupTimer) return;
+  backupTimer = setTimeout(function () {
+    backupTimer = 0;
+    try {
+      if (!store) return;
+      const snap = { at: new Date().toISOString(), build: (typeof BUILD === 'string' ? BUILD : ''), store: store };
+      let str = '';
+      try { str = JSON.stringify(snap); } catch (eB1) { return; }
+      if (str.length > 700000) {
+        snap.store = { items: store.items, base: store.base, edits: store.edits, added: store.added, review: store.review, timetable: store.timetable, prefs: store.prefs };
+        try { str = JSON.stringify(snap); } catch (eB2) { return; }
+      }
+      privateWrite('backup', snap);
+    } catch (eB3) {}
+  }, 120000);
 }
 let freshIds = {};
 let state = { items: [] };
@@ -2393,6 +2415,7 @@ function toolbarHtml() {
     }).join('')}
     ${rest.length ? `<button type="button" class="chip chip-more" data-act="filter-open" aria-label="كل المواد">+${rest.length} مادة</button>` : ''}
     <button type="button" class="chip sortbtn" data-act="sort" aria-label="الترتيب: ${esc(sortLabel)}"><svg class="sort-ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5v14M4 16l3 3 3-3M17 19V5M14 8l3-3 3 3"/></svg></button>
+    <button type="button" class="chip chip-past" data-act="past-days" aria-label="أيام فاتت"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5L8 12l7 7"/></svg></button>
   </div>`;
 }
 
@@ -2846,6 +2869,20 @@ function viewToday() {
 
 function viewAll() {
   doneMapCache = doneDayMap();
+  /* v543: لو فاتح يوم قديم — القايمة بتعرض يومه هو وبس، وفوقها شريط رجوع */
+  if (ui.dayFocus) {
+    const allF = filtered().filter(function (it) {
+      const d = parseDue(it.due);
+      return !!d && isoDate(startOfDay(d)) === ui.dayFocus;
+    });
+    const dF = parseDue(ui.dayFocus);
+    let h = '<div class="day-focus-bar"><span>بتشوف <b>' + esc(fmtDay(dF)) + '</b></span>'
+      + '<button type="button" class="df-x" data-act="past-clear">ارجع للنهاردة</button></div>';
+    h += allF.length
+      ? sortItems(allF).map(function (it, i) { return cardHtml(it, i); }).join('')
+      : emptyHtml('اليوم ده فاضي', 'مفيش حاجات متسجلة فيه.');
+    return h;
+  }
   const list = filtered();
   const open = list.filter(function (i) { return !i.done; });
   const done = sortItems(list.filter(function (i) { return i.done; }));
@@ -14411,6 +14448,33 @@ window.addEventListener('focus', function () { setTimeout(vnRecheckMic, 350); })
 function renderSheet() {
   if (!ui.sheet) return;
   /* v537: فصل الحساب بقى باختيار — يمسح نسخة الجهاز ولا يسيبها */
+  /* v543: أيام فاتت — قايمة بالأيام اللي قبل النهاردة اللي فيها حاجات، تدوس يوم يفتحه */
+  if (ui.sheet === 'past-days') {
+    const today0 = startOfDay(new Date());
+    const map = {};
+    (state.items || []).forEach(function (it) {
+      const d = parseDue(it.due);
+      if (!d) return;
+      const k = isoDate(startOfDay(d));
+      if (k >= isoDate(today0)) return;
+      if (!map[k]) map[k] = { n: 0, open: 0 };
+      map[k].n++;
+      if (!it.done) map[k].open++;
+    });
+    const keys = Object.keys(map).sort().reverse().slice(0, 30);
+    el.sheet.innerHTML = `
+      <div class="sheet-grab"></div>
+      <h2>أيام فاتت<span class="count">${keys.length}</span></h2>
+      ${keys.length ? keys.map(function (k) {
+        const d = parseDue(k);
+        const r = map[k];
+        return '<button type="button" class="past-row" data-act="past-open" data-key="' + esc(k) + '">'
+          + '<span>' + esc(fmtDay(d)) + (r.open ? ' <small>· ' + r.open + ' مفتوح</small>' : '') + '</span>'
+          + '<span class="pr-n">' + r.n + '</span></button>';
+      }).join('') : '<div class="nt-empty">مفيش أيام قبل النهاردة فيها حاجات</div>'}
+      <div class="sheet-actions"><button type="button" class="btn ghost" data-act="sheet-close">تمام</button></div>`;
+    return;
+  }
   if (ui.sheet === 'signout') {
     el.sheet.innerHTML = `
       <div class="sheet-grab"></div>
@@ -15565,6 +15629,14 @@ document.addEventListener('click', function (event) {
     }
     return;
   }
+  if (act === 'past-days') { openSheet('past-days'); return; }
+  if (act === 'past-open') {
+    const pk = btn.getAttribute('data-key') || '';
+    closeSheet();
+    if (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(pk)) { ui.dayFocus = pk; ui.tab = 'all'; render(); }
+    return;
+  }
+  if (act === 'past-clear') { ui.dayFocus = null; render(); return; }
   if (act === 'filter-open') { openSheet('filters'); return; }
   if (act === 'sort') {
     const i = SORTS.findIndex(function (s) { return s.id === ui.sort; });
