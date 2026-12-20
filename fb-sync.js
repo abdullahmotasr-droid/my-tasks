@@ -88,6 +88,16 @@
       }
       if (netFail) throw new Error('fb-net: ' + netFail);
     }
+    /* v533: لو فيه هوية محفوظة على الجهاز، ممنوع نعمل هوية مجهولة جديدة.
+       ده اللي كان بيفرّق بياناته على عشرات الحسابات: كل فتحة كانت بتعمل uid جديد
+       وبياخد نسخة ناقصة من اللي على الجهاز. دلوقتي بنفضل على الهوية القديمة. */
+    {
+      const keep = anonLoad();
+      if (keep && keep.uid) {
+        noteErr('anon: الهوية المحفوظة مش بتتجدد دلوقتي — البيانات بتفضل على الجهاز لحد ما الشبكة ترجع');
+        throw new Error('fb-identity-kept');
+      }
+    }
     const r2 = await fetch(ANON + encodeURIComponent(key()), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ returnSecureToken: true }) });
     const j2 = await r2.json().catch(function () { return {}; });
     if (!j2.idToken || !j2.localId) throw new Error('fb-auth-' + ((j2.error && j2.error.message) || r2.status));

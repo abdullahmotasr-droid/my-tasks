@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v532';
+const BUILD = 'v533';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -875,6 +875,9 @@ async function privateRead(name) {
   }
   return null;
 }
+/* v533: آخر حجم شفناه على السيرفر — ممنوع نرفع نسخة أصغر منه */
+let lastRemoteItems = -1;
+let lastRemoteSubs = -1;
 const privatePending = {};
 let privateTimer = 0;
 function privateWrite(name, obj) {
@@ -1012,8 +1015,17 @@ function localStateSnapshot() {
 }
 function privatePushAll() {
   /* مفيش رفع لنسخة فاضية فوق نسخته — الرفع بس لما يكون فيه بيانات فعلاً */
-  try { if ((state.items || []).length) privateWrite('tasks', { items: state.items.map(function (it) { const c = Object.assign({}, it); delete c.fresh; return c; }), updated: new Date().toISOString() }); } catch (e1) {}
-  try { if ((reviewState().subjects || []).length) privateWrite('review', reviewToFileShape()); } catch (e2) {}
+  try {
+    const n = (state.items || []).length;
+    /* v533: ممنوع نرفع نسخة أصغر فوق نسخة أكبر على السيرفر */
+    if (n && (lastRemoteItems < 0 || n >= lastRemoteItems)) {
+      privateWrite('tasks', { items: state.items.map(function (it) { const c = Object.assign({}, it); delete c.fresh; return c; }), updated: new Date().toISOString() });
+    }
+  } catch (e1) {}
+  try {
+    const sn = (reviewState().subjects || []).length;
+    if (sn && (lastRemoteSubs < 0 || sn >= lastRemoteSubs)) privateWrite('review', reviewToFileShape());
+  } catch (e2) {}
   try { privateWrite('timetable', { grid: TT_GRID, extra: TT_EXTRA, events: TT_EVENTS }); } catch (e3) {}
   try { privateWrite('grades', gradesStore()); } catch (e4) {}
   try { privateWrite('state', localStateSnapshot()); } catch (e5) {}
@@ -1159,6 +1171,31 @@ function healRemoteItems(items) {
   } catch (e) { return 0; }
 }
 
+/* v533: اللي على الجهاز ومش على السيرفر ميتشالش — بيتضاف للي جاي من السيرفر.
+   ده اللي كان بيخلي مهمة قديمة تختفي لما الهوية تتغير. */
+function keepLocalExtras(remoteItems) {
+  try {
+    if (!store) return 0;
+    const have = {};
+    (remoteItems || []).forEach(function (i) { if (i && i.id) have[String(i.id)] = 1; });
+    const gone = {};
+    (store.removed || []).forEach(function (id) { gone[String(id)] = 1; });
+    const localOnly = (store.base || []).filter(function (i) {
+      return i && i.id && !have[String(i.id)] && !gone[String(i.id)];
+    });
+    (store.added || []).forEach(function (i) {
+      if (i && i.id && !have[String(i.id)] && !gone[String(i.id)]) localOnly.push(i);
+    });
+    if (!localOnly.length) return 0;
+    store.base = (remoteItems || []).slice();
+    const seen = {};
+    store.base.forEach(function (i) { if (i && i.id) seen[String(i.id)] = 1; });
+    localOnly.forEach(function (i) { if (!seen[String(i.id)]) { store.base.push(i); seen[String(i.id)] = 1; } });
+    saveStore();
+    return localOnly.length;
+  } catch (e) { return 0; }
+}
+
 function loadTasks() {
   netSlowStart();
   return privateRead('tasks')
@@ -1181,6 +1218,8 @@ function loadTasks() {
       }
       if (!j || !Array.isArray(j.items)) throw new Error('no private copy');
       try { healRemoteItems(j.items); } catch (eH) {}
+      try { lastRemoteItems = j.items.length; } catch (eN) {}
+      try { keepLocalExtras(j.items); } catch (eK) {}
       applyBase(j.items, { updated: j.updated || '', fetchedAt: Date.now(), offline: !navigator.onLine });
       seedReview();
       netLoadedOk();
@@ -4670,6 +4709,22 @@ function renderModal() {
       + '<div class="m-actions"><button type="button" class="btn ghost" data-act="modal-close">تمام</button></div>';
     return;
   }
+  if (m.kind === 'review-order') {
+    el.modalTitle.textContent = 'ترتيب المواد';
+    const ord = reviewSubjectsOrdered();
+    el.modalBody.innerHTML = '<div class="m-sub">اسحب أي مادة من المقبض عشان ترتبها زي ما تحب. لو مسحت ترتيبك، بيرجع لترتيب ميعاد الفاينل.</div>'
+      + '<div class="m-list" id="revOrderList">' + ord.map(function (s0) {
+          const ts = reviewExamTs(s0);
+          const when = isFinite(ts) ? fmtDay(new Date(ts)) : 'ميعاد الفاينل مش متسجل';
+          return '<div class="m-note-row" data-subject="' + esc(subjKeyOf(s0)) + '">'
+            + '<span class="m-grab" aria-label="اسحب للترتيب">&#9776;</span>'
+            + '<span class="m-item"><span dir="auto">' + esc(s0.title || '') + '</span><small>' + esc(when) + '</small></span>'
+            + '</div>';
+        }).join('') + '</div>'
+      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="review-order-reset">رجّع ترتيب الفاينل</button></div>';
+    setTimeout(function () { try { wireReviewOrder(); } catch (e) {} }, 30);
+    return;
+  }
   const s = reviewSubject(m.sid);
   if (!s) { closeModalNow(); return; }
   const sidA = ' data-subject="' + esc(s.id) + '"';
@@ -5200,6 +5255,37 @@ function renderSavedPage() {
     <div class="pg-hint">الملفات دي متخزنة على تليفونه هو بس، وبتتفتح من غير ما يحتاج نت ولا حساب.</div>`;
 }
 
+/* v533: ترتيب المواد — افتراضيًا بتاريخ الفاينل، أو ترتيب يدوي بيسحبه بنفسه */
+function subjKeyOf(s) { return String((s && (s.title || s.id)) || '') + '|' + String((s && s.course) || ''); }
+function reviewExamTs(s) {
+  const v = s && (s.examAt || s.exam || s.finalAt);
+  const t = v ? Date.parse(String(v)) : NaN;
+  return isNaN(t) ? Infinity : t;
+}
+function reviewSubjectsOrdered() {
+  const rev = reviewState();
+  const list = (rev.subjects || []).slice();
+  const ord = Array.isArray(rev.order) ? rev.order : null;
+  if (ord && ord.length) {
+    const pos = {};
+    ord.forEach(function (k, i) { pos[k] = i; });
+    list.sort(function (a, b) {
+      const pa = pos[subjKeyOf(a)], pb = pos[subjKeyOf(b)];
+      const ha = pa === undefined ? 1e9 : pa, hb = pb === undefined ? 1e9 : pb;
+      if (ha !== hb) return ha - hb;
+      const d = reviewExamTs(a) - reviewExamTs(b);
+      return isFinite(d) && d ? d : String(a.title || '').localeCompare(String(b.title || ''), 'ar');
+    });
+    return list;
+  }
+  list.sort(function (a, b) {
+    const d = reviewExamTs(a) - reviewExamTs(b);
+    if (isFinite(d) && d) return d;
+    return String(a.title || '').localeCompare(String(b.title || ''), 'ar');
+  });
+  return list;
+}
+
 function viewReview() {
   const rev = reviewState();
   const today = dailyReview();
@@ -5220,6 +5306,10 @@ function viewReview() {
   if (savedN) {
     html += '<button type="button" class="saved-entry" data-act="saved-open"><b>الملفات على الجهاز</b><span>' + savedN + ' ملف بيفتح من غير نت</span></button>';
   }
+  /* v533: ترتيب المواد — بالفاينل افتراضيًا، أو بالسحب زي ما يحب */
+  html += '<button type="button" class="saved-entry" data-act="review-order"><b>ترتيب المواد</b><span>'
+    + ((rev.order && rev.order.length) ? 'ترتيبك اليدوي' : 'بميعاد الفاينل')
+    + ' · دوس تغيّره</span></button>';
   const startedNow = rev.subjects.filter(subjectStarted);
   if (startedNow.length) {
     html += '<div class="section-label">مراجعة النهاردة<span class="count">' + today.length + '</span></div>';
@@ -5229,8 +5319,9 @@ function viewReview() {
       html += today.map(function (r) { return reviewTopicHtml(r.subject, r.topic, true); }).join('');
     }
   }
-  const active = rev.subjects.filter(subjectStarted);
-  const idle = rev.subjects.filter(function (s) { return !subjectStarted(s); });
+  const ordered = reviewSubjectsOrdered();
+  const active = ordered.filter(subjectStarted);
+  const idle = ordered.filter(function (s) { return !subjectStarted(s); });
   if (active.length) {
     html += '<div class="section-label">شغال عليه<span class="count">' + active.length + '</span></div>';
     html += active.map(subjectCardHtml).join('');
@@ -8461,6 +8552,60 @@ function wireNoteOrder(cfg) {
       e.preventDefault();
       moveRow(e.clientY);
     });
+    const up = function (e) { if (drag) { e.preventDefault(); finish(); } };
+    grab.addEventListener('pointerup', up);
+    grab.addEventListener('pointercancel', up);
+  });
+}
+
+/* v533: سحب المواد لترتيبها — نفس فكرة سحب ملاحظات الصفحة */
+function wireReviewOrder() {
+  const list = document.getElementById('revOrderList');
+  if (!list) return;
+  const rows = function () { return Array.prototype.slice.call(list.querySelectorAll('.m-note-row')); };
+  let drag = null;
+  const save = function () {
+    const rev = reviewState();
+    rev.order = rows().map(function (r) { return r.getAttribute('data-subject'); });
+    saveStore();
+    try { privateWrite('review', reviewToFileShape()); } catch (e) {}
+    try { render(); } catch (e2) {}
+    snack('ترتيبك اتحفظ', null);
+  };
+  const moveRow = function (y) {
+    if (!drag) return;
+    drag.dy = y - drag.y0;
+    drag.row.style.transform = 'translateY(' + drag.dy + 'px)';
+    const rect = drag.row.getBoundingClientRect();
+    const mid = rect.top + rect.height / 2;
+    const others = rows().filter(function (r) { return r !== drag.row; });
+    let before = null;
+    for (let i = 0; i < others.length; i++) {
+      const rr = others[i].getBoundingClientRect();
+      if (mid < rr.top + rr.height / 2) { before = others[i]; break; }
+    }
+    if (before) { if (drag.row.nextElementSibling !== before) list.insertBefore(drag.row, before); }
+    else if (list.lastElementChild !== drag.row) list.appendChild(drag.row);
+  };
+  const finish = function () {
+    if (!drag) return;
+    drag.row.classList.remove('is-dragging');
+    drag.row.style.transform = '';
+    drag = null;
+    save();
+  };
+  rows().forEach(function (row) {
+    const grab = row.querySelector('.m-grab');
+    if (!grab || grab.dataset.wired) return;
+    grab.dataset.wired = '1';
+    grab.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      try { grab.setPointerCapture(e.pointerId); } catch (er) {}
+      drag = { row: row, y0: row.getBoundingClientRect().top, dy: 0 };
+      row.classList.add('is-dragging');
+    });
+    grab.addEventListener('pointermove', function (e) { if (!drag) return; e.preventDefault(); moveRow(e.clientY); });
     const up = function (e) { if (drag) { e.preventDefault(); finish(); } };
     grab.addEventListener('pointerup', up);
     grab.addEventListener('pointercancel', up);
@@ -15165,6 +15310,17 @@ document.addEventListener('click', function (event) {
   if (act === 'pref-fs') { savePrefs({ fs: btn.getAttribute('data-val') }); return; }
   if (act === 'pref-week') { savePrefs({ weekStart: Number(btn.getAttribute('data-val')) }); render(true); return; }
   if (act === 'pref-noteopen') { savePrefs({ noteDetails: btn.getAttribute('data-val') || 'show' }); ui.noteExpanded = false; return; }
+  if (act === 'review-order') { openModal({ kind: 'review-order' }); return; }
+  if (act === 'review-order-reset') {
+    const rev0 = reviewState();
+    delete rev0.order;
+    saveStore();
+    try { privateWrite('review', reviewToFileShape()); } catch (e) {}
+    closeModal();
+    render();
+    snack('رجع ترتيب ميعاد الفاينل', null);
+    return;
+  }
   if (act === 'note-show-details') { ui.noteExpanded = true; renderModal(); return; }
   if (act === 'pref-defer') { savePrefs({ deferDays: Number(btn.getAttribute('data-val')) }); render(true); return; }
   if (act === 'install') { doInstall(); return; }
