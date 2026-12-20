@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v539';
+const BUILD = 'v540';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -15230,19 +15230,39 @@ function faceWatchStop() {
 }
 
 function faceOnVisibility() {
-  if (document.visibilityState === 'visible') faceWatchStart(); else faceWatchStop();
+  if (document.visibilityState === 'visible') { faceWatchStart(); try { driveAutoRenew(); } catch (eDR) {} } else faceWatchStop();
 }
 document.addEventListener('visibilitychange', faceOnVisibility);
 
 let prefs = { theme: 'system', fs: 'md', weekStart: 6, deferDays: 1, notif: null, faceMute: false, trashDays: 15 };
 let cfgPromise = Promise.resolve();
 /* v448: لو ربط درايف قبل كده والـtoken خلص، بنجدده بهدوء من غير ما يوافق تاني */
-function driveAutoRenew() {
+/* v540: تجديد توكن درايف بهدوء — قبل كده كان بيحاول بس لما يفتح صفحة درايف،
+   والتوكن بيموت بعد ساعة فالنسخ الاحتياطي كان بيقف لوحده. دلوقتي بيحاول من نفسه
+   عند فتح التطبيق وعند الرجوع ليه، من غير أي نافذة (لو جوجل طلبت موافقة بيرجع فاضي
+   وبنسيبها له يربط بإيده). */
+let driveRenewBusy = false;
+let driveRenewLast = 0;
+function driveAutoRenew(force) {
   try {
     const c = driveCfg();
-    if (!c || !c.clientId || !c.at) return;
+    /* محتاجين دليل إنه وافق قبل كده (exp من توكن قديم) — من غير كده جوجل هتفتح نافذة
+       من غير لمسة منه، وده مش مسموح ولا مفيد */
+    if (!c || !c.clientId || !c.at || !c.exp) return;
     if (driveTokenLive()) return;
-    driveConnect();
+    if (driveRenewBusy) return;
+    if (!force && Date.now() - driveRenewLast < 600000) return;
+    driveRenewLast = Date.now();
+    if (typeof window.__refreshGoogleToken !== 'function') return;
+    driveRenewBusy = true;
+    Promise.resolve(window.__refreshGoogleToken()).then(function (t) {
+      driveRenewBusy = false;
+      if (t) {
+        try { if (window.FBSync && window.FBSync.reset) window.FBSync.reset(); } catch (e1) {}
+        try { scheduleAutoBackup(); } catch (e2) {}
+        try { render(); } catch (e3) {}
+      }
+    }).catch(function () { driveRenewBusy = false; });
   } catch (e) {}
 }
 
@@ -18677,6 +18697,8 @@ async function boot() {
   if (store && store.prefs) Object.assign(prefs, store.prefs);
   /* v457: بعد ما الحالة تتحمّل بنكتب صورة يوم النهاردة (الأيام اللي فاتت مش بتتلمس) */
   setTimeout(function () { try { daySnapTick(); } catch (eDS) {} }, 1200);
+  /* v540: محاولة تجديد توكن درايف بهدوء بعد ما التطبيق يقوم */
+  setTimeout(function () { try { driveAutoRenew(); } catch (eDR0) {} }, 4000);
   applyUrlParams();
   applyPrefs();
   try { if (faceMuteOn()) faceWatchStart(); } catch (eFM2) {}
