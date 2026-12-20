@@ -53,11 +53,11 @@
       try {
         const chk = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + tok } });
         if (!chk.ok) {
-          noteErr('google: token rejected ' + chk.status + ' — بجيب توكن جديد');
+          /* v541: ممنوع نجدد توكن جوجل من هنا — النداء ده بيفتح صفحة جوجل في المتصفح
+             جوه التطبيق، وده اللي كان بيرمي المستخدم على صفحة تسجيل دخول وهو داخل أصلاً.
+             الهوية بقت تتجدد من جلسة Firebase المحفوظة تحت، والدرايف ليه طريقه لوحده. */
+          noteErr('google: token rejected ' + chk.status + ' — بنكمل بالجلسة المحفوظة');
           tok = '';
-          if (typeof global.__refreshGoogleToken === 'function') {
-            try { tok = (await global.__refreshGoogleToken()) || ''; } catch (eRG) {}
-          }
         }
       } catch (eChk) { tok = ''; }
     }

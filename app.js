@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v540';
+const BUILD = 'v541';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -13606,7 +13606,15 @@ function setDone(id, done, animateCard) {
   } else render();
   /* v536: شيت «اللي خلص» لازم يتحدّث كمان، وإلا العنصر يفضل ظاهر بعد ما نشيل تعليمه */
   try { if (ui.sheet === 'detail' || ui.sheet === 'done') renderSheet(); } catch (eDT) {}
-  snack(done ? 'تمام، اتعلّم خلص' : 'رجع للجدول', function () {
+  /* v541: لو خلّص حاجة قبل ميعادها بنقولها له صريح — مش بنمنعها */
+  let okMsg = 'تمام، اتعلّم خلص';
+  if (done) {
+    const dDue = parseDue(it.due);
+    if (dDue && startOfDay(dDue).getTime() > startOfDay(new Date()).getTime()) {
+      okMsg = 'خلصت بدري — اتسجلت في يوم ' + fmtDay(dDue);
+    }
+  }
+  snack(done ? okMsg : 'رجع للجدول', function () {
     const cur = find(id);
     if (!cur) return;
     cur.done = before.done;
@@ -15243,8 +15251,13 @@ let cfgPromise = Promise.resolve();
    وبنسيبها له يربط بإيده). */
 let driveRenewBusy = false;
 let driveRenewLast = 0;
+let userTouched = false;
 function driveAutoRenew(force) {
   try {
+    /* v541: ممنوع أي محاولة تلقائية جوه تطبيق أندرويد — بتفتح صفحة جوجل في المتصفح،
+       وممنوع قبل ما يلمس الشاشة أول مرة */
+    if (isAndroidApp()) return;
+    if (!userTouched) return;
     const c = driveCfg();
     /* محتاجين دليل إنه وافق قبل كده (exp من توكن قديم) — من غير كده جوجل هتفتح نافذة
        من غير لمسة منه، وده مش مسموح ولا مفيد */
@@ -18986,6 +18999,9 @@ function commitPicker() {
    دوسة قصيرة = علّم خلص، ضغطة مطوّلة (520ms) = رجّعها. نفس الزرار، إيماءتين. */
 let checkLongFired = 0;
 let checkPressTimer = null;
+/* v541: أول لمسة على الشاشة بتفتح الباب لتجديد توكن درايف بهدوء (مش قبلها) */
+document.addEventListener('pointerdown', function () { userTouched = true; }, { passive: true, capture: true });
+
 (function installLongPressUndone() {
   const stop = function () { if (checkPressTimer) { clearTimeout(checkPressTimer); checkPressTimer = null; } };
   document.addEventListener('pointerdown', function (e) {
