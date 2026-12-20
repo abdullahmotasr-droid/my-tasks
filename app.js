@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v533';
+const BUILD = 'v534';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -878,6 +878,7 @@ async function privateRead(name) {
 /* v533: آخر حجم شفناه على السيرفر — ممنوع نرفع نسخة أصغر منه */
 let lastRemoteItems = -1;
 let lastRemoteSubs = -1;
+let lastRemoteTt = -1;
 const privatePending = {};
 let privateTimer = 0;
 function privateWrite(name, obj) {
@@ -1013,6 +1014,80 @@ function localStateSnapshot() {
   try { out.sessions = (store && store.sessions) || null; } catch (e4) {}
   return out;
 }
+/* v534: مسح بياناته بنوع — هو اللي يختار إيه يتمسح */
+async function deleteDataTypes(kinds) {
+  const want = {};
+  (kinds || []).forEach(function (k) { want[k] = true; });
+  const all = !!want.all;
+  const out = [];
+  if (all || want.tasks) {
+    try {
+      store.base = []; store.added = []; store.edits = {}; store.removed = [];
+      state.items = [];
+      lastRemoteItems = 0;
+      privateWrite('tasks', { items: [], updated: new Date().toISOString() });
+      out.push('المهام');
+    } catch (e1) {}
+  }
+  if (all || want.notes) {
+    try {
+      const rev = reviewState();
+      rev.noteMap = {};
+      (rev.subjects || []).forEach(function (s) { s.notes = []; (s.topics || []).forEach(function (t) { t.notes = []; }); });
+      saveStore();
+      privateWrite('review', reviewToFileShape());
+      out.push('الملاحظات');
+    } catch (e2) {}
+  }
+  if (all || want.timetable) {
+    try {
+      TT_GRID = {}; TT_EXTRA = []; TT_EVENTS = [];
+      try { localStorage.removeItem(TT_CACHE); } catch (e0) {}
+      lastRemoteTt = 0;
+      privateWrite('timetable', { grid: {}, extra: [], events: [] });
+      out.push('الجدول');
+    } catch (e3) {}
+  }
+  if (all || want.grades) {
+    try {
+      if (store) store.grades = {};
+      saveStore();
+      privateWrite('grades', {});
+      out.push('الدرجات');
+    } catch (e4) {}
+  }
+  if (all || want.files) {
+    try {
+      if (db) {
+        await new Promise(function (res) {
+          try {
+            const tx = db.transaction([DB_FILES], 'readwrite');
+            tx.objectStore(DB_FILES).clear();
+            tx.oncomplete = function () { res(1); };
+            tx.onerror = function () { res(0); };
+          } catch (e) { res(0); }
+        });
+      }
+      if (store) store.localFiles = {};
+      saveStore();
+      out.push('الملفات');
+    } catch (e5) {}
+  }
+  if (all || want.subjects) {
+    try {
+      const rev = reviewState();
+      rev.subjects = [];
+      rev.noteMap = {};
+      saveStore();
+      privateWrite('review', reviewToFileShape());
+      out.push('المواد');
+    } catch (e6) {}
+  }
+  try { saveStore(); } catch (e7) {}
+  try { render(); } catch (e8) {}
+  return out;
+}
+
 function privatePushAll() {
   /* مفيش رفع لنسخة فاضية فوق نسخته — الرفع بس لما يكون فيه بيانات فعلاً */
   try {
@@ -1026,7 +1101,11 @@ function privatePushAll() {
     const sn = (reviewState().subjects || []).length;
     if (sn && (lastRemoteSubs < 0 || sn >= lastRemoteSubs)) privateWrite('review', reviewToFileShape());
   } catch (e2) {}
-  try { privateWrite('timetable', { grid: TT_GRID, extra: TT_EXTRA, events: TT_EVENTS }); } catch (e3) {}
+  try {
+    const gN = Object.keys(TT_GRID || {}).length;
+    /* v534: الجدول الفاضي مكانش محمي — كان بيمسح الجدول اللي على السيرفر بعد أي مسح للجهاز */
+    if (gN && (lastRemoteTt < 0 || gN >= lastRemoteTt)) privateWrite('timetable', { grid: TT_GRID, extra: TT_EXTRA, events: TT_EVENTS });
+  } catch (e3) {}
   try { privateWrite('grades', gradesStore()); } catch (e4) {}
   try { privateWrite('state', localStateSnapshot()); } catch (e5) {}
   try { pushImages(); } catch (e6) {}
@@ -1284,6 +1363,7 @@ async function loadTimetablePrivate() {
     TT_GRID = tt.grid;
     TT_EXTRA = Array.isArray(tt.extra) ? tt.extra : [];
     TT_EVENTS = Array.isArray(tt.events) ? tt.events : [];
+    try { lastRemoteTt = Object.keys(TT_GRID || {}).length; } catch (eTN) {}
     try { ttCacheSave(); } catch (eTC) {}
     try { render(); } catch (e) {}
     return true;
@@ -4707,6 +4787,21 @@ function renderModal() {
     el.modalBody.innerHTML = '<div class="m-sub">كل مادة ليها لفاتها — مراجعة أولى، لفة قبل الفاينل، وآخر لفة. مش أيام متتالية.</div>'
       + globalTimelineHtml(0)
       + '<div class="m-actions"><button type="button" class="btn ghost" data-act="modal-close">تمام</button></div>';
+    return;
+  }
+  if (m.kind === 'data-clear') {
+    el.modalTitle.textContent = 'امسح بيانات';
+    el.modalBody.innerHTML = '<div class="m-sub">علّم على اللي عايز تمسحه. المسح من جهازك ومن حسابك — مفيش رجوع بعد التأكيد.</div>'
+      + '<div class="m-list">'
+      + [['tasks', 'المهام'], ['notes', 'الملاحظات'], ['timetable', 'الجدول'], ['grades', 'الدرجات'],
+         ['files', 'الملفات المحفوظة'], ['subjects', 'المواد والفصول'], ['all', 'كل حاجة']].map(function (k) {
+          return '<label class="m-note-row" style="cursor:pointer">'
+            + '<input type="checkbox" data-clear="' + k[0] + '" style="width:20px;height:20px;flex:0 0 auto;accent-color:var(--accent)">'
+            + '<span class="m-item" style="border:0;background:none"><span>' + k[1] + '</span></span></label>';
+        }).join('')
+      + '</div>'
+      + '<div class="m-actions"><button type="button" class="btn primary danger" data-act="data-clear-go">امسح المحدد</button></div>'
+      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="modal-close">إلغاء</button></div>';
     return;
   }
   if (m.kind === 'review-order') {
@@ -12120,6 +12215,14 @@ ${isAndroidApp() ? '' : `    <div class="section-label">التطبيق</div>
       </div>
     </div>
 
+    <div class="section-label">مسح البيانات</div>
+    <div class="set-card">
+      <div class="set-row tap-row" data-act="data-clear-open">
+        <div><div class="label">امسح بيانات</div><div class="sub">تختار إيه يتمسح: مهام، ملاحظات، جدول، درجات، ملفات، أو كل حاجة</div></div>
+        <span class="row-chev">‹</span>
+      </div>
+    </div>
+
     <div class="section-label">الملاحظات</div>
     <div class="set-card">
       <div class="set-row">
@@ -15310,6 +15413,19 @@ document.addEventListener('click', function (event) {
   if (act === 'pref-fs') { savePrefs({ fs: btn.getAttribute('data-val') }); return; }
   if (act === 'pref-week') { savePrefs({ weekStart: Number(btn.getAttribute('data-val')) }); render(true); return; }
   if (act === 'pref-noteopen') { savePrefs({ noteDetails: btn.getAttribute('data-val') || 'show' }); ui.noteExpanded = false; return; }
+  if (act === 'data-clear-open') { openModal({ kind: 'data-clear' }); return; }
+  if (act === 'data-clear-go') {
+    const picked = Array.prototype.slice.call(el.modalBody.querySelectorAll('[data-clear]'))
+      .filter(function (c) { return c.checked; }).map(function (c) { return c.getAttribute('data-clear'); });
+    if (!picked.length) { snack('علّم على حاجة الأول', null); return; }
+    closeModal();
+    setTimeout(function () {
+      deleteDataTypes(picked).then(function (done) {
+        snack(done.length ? ('اتمسح: ' + done.join('، ')) : 'مفيش حاجة اتمسحت', null);
+      }).catch(function () { snack('مقدرتش أمسح', null); });
+    }, 120);
+    return;
+  }
   if (act === 'review-order') { openModal({ kind: 'review-order' }); return; }
   if (act === 'review-order-reset') {
     const rev0 = reviewState();
