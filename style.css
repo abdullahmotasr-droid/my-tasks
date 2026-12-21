@@ -3056,9 +3056,16 @@ body.has-snack #fab { opacity: 0; transform: translateY(10px); pointer-events: n
 .day-focus-bar .df-x { margin-inline-start: auto; border: 0; background: transparent; font: inherit; color: var(--accent); font-weight: 700; padding: 2px 4px; }
 
 /* v546: شريط حالة المزامنة — باين طول ما البيانات بتتنقل، وبيقفل لما تخلص */
-.sync-bar { display: flex; align-items: center; gap: 8px; margin: 0 12px 8px; padding: 8px 12px; border-radius: 12px; background: var(--bg-soft); color: var(--ink-2); font-size: .78rem; }
+/* v548: شريط المزامنة بقى سطر رفيع هادي — مش باند بعرض الشاشة */
+.sync-bar { display: flex; align-items: center; gap: 6px; margin: 0 14px 2px; padding: 2px 0; background: transparent; color: var(--ink-3); font-size: .66rem; line-height: 1.2; }
 .sync-bar[hidden] { display: none; }
-.sync-bar.is-done { background: color-mix(in srgb, var(--ok, #1f9e8f) 12%, var(--card)); color: var(--ink-2); }
-.sync-bar .sy-spin { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; flex: 0 0 auto; }
-.sync-bar.is-done .sy-spin { border: 0; width: 15px; height: 15px; background: var(--ok, #1f9e8f); border-radius: 50%; animation: none; position: relative; }
-.sync-bar.is-done .sy-spin::after { content: ''; position: absolute; left: 4px; top: 4px; width: 6px; height: 3px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg); }
+.sync-bar.is-done { color: var(--ink-3); }
+.sync-bar .sy-spin { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; flex: 0 0 auto; }
+.sync-bar.is-done .sy-spin { border: 0; width: 8px; height: 8px; background: var(--ok, #1f9e8f); border-radius: 50%; animation: none; position: relative; }
+.sync-bar.is-done .sy-spin::after { content: ''; position: absolute; left: 2px; top: 2px; width: 4px; height: 2px; border-left: 1.5px solid #fff; border-bottom: 1.5px solid #fff; transform: rotate(-45deg); }
+
+/* v548: شاشة المسح */
+.wipe-screen { position: fixed; inset: 0; z-index: 9999; display: none; align-items: center; justify-content: center; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(2px); }
+.wipe-screen.is-on { display: flex; }
+.wipe-screen .ws-box { display: flex; align-items: center; gap: 10px; padding: 16px 20px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow-1); color: var(--ink); font-size: .9rem; font-weight: 700; }
+.wipe-screen .ws-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; flex: 0 0 auto; }

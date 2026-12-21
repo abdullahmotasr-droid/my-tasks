@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v547';
+const BUILD = 'v548';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -46,6 +46,8 @@ function healStaleBuild() {
 const KEY = 'matloub.v2';
 const KEY_V1 = 'matloub.v1';
 const KEY_THEME = 'matloub.theme';
+/* v548: علامة إن الجهاز اتمسح — تمنع أي رجوع من نسخة قديمة على الجهاز */
+const WIPE_KEY = 'matloub.wiped';
 const TASKS_URL = './tasks.json';
 const FIELDS = ['title', 'course', 'due', 'end', 'place', 'note', 'kind', 'priority', 'done', 'doneAt', 'answerNoAt', 'moves'];
 
@@ -494,6 +496,8 @@ function normalizeStore(p) {
 }
 
 function legacyStore() {
+  /* v548: بعد مسح البيانات ممنوع نرجّع نسخة قديمة من الجهاز */
+  try { if (localStorage.getItem(WIPE_KEY)) return null; } catch (eW) { return null; }
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
@@ -890,6 +894,12 @@ function syncPaint(on, done, txt) {
 }
 function syncBegin() {
   syncBusy++;
+  /* v548: صمّام أمان — لو العدّاد اتعلق لأي سبب، الشريط يقفل لوحده */
+  try {
+    if (syncBusy === 1) setTimeout(function () {
+      if (syncBusy > 0) { syncBusy = 0; syncPaint(false, false); }
+    }, 20000);
+  } catch (eW0) {}
   if (syncHideTimer) { clearTimeout(syncHideTimer); syncHideTimer = 0; }
   if (syncShowTimer || syncBusy > 1) return;
   syncShowTimer = setTimeout(function () {
@@ -954,7 +964,8 @@ function privateWrite(name, obj) {
     try {
       if (!window.FBSync || !window.FBSync.tok) { syncEnd(); return; }
       const t = await window.FBSync.tok();
-      if (!t || !t.uid || !t.idToken) return;
+      /* v548: كان بيرجع من غير syncEnd فالشريط يفضل شغال للأبد */
+      if (!t || !t.uid || !t.idToken) { syncEnd(); return; }
       const h = { Authorization: 'Bearer ' + t.idToken, 'Content-Type': 'application/json' };
       for (let i = 0; i < keys.length; i++) {
         const k = keys[i];
@@ -5445,15 +5456,11 @@ function subjectCardHtml(s) {
 function reviewSyncFootHtml() {
   const rev = reviewState();
   const sync = rev.sync || {};
-  let when = '';
-  if (sync.error) when = 'آخر محاولة فشلت · ' + sync.error;
-  else if (sync.at) {
-    const d = new Date(sync.at);
-    when = 'آخر تحديث: ' + (sameDay(d, new Date()) ? ampm(d) : fmtDay(d) + ' ' + ampm(d));
-  }
+  /* v548: «آخر تحديث» اتشال — شريط المزامنة هو اللي بيقول حالة المزامنة */
+  const err = sync.error ? ('آخر محاولة فشلت · ' + sync.error) : '';
   return '<div class="rev-sync-foot">'
     + '<button type="button" class="rev-sync-btn" data-act="review-refresh">تحديث المواضيع</button>'
-    + (when ? '<span class="rev-sync-when' + (sync.error ? ' is-err' : '') + '">' + esc(when) + '</span>' : '')
+    + (err ? '<span class="rev-sync-when is-err">' + esc(err) + '</span>' : '')
     + '</div>';
 }
 
@@ -5465,13 +5472,11 @@ function reviewSyncHtml() {
     (s.topics || []).forEach(function (t) { if (t.srcKey) fromFile++; });
   });
   /* v366: النص بقى قصير عشان يفضل في سطر واحد جنب الزرار (كان بيكسر سطرين). */
+  /* v548: النص ده اتشال — التوقيت بقى في شريط المزامنة */
   let text;
-  if (sync.error) text = 'آخر تحديث: فشل · ' + sync.error;
+  if (sync.error) text = 'آخر محاولة فشلت';
   else if (!sync.at) text = 'لسه مجبتش مواضيع من الملف';
-  else {
-    const d = new Date(sync.at);
-    text = 'آخر تحديث: ' + (sameDay(d, new Date()) ? ampm(d) : fmtDay(d) + ' ' + ampm(d));
-  }
+  else text = '';
   return '<div class="rev-sync"><span class="rev-sync-text">' + esc(text) + '</span>'
     + '<button type="button" class="mini add" data-act="review-refresh">تحديث المواضيع</button></div>';
 }
@@ -11539,6 +11544,7 @@ async function privatePushNow() {
   } catch (e) {}
 }
 async function afterSignIn() {
+  try { localStorage.removeItem(WIPE_KEY); } catch (eW0) {}
   try { if (window.FBSync && window.FBSync.reset) window.FBSync.reset(); } catch (e0) {}
   /* v537: رجع يسجّل دخول — وضع «البيانات على الجهاز لوحده» بيتشال والمزامنة ترجع */
   try { if (prefs.localOnly) savePrefs({ localOnly: false }, { quiet: true }); } catch (eLO) {}
@@ -12099,30 +12105,67 @@ async function remoteHasEverything() {
     remote: { items: remoteItems, subjects: remoteSubs, notes: remoteNotes }
   };
 }
-async function clearLocalPersonal() {
+/* v548: شاشة «بيتم مسح البيانات» — بدل ما التطبيق يهنج شوية ويقفل */
+function wipeScreen(txt) {
   try {
-    if (db) {
+    let o = document.getElementById('wipeScreen');
+    if (!o) {
+      o = document.createElement('div');
+      o.id = 'wipeScreen';
+      o.className = 'wipe-screen';
+      o.innerHTML = '<div class="ws-box"><span class="ws-spin" aria-hidden="true"></span><span id="wipeTxt"></span></div>';
+      document.body.appendChild(o);
+    }
+    const t = document.getElementById('wipeTxt');
+    if (t) t.textContent = txt || 'بيتم مسح البيانات…';
+    o.classList.add('is-on');
+  } catch (e) {}
+}
+
+async function clearLocalPersonal() {
+  /* v548: المسح بقى كامل — كل قاعدة البيانات وكل مفاتيح التطبيق والكاش.
+     المشكلة اللي كانت: matloub.v2 و matloub.v1 (نسخة كاملة من المهام والمراجعة)
+     كانوا بيفضلوا على الجهاز، والتطبيق كان بيرجع يقرا منهم أول ما يفتح. */
+  try { if (db) { try { db.close(); } catch (eC) {} } } catch (e0) {}
+  db = null;
+  try {
+    const names = [];
+    try {
+      const list = await indexedDB.databases();
+      (list || []).forEach(function (d) { if (d && d.name) names.push(d.name); });
+    } catch (eL) {}
+    ['matloub', 'matloub-sw', 'matloub-files', 'matloub-books', 'matloub-img', 'matloub-data'].forEach(function (n) {
+      if (names.indexOf(n) < 0) names.push(n);
+    });
+    for (let i = 0; i < names.length; i++) {
       await new Promise(function (res) {
+        let done = false;
+        const fin = function () { if (!done) { done = true; res(1); } };
         try {
-          const tx = db.transaction([DB_KEY, DB_FILES], 'readwrite');
-          tx.objectStore(DB_KEY).clear();
-          tx.objectStore(DB_FILES).clear();
-          tx.oncomplete = function () { res(1); };
-          tx.onerror = function () { res(0); };
-        } catch (e) { res(0); }
+          const rq = indexedDB.deleteDatabase(names[i]);
+          rq.onsuccess = fin; rq.onerror = fin; rq.onblocked = fin;
+          setTimeout(fin, 1500);
+        } catch (eD) { fin(); }
       });
     }
   } catch (e1) {}
-  ['matloub.pos', 'matloub.diag', 'matloub.evq', 'matloub.evstate', 'matloub.evfiles',
-    'matloub.fbanon', 'matloub.fb', 'matloub.syncsnap', 'matloub.synclast', 'matloub.bkPending',
-    'matloub.ttcache',
-    /* v546: الجلسة كانت بتفضل، فالبيانات ترجع من الحساب بعد المسح — فكان بيبان إن
-       الجدول بس هو اللي اتمسح. دلوقتي المسح بيمسح الجلسة كمان ويرجع فاضي بجد. */
-    'matloub.fbgoogle', 'mataloub-drive', 'matloub.fberr'].forEach(function (k) {
-    try { localStorage.removeItem(k); } catch (e2) {}
-  });
-  try { store = null; } catch (e3) {}
-  try { state.items = []; } catch (e4) {}
+  try {
+    Object.keys(localStorage).forEach(function (k) {
+      if (k === KEY_THEME) return;
+      if (k.indexOf('matloub.') === 0 || k.indexOf('mataloub-') === 0) {
+        try { localStorage.removeItem(k); } catch (eR) {}
+      }
+    });
+  } catch (e2) {}
+  try {
+    if (window.caches && caches.keys) {
+      const ks = await caches.keys();
+      for (let i = 0; i < ks.length; i++) { try { await caches.delete(ks[i]); } catch (eK) {} }
+    }
+  } catch (e3) {}
+  try { localStorage.setItem(WIPE_KEY, String(Date.now())); } catch (e4) {}
+  try { store = null; } catch (e5) {}
+  try { state.items = []; } catch (e6) {}
 }
 async function accountSignOut(mode) {
   const erase = mode !== 'keep';
@@ -12130,6 +12173,7 @@ async function accountSignOut(mode) {
   try { if (window.FBLog) FBLog.ev('signout_start', { scr: (ui && ui.tab) || '', mode: erase ? 'erase' : 'keep' }); } catch (eS0) {}
   ui.confirmSignOut = false;
   try { render(); } catch (e0) {}
+  if (erase) wipeScreen('بنجهّز نسختك على حسابك…');
   snack('بأتأكد إن كل حاجة اتحفظت على حسابك…', null);
   try { privatePushAll(); } catch (e1) {}
   try { await privatePushNow(); } catch (e2) {}
@@ -12140,6 +12184,7 @@ async function accountSignOut(mode) {
   if (!chk.ok) {
     try { if (window.FBLog) { FBLog.ev('signout_blocked', { name: (chk.why || chk.reason || '') + '' }); FBLog.flush(); } } catch (eS1) {}
     try { render(); } catch (e4) {}
+    try { const wo = document.getElementById('wipeScreen'); if (wo) wo.classList.remove('is-on'); } catch (eW1) {}
     snack('مش هسجّل خروج قبل ما أتأكد إن كل حاجة على حسابك — جرّب تاني بعد شوية', null);
     return;
   }
@@ -12149,7 +12194,9 @@ async function accountSignOut(mode) {
   try { if (window.FBSync && window.FBSync.googleForget) window.FBSync.googleForget(); } catch (eG) {}
   try { if (window.FBSync && window.FBSync.reset) window.FBSync.reset(); } catch (e7) {}
   if (erase) {
+    wipeScreen('بيتم مسح البيانات…');
     await clearLocalPersonal();
+    wipeScreen('اتمسح — بيفتح من جديد…');
     snack('اتفصل، والبيانات المحلية اتمسحت — كل حاجة محفوظة على حسابك', null);
   } else {
     /* v537: البيانات تفضل على الجهاز، والمزامنة تتوقف لحد ما يسجّل دخول تاني */
