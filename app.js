@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v550';
+const BUILD = 'v551';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -4807,6 +4807,8 @@ function mItem(act, label, sub, attrs, cls) {
 function renderModal() {
   const m = ui.modal;
   if (!m) { el.modalWrap.hidden = true; return; }
+  /* v551: الشاشة الكاملة للمحرر بس — أي نافذة تانية بترجع عادية */
+  try { const bx0 = el.modalBody.closest('.modal'); if (bx0) bx0.classList.remove('is-full'); } catch (eFX) {}
   if (m.kind === 'confirm') {
     el.modalTitle.textContent = m.title || 'تأكيد';
     /* v482: نص الإشعار كامل وبخط مقروء جوه الرسالة، مش سطر صغير مقطوع */
@@ -4887,6 +4889,7 @@ function renderModal() {
     return;
   }
   if (m.kind === 'img-edit') {
+    try { const bx = el.modalBody.closest('.modal'); if (bx) bx.classList.add('is-full'); } catch (eF0) {}
     el.modalTitle.textContent = 'تعديل الصورة';
     el.modalBody.innerHTML = ieBodyHtml();
     iePaint();
@@ -17464,7 +17467,13 @@ document.addEventListener('click', function (event) {
     inpI.addEventListener('change', function () {
       const files = inpI.files ? Array.prototype.slice.call(inpI.files) : [];
       if (inpI.parentNode) inpI.parentNode.removeChild(inpI);
-      if (files.length) addPhotosToNote(sI, tidI, nI, files);
+      if (!files.length) return;
+      /* v551: نافذة «صورة للملاحظة» بتتقفل أول ما يختار — مش بتستنى حد يقفلها */
+      const backS = { kind: 'note-view', sid: sI.id, tid: tidI || null, nid: nI.id };
+      try { closeModalNow(); } catch (eX) {}
+      addPhotosToNote(sI, tidI, nI, files).then(function () {
+        try { openModal(backS); } catch (eY) {}
+      });
     });
     inpI.click();
     return;
@@ -17484,7 +17493,12 @@ document.addEventListener('click', function (event) {
     inpC.addEventListener('change', function () {
       const files = inpC.files ? Array.prototype.slice.call(inpC.files) : [];
       if (inpC.parentNode) inpC.parentNode.removeChild(inpC);
-      if (files.length) addPhotosToNote(sC, tidC, nC, files);
+      if (!files.length) return;
+      const backC = { kind: 'note-view', sid: sC.id, tid: tidC || null, nid: nC.id };
+      try { closeModalNow(); } catch (eX2) {}
+      addPhotosToNote(sC, tidC, nC, files).then(function () {
+        try { openModal(backC); } catch (eY2) {}
+      });
     });
     inpC.click();
     return;
