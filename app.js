@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v548';
+const BUILD = 'v549';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -4736,12 +4736,22 @@ function hideAnimated(wrap, ms) {
 
 function hideModalVisual() {
   ui.modal = null;
+  try { modalStack = []; } catch (eHM) {}
   hideAnimated(el.modalWrap, 150);
   el.modalBody.innerHTML = '';
   el.modalTitle.textContent = '';
 }
 
+/* v549: النوافذ بقت متراكبة — اللي يفتح فوق نافذة تانية ويقفل، اللي تحته بيرجع زي ما هو */
+let modalStack = [];
 function openModal(m) {
+  try {
+    const on = el.modalWrap && !el.modalWrap.hidden && ui.modal;
+    if (on && m && m.kind !== 'img-edit') {
+      const last = modalStack[modalStack.length - 1];
+      if (!last || last !== ui.modal) modalStack.push(ui.modal);
+    }
+  } catch (eMS) {}
   ui.modal = m;
   renderModal();
   showAnimated(el.modalWrap);
@@ -4750,6 +4760,14 @@ function openModal(m) {
 }
 
 function closeModalNow() {
+  /* v549: لو فيه نافذة تحتها، نرجع لها بدل ما نقفل الكل */
+  let prev = null;
+  try { prev = modalStack.pop() || null; } catch (eMC) { prev = null; }
+  if (prev) {
+    ui.modal = prev;
+    try { renderModal(); showAnimated(el.modalWrap); } catch (eMR) {}
+    return;
+  }
   hideModalVisual();
   if (navHas('modal')) navPop('modal');
 }
@@ -10387,23 +10405,28 @@ function stSelSize() {
 function askConfirm(o) {
   openModal({ kind: 'confirm', title: o.title || 'تأكيد', text: o.text || '', yes: o.yes || 'أيوه', op: o.op || '', key: o.key || '' });
 }
+/* v549: عارض الصورة على الشاشة كلها — بيشتغل من لينك جاهز كمان، مش بس من المخزن */
+function imgLightShow(url, key) {
+  if (!url) return;
+  let ov = document.getElementById('imgLight');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'imgLight';
+    ov.className = 'img-light';
+    ov.addEventListener('click', function () { ov.classList.remove('is-on'); });
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML = '<img alt="" src="' + url + '">'
+    + (key ? '<button type="button" class="img-light-edit" data-act="img-edit" data-imgkey="' + esc(key) + '">تعديل</button>' : '');
+  ov.classList.add('is-on');
+}
+
 function stOpen(key, isImg) {
   if (!key) return;
   if (isImg) {
     fileGet(key).then(function (b) {
       if (!b) { snack('الصورة مش موجودة على الجهاز', null); return; }
-      const u = URL.createObjectURL(b);
-      let ov = document.getElementById('imgLight');
-      if (!ov) {
-        ov = document.createElement('div');
-        ov.id = 'imgLight';
-        ov.className = 'img-light';
-        ov.addEventListener('click', function () { ov.classList.remove('is-on'); });
-        document.body.appendChild(ov);
-      }
-      ov.innerHTML = '<img alt="" src="' + u + '">'
-        + '<button type="button" class="img-light-edit" data-act="img-edit" data-imgkey="' + esc(key) + '">تعديل</button>';
-      ov.classList.add('is-on');
+      imgLightShow(URL.createObjectURL(b), key);
     });
     return;
   }
@@ -17734,7 +17757,12 @@ document.addEventListener('click', function (event) {
     return;
   }
   if (act === 'note-img') {
-    stOpen(btn.getAttribute('data-imgkey'), true);
+    /* v549: لو الصورة معروضة قدامه بالفعل، بنفتحها على طول — مش بنروح ندور عليها تاني */
+    const im = btn.querySelector('img');
+    const src0 = im && im.getAttribute('src');
+    const key0 = btn.getAttribute('data-imgkey');
+    if (src0 && src0.indexOf('blob:') === 0) { imgLightShow(src0, key0); return; }
+    stOpen(key0, true);
     return;
   }
   if (act === 'note-attach') {
