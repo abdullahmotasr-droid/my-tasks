@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v555';
+const BUILD = 'v556';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -10439,10 +10439,11 @@ const Layer = (function () {
   function isOn(el) {
     if (!el || !el.isConnected) return false;
     if (el.hidden) return false;
-    const cs = getComputedStyle(el);
-    if (cs.display === 'none' || cs.visibility === 'hidden') return false;
-    const r = el.getBoundingClientRect();
-    return r.width > 1 && r.height > 1;
+    try {
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+    } catch (e0) { return false; }
+    return true;
   }
   function overlays() {
     const out = [];
@@ -10458,7 +10459,7 @@ const Layer = (function () {
     /* اللي كان مفتوح بيفضل في مكانه، والجديد بيتضاف فوق */
     order = order.filter(function (el) { return vis.indexOf(el) >= 0; });
     vis.forEach(function (el) { if (order.indexOf(el) < 0) order.push(el); });
-    order.forEach(function (el, i) { el.style.zIndex = String(BASE + i * STEP); });
+    order.forEach(function (el, i) { try { el.style.zIndex = String(BASE + i * STEP); } catch (e1) {} });
     /* البانرات بتفضل دايماً فوق الكل */
     ['#snackbar', '#toast', '.snack', '#pullInd', '#splash'].forEach(function (sel) {
       const e = document.querySelector(sel);
@@ -10477,9 +10478,25 @@ const Layer = (function () {
     } catch (e) {}
     document.addEventListener('click', schedule, true);
     window.addEventListener('resize', schedule);
+    /* v555: إعادة حساب دورية — أي عنصر اتفتح أو اتقفل بأي طريقة بياخد طبقته الصح */
+    setInterval(paint, 700);
     schedule();
   }
-  return { start: start, paint: paint, schedule: schedule, order: function () { return order.slice(); } };
+  /* v556: تسجيل صريح لعنصر اتفتح — يضمن إنه ياخد طبقته في نفس اللحظة */
+  function bring(el) {
+    if (!el) return;
+    try {
+      if (order.indexOf(el) < 0) order.push(el);
+      paint();
+    } catch (e) {}
+  }
+  /* v556: أعلى طبقة حالية — بيستخدمها اللي عايز يضمن إنه فوق في نفس اللحظة */
+  function topZ() {
+    let n = 0;
+    try { n = overlays().filter(isOn).length; } catch (e) { n = order.length; }
+    return BASE + (n + 1) * STEP;
+  }
+  return { start: start, paint: paint, schedule: schedule, bring: bring, topZ: topZ, order: function () { return order.slice(); } };
 })();
 try { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', Layer.start); else Layer.start(); } catch (eL) {}
 
@@ -10518,6 +10535,8 @@ function imgLightShow(url, key) {
     + '</div>';
   try { document.body.appendChild(ov); } catch (eAp) {}
   ov.classList.add('is-on');
+  try { Layer.bring(ov); } catch (eLb) {}
+  try { ov.style.zIndex = String(Layer.topZ()); } catch (eLz) {}
 }
 
 function stOpen(key, isImg) {
