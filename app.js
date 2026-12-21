@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v556';
+const BUILD = 'v557';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -10500,6 +10500,68 @@ const Layer = (function () {
 })();
 try { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', Layer.start); else Layer.start(); } catch (eL) {}
 
+/* v557: أفعال بار عارض الصورة — كل زرار ليه تنفيذ مباشر */
+function imgBarAct(act, key, ov) {
+  const im = ov ? ov.querySelector('img') : null;
+  const src = im ? (im.getAttribute('data-imgurl') || im.src) : '';
+  const closeOv = function () { try { ov.classList.remove('is-on'); } catch (e) {} };
+  const getBlob = function () {
+    return fetch(src).then(function (r) { return r.blob(); });
+  };
+  if (act === 'img-edit') {
+    if (!key) { snack('الصورة دي مش متخزنة', null); return; }
+    closeOv();
+    ieOpen(key);
+    return;
+  }
+  if (act === 'img-clean') {
+    if (!key) return;
+    const b = ov.querySelector('[data-act="img-clean"]');
+    const on = b && b.getAttribute('data-on') === '1';
+    if (on) {
+      if (im.getAttribute('data-imgfull')) im.src = im.getAttribute('data-imgfull');
+      if (b) { b.setAttribute('data-on', '0'); b.classList.remove('is-on'); }
+      return;
+    }
+    fileGet(imgOrigKey(key)).then(function (o) {
+      if (!o) { snack('مفيش نسخة من غير رسم', null); return; }
+      im.setAttribute('data-imgfull', im.src);
+      im.src = URL.createObjectURL(o);
+      if (b) { b.setAttribute('data-on', '1'); b.classList.add('is-on'); }
+    }).catch(function () { snack('مفيش نسخة من غير رسم', null); });
+    return;
+  }
+  if (act === 'img-del') {
+    openModal({ kind: 'confirm', title: 'تمسح الصورة؟', text: 'الصورة هتتشال من الملاحظة على الجهاز.', yes: 'امسح', op: 'img-del-go', key: key || '' });
+    return;
+  }
+  if (act === 'img-imp') {
+    try {
+      const it = { id: 'img-' + Date.now().toString(36), title: 'صورة مهمة', due: isoDate(new Date()) + 'T09:00', kind: 'task', priority: 'high', note: 'من ملاحظة' };
+      state.items.unshift(it);
+      persist();
+      render();
+      snack('اتضافت مهمة من الصورة', null);
+    } catch (e) { snack('مقدرتش أضيفها', null); }
+    return;
+  }
+  const kind = act === 'img-gal' ? 'gallery' : (act === 'img-share' ? 'share' : 'save');
+  getBlob().then(function (b) {
+    const nm = 'mataloub-' + Date.now() + '.png';
+    if (kind === 'share') { openModal({ kind: 'img-share', key: key, blob: b, name: nm }); return; }
+    if (hasNativeOut()) nativeOut(kind, nm, 'image/png', b, 'المطلوب مني');
+    else download(nm, b, 'image/png');
+    snack(kind === 'gallery' ? 'بيتحفظ في المعرض' : 'بينزل على تليفونك', null);
+  }).catch(function () {
+    try {
+      const a = document.createElement('a');
+      a.href = src; a.download = 'mataloub-' + Date.now() + '.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      snack('بينزل على تليفونك', null);
+    } catch (e2) { snack('مقدرتش أجهز الصورة', null); }
+  });
+}
+
 function imgLightShow(url, key) {
   if (!url) return;
   let ov = document.getElementById('imgLight');
@@ -10532,11 +10594,29 @@ function imgLightShow(url, key) {
     + '<button type="button" class="il-b" data-act="img-share" data-imgkey="' + esc(key || '') + '">' + ik('sh') + '<span>' + T('شارك', 'Share') + '</span></button>'
     + (hasOrig ? '<button type="button" class="il-b" data-act="img-clean" data-imgkey="' + esc(key || '') + '" data-on="0">' + ik('eye') + '<span>' + T('من غير الرسم', 'Hide ink') + '</span></button>' : '')
     + (key ? '<button type="button" class="il-b is-primary" data-act="img-edit" data-imgkey="' + esc(key) + '">' + ik('ed') + '<span>' + T('تعديل', 'Edit') + '</span></button>' : '')
+    + (key ? '<button type="button" class="il-b" data-act="img-del" data-imgkey="' + esc(key) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14"></path><path d="M9 7V5h6v2"></path><path d="M7 7l1 12h8l1-12"></path></svg><span>' + T('امسح', 'Delete') + '</span></button>' : '')
+    + (key ? '<button type="button" class="il-b" data-act="img-imp" data-imgkey="' + esc(key) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l2.2 5.2 5.6.5-4.3 3.7 1.3 5.5L12 16l-4.8 2.9 1.3-5.5-4.3-3.7 5.6-.5z"></path></svg><span>' + T('مهمة', 'Important') + '</span></button>' : '')
     + '</div>';
   try { document.body.appendChild(ov); } catch (eAp) {}
   ov.classList.add('is-on');
   try { Layer.bring(ov); } catch (eLb) {}
-  try { ov.style.zIndex = String(Layer.topZ()); } catch (eLz) {}
+  /* v557: العارض دايمًا فوق الكل — مش داخل ترتيب أي طبقة تانية */
+  try { ov.style.zIndex = '2147483000'; } catch (eLz) {}
+  try { if (ov.parentNode !== document.documentElement) document.documentElement.appendChild(ov); } catch (ePa) {}
+  /* v557: كل زرار في البار ليه مستمع مباشر — مش معتمد على تفويض عام */
+  try {
+    const bs = ov.querySelectorAll('.img-light-bar [data-act]');
+    for (let i = 0; i < bs.length; i++) {
+      const b = bs[i];
+      if (b.dataset.wired) continue;
+      b.dataset.wired = '1';
+      b.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        try { imgBarAct(b.getAttribute('data-act'), b.getAttribute('data-imgkey') || '', ov); } catch (eX) { snack('مقدرتش أنفّذ', null); }
+      });
+    }
+  } catch (eW2) {}
 }
 
 function stOpen(key, isImg) {
@@ -17947,6 +18027,32 @@ document.addEventListener('click', function (event) {
     }
     if (m0.blob) send(m0.blob);
     else snack('الصورة مش جاهزة', null);
+    return;
+  }
+  if (act === 'img-del-go') {
+    const kD = (ui.modal && ui.modal.key) || '';
+    try {
+      const rev = reviewState();
+      rev.subjects.forEach(function (sub) {
+        (sub.topics || []).forEach(function (tp) {
+          (tp.notes || []).forEach(function (n) {
+            if (Array.isArray(n.images)) { const i = n.images.indexOf(kD); if (i >= 0) n.images.splice(i, 1); }
+          });
+          (tp.items || []).forEach(function (it) {
+            (it.notes || []).forEach(function (n) {
+              if (Array.isArray(n.images)) { const i = n.images.indexOf(kD); if (i >= 0) n.images.splice(i, 1); }
+            });
+          });
+        });
+      });
+      try { fileDel(kD); } catch (eD2) {}
+      saveStore();
+      render();
+      const ov2 = document.getElementById('imgLight');
+      if (ov2) ov2.classList.remove('is-on');
+      closeModalNow();
+      snack('الصورة اتشالت', null);
+    } catch (eD3) { snack('مقدرتش أمسحها', null); }
     return;
   }
   if (act === 'note-img') {
