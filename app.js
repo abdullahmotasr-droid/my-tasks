@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v549';
+const BUILD = 'v550';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -4888,22 +4888,7 @@ function renderModal() {
   }
   if (m.kind === 'img-edit') {
     el.modalTitle.textContent = 'تعديل الصورة';
-    el.modalBody.innerHTML = '<div class="ie-wrap"><canvas id="ieCanvas"></canvas></div>'
-      + '<div class="m-actions">'
-      + '<button type="button" class="btn small ' + (ieTool === 'draw' ? 'primary' : 'ghost') + '" data-act="ie-tool-draw">رسم</button>'
-      + '<button type="button" class="btn small ' + (ieTool === 'mark' ? 'primary' : 'ghost') + '" data-act="ie-tool-mark">تظليل</button>'
-      + '<button type="button" class="btn small ' + (ieTool === 'text' ? 'primary' : 'ghost') + '" data-act="ie-tool-text">نص</button>'
-      + '<button type="button" class="btn small ' + (ieTool === 'erase' ? 'primary' : 'ghost') + '" data-act="ie-tool-erase">ممحاة</button>'
-      + '<button type="button" class="btn small ghost" data-act="ie-undo">تراجع</button>'
-      + '</div>'
-      + '<input class="m-input" id="ieText" type="text" placeholder="اكتب النص، وبعدين دوس على الصورة في المكان اللي عايزه" autocomplete="off">'
-      + '<div class="m-sub">دوس على الصورة تحط النص في المكان اللي تختاره — أو استعمل الزرار اللي تحت تحطه في الوسط.</div>'
-      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="ie-add-text">حطه في وسط الصورة</button></div>'
-      + '<div class="m-actions"><button type="button" class="btn primary" data-act="ie-save-note">' + (ieState && typeof ieState.draftIdx === 'number' ? 'احفظ التعديل في اللقطة' : 'احفظ في الملاحظة') + '</button></div>'
-      + '<div class="m-actions">'
-      + '<button type="button" class="btn ghost" data-act="ie-save-gallery">احفظ في المعرض</button>'
-      + '<button type="button" class="btn ghost" data-act="ie-share">شارك</button>'
-      + '</div>';
+    el.modalBody.innerHTML = ieBodyHtml();
     iePaint();
     return;
   }
@@ -5070,6 +5055,15 @@ function renderModal() {
     title = m.title || 'تأكيد';
     body = '<div class="m-sub">' + esc(m.text || '') + '</div>'
       + '<div class="m-actions"><button type="button" class="btn primary danger" data-act="confirm-yes">' + esc(m.yes || 'أيوه') + '</button></div>'
+      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="modal-close">إلغاء</button></div>';
+  } else if (m.kind === 'img-share') {
+    title = 'مشاركة الصورة';
+    const hasOrig = !!m.key && !!imgOrigCache[m.key];
+    body = '<div class="m-sub">' + (hasOrig
+        ? 'تقدر تبعت الصورة بالرسم والنص اللي انت ضفتهم، أو زي ما هي من غيرهم.'
+        : 'الصورة هتتبعت زي ما هي.') + '</div>'
+      + '<div class="m-actions"><button type="button" class="btn primary" data-act="img-share-go" data-with="1">الصورة بالرسم</button></div>'
+      + (hasOrig ? '<div class="m-actions"><button type="button" class="btn ghost" data-act="img-share-go" data-with="0">الصورة من غير الرسم</button></div>' : '')
       + '<div class="m-actions"><button type="button" class="btn ghost" data-act="modal-close">إلغاء</button></div>';
   } else if (m.kind === 'share-file') {
     title = 'مشاركة الملف';
@@ -7772,6 +7766,7 @@ function showViewer(t, blob, s) {
   const noteEarly = document.getElementById('viewerNote'); if (noteEarly) noteEarly.hidden = !(t && s);
   const shareEarly = document.getElementById('viewerShare'); if (shareEarly) shareEarly.hidden = false;
   const saveEarly = document.getElementById('viewerSave'); if (saveEarly) saveEarly.hidden = false;
+  const clnEarly = document.getElementById('viewerClean'); if (clnEarly) clnEarly.hidden = false;
   document.getElementById('viewerName').textContent = name;
   if (viewerUrl) { try { URL.revokeObjectURL(viewerUrl); } catch (e) {} }
   viewerZoom = 1;
@@ -7897,6 +7892,7 @@ function showEmbed(s, t, src) {
   const noteE = document.getElementById('viewerNote'); if (noteE) noteE.hidden = false;
   const shareE = document.getElementById('viewerShare'); if (shareE) shareE.hidden = false;
   const saveE = document.getElementById('viewerSave'); if (saveE) saveE.hidden = false;
+  const clnE = document.getElementById('viewerClean'); if (clnE) clnE.hidden = false;
   try { document.body.classList.add('is-viewer'); } catch (eIV2) {}
   try { document.body.classList.add('vw-hide-page'); } catch (eIV2b) {}
   try { viewerStudyPaint(); } catch (eIV2c) {}
@@ -7910,6 +7906,7 @@ function closeViewer() {
   if (wrap) wrap.hidden = true;
   const sb = document.getElementById('viewerShare'); if (sb) sb.hidden = true;
   const db2 = document.getElementById('viewerSave'); if (db2) db2.hidden = true;
+  const cl2 = document.getElementById('viewerClean'); if (cl2) cl2.hidden = true;
   const tools2 = document.getElementById('viewerTools'); if (tools2) tools2.hidden = true;
   setViewerMode('read');
   currentViewerBlob = null;
@@ -8377,6 +8374,27 @@ function outName(t, name) {
   const tag = hasInk(t) ? ' - المطلوب مني - عليه رسم' : ' - المطلوب مني';
   return base + tag + ext;
 }
+/* v550: زرار «من غير الرسم» في عارض الملفات — يخفي الرسم والنص المضاف عشان يشوف الصفحة نضيفة */
+(function () {
+  function wireClean() {
+    const b = document.getElementById('viewerClean');
+    if (!b || b.dataset.wired) return;
+    b.dataset.wired = '1';
+    b.addEventListener('click', function () {
+      const body = document.getElementById('viewerBody');
+      if (!body) return;
+      const on = body.classList.toggle('hide-ink');
+      b.classList.toggle('is-on', on);
+      b.textContent = on ? 'ورّي الرسم' : 'من غير الرسم';
+    });
+  }
+  try { document.addEventListener('DOMContentLoaded', wireClean); } catch (e) {}
+  setInterval(function () {
+    const b = document.getElementById('viewerClean');
+    if (b && !b.hidden) wireClean();
+  }, 1500);
+})();
+
 function inkGet(page) {
   const k = inkKeyFor(page);
   if (!k) return [];
@@ -10416,8 +10434,16 @@ function imgLightShow(url, key) {
     ov.addEventListener('click', function () { ov.classList.remove('is-on'); });
     document.body.appendChild(ov);
   }
-  ov.innerHTML = '<img alt="" src="' + url + '">'
-    + (key ? '<button type="button" class="img-light-edit" data-act="img-edit" data-imgkey="' + esc(key) + '">تعديل</button>' : '');
+  /* v550: قبل التعديل — تنزيل وحفظ في المعرض ومشاركة، وزرار يخفي الرسم والنص */
+  const hasOrig = !!(key && imgOrigHas(key));
+  ov.innerHTML = '<img alt="" src="' + url + '" data-imgurl="' + esc(url) + '" data-imgkey="' + esc(key || '') + '">'
+    + '<div class="img-light-bar">'
+    + '<button type="button" class="il-b" data-act="img-dl" data-imgkey="' + esc(key || '') + '">' + T('نزّل', 'Download') + '</button>'
+    + '<button type="button" class="il-b" data-act="img-gal" data-imgkey="' + esc(key || '') + '">' + T('المعرض', 'Gallery') + '</button>'
+    + '<button type="button" class="il-b" data-act="img-share" data-imgkey="' + esc(key || '') + '">' + T('شارك', 'Share') + '</button>'
+    + (hasOrig ? '<button type="button" class="il-b il-clean" data-act="img-clean" data-imgkey="' + esc(key || '') + '" data-on="0">' + T('من غير الرسم', 'Hide ink') + '</button>' : '')
+    + (key ? '<button type="button" class="img-light-edit" data-act="img-edit" data-imgkey="' + esc(key) + '">' + T('تعديل', 'Edit') + '</button>' : '')
+    + '</div>';
   ov.classList.add('is-on');
 }
 
@@ -10682,7 +10708,9 @@ async function addPhotosToNote(s, tid, note, files) {
   }
   try { notesChanged(s.id, tid); } catch (e) {}
   saveStore();
-  try { renderModal(); } catch (e) {}
+  /* v550: نافذة «صورة للملاحظة» كانت بتفضل مفتوحة بعد ما الصورة تتضاف —
+     دلوقتي بتقفل لوحدها وبترجع للملاحظة اللي تحتها */
+  try { closeModalNow(); } catch (eC) {}
   snack(added > 1 ? 'اتضافت ' + added + ' صور للملاحظة' : 'اتضافت الصورة للملاحظة', null);
   return added;
 }
@@ -17569,22 +17597,14 @@ document.addEventListener('click', function (event) {
     renderModal();
     return;
   }
-  if (act === 'ie-undo') {
-    if (ieState) {
-      const h0 = (ieState.hist || []).pop();
-      if (h0 && h0.k === 's') ieState.strokes = ieState.strokes.filter(function (x) { return x !== h0.ref; });
-      else if (h0 && h0.k === 't') ieState.texts = ieState.texts.filter(function (x) { return x !== h0.ref; });
-      else if (ieState.strokes.length) ieState.strokes.pop();
-      else if (ieState.texts.length) ieState.texts.pop();
-    }
-    iePaint();
-    return;
-  }
+  if (act === 'ie-undo') { ieUndo(); return; }
+  if (act === 'ie-redo') { ieRedo(); return; }
   if (act === 'ie-add-text') {
     const ti = document.getElementById('ieText');
     const v = ti ? String(ti.value || '').trim() : '';
     if (!v) { snack('اكتب النص الأول', null); return; }
     if (ieState) {
+      ieSnap();
       const cv0 = document.getElementById('ieCanvas');
       const nt2 = { s: v, x: Math.round((cv0 ? cv0.width : 100) / 2), y: Math.round((cv0 ? cv0.height : 100) / 2) };
       ieState.texts.push(nt2);
@@ -17754,6 +17774,67 @@ document.addEventListener('click', function (event) {
         snack('اللقطة اتضافت للملاحظة · ' + fmtClock(secN), null);
       }, function () { snack('مقدرتش أحفظ اللقطة', null); });
     }, 'image/png');
+    return;
+  }
+  if (act === 'img-dl' || act === 'img-gal' || act === 'img-share') {
+    const kI = btn.getAttribute('data-imgkey') || '';
+    const ov = document.getElementById('imgLight');
+    const im = ov ? ov.querySelector('img') : null;
+    const src = im ? (im.getAttribute('data-imgurl') || im.getAttribute('src')) : '';
+    if (!src) return;
+    fetch(src).then(function (r) { return r.blob(); }).then(function (b) {
+      const nm = 'mataloub-' + Date.now() + '.png';
+      if (act === 'img-share') {
+        openModal({ kind: 'img-share', key: kI, blob: b, name: nm });
+        return;
+      }
+      const kind = act === 'img-gal' ? 'gallery' : 'save';
+      if (hasNativeOut()) nativeOut(kind, nm, 'image/png', b, 'المطلوب مني');
+      else download(nm, b, 'image/png');
+      snack(act === 'img-gal' ? 'بيتحفظ في المعرض' : 'بينزل على تليفونك', null);
+    }).catch(function () { snack('مقدرتش أجهز الصورة', null); });
+    return;
+  }
+  if (act === 'img-clean') {
+    const kC = btn.getAttribute('data-imgkey') || '';
+    const ov = document.getElementById('imgLight');
+    const im = ov ? ov.querySelector('img') : null;
+    if (!im) return;
+    const on = btn.getAttribute('data-on') === '1';
+    if (on) {
+      const back = im.getAttribute('data-imgfull') || '';
+      if (back) im.src = back;
+      btn.setAttribute('data-on', '0');
+      btn.classList.remove('is-on');
+      return;
+    }
+    const full = im.src;
+    im.setAttribute('data-imgfull', full);
+    fileGet(imgOrigKey(kC)).then(function (b) {
+      if (!b) { snack('مفيش نسخة من غير رسم', null); return; }
+      im.src = URL.createObjectURL(b);
+      btn.setAttribute('data-on', '1');
+      btn.classList.add('is-on');
+    }).catch(function () { snack('مفيش نسخة من غير رسم', null); });
+    return;
+  }
+  if (act === 'img-share-go') {
+    const m0 = ui.modal || {};
+    const withInk = btn.getAttribute('data-with') === '1';
+    const keyS = m0.key || '';
+    const nm = m0.name || ('mataloub-' + Date.now() + '.png');
+    const send = function (b) {
+      if (hasNativeOut()) nativeOut('share', nm, 'image/png', b, 'المطلوب مني');
+      else shareBlobWeb(b, nm, 'image/png');
+      closeModalNow();
+    };
+    if (!withInk && keyS) {
+      fileGet(imgOrigKey(keyS)).then(function (b) { if (b) send(b); else if (m0.blob) send(m0.blob); })
+        .catch(function () { if (m0.blob) send(m0.blob); });
+      return;
+    }
+    if (m0.blob) send(m0.blob);
+    else snack('الصورة مش جاهزة', null);
     return;
   }
   if (act === 'note-img') {
@@ -19466,15 +19547,89 @@ document.addEventListener('change', function (e) {
 });
 
 /* ===== تعديل صورة داخل الملاحظة: تظليل ونص، وحفظ في الملاحظة أو المعرض ===== */
+/* v550: تاريخ المحرر — لقطة قبل كل تعديل، عشان «تراجع» و«رجّع» يشتغلوا بجد */
+function ieSnap() {
+  if (!ieState) return;
+  ieState.uStack = ieState.uStack || [];
+  ieState.uStack.push({ s: (ieState.strokes || []).map(function (x) { return Object.assign({}, x); }),
+                        t: (ieState.texts || []).map(function (x) { return Object.assign({}, x); }) });
+  if (ieState.uStack.length > 40) ieState.uStack.shift();
+  ieState.rStack = [];
+}
+function ieUndo() {
+  if (!ieState || !(ieState.uStack || []).length) { snack('مفيش حاجة أترجع', null); return; }
+  ieState.rStack = ieState.rStack || [];
+  ieState.rStack.push({ s: (ieState.strokes || []).map(function (x) { return Object.assign({}, x); }),
+                        t: (ieState.texts || []).map(function (x) { return Object.assign({}, x); }) });
+  const prev = ieState.uStack.pop();
+  ieState.strokes = prev.s;
+  ieState.texts = prev.t;
+  iePaint();
+}
+function ieRedo() {
+  if (!ieState || !(ieState.rStack || []).length) { snack('مفيش حاجة ترجع تاني', null); return; }
+  ieState.uStack = ieState.uStack || [];
+  ieState.uStack.push({ s: (ieState.strokes || []).map(function (x) { return Object.assign({}, x); }),
+                        t: (ieState.texts || []).map(function (x) { return Object.assign({}, x); }) });
+  const nx = ieState.rStack.pop();
+  ieState.strokes = nx.s;
+  ieState.texts = nx.t;
+  iePaint();
+}
 let ieState = null;   /* { key, img, scale, strokes: [], texts: [] } */
 let ieTextDraft = '';  /* النص اللي بيتكتب في المحرر — بيفضل موجود لو غيّر الأداة */
 let lastNoteCtx = null;   /* آخر ملاحظة اتفتحت — عشان نرجع لها بعد تعديل صورتها */
 let ieTool = 'mark';
 
+/* v550: أدوات المحرر بقت أيقونات — مفيش زرار بنص */
+const IE_ICONS = {
+  draw: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 10-10-3-3L5 16z"></path><path d="M14 6l3 3"></path></svg>',
+  mark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l9-9 3 3-9 9H4z"></path><path d="M14 5l5 5"></path><path d="M3 21h18"></path></svg>',
+  text: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14"></path><path d="M12 6v13"></path></svg>',
+  erase: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17h13"></path><path d="M4 13l6-6 7 7-5 5H8z"></path></svg>',
+  undo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5"></path><path d="M4 12h9a6 6 0 0 1 0 12"></path></svg>',
+  redo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7l5 5-5 5"></path><path d="M20 12h-9a6 6 0 0 0 0 12"></path></svg>'
+};
+function ieToolsHtml() {
+  const b = function (act, ic, on, lbl) {
+    return '<button type="button" class="ie-ic' + (on ? ' is-on' : '') + '" data-act="' + act + '" aria-label="' + lbl + '" title="' + lbl + '">' + ic + '</button>';
+  };
+  return '<div class="ie-tools">'
+    + b('ie-tool-draw', IE_ICONS.draw, ieTool === 'draw', 'رسم')
+    + b('ie-tool-mark', IE_ICONS.mark, ieTool === 'mark', 'تظليل')
+    + b('ie-tool-text', IE_ICONS.text, ieTool === 'text', 'نص')
+    + b('ie-tool-erase', IE_ICONS.erase, ieTool === 'erase', 'ممحاة')
+    + b('ie-undo', IE_ICONS.undo, false, 'تراجع')
+    + b('ie-redo', IE_ICONS.redo, false, 'رجّع')
+    + '</div>';
+}
+function ieBodyHtml() {
+  return '<div class="ie-wrap"><canvas id="ieCanvas"></canvas></div>'
+    + ieToolsHtml()
+    + '<input class="m-input" id="ieText" type="text" placeholder="اكتب النص، وبعدين دوس على الصورة في المكان اللي عايزه" autocomplete="off">'
+    + '<div class="m-sub">دوس على الصورة تحط النص في المكان اللي تختاره — أو استعمل الزرار اللي تحت تحطه في الوسط.</div>'
+    + '<div class="m-actions"><button type="button" class="btn ghost" data-act="ie-add-text">حطه في وسط الصورة</button></div>'
+    + '<div class="m-actions"><button type="button" class="btn primary" data-act="ie-save-note">' + (ieState && typeof ieState.draftIdx === 'number' ? 'احفظ التعديل في اللقطة' : 'احفظ في الملاحظة') + '</button></div>'
+    + '<div class="m-actions">'
+    + '<button type="button" class="btn ghost" data-act="ie-save-gallery">احفظ في المعرض</button>'
+    + '<button type="button" class="btn ghost" data-act="ie-share">شارك</button>'
+    + '</div>';
+}
+
+function imgOrigKey(key) { return String(key || '') + '~orig'; }
+function imgOrigHas(key) { return !!key && !!imgOrigCache[key]; }
+let imgOrigCache = {};
 function ieOpen(key) {
   if (!key) return;
   fileGet(key).then(function (b) {
     if (!b) { snack('الصورة مش موجودة على الجهاز', null); return; }
+    /* v550: بنحفظ نسخة من غير رسم — عشان يقدر يشوف الصورة النضيفة ويشاركها */
+    try {
+      fileGet(imgOrigKey(key)).then(function (o) {
+        if (!o) { filePut(imgOrigKey(key), b).catch(function () {}); }
+        imgOrigCache[key] = 1;
+      }).catch(function () { imgOrigCache[key] = 1; });
+    } catch (eO) {}
     ieOpenBlob(b, { key: key });
   });
 }
@@ -19569,9 +19724,10 @@ function iePaint() {
         snack('اكتب النص الأول في الخانة', null);
         return;
       }
-      if (ieTool === 'erase') { erasing = true; ieEraseAt(pos(e)); return; }
+      if (ieTool === 'erase') { ieSnap(); erasing = true; ieEraseAt(pos(e)); return; }
       if (ieTool !== 'mark' && ieTool !== 'draw') return;
       e.preventDefault();
+      ieSnap();
       const hl = ieTool === 'mark';
       drawing = {
         k: hl ? 'hl' : 'pen',
