@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v557';
+const BUILD = 'v558';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -4804,6 +4804,32 @@ function mItem(act, label, sub, attrs, cls) {
     + '<span>' + label + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</button>';
 }
 
+/* v558: دوسة مطولة على صورة في الملاحظة = نقل / حذف / علمها مهمة */
+function wireImgLong(scope) {
+  try {
+    const btns = (scope || el.modalBody).querySelectorAll('.nt-img-btn');
+    for (let i = 0; i < btns.length; i++) {
+      const b = btns[i];
+      if (b.dataset.longWired) continue;
+      b.dataset.longWired = '1';
+      let tmr = 0;
+      const start = function () {
+        tmr = setTimeout(function () {
+          tmr = 0;
+          window.__imgLongFired = true;
+          const key = b.getAttribute('data-imgkey') || '';
+          openModal({ kind: 'img-menu', key: key, sid: (ui.modal && ui.modal.sid) || '', tid: (ui.modal && ui.modal.tid) || '', nid: (ui.modal && ui.modal.nid) || '' });
+        }, 520);
+      };
+      const stop = function () { if (tmr) { clearTimeout(tmr); tmr = 0; } };
+      b.addEventListener('pointerdown', start);
+      b.addEventListener('pointerup', stop);
+      b.addEventListener('pointerleave', stop);
+      b.addEventListener('pointercancel', stop);
+    }
+  } catch (e) {}
+}
+
 function renderModal() {
   const m = ui.modal;
   if (!m) { el.modalWrap.hidden = true; return; }
@@ -4887,6 +4913,9 @@ function renderModal() {
     }
     el.modalBody.innerHTML = h;
     return;
+  }
+  if (m.kind === 'note-view') {
+    setTimeout(function () { try { wireImgLong(el.modalBody); } catch (e) {} }, 30);
   }
   if (m.kind === 'img-edit') {
     try { const bx = el.modalBody.closest('.modal'); if (bx) bx.classList.add('is-full'); } catch (eF0) {}
@@ -5059,6 +5088,38 @@ function renderModal() {
     body = '<div class="m-sub">' + esc(m.text || '') + '</div>'
       + '<div class="m-actions"><button type="button" class="btn primary danger" data-act="confirm-yes">' + esc(m.yes || 'أيوه') + '</button></div>'
       + '<div class="m-actions"><button type="button" class="btn ghost" data-act="modal-close">إلغاء</button></div>';
+  } else if (m.kind === 'img-menu') {
+    title = 'الصورة';
+    const cnt = imgRefs(m.key || '').length;
+    body = '<div class="m-list">'
+      + '<button type="button" class="m-item" data-act="img-move" data-imgkey="' + esc(m.key || '') + '"><span>نقل لملاحظة تانية</span></button>'
+      + '<button type="button" class="m-item" data-act="img-del-ask" data-imgkey="' + esc(m.key || '') + '"><span>حذف</span></button>'
+      + '<button type="button" class="m-item" data-act="img-imp" data-imgkey="' + esc(m.key || '') + '"><span>علمها مهمة</span></button>'
+      + '</div>'
+      + '<div class="m-sub">الصورة متخزنة مرة واحدة، وموجودة في ' + cnt + ' ملاحظة.</div>'
+      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="modal-close">إلغاء</button></div>';
+  } else if (m.kind === 'img-del-ask') {
+    title = 'تحذف الصورة؟';
+    const cnt2 = imgRefs(m.key || '').length;
+    body = '<div class="m-sub">الصورة موجودة في ' + cnt2 + ' ملاحظة.</div>'
+      + '<div class="m-actions"><button type="button" class="btn primary" data-act="img-del-one" data-imgkey="' + esc(m.key || '') + '" data-sid="' + esc(m.sid || '') + '" data-tid="' + esc(m.tid || '') + '" data-nid="' + esc(m.nid || '') + '">من الملاحظة دي بس</button></div>'
+      + '<div class="m-actions"><button type="button" class="btn ghost danger" data-act="img-del-all" data-imgkey="' + esc(m.key || '') + '">حذف نهائي من كل الملاحظات</button></div>'
+      + '<div class="m-actions"><button type="button" class="btn ghost" data-act="modal-close">إلغاء</button></div>';
+  } else if (m.kind === 'img-move') {
+    title = 'تنقلها فين؟';
+    const rev0 = reviewState();
+    let rows = '';
+    (rev0.subjects || []).forEach(function (sub) {
+      (sub.topics || []).forEach(function (tp) {
+        (noteListFor(sub, tp.id) || []).forEach(function (n) {
+          if (!n || String(n.id) === String(m.nid || '')) return;
+          rows += '<button type="button" class="m-item" data-act="img-move-go" data-imgkey="' + esc(m.key || '') + '" data-sid="' + esc(sub.id) + '" data-tid="' + esc(tp.id || '') + '" data-nid="' + esc(n.id) + '" data-from-sid="' + esc(m.sid || '') + '" data-from-tid="' + esc(m.tid || '') + '" data-from-nid="' + esc(m.nid || '') + '">'
+            + '<span>' + esc((sub.title || sub.course || '') + ' · ' + (n.text || 'ملاحظة').slice(0, 28)) + '</span></button>';
+        });
+      });
+    });
+    body = rows ? ('<div class="m-list">' + rows + '</div>') : '<div class="m-sub">مفيش ملاحظات تانية</div>';
+    body += '<div class="m-actions"><button type="button" class="btn ghost" data-act="modal-close">إلغاء</button></div>';
   } else if (m.kind === 'img-share') {
     title = 'مشاركة الصورة';
     const hasOrig = !!m.key && !!imgOrigCache[m.key];
@@ -10501,6 +10562,52 @@ const Layer = (function () {
 try { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', Layer.start); else Layer.start(); } catch (eL) {}
 
 /* v557: أفعال بار عارض الصورة — كل زرار ليه تنفيذ مباشر */
+/* ===== v558: صورة واحدة مخزّنة مرة، والملاحظات بتشاور عليها بالكيّ ===== */
+function imgRefs(key) {
+  const out = [];
+  try {
+    const rev = reviewState();
+    (rev.subjects || []).forEach(function (sub) {
+      (sub.topics || []).forEach(function (tp) {
+        const scan = function (arr) {
+          (arr || []).forEach(function (n) {
+            if (n && Array.isArray(n.images) && n.images.indexOf(key) >= 0) {
+              out.push({ sid: sub.id, tid: tp.id || null, nid: n.id });
+            }
+          });
+        };
+        scan(tp.notes);
+        (tp.items || []).forEach(function (it) { scan(it.notes); });
+      });
+    });
+  } catch (e) {}
+  return out;
+}
+function imgDetach(key, ref) {
+  try {
+    const sub = reviewSubject(ref.sid);
+    if (!sub) return;
+    const arr = noteListFor(sub, ref.tid || null) || [];
+    arr.forEach(function (n) {
+      if (!n || String(n.id) !== String(ref.nid) || !Array.isArray(n.images)) return;
+      const i = n.images.indexOf(key);
+      if (i >= 0) n.images.splice(i, 1);
+    });
+  } catch (e) {}
+}
+function imgAttach(key, ref) {
+  try {
+    const sub = reviewSubject(ref.sid);
+    if (!sub) return;
+    const arr = noteListFor(sub, ref.tid || null) || [];
+    arr.forEach(function (n) {
+      if (!n || String(n.id) !== String(ref.nid)) return;
+      if (!Array.isArray(n.images)) n.images = [];
+      if (n.images.indexOf(key) < 0) n.images.push(key);
+    });
+  } catch (e) {}
+}
+
 function imgBarAct(act, key, ov) {
   const im = ov ? ov.querySelector('img') : null;
   const src = im ? (im.getAttribute('data-imgurl') || im.src) : '';
@@ -18029,6 +18136,44 @@ document.addEventListener('click', function (event) {
     else snack('الصورة مش جاهزة', null);
     return;
   }
+  if (act === 'img-del-ask') {
+    const kA = btn.getAttribute('data-imgkey') || '';
+    openModal({ kind: 'img-del-ask', key: kA, sid: (ui.modal && ui.modal.sid) || '', tid: (ui.modal && ui.modal.tid) || '', nid: (ui.modal && ui.modal.nid) || '' });
+    return;
+  }
+  if (act === 'img-del-one') {
+    const kO = btn.getAttribute('data-imgkey') || '';
+    const ref = { sid: btn.getAttribute('data-sid') || '', tid: btn.getAttribute('data-tid') || null, nid: btn.getAttribute('data-nid') || '' };
+    imgDetach(kO, ref);
+    saveStore(); render(); closeModalNow();
+    snack('اتشالت من الملاحظة دي بس', null);
+    return;
+  }
+  if (act === 'img-del-all') {
+    const kAll = btn.getAttribute('data-imgkey') || '';
+    imgRefs(kAll).forEach(function (r) { imgDetach(kAll, r); });
+    try { fileDel(kAll); } catch (eDd) {}
+    saveStore(); render(); closeModalNow();
+    const ovD = document.getElementById('imgLight');
+    if (ovD) ovD.classList.remove('is-on');
+    snack('الصورة اتمسحت نهائي', null);
+    return;
+  }
+  if (act === 'img-move') {
+    const kM = btn.getAttribute('data-imgkey') || '';
+    openModal({ kind: 'img-move', key: kM, sid: (ui.modal && ui.modal.sid) || '', tid: (ui.modal && ui.modal.tid) || '', nid: (ui.modal && ui.modal.nid) || '' });
+    return;
+  }
+  if (act === 'img-move-go') {
+    const kG = btn.getAttribute('data-imgkey') || '';
+    const from = { sid: btn.getAttribute('data-from-sid') || '', tid: btn.getAttribute('data-from-tid') || null, nid: btn.getAttribute('data-from-nid') || '' };
+    const to = { sid: btn.getAttribute('data-sid') || '', tid: btn.getAttribute('data-tid') || null, nid: btn.getAttribute('data-nid') || '' };
+    imgAttach(kG, to);
+    imgDetach(kG, from);
+    saveStore(); render(); closeModalNow();
+    snack('اتنقلت', null);
+    return;
+  }
   if (act === 'img-del-go') {
     const kD = (ui.modal && ui.modal.key) || '';
     try {
@@ -18056,6 +18201,7 @@ document.addEventListener('click', function (event) {
     return;
   }
   if (act === 'note-img') {
+    if (window.__imgLongFired) { window.__imgLongFired = false; return; }
     /* v549: لو الصورة معروضة قدامه بالفعل، بنفتحها على طول — مش بنروح ندور عليها تاني */
     const im = btn.querySelector('img');
     const src0 = im && im.getAttribute('src');
