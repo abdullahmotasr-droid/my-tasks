@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v553';
+const BUILD = 'v554';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -10460,6 +10460,7 @@ function imgLightShow(url, key) {
     + (hasOrig ? '<button type="button" class="il-b" data-act="img-clean" data-imgkey="' + esc(key || '') + '" data-on="0">' + ik('eye') + '<span>' + T('من غير الرسم', 'Hide ink') + '</span></button>' : '')
     + (key ? '<button type="button" class="il-b is-primary" data-act="img-edit" data-imgkey="' + esc(key) + '">' + ik('ed') + '<span>' + T('تعديل', 'Edit') + '</span></button>' : '')
     + '</div>';
+  try { document.body.appendChild(ov); } catch (eAp) {}
   ov.classList.add('is-on');
 }
 
