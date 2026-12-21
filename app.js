@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v554';
+const BUILD = 'v555';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -10427,6 +10427,62 @@ function askConfirm(o) {
   openModal({ kind: 'confirm', title: o.title || 'تأكيد', text: o.text || '', yes: o.yes || 'أيوه', op: o.op || '', key: o.key || '' });
 }
 /* v549: عارض الصورة على الشاشة كلها — بيشتغل من لينك جاهز كمان، مش بس من المخزن */
+/* ===== v555: مدير الطبقات =====
+   كل حاجة بتتفتح بتاخد طبقتها لوحدها بالترتيب: اللي يفتح بعدين يبقى فوق،
+   واللي يقفل بيسيب طبقته. مفيش z-index ثابت بالإيد في أي مكان. */
+const Layer = (function () {
+  const SEL = ['.modal-wrap', '.sheet-wrap', '.viewer-wrap', '#imgLight', '.pick-wrap',
+               '.settings-page', '#notifPage', '.count-pop', '.pop-menu'];
+  const BASE = 200, STEP = 10, TOP_BOOST = 5000;
+  let order = [];
+  let raf = 0;
+  function isOn(el) {
+    if (!el || !el.isConnected) return false;
+    if (el.hidden) return false;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 1 && r.height > 1;
+  }
+  function overlays() {
+    const out = [];
+    SEL.forEach(function (sel) {
+      const list = document.querySelectorAll(sel);
+      for (let i = 0; i < list.length; i++) out.push(list[i]);
+    });
+    return out;
+  }
+  function paint() {
+    raf = 0;
+    const vis = overlays().filter(isOn);
+    /* اللي كان مفتوح بيفضل في مكانه، والجديد بيتضاف فوق */
+    order = order.filter(function (el) { return vis.indexOf(el) >= 0; });
+    vis.forEach(function (el) { if (order.indexOf(el) < 0) order.push(el); });
+    order.forEach(function (el, i) { el.style.zIndex = String(BASE + i * STEP); });
+    /* البانرات بتفضل دايماً فوق الكل */
+    ['#snackbar', '#toast', '.snack', '#pullInd', '#splash'].forEach(function (sel) {
+      const e = document.querySelector(sel);
+      if (e && isOn(e)) e.style.zIndex = String(BASE + order.length * STEP + TOP_BOOST);
+    });
+  }
+  function schedule() {
+    if (raf) return;
+    raf = requestAnimationFrame(paint);
+  }
+  function start() {
+    try {
+      new MutationObserver(schedule).observe(document.body, {
+        attributes: true, attributeFilter: ['hidden', 'class', 'style'], subtree: true, childList: true
+      });
+    } catch (e) {}
+    document.addEventListener('click', schedule, true);
+    window.addEventListener('resize', schedule);
+    schedule();
+  }
+  return { start: start, paint: paint, schedule: schedule, order: function () { return order.slice(); } };
+})();
+try { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', Layer.start); else Layer.start(); } catch (eL) {}
+
 function imgLightShow(url, key) {
   if (!url) return;
   let ov = document.getElementById('imgLight');
