@@ -3048,3 +3048,11 @@ body.has-snack #fab { opacity: 0; transform: translateY(10px); pointer-events: n
 .day-focus-bar { display: flex; align-items: center; gap: 8px; margin: 0 2px 10px; padding: 8px 12px; border-radius: 12px; background: var(--bg-soft); font-size: .78rem; color: var(--ink-2); }
 .day-focus-bar b { color: var(--ink); }
 .day-focus-bar .df-x { margin-inline-start: auto; border: 0; background: transparent; font: inherit; color: var(--accent); font-weight: 700; padding: 2px 4px; }
+
+/* v546: شريط حالة المزامنة — باين طول ما البيانات بتتنقل، وبيقفل لما تخلص */
+.sync-bar { display: flex; align-items: center; gap: 8px; margin: 0 12px 8px; padding: 8px 12px; border-radius: 12px; background: var(--bg-soft); color: var(--ink-2); font-size: .78rem; }
+.sync-bar[hidden] { display: none; }
+.sync-bar.is-done { background: color-mix(in srgb, var(--ok, #1f9e8f) 12%, var(--card)); color: var(--ink-2); }
+.sync-bar .sy-spin { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; flex: 0 0 auto; }
+.sync-bar.is-done .sy-spin { border: 0; width: 15px; height: 15px; background: var(--ok, #1f9e8f); border-radius: 50%; animation: none; position: relative; }
+.sync-bar.is-done .sy-spin::after { content: ''; position: absolute; left: 4px; top: 4px; width: 6px; height: 3px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg); }

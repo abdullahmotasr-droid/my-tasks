@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v545';
+const BUILD = 'v546';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -874,11 +874,45 @@ function fetchT(url, opts, ms) {
    مش في ملفات عامة في الريبو. حد غريب بيفتح التطبيق بيلاقي فاضي، وصاحب الجهاز
    بيلاقي نسخته المحفوظة أو نسخته الخاصة على السيرفر. ===== */
 const FB_DATA = 'https://firestore.googleapis.com/v1/projects/mataloub/databases/(default)/documents/';
+/* v546: حالة المزامنة — شريط بيقول «بيتم المزامنة» طول ما في قراءة أو كتابة،
+   وبيقفل بـ«متزامن» لما تخلص. الظهور متأخر 350ms عشان العمليات السريعة ماتعملش رفة. */
+let syncBusy = 0;
+let syncShowTimer = 0;
+let syncHideTimer = 0;
+function syncBarEl() { return document.getElementById('syncBar'); }
+function syncPaint(on, done, txt) {
+  const b = syncBarEl();
+  if (!b) return;
+  const t = document.getElementById('syncTxt');
+  if (t) t.textContent = txt || (done ? 'متزامن — البيانات كاملة' : 'بيتم المزامنة…');
+  b.hidden = !on;
+  b.classList.toggle('is-done', !!done);
+}
+function syncBegin() {
+  syncBusy++;
+  if (syncHideTimer) { clearTimeout(syncHideTimer); syncHideTimer = 0; }
+  if (syncShowTimer || syncBusy > 1) return;
+  syncShowTimer = setTimeout(function () {
+    syncShowTimer = 0;
+    if (syncBusy > 0) syncPaint(true, false);
+  }, 350);
+}
+function syncEnd(ok) {
+  syncBusy = Math.max(0, syncBusy - 1);
+  if (syncBusy > 0) return;
+  if (syncShowTimer) { clearTimeout(syncShowTimer); syncShowTimer = 0; }
+  syncPaint(true, true, ok === false ? 'في حاجة مش راضية تتزامن — جرّب تاني' : 'متزامن — البيانات كاملة');
+  if (syncHideTimer) clearTimeout(syncHideTimer);
+  syncHideTimer = setTimeout(function () { syncHideTimer = 0; syncPaint(false, false); }, 3200);
+}
+
 async function privateRead(name) {
   /* v530: القراءة كانت بتفشل في أول ثانية قبل ما الهوية تجهز، فالتطبيق كان بيفتح فاضي
      والقراءة مش بتتكرر. دلوقتي بتستنى الهوية شوية وبتحاول تاني — والنتيجة الفاضية
      الحقيقية (مفيش مستند) بترجع على طول من غير انتظار. */
   try { if (prefs && prefs.localOnly) return null; } catch (eLO1) {}
+  syncBegin();
+  try {
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
       if (!window.FBSync || !window.FBSync.tok) return null;
@@ -899,6 +933,7 @@ async function privateRead(name) {
     }
   }
   return null;
+  } finally { syncEnd(); }
 }
 /* v533: آخر حجم شفناه على السيرفر — ممنوع نرفع نسخة أصغر منه */
 let lastRemoteItems = -1;
@@ -915,8 +950,9 @@ function privateWrite(name, obj) {
     privateTimer = 0;
     const keys = Object.keys(privatePending);
     if (!keys.length) return;
+    syncBegin();
     try {
-      if (!window.FBSync || !window.FBSync.tok) return;
+      if (!window.FBSync || !window.FBSync.tok) { syncEnd(); return; }
       const t = await window.FBSync.tok();
       if (!t || !t.uid || !t.idToken) return;
       const h = { Authorization: 'Bearer ' + t.idToken, 'Content-Type': 'application/json' };
@@ -931,7 +967,8 @@ function privateWrite(name, obj) {
           });
         } catch (eW) {}
       }
-    } catch (e) {}
+      syncEnd();
+    } catch (e) { syncEnd(false); }
   }, 2500);
 }
 /* v523: النسخة اللي بتترفع للسيرفر لازم تكون بنفس شكل ملف المراجعة (chapters/items)،
@@ -12024,7 +12061,10 @@ async function clearLocalPersonal() {
   } catch (e1) {}
   ['matloub.pos', 'matloub.diag', 'matloub.evq', 'matloub.evstate', 'matloub.evfiles',
     'matloub.fbanon', 'matloub.fb', 'matloub.syncsnap', 'matloub.synclast', 'matloub.bkPending',
-    'matloub.ttcache'].forEach(function (k) {
+    'matloub.ttcache',
+    /* v546: الجلسة كانت بتفضل، فالبيانات ترجع من الحساب بعد المسح — فكان بيبان إن
+       الجدول بس هو اللي اتمسح. دلوقتي المسح بيمسح الجلسة كمان ويرجع فاضي بجد. */
+    'matloub.fbgoogle', 'mataloub-drive', 'matloub.fberr'].forEach(function (k) {
     try { localStorage.removeItem(k); } catch (e2) {}
   });
   try { store = null; } catch (e3) {}
