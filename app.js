@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v552';
+const BUILD = 'v553';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -10434,18 +10434,31 @@ function imgLightShow(url, key) {
     ov = document.createElement('div');
     ov.id = 'imgLight';
     ov.className = 'img-light';
-    ov.addEventListener('click', function () { ov.classList.remove('is-on'); });
+    ov.addEventListener('click', function (e) {
+      /* v553: الضغط على أزرار البار مايقفلش العارض */
+      try { if (e.target && e.target.closest && e.target.closest('.img-light-bar')) return; } catch (eI) {}
+      ov.classList.remove('is-on');
+    });
     document.body.appendChild(ov);
   }
   /* v550: قبل التعديل — تنزيل وحفظ في المعرض ومشاركة، وزرار يخفي الرسم والنص */
   const hasOrig = !!(key && imgOrigHas(key));
+  const ik = function (k) {
+    return {
+      dl: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10"></path><path d="M8 11l4 4 4-4"></path><path d="M5 19h14"></path></svg>',
+      gal: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2.5"></rect><circle cx="9" cy="10" r="1.6"></circle><path d="M5 17l5-5 4 4 2-2 3 3"></path></svg>',
+      sh: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5"></path><path d="M8 9l4-4 4 4"></path><path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"></path></svg>',
+      eye: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12z"></path><circle cx="12" cy="12" r="2.6"></circle></svg>',
+      ed: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 10-10-3-3L5 16z"></path><path d="M14 6l3 3"></path></svg>'
+    }[k] || '';
+  };
   ov.innerHTML = '<img alt="" src="' + url + '" data-imgurl="' + esc(url) + '" data-imgkey="' + esc(key || '') + '">'
     + '<div class="img-light-bar">'
-    + '<button type="button" class="il-b" data-act="img-dl" data-imgkey="' + esc(key || '') + '">' + T('نزّل', 'Download') + '</button>'
-    + '<button type="button" class="il-b" data-act="img-gal" data-imgkey="' + esc(key || '') + '">' + T('المعرض', 'Gallery') + '</button>'
-    + '<button type="button" class="il-b" data-act="img-share" data-imgkey="' + esc(key || '') + '">' + T('شارك', 'Share') + '</button>'
-    + (hasOrig ? '<button type="button" class="il-b il-clean" data-act="img-clean" data-imgkey="' + esc(key || '') + '" data-on="0">' + T('من غير الرسم', 'Hide ink') + '</button>' : '')
-    + (key ? '<button type="button" class="img-light-edit" data-act="img-edit" data-imgkey="' + esc(key) + '">' + T('تعديل', 'Edit') + '</button>' : '')
+    + '<button type="button" class="il-b" data-act="img-dl" data-imgkey="' + esc(key || '') + '">' + ik('dl') + '<span>' + T('نزّل', 'Download') + '</span></button>'
+    + '<button type="button" class="il-b" data-act="img-gal" data-imgkey="' + esc(key || '') + '">' + ik('gal') + '<span>' + T('المعرض', 'Gallery') + '</span></button>'
+    + '<button type="button" class="il-b" data-act="img-share" data-imgkey="' + esc(key || '') + '">' + ik('sh') + '<span>' + T('شارك', 'Share') + '</span></button>'
+    + (hasOrig ? '<button type="button" class="il-b" data-act="img-clean" data-imgkey="' + esc(key || '') + '" data-on="0">' + ik('eye') + '<span>' + T('من غير الرسم', 'Hide ink') + '</span></button>' : '')
+    + (key ? '<button type="button" class="il-b is-primary" data-act="img-edit" data-imgkey="' + esc(key) + '">' + ik('ed') + '<span>' + T('تعديل', 'Edit') + '</span></button>' : '')
     + '</div>';
   ov.classList.add('is-on');
 }
@@ -17796,7 +17809,7 @@ document.addEventListener('click', function (event) {
     const im = ov ? ov.querySelector('img') : null;
     const src = im ? (im.getAttribute('data-imgurl') || im.getAttribute('src')) : '';
     if (!src) return;
-    fetch(src).then(function (r) { return r.blob(); }).then(function (b) {
+    const goBlob = function (b) {
       const nm = 'mataloub-' + Date.now() + '.png';
       if (act === 'img-share') {
         openModal({ kind: 'img-share', key: kI, blob: b, name: nm });
@@ -17806,7 +17819,16 @@ document.addEventListener('click', function (event) {
       if (hasNativeOut()) nativeOut(kind, nm, 'image/png', b, 'المطلوب مني');
       else download(nm, b, 'image/png');
       snack(act === 'img-gal' ? 'بيتحفظ في المعرض' : 'بينزل على تليفونك', null);
-    }).catch(function () { snack('مقدرتش أجهز الصورة', null); });
+    };
+    fetch(src).then(function (r) { return r.blob(); }).then(goBlob).catch(function () {
+      /* v553: لو الجلب فشل، بنعملها من غير تحويل */
+      try {
+        const a = document.createElement('a');
+        a.href = src; a.download = 'mataloub-' + Date.now() + '.png';
+        document.body.appendChild(a); a.click(); a.remove();
+        snack('بينزل على تليفونك', null);
+      } catch (eD) { snack('مقدرتش أجهز الصورة', null); }
+    });
     return;
   }
   if (act === 'img-clean') {
@@ -19622,10 +19644,10 @@ function ieBodyHtml() {
     + ieToolsHtml()
     + '<input class="m-input" id="ieText" type="text" placeholder="اكتب النص، وبعدين دوس على الصورة في المكان اللي عايزه" autocomplete="off">'
     + '<div class="m-sub">دوس على الصورة تحط النص في المكان اللي تختاره — أو استعمل الزرار اللي تحت تحطه في الوسط.</div>'
-    + '<div class="m-actions"><button type="button" class="btn ghost" data-act="ie-add-text">حطه في وسط الصورة</button></div>'
-    + '<div class="m-actions"><button type="button" class="btn primary" data-act="ie-save-note">' + (ieState && typeof ieState.draftIdx === 'number' ? 'احفظ التعديل في اللقطة' : 'احفظ في الملاحظة') + '</button></div>'
-    + '<div class="m-actions">'
-    + '<button type="button" class="btn ghost" data-act="ie-save-gallery">احفظ في المعرض</button>'
+    + '<div class="ie-actions">'
+    + '<button type="button" class="btn ghost" data-act="ie-add-text">وسط الصورة</button>'
+    + '<button type="button" class="btn primary" data-act="ie-save-note">' + (ieState && typeof ieState.draftIdx === 'number' ? 'احفظ في اللقطة' : 'احفظ في الملاحظة') + '</button>'
+    + '<button type="button" class="btn ghost" data-act="ie-save-gallery">المعرض</button>'
     + '<button type="button" class="btn ghost" data-act="ie-share">شارك</button>'
     + '</div>';
 }

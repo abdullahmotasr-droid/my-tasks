@@ -3075,10 +3075,15 @@ body.has-snack #fab { opacity: 0; transform: translateY(10px); pointer-events: n
 .ie-ic { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink-2); display: grid; place-items: center; padding: 0; }
 .ie-ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .ie-ic.is-on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
-.img-light-bar { position: fixed; left: 0; right: 0; bottom: 18px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; padding: 0 12px; }
-.il-b, .img-light-edit { height: 38px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: .82rem; font-weight: 700; }
-.il-b.is-on { border-color: var(--accent); color: var(--accent); }
-.img-light-edit { background: var(--accent); color: #fff; border-color: var(--accent); }
+/* v553: بار العارض صف واحد منظم — كل الأزرار بنفس المقاس والشكل */
+.img-light-bar { position: fixed; left: 0; right: 0; bottom: 88px; display: flex; gap: 6px; justify-content: center; align-items: stretch; padding: 6px 10px; margin: 0 auto; width: max-content; max-width: calc(100% - 20px); background: color-mix(in srgb, var(--card) 92%, transparent); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-1); flex-wrap: nowrap; overflow-x: auto; }
+.il-b { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 62px; height: 48px; padding: 0 8px; border-radius: 12px; border: 1px solid transparent; background: transparent; color: var(--ink-2); font: inherit; font-size: .62rem; font-weight: 700; }
+.il-b svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.il-b.is-on { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.il-b.is-primary { color: #fff; background: var(--accent); border-color: var(--accent); }
+.il-b:active { transform: scale(.95); }
+.ie-actions { display: flex; gap: 6px; margin-top: 8px; }
+.ie-actions .btn { flex: 1 1 0; height: 42px; padding: 0 6px; font-size: .78rem; white-space: nowrap; }
 #viewerBody.hide-ink .vw-ink { visibility: hidden; }
 
 /* v551: محرر الصورة بياخد الشاشة كلها */
