@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v546';
+const BUILD = 'v547';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1234,6 +1234,22 @@ function routeOpen(raw) {
       if (!find(arg)) return false;
       setDone(arg, true, true);
       render();
+      return true;
+    }
+    /* v547: إشعار اللقطة بيفتح اللقطة نفسها، وإشعار الملاحظة بيفتح الملاحظة */
+    if (kind === 'img') {
+      if (!arg) return false;
+      routeLocked = true; setTimeout(function () { routeLocked = false; }, 3000);
+      setTimeout(function () { stOpen(arg, true); }, 80);
+      return true;
+    }
+    if (kind === 'note') {
+      const pn = String(arg).split('|');
+      if (!pn[0] || !reviewSubject(pn[0])) return false;
+      routeLocked = true; setTimeout(function () { routeLocked = false; }, 3000);
+      setTimeout(function () {
+        openModal({ kind: 'note-view', sid: pn[0], tid: pn[1] || null, nid: pn[2] || null });
+      }, 80);
       return true;
     }
   } catch (e) {}
@@ -6532,6 +6548,28 @@ function relAnswersHtml() {
   if (ans.length) h += '<div class="set-actions"><button type="button" class="btn ghost" data-act="rel-share">' + T('ابعت الردود على واتساب', 'Send answers to WhatsApp') + '</button></div>';
   return h;
 }
+/* v547: كل نوع إشعار وله أزراره — تذكير مهمة بس هو اللي بياخد «تم» و«غفوة»،
+   وإشعار اللقطة بياخد «افتح اللقطة»، وإشعار الملف «افتح الملف». مفيش أزرار مالهاش معنى. */
+function notifActsHtml(n) {
+  if (!n) return '';
+  const t = n.target || null;
+  if (n.kind === 'task' && t && t.kind === 'item' && t.id) {
+    return '<div class="nt-acts">'
+      + '<button type="button" class="nt-btn ok" data-act="notif-answer" data-ans="done" data-iid="' + esc(t.id) + '" data-nid="' + esc(n.id) + '">' + T('تم', 'Done') + '</button>'
+      + '<button type="button" class="nt-btn" data-act="notif-snooze" data-id="' + esc(n.id) + '">' + T('غفوة ٣٠ دقيقة', 'Snooze 30m') + '</button>'
+      + '</div>';
+  }
+  if (t && t.kind === 'img' && t.key) {
+    return '<div class="nt-acts"><button type="button" class="nt-btn" data-act="notif-open-img" data-key="' + esc(t.key) + '" data-id="' + esc(n.id) + '">' + T('افتح اللقطة', 'Open snippet') + '</button></div>';
+  }
+  if (t && t.kind === 'note' && t.sid) {
+    return '<div class="nt-acts"><button type="button" class="nt-btn" data-act="notif-open-note" data-sid="' + esc(t.sid) + '" data-tid="' + esc(t.tid || '') + '" data-nid2="' + esc(t.nid || '') + '" data-id="' + esc(n.id) + '">' + T('افتح الملاحظة', 'Open note') + '</button></div>';
+  }
+  if (t && t.kind === 'file' && t.sid) {
+    return '<div class="nt-acts"><button type="button" class="nt-btn" data-act="notif-open-file" data-sid="' + esc(t.sid) + '" data-tid="' + esc(t.tid || '') + '" data-id="' + esc(n.id) + '">' + T('افتح الملف', 'Open file') + '</button></div>';
+  }
+  return '';
+}
 function notifRowHtml(n) {
   return '<div class="nt-row' + (n.read ? '' : ' is-unread') + '">'
     + '<button type="button" class="nt-main" data-act="notif-row" data-id="' + esc(n.id) + '">'
@@ -6541,6 +6579,7 @@ function notifRowHtml(n) {
     + '<span class="nt-when">' + esc(notifWhen(n.ts)) + '</span></span>'
     + '</button>'
     + '<button type="button" class="nt-x" data-act="notif-del" data-id="' + esc(n.id) + '" aria-label="' + T('امسح الإشعار', 'Delete notification') + '">×</button>'
+    + notifActsHtml(n)
     + '</div>';
 }
 function notifPageHtml() {
@@ -6616,6 +6655,13 @@ function openNotifRow(id) {
   if (!n) return;
   notifMarkRead(id);
   const t = n.target || null;
+  /* v547: الإشعار بيفتح اللي هو عنه بالظبط */
+  if (t && t.kind === 'img' && t.key) { try { stOpen(t.key, true); } catch (eI) {} return; }
+  if (t && t.kind === 'note' && t.sid) {
+    openModal({ kind: 'note-view', sid: t.sid, tid: t.tid || null, nid: t.nid || null });
+    return;
+  }
+  if (t && t.kind === 'file' && t.sid) { try { openFileFlow(t.sid, t.tid || null); } catch (eF) {} return; }
   if (t && t.kind === 'item' && t.id) {
     const there = (state.items || []).some(function (i) { return String(i.id) === String(t.id); });
     if (there) {
@@ -7120,8 +7166,15 @@ function blobToB64(b) {
 function hasNativeOut() { return !!(window.Mataloub && window.Mataloub.outStart); }
 
 /* إشعار أندرويد حقيقي (مش بانر) — بيتنفّذ جوه التطبيق بس، وبيتكرر لو التطبيق مش مفتوح قدامه */
-function mtNotify(title, body) {
+function mtNotify(title, body, route) {
   try {
+    /* v547: الإشعار بيمشي معاه مسار — الدوسة عليه بتفتح الحاجة اللي هو عنها،
+       مش آخر حاجة كانت مفتوحة في التطبيق */
+    const r = String(route || '');
+    if (r && window.Mataloub && window.Mataloub.notifyDoneRoute) {
+      window.Mataloub.notifyDoneRoute(String(title || ''), String(body || ''), r);
+      return;
+    }
     if (window.Mataloub && window.Mataloub.notifyDone) window.Mataloub.notifyDone(String(title || ''), String(body || ''));
   } catch (e) {}
 }
@@ -9350,7 +9403,8 @@ function studyCardHtml(s, t) {
 function notifyStudyDone(title) {
   const body = 'خلصت ' + STUDY_MIN + ' دقيقة مذاكرة' + (title ? ' على ' + title : '');
   try {
-    if (isAndroidApp() && window.Mataloub && window.Mataloub.notify) window.Mataloub.notify('مذاكرة', body);
+    if (isAndroidApp() && window.Mataloub && window.Mataloub.notifyRoute) window.Mataloub.notifyRoute('مذاكرة', body, 'tab:today');
+    else if (isAndroidApp() && window.Mataloub && window.Mataloub.notify) window.Mataloub.notify('مذاكرة', body);
     else if (!faceMuted() && 'Notification' in window && Notification.permission === 'granted') new Notification('مذاكرة', { body: body });
   } catch (e) {}
   const d = new Date(); const dk = d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate();
@@ -15572,6 +15626,43 @@ document.addEventListener('click', function (event) {
     window.open(link, '_blank');
     return;
   }
+  if (act === 'notif-snooze') {
+    /* v547: الغفوة الحقيقية — التنبيه بيرجع بعد ٣٠ دقيقة، مش بيقفل خلاص */
+    const idS = btn.getAttribute('data-id');
+    const nS = notifLoad().filter(function (x) { return String(x.id) === String(idS); })[0];
+    const kS = nS && String(nS.id).indexOf('rem-') === 0 ? String(nS.id).slice(4) : '';
+    if (kS) {
+      try {
+        if (!store.snoozeUntil) store.snoozeUntil = {};
+        store.snoozeUntil[kS] = Date.now() + 30 * 60 * 1000;
+        if (store.notified) delete store.notified[kS];
+        persist();
+      } catch (eSn) {}
+    }
+    notifMarkRead(idS);
+    snack(kS ? T('هيرجع تاني بعد ٣٠ دقيقة', 'Back in 30 minutes') : T('اتأجل', 'Snoozed'), null);
+    try { notifPaint(); } catch (eP) {}
+    return;
+  }
+  if (act === 'notif-open-img') {
+    const kI = btn.getAttribute('data-key');
+    const idI = btn.getAttribute('data-id');
+    if (idI) notifMarkRead(idI);
+    if (kI) stOpen(kI, true);
+    return;
+  }
+  if (act === 'notif-open-note') {
+    const idN = btn.getAttribute('data-id');
+    if (idN) notifMarkRead(idN);
+    openModal({ kind: 'note-view', sid: btn.getAttribute('data-sid'), tid: btn.getAttribute('data-tid') || null, nid: btn.getAttribute('data-nid2') || null });
+    return;
+  }
+  if (act === 'notif-open-file') {
+    const idF = btn.getAttribute('data-id');
+    if (idF) notifMarkRead(idF);
+    openFileFlow(btn.getAttribute('data-sid'), btn.getAttribute('data-tid') || null);
+    return;
+  }
   if (act === 'notif-answer') {
     const iid2 = btn.getAttribute('data-iid');
     const nid2 = btn.getAttribute('data-nid');
@@ -17463,7 +17554,7 @@ document.addEventListener('click', function (event) {
           notesChanged(ctx0 ? ctx0.sid : (currentViewerSubject ? currentViewerSubject.id : (reviewState().subjects[0] || {}).id));
           if (ctx0) openModal({ kind: 'note-view', sid: ctx0.sid, tid: ctx0.tid, nid: ctx0.nid });
           snack('الصورة اتعدلت واتحفظت في الملاحظة', null);
-          mtNotify('الصورة اتعدلت', 'التعديل اتحفظ في الملاحظة');
+          mtNotify('الصورة اتعدلت', 'التعديل اتحفظ في الملاحظة', 'img:' + key0);
         }, function () { snack('مقدرتش أحفظ التعديل', null); });
         return;
       }
@@ -17788,7 +17879,8 @@ document.addEventListener('click', function (event) {
     if (v) n.text = v;
     n.detail = dIn ? dIn.value.trim() : n.detail;
     notesChanged(s.id);
-    mtNotify('الملاحظة اتحفظت', (n.text || '').slice(0, 80) || 'اتعدلت');
+    mtNotify('الملاحظة اتحفظت', (n.text || '').slice(0, 80) || 'اتعدلت',
+      'note:' + s.id + '|' + (btn.getAttribute('data-topic') || '') + '|' + n.id);
     openModal({ kind: 'note-view', sid: s.id, tid: btn.getAttribute('data-topic') || null, nid: n.id });
     return;
   }
