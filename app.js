@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v558';
+const BUILD = 'v559';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -10643,12 +10643,27 @@ function imgBarAct(act, key, ov) {
     return;
   }
   if (act === 'img-imp') {
+    /* v559: المهمة بتاخد عنوانها من الملاحظة نفسها — مش اسم عام */
+    let title = '';
+    let ref0 = null;
     try {
-      const it = { id: 'img-' + Date.now().toString(36), title: 'صورة مهمة', due: isoDate(new Date()) + 'T09:00', kind: 'task', priority: 'high', note: 'من ملاحظة' };
+      const refs0 = imgRefs(key);
+      ref0 = refs0[0] || null;
+      if (ref0) {
+        const sub0 = reviewSubject(ref0.sid);
+        const arr0 = noteListFor(sub0, ref0.tid || null) || [];
+        const n0 = arr0.filter(function (x) { return String(x.id) === String(ref0.nid); })[0];
+        const line0 = n0 && n0.text ? String(n0.text).split('\n')[0].trim() : '';
+        title = line0.slice(0, 60) || (sub0 && (sub0.title || sub0.course)) || '';
+      }
+    } catch (e0) {}
+    try {
+      const it = { id: 'img-' + Date.now().toString(36), title: title || 'صورة', due: isoDate(new Date()) + 'T09:00', kind: 'task', priority: 'high', note: 'صورة من الملاحظة', img: key || '' };
       state.items.unshift(it);
       persist();
       render();
-      snack('اتضافت مهمة من الصورة', null);
+      if (!title) { try { openSheet('form', it.id); } catch (e2) {} snack('اكتب عنوان المهمة', null); }
+      else snack('اتضافت مهمة: ' + title, null);
     } catch (e) { snack('مقدرتش أضيفها', null); }
     return;
   }
