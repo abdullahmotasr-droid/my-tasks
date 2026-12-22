@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v560';
+const BUILD = 'v561';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -756,6 +756,17 @@ function applyBase(base, meta) {
   store.base = base;
   if (meta) store.meta = meta;
   state.items = mergeItems(base);
+  /* v561: بند واحد بس لكل id — التكرار كان بيطلع نفس المهمة كارتيتن على الشاشة */
+  try {
+    const _dd = {};
+    state.items = state.items.filter(function (it) {
+      const k = String((it && it.id) || '');
+      if (!k) return true;
+      if (_dd[k]) return false;
+      _dd[k] = 1;
+      return true;
+    });
+  } catch (eDD) {}
   doneLogEnsure();
   state.items.forEach(function (it) { it.fresh = !!freshIds[it.id]; });
   persist();
@@ -1170,7 +1181,16 @@ function privatePushAll() {
     const n = (state.items || []).length;
     /* v533: ممنوع نرفع نسخة أصغر فوق نسخة أكبر على السيرفر */
     if (n && (lastRemoteItems < 0 || n >= lastRemoteItems)) {
-      privateWrite('tasks', { items: state.items.map(function (it) { const c = Object.assign({}, it); delete c.fresh; return c; }), removed: (store && store.removed) ? store.removed.slice() : [], updated: new Date().toISOString() });
+      /* v561: ممنوع نرفع نفس ال-id مرتين — التكرار كان بيتخزن على السيرفر وبيرجع مكرر */
+      const _upIds = {};
+      const _upItems = state.items.map(function (it) { const c = Object.assign({}, it); delete c.fresh; return c; }).filter(function (it) {
+        const k = String((it && it.id) || '');
+        if (!k) return true;
+        if (_upIds[k]) return false;
+        _upIds[k] = 1;
+        return true;
+      });
+      privateWrite('tasks', { items: _upItems, removed: (store && store.removed) ? store.removed.slice() : [], updated: new Date().toISOString() });
     }
   } catch (e1) {}
   try {
