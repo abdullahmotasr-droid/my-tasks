@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v559';
+const BUILD = 'v560';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -652,7 +652,8 @@ function mergeItems(base) {
     const e = store.edits[b.id];
     out.push(e ? Object.assign({}, b, e) : Object.assign({}, b));
   });
-  (store.added || []).forEach(function (a) { out.push(Object.assign({}, a)); });
+  /* v560: البند اللي عليه علامة مسح مايرجعش حتى لو كان متضاف من الجهاز */
+  (store.added || []).forEach(function (a) { if (gone[a.id]) return; out.push(Object.assign({}, a)); });
   (store.localItems || []).forEach(function (a) {
     if (gone[a.id]) return;
     if (out.some(function (o) { return o.id === a.id; })) return;
@@ -1169,7 +1170,7 @@ function privatePushAll() {
     const n = (state.items || []).length;
     /* v533: ممنوع نرفع نسخة أصغر فوق نسخة أكبر على السيرفر */
     if (n && (lastRemoteItems < 0 || n >= lastRemoteItems)) {
-      privateWrite('tasks', { items: state.items.map(function (it) { const c = Object.assign({}, it); delete c.fresh; return c; }), updated: new Date().toISOString() });
+      privateWrite('tasks', { items: state.items.map(function (it) { const c = Object.assign({}, it); delete c.fresh; return c; }), removed: (store && store.removed) ? store.removed.slice() : [], updated: new Date().toISOString() });
     }
   } catch (e1) {}
   try {
@@ -1387,6 +1388,16 @@ function loadTasks() {
         return false;
       }
       if (!j || !Array.isArray(j.items)) throw new Error('no private copy');
+      /* v560: علامات المسح اللي جاية من الحساب — البند اللي عليها مايرجعش تاني */
+      try {
+        if (Array.isArray(j.removed) && j.removed.length) {
+          if (!store) store = emptyStore();
+          const rm = j.removed.map(String);
+          rm.forEach(function (id) { if (store.removed.indexOf(id) < 0) store.removed.push(id); });
+          j.items = j.items.filter(function (it) { return rm.indexOf(String(it.id)) < 0; });
+          if (Array.isArray(store.added)) store.added = store.added.filter(function (a) { return rm.indexOf(String(a.id)) < 0; });
+        }
+      } catch (eRM) {}
       try { healRemoteItems(j.items); } catch (eH) {}
       try { lastRemoteItems = j.items.length; } catch (eN) {}
       try { keepLocalExtras(j.items); } catch (eK) {}
