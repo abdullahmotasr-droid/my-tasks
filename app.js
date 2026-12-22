@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v561';
+const BUILD = 'v562';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1773,6 +1773,12 @@ function esc(s) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
   });
 }
+/* v562: لينك في الملاحظة يبقى قابل للضغط — لينك الفورم كان نص طويل بيتنسخ بالإيد */
+function linkNote(s) {
+  return esc(s).replace(/(https?:\/\/[^\s<>"']+)/g, function (u) {
+    return '<a class="note-link" href="' + u + '" target="_blank" rel="noopener noreferrer">' + u + '</a>';
+  });
+}
 function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
 function parseDue(v) {
   if (!v) return null;
@@ -2467,7 +2473,7 @@ function cardHtml(it, index) {
           ${late && !isFixed(it) ? '<span class="late">متأخر</span>' : ''}
           ${fixedPassed(it) ? '<span class="late">فات</span>' : ''}
         </div>
-        ${it.note ? '<div class="card-note">' + esc(it.note) + '</div>' : ''}
+        ${it.note ? '<div class="card-note">' + linkNote(it.note) + '</div>' : ''}
         <div class="chips">
           ${event ? '<span class="tag event">موعد</span>' : ''}
           ${it.src === 'assistant' ? '<span class="tag asst">من المساعد</span>' : ''}
@@ -15177,7 +15183,7 @@ function renderSheet() {
       </div>
       ${blocks.length ? '<div class="dt-blocks">' + blocks.map(function (b) {
         return '<div class="dt-block dt-b-' + b[0] + '"><span class="dt-bi"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[b[0]] + '</svg></span>'
-          + '<div class="dt-bt"><small>' + b[1] + '</small><b dir="auto">' + esc(b[2]) + '</b></div></div>';
+          + '<div class="dt-bt"><small>' + b[1] + '</small><b dir="auto">' + (b[0] === 'note' ? linkNote(b[2]) : esc(b[2])) + '</b></div></div>';
       }).join('') + '</div>' : ''}
       ${movesHtml(it)}
       <div class="dt-acts dt-acts-one">
@@ -15567,7 +15573,7 @@ function renderSheet() {
         + '<div class="dt-when"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 7.6V12l3 1.9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><b>' + esc(whenText(it)) + '</b>' + (endTxt ? '<span>' + esc(endTxt) + '</span>' : '') + '</div></div>'
         + '<div class="dt-chips">' + (it.course ? '<span class="dt-chip sub" style="--sc:' + sc + '">' + esc(it.course) + '</span>' : '') + '</div>'
         + (blocks.length ? '<div class="dt-blocks">' + blocks.map(function (b) {
-            return '<div class="dt-block"><div class="dt-bt"><small>' + b[1] + '</small><b dir="auto">' + esc(b[2]) + '</b></div></div>';
+            return '<div class="dt-block"><div class="dt-bt"><small>' + b[1] + '</small><b dir="auto">' + (b[0] === 'note' ? linkNote(b[2]) : esc(b[2])) + '</b></div></div>';
           }).join('') + '</div>' : '')
         + (rel.length ? '<div class="dt-files-card"><div class="dt-files-head"><b>ملفات ليها علاقة</b><span class="dt-files-n">' + rel.length + '</span></div>'
             + rel.map(function (f) { return '<div class="sf-row"><span class="sf-name" dir="auto">' + esc(f.title) + '</span></div>'; }).join('') + '</div>' : '');

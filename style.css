@@ -238,6 +238,7 @@ button.ring:active { transform: scale(.96); }
 .card-meta { color: var(--ink-2); font-size: .82rem; margin-top: 3px; display: flex; flex-wrap: wrap; gap: 6px; }
 .card-meta .late { color: var(--danger); font-weight: 600; }
 .card-note { color: var(--ink-2); font-size: .85rem; margin-top: 6px; overflow-wrap: anywhere; }
+.note-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 .tag {
   font-size: .75rem; padding: 2px 9px; border-radius: 8px;
