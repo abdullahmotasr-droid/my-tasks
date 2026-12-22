@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v562';
+const BUILD = 'v563';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -3456,11 +3456,15 @@ function gradeComponents(subjId) {
       }
       got = avail ? max * Math.min(1, earned / avail) : 0;
     }
+    /* v563: no-max quiz keeps its number instead of reading "not yet" */
+    const noMaxQ = g.quizzes.filter(function (q) { return !(Number(q.max) > 0) && q.score !== '' && q.score != null; });
+    const noMaxSum = noMaxQ.reduce(function (a, q) { return a + (Number(q.score) || 0); }, 0);
+    const onlyNoMax = !list.length && noMaxQ.length > 0;
     rows.push({ k: 'quiz', label: gradeLabelOf(g, 'quiz'), got: got, max: max, has: list.length > 0,
-      raw: earned, rawMax: avail,
+      noMax: onlyNoMax, raw: onlyNoMax ? noMaxSum : earned, rawMax: avail,
       extra: list.length
         ? (r1(earned) + ' من ' + r1(avail) + (r1(avail) !== max ? ' = ' + r1(got) + ' من ' + max : '') + (g.quizMode === 'best' ? ' · أعلى درجة' : ''))
-        : 'لسه' });
+        : (onlyNoMax ? 'الحد الأقصى مش مكتوب في الكشف' : 'لسه') });
   })();
   ['mid', 'practical', 'project', 'final'].forEach(function (t) {
     const max = Number(w[t]) || 0;
@@ -3470,7 +3474,8 @@ function gradeComponents(subjId) {
     /* v514: الميدتيرم حدّه الأقصى 20 في كل المواد — ده قاله بنفسه، فمش تخمين.
        لو الدرجة متسجلة من غير حد، بنحسبها على 20 وبنقول إن الحد ثابت. */
     let assumedMax = false;
-    if (t === 'mid' && rawMax <= 0 && raw > 0) { rawMax = MID_RAW_MAX; assumedMax = true; }
+    /* v563: لو الدرجة متسجلة بعلم إن الحد مش معروف (noMax) مانفترضش 20 */
+    if (t === 'mid' && rawMax <= 0 && raw > 0 && !m.noMax) { rawMax = MID_RAW_MAX; assumedMax = true; }
     /* v510: درجة مكتوبة في الكشف من غير حد أقصى — بنعرض الرقم زي ما هو،
        ومبنخترعش مقام ولا نسبة. الحساب بيقف عند البند ده لحد ما الحد يتكتب. */
     const noMax = !assumedMax && (!!(m.noMax) || (rawMax <= 0 && raw > 0));
@@ -4046,7 +4051,7 @@ function gradesStatsHtml() {
   const rows = allRows.map(function (r) {
     return '<button type="button" class="gr-row" data-act="grade-open" data-id="' + esc(r.id) + '">'
       + (r.grade ? '<span class="gr-chip" dir="ltr" style="--sc:' + gradeColor(r.grade.l) + '">' + esc(r.grade.l) + '</span>' : '<span class="gr-chip" style="--sc:#cfc4ba">—</span>')
-      + '<span class="gr-t"><b>' + esc(r.title) + '</b><small>' + (r.pct == null ? 'لسه مفيش درجات' : fmtPct(r.pct) + ' من 100') + (r.credits ? ' · ' + r.credits + ' ساعة' : '') + '</small></span>'
+      + '<span class="gr-t"><b>' + esc(r.title) + '</b><small>' + (r.pct == null ? (r.noMax ? 'درجات مسجلة — الحد الأقصى مش مكتوب' : 'لسه مفيش درجات') : fmtPct(r.pct) + ' من 100') + (r.credits ? ' · ' + r.credits + ' ساعة' : '') + '</small></span>'
       + '<span class="gr-go">‹</span></button>';
   }).join('');
   return head + '<div class="gr-list">' + rows + '</div>';
@@ -15455,18 +15460,22 @@ function renderSheet() {
     const list = g.quizzes.map(function (q) {
       const bits = [];
       if (q.covered) bits.push(q.covered);
-      if (Number(q.max) > 0) bits.push('درجة: ' + (q.score === '' ? '—' : q.score) + '/' + q.max);
-      else bits.push('من غير درجة لسه');
       const hasQ = Number(q.max) > 0;
-      return '<button type="button" class="gtile gtile-sq' + (hasQ ? ' is-on' : ' is-empty') + '" data-act="gr-quiz-open" data-id="' + esc(q.id) + '">'
+      const rawQ = (q.score === '' || q.score == null) ? '' : q.score;
+      /* v563: a recorded mark with no stated maximum shows its number, not "not yet" */
+      const nomaxQ = !hasQ && rawQ !== '';
+      if (hasQ) bits.push('درجة: ' + (q.score === '' ? '—' : q.score) + '/' + q.max);
+      else if (nomaxQ) bits.push('درجة: ' + rawQ + ' — الحد مش مكتوب');
+      else bits.push('من غير درجة لسه');
+      return '<button type="button" class="gtile gtile-sq' + ((hasQ || nomaxQ) ? ' is-on' : ' is-empty') + '" data-act="gr-quiz-open" data-id="' + esc(q.id) + '">'
         + '<span class="gtile-l">' + esc(q.title || 'كويز') + '</span>'
-        + '<span class="gtile-b">' + (hasQ ? '✓' : '•') + '</span>'
-        + '<span class="gtile-s">' + (hasQ ? esc((q.score === '' ? '—' : q.score) + '/' + q.max) : 'لسه') + '</span></button>';
+        + '<span class="gtile-b">' + ((hasQ || nomaxQ) ? '✓' : '•') + '</span>'
+        + '<span class="gtile-s">' + (hasQ ? esc((q.score === '' ? '—' : q.score) + '/' + q.max) : (nomaxQ ? esc(rawQ + ' من غير حد') : 'لسه')) + '</span></button>';
     }).join('');
     el.sheet.innerHTML = `
       <div class="sheet-grab"></div>
       <div class="ss-head"><h2>الكويزات · ${esc(e.title)}</h2><button type="button" class="ss-tab" data-act="gr-back-subj">رجوع</button></div>
-      <div class="ss-score">${row ? '<b dir="ltr">' + grValTxt(row) + '/' + row.max + '</b><small>' + esc(String(row.extra || '').split(' = ')[0]) + '</small>' : ''}</div>
+      <div class="ss-score">${row ? '<b dir="ltr">' + grValTxt(row) + (row.noMax ? ' من غير حد' : '/' + row.max) + '</b><small>' + esc(String(row.extra || '').split(' = ')[0]) + '</small>' : ''}</div>
       <div class="gr-mode"><button type="button" data-act="gr-quizmode" data-v="best" class="${g.quizMode === 'best' ? 'is-on' : ''}">أعلى درجة تحل محل التانية</button>
         <button type="button" data-act="gr-quizmode" data-v="all" class="${g.quizMode !== 'best' ? 'is-on' : ''}">كل كويز بدرجته</button></div>
       <div class="gtiles gtiles-3">${list || '<div class="mg-empty-line">مفيش كويزات لسه.</div>'}</div>
