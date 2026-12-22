@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v563';
+const BUILD = 'v564';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -3457,14 +3457,15 @@ function gradeComponents(subjId) {
       got = avail ? max * Math.min(1, earned / avail) : 0;
     }
     /* v563: no-max quiz keeps its number instead of reading "not yet" */
+    /* v564: ممنوع نجمع أرقام من غير حد أقصى — بتتعرض كقيم مصدر باسمها */
     const noMaxQ = g.quizzes.filter(function (q) { return !(Number(q.max) > 0) && q.score !== '' && q.score != null; });
-    const noMaxSum = noMaxQ.reduce(function (a, q) { return a + (Number(q.score) || 0); }, 0);
     const onlyNoMax = !list.length && noMaxQ.length > 0;
+    const srcTxt = noMaxQ.map(function (q) { return (q.title || 'بند') + ' ' + q.score; }).join(' · ');
     rows.push({ k: 'quiz', label: gradeLabelOf(g, 'quiz'), got: got, max: max, has: list.length > 0,
-      noMax: onlyNoMax, raw: onlyNoMax ? noMaxSum : earned, rawMax: avail,
+      noMax: onlyNoMax, raw: 0, rawMax: avail, disp: onlyNoMax ? '—' : null, src: onlyNoMax ? srcTxt : '',
       extra: list.length
         ? (r1(earned) + ' من ' + r1(avail) + (r1(avail) !== max ? ' = ' + r1(got) + ' من ' + max : '') + (g.quizMode === 'best' ? ' · أعلى درجة' : ''))
-        : (onlyNoMax ? 'الحد الأقصى مش مكتوب في الكشف' : 'لسه') });
+        : (onlyNoMax ? (srcTxt + ' — كل بند لوحده، ومفيش حد أقصى مكتوب') : 'لسه') });
   })();
   ['mid', 'practical', 'project', 'final'].forEach(function (t) {
     const max = Number(w[t]) || 0;
@@ -3565,6 +3566,7 @@ function needInFinal(subjId, targetPct) {
 }
 function isoTxt(v) { return '<span dir="ltr">' + esc(String(v == null ? '' : v)) + '</span>'; }
 function grValTxt(r) {
+  if (r && r.disp != null) return String(r.disp);
   if (r && r.noMax) return String(Math.round((Number(r.raw) || 0) * 10) / 10);
   return r.has ? (Math.round(r.got * 10) / 10) : '—';
 }
@@ -15327,7 +15329,9 @@ function renderSheet() {
       <div class="ss-half">
         <div class="ss-half-h"><span>أعمال السنة</span><b dir="ltr">${(gradeCwComplete(st) ? Math.round(st.cwScore * 10) / 10 : '—')} / ${Math.round(st.cwWeight || CW_MAX)}</b></div>
         <div class="ss-bar"><i style="width:${cwPct}%"></i></div>
-        ${st.cwGap ? '<div class="gr-need-note">أعلى مجموع للمكوّنات المسجّلة ' + st.cwWeight + ' من 50 (الميدتيرم بيتحسب ' + MID_CAP + ' بدل ' + MID_RAW_MAX + ')، فالمجموع محسوب على الـ' + st.cwWeight + '.</div>' : ''}
+        ${st.cwGap ? (st.cwMissing
+          ? '<div class="gr-need-note">فيه بند متسجل من غير حد أقصى — المجموع مش محسوب لحد ما الحد يتكتب.</div>'
+          : '<div class="gr-need-note">أعلى مجموع للمكوّنات المسجّلة ' + st.cwWeight + ' من 50 (الميدتيرم بيتحسب ' + MID_CAP + ' بدل ' + MID_RAW_MAX + ')، فالمجموع محسوب على الـ' + st.cwWeight + '.</div>') : ''}
       </div>
       <div class="gr-sec">
         <div class="gr-sec-h"><b>المكوّنات</b><button type="button" class="gr-wbtn" data-act="gr-weights">الأوزان</button></div>
@@ -15475,7 +15479,7 @@ function renderSheet() {
     el.sheet.innerHTML = `
       <div class="sheet-grab"></div>
       <div class="ss-head"><h2>الكويزات · ${esc(e.title)}</h2><button type="button" class="ss-tab" data-act="gr-back-subj">رجوع</button></div>
-      <div class="ss-score">${row ? '<b dir="ltr">' + grValTxt(row) + (row.noMax ? ' من غير حد' : '/' + row.max) + '</b><small>' + esc(String(row.extra || '').split(' = ')[0]) + '</small>' : ''}</div>
+      <div class="ss-score">${row ? (row.src ? '<b dir="ltr">' + esc(row.src) + '</b><small>كل بند لوحده — مفيش حد أقصى مكتوب، ومفيش مجموع</small>' : '<b dir="ltr">' + grValTxt(row) + (row.noMax ? ' من غير حد' : '/' + row.max) + '</b><small>' + esc(String(row.extra || '').split(' = ')[0]) + '</small>') : ''}</div>
       <div class="gr-mode"><button type="button" data-act="gr-quizmode" data-v="best" class="${g.quizMode === 'best' ? 'is-on' : ''}">أعلى درجة تحل محل التانية</button>
         <button type="button" data-act="gr-quizmode" data-v="all" class="${g.quizMode !== 'best' ? 'is-on' : ''}">كل كويز بدرجته</button></div>
       <div class="gtiles gtiles-3">${list || '<div class="mg-empty-line">مفيش كويزات لسه.</div>'}</div>
