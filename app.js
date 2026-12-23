@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v565';
+const BUILD = 'v566';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -15327,11 +15327,12 @@ function renderSheet() {
         <div class="ss-total-g">${gradeHeadline(st).chip ? grGradeChip(gradeHeadline(st).chip) : '—'}<small>${gradeHeadline(st).note}</small></div>
       </div>
       <div class="ss-half">
-        <div class="ss-half-h"><span>أعمال السنة</span><b dir="ltr">${(gradeCwComplete(st) ? Math.round(st.cwScore * 10) / 10 : '—')} / ${Math.round(st.cwWeight || CW_MAX)}</b></div>
+        <div class="ss-half-h"><span>أعمال السنة <small class="gr-sec-sub">(أوزان إعدادات التطبيق)</small></span><b dir="ltr">${(gradeCwComplete(st) ? Math.round(st.cwScore * 10) / 10 : '—')} / ${Math.round(st.cwWeight || CW_MAX)}</b></div>
         <div class="ss-bar"><i style="width:${cwPct}%"></i></div>
+        <div class="gr-need-note">الأرقام دي ماشية على الأوزان المحفوظة في إعدادات التطبيق، مش على نظام درجات المادة الرسمي — والنظام الرسمي لسه مش متأكد.</div>
         ${st.cwGap ? (st.cwMissing
           ? '<div class="gr-need-note">فيه بند متسجل من غير حد أقصى — المجموع مش محسوب لحد ما الحد يتكتب.</div>'
-          : '<div class="gr-need-note">أعلى مجموع للمكوّنات المسجّلة ' + st.cwWeight + ' من 50 (الميدتيرم بيتحسب ' + MID_CAP + ' بدل ' + MID_RAW_MAX + ')، فالمجموع محسوب على الـ' + st.cwWeight + '.</div>') : ''}
+          : '<div class="gr-need-note">أعلى مجموع للمكوّنات المسجّلة ' + st.cwWeight + ' من 50 (الميدتيرم بيتحسب ' + MID_CAP + ' بدل ' + MID_RAW_MAX + ')، فالمجموع محسوب على الـ' + st.cwWeight + ' — على أوزان التطبيق.</div>') : ''}
       </div>
       <div class="gr-sec">
         <div class="gr-sec-h"><b>المكوّنات</b><button type="button" class="gr-wbtn" data-act="gr-weights">الأوزان</button></div>
