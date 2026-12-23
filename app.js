@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v564';
+const BUILD = 'v565';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -15337,7 +15337,7 @@ function renderSheet() {
         <div class="gr-sec-h"><b>المكوّنات</b><button type="button" class="gr-wbtn" data-act="gr-weights">الأوزان</button></div>
         <div class="gtiles">${comps}</div>
       </div>
-      <div class="gr-sec">
+      ${gradeOf(e.id).hideForecast ? '<div class="gr-sec"><b>محتاج كام في الفاينل؟</b><div class="gr-need-note">الحساب مخفي في المادة دي. نظام الدرجات الرسمي مش متأكد، والأرقام المسجلة فوق هي اللي في الكشف بس — مش مجموع رسمي ومش هدف.</div></div>' : `      <div class="gr-sec">
         <b>محتاج كام في الفاينل؟ <span class="gr-sec-sub">(على الـ100 كاملة)</span></b>
         <div class="gr-need">
           <select id="grTarget">${gradeScale().map(function (x) {
@@ -15348,7 +15348,7 @@ function renderSheet() {
         <div class="gr-need-note">${esc(np.note)}</div>
         <div class="gr-need-note gr-need-extra"${np.extra ? '' : ' style="display:none"'}>${esc(np.extra || '')}</div>
         ${whatIfHtml(e.id)}
-      </div>`;
+      </div>`}`;
     return;
   }
   if (ui.sheet === 'gr-sheets') {
