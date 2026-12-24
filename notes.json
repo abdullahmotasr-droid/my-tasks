@@ -408,5 +408,8 @@
   ],
   "v566": [
     "سطر أعمال السنة بيقول إنه على أوزان إعدادات التطبيق مش النظام الرسمي"
+  ],
+  "v567": [
+    "v567: merge server grades into the device copy item by item so a device sync can no longer wipe recorded marks"
   ]
 }

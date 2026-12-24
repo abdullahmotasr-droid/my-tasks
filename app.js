@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v566';
+const BUILD = 'v567';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -1493,14 +1493,73 @@ async function loadTimetablePrivate() {
   return false;
 }
 /* v530: الدرجات كانت عايشة على التليفون بس — بقت بتتقرأ من نسخته الخاصة كمان */
+/* v567: دمج درجات السيرفر مع اللي على الجهاز بند بند.
+   قبل كده: لو الجهاز عنده أي مفتاح درجات، النسخة اللي على السيرفر كانت بتترمي،
+   وأول بوش من الجهاز يمسح الدرجات المسجّلة (حصل فعلًا 23 ديسمبر). */
+function gradesMergeOne(L, R) {
+  if (!L) return JSON.parse(JSON.stringify(R));
+  if (!R) return JSON.parse(JSON.stringify(L));
+  const s = JSON.parse(JSON.stringify(R));
+  ['weights', 'midCap12', 'quizMode'].forEach(function (f) { if (L[f] !== undefined) s[f] = L[f]; });
+  const ld = (L.sheets && L.sheets.done ? L.sheets.done : []).filter(Boolean).length;
+  const rd = (s.sheets && s.sheets.done ? s.sheets.done : []).filter(Boolean).length;
+  const lc = (L.sheets && L.sheets.count) || 0;
+  const rc = (s.sheets && s.sheets.count) || 0;
+  if (L.sheets && (!s.sheets || ld > rd || (ld === rd && lc > rc))) s.sheets = JSON.parse(JSON.stringify(L.sheets));
+  const mm = {};
+  const mk = {};
+  Object.keys(L.marks || {}).forEach(function (t) { mk[t] = 1; });
+  Object.keys(s.marks || {}).forEach(function (t) { mk[t] = 1; });
+  Object.keys(mk).forEach(function (t) {
+    const a = (L.marks || {})[t];
+    const b = (s.marks || {})[t];
+    const av = a && a.score !== undefined && a.score !== null && String(a.score) !== '';
+    const bv = b && b.score !== undefined && b.score !== null && String(b.score) !== '';
+    const pick = av ? a : (bv ? b : (a || b));
+    if (pick) mm[t] = JSON.parse(JSON.stringify(pick));
+  });
+  s.marks = mm;
+  const qs = [];
+  const by = {};
+  (s.quizzes || []).forEach(function (q) { const id = String(q.id); by[id] = q; qs.push(q); });
+  (L.quizzes || []).forEach(function (q) {
+    const id = String(q.id);
+    const cur = by[id];
+    if (!cur) { by[id] = q; qs.push(q); return; }
+    const lv = q.score !== undefined && q.score !== null && String(q.score) !== '';
+    if (lv) {
+      Object.keys(cur).forEach(function (f) { if (q[f] === undefined) q[f] = cur[f]; });
+      qs[qs.indexOf(cur)] = q;
+      by[id] = q;
+    } else {
+      Object.keys(q).forEach(function (f) { if ((cur[f] === undefined || cur[f] === '') && q[f] !== undefined) cur[f] = q[f]; });
+    }
+  });
+  s.quizzes = qs;
+  s.labels = Object.assign({}, s.labels || {}, L.labels || {});
+  if (L.hideForecast) s.hideForecast = true;
+  return s;
+}
+function gradesMerge(local, remote) {
+  const out = {};
+  const keys = {};
+  Object.keys(remote || {}).forEach(function (k) { keys[k] = 1; });
+  Object.keys(local || {}).forEach(function (k) { keys[k] = 1; });
+  Object.keys(keys).forEach(function (k) {
+    out[k] = gradesMergeOne((local || {})[k], (remote || {})[k]);
+  });
+  return out;
+}
+
 async function loadGradesPrivate() {
   try {
     const g = await privateRead('grades');
     if (!g || typeof g !== 'object') return false;
     if (!store) return false;
     const local = (store.grades && typeof store.grades === 'object') ? store.grades : null;
-    if (local && Object.keys(local).length) return false; /* اللي على الجهاز أدق */
-    store.grades = g;
+    const merged = gradesMerge(local || {}, g);
+    if (local && JSON.stringify(merged) === JSON.stringify(local)) return false;
+    store.grades = merged;
     try { saveStore(); } catch (e) {}
     return true;
   } catch (e) { return false; }
@@ -3462,7 +3521,7 @@ function gradeComponents(subjId) {
     const onlyNoMax = !list.length && noMaxQ.length > 0;
     const srcTxt = noMaxQ.map(function (q) { return (q.title || 'بند') + ' ' + q.score; }).join(' · ');
     rows.push({ k: 'quiz', label: gradeLabelOf(g, 'quiz'), got: got, max: max, has: list.length > 0,
-      noMax: onlyNoMax, raw: 0, rawMax: avail, disp: onlyNoMax ? '—' : null, src: onlyNoMax ? srcTxt : '',
+      noMax: onlyNoMax, raw: 0, rawMax: avail, disp: onlyNoMax ? (noMaxQ.length === 1 ? String(noMaxQ[0].score) : '—') : null, src: onlyNoMax ? srcTxt : '',
       extra: list.length
         ? (r1(earned) + ' من ' + r1(avail) + (r1(avail) !== max ? ' = ' + r1(got) + ' من ' + max : '') + (g.quizMode === 'best' ? ' · أعلى درجة' : ''))
         : (onlyNoMax ? (srcTxt + ' — كل بند لوحده، ومفيش حد أقصى مكتوب') : 'لسه') });
@@ -3573,7 +3632,7 @@ function grValTxt(r) {
 function gcAccHtml(r) {
   return '<button type="button" class="gc-acc' + (r.has ? '' : ' is-empty') + '" data-act="gr-open" data-k="' + r.k + '">'
     + '<span class="gc-l">' + esc(r.label) + '<small>' + esc(r.extra) + '</small></span>'
-    + '<span class="gc-v" dir="ltr"><b>' + grValTxt(r) + '</b>' + (r.noMax ? '<span class="gc-nomax">من غير حد</span>' : '<span>/' + r.max + '</span>') + '</span>'
+    + '<span class="gc-v" dir="ltr"><b>' + grValTxt(r) + '</b>' + (r.noMax ? '<span class="gc-nomax"> من غير حد</span>' : '<span>/' + r.max + '</span>') + '</span>'
     + '<svg class="gc-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
     + '</button>';
 }
@@ -15263,7 +15322,7 @@ function renderSheet() {
       const fP = stS.fHas ? Math.min(100, ((stS.fScore || 0) / FINAL_MAX) * 100) : 0;
       const rowsSum = stS.rows.map(function (r) {
         return '<div class="gc-row' + (r.has ? '' : ' is-empty') + '"><span class="gc-l">' + esc(r.label) + '<small>' + esc(String(r.extra || '').split(' = ')[0]) + '</small></span>'
-          + '<span class="gc-v" dir="ltr"><b>' + grValTxt(r) + '</b>' + (r.noMax ? '<span class="gc-nomax">من غير حد</span>' : '<span>/' + r.max + '</span>') + '</span></div>';
+          + '<span class="gc-v" dir="ltr"><b>' + grValTxt(r) + '</b>' + (r.noMax ? '<span class="gc-nomax"> من غير حد</span>' : '<span>/' + r.max + '</span>') + '</span></div>';
       }).join('');
       el.sheet.innerHTML = `
         <div class="sheet-grab"></div>
@@ -15313,7 +15372,7 @@ function renderSheet() {
     const comps = st.rows.map(function (r) {
       return '<button type="button" class="gtile' + (r.has ? '' : ' is-empty') + '" data-act="gr-comp" data-k="' + r.k + '">'
         + '<span class="gtile-l">' + esc(r.label) + '</span>'
-        + '<span class="gtile-v" dir="ltr"><b>' + grValTxt(r) + '</b>' + (r.noMax ? '<span class="gc-nomax">من غير حد</span>' : '<span>/' + r.max + '</span>') + '</span>'
+        + '<span class="gtile-v" dir="ltr"><b>' + grValTxt(r) + '</b>' + (r.noMax ? '<span class="gc-nomax"> من غير حد</span>' : '<span>/' + r.max + '</span>') + '</span>'
         + '<span class="gtile-s">' + esc(String(r.extra || '').split(' = ')[0]) + '</span></button>';
     }).join('');
     el.sheet.innerHTML = `
@@ -15338,7 +15397,7 @@ function renderSheet() {
         <div class="gr-sec-h"><b>المكوّنات</b><button type="button" class="gr-wbtn" data-act="gr-weights">الأوزان</button></div>
         <div class="gtiles">${comps}</div>
       </div>
-      ${gradeOf(e.id).hideForecast ? '<div class="gr-sec"><b>محتاج كام في الفاينل؟</b><div class="gr-need-note">الحساب مخفي في المادة دي. نظام الدرجات الرسمي مش متأكد، والأرقام المسجلة فوق هي اللي في الكشف بس — مش مجموع رسمي ومش هدف.</div></div>' : `      <div class="gr-sec">
+      ${(gradeOf(e.id).hideForecast || st.cwMissing) ? '<div class="gr-sec"><b>محتاج كام في الفاينل؟</b><div class="gr-need-note">' + (st.cwMissing ? 'الحساب مخفي في المادة دي — فيه بند مسجل من غير حد أقصى، فمفيش مجموع ولا هدف يتحسب قبل ما الحد يتكتب.' : 'الحساب مخفي في المادة دي. نظام الدرجات الرسمي مش متأكد، والأرقام المسجلة فوق هي اللي في الكشف بس — مش مجموع رسمي ومش هدف.') + '</div></div>' : `      <div class="gr-sec">
         <b>محتاج كام في الفاينل؟ <span class="gr-sec-sub">(على الـ100 كاملة)</span></b>
         <div class="gr-need">
           <select id="grTarget">${gradeScale().map(function (x) {
