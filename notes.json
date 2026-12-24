@@ -411,5 +411,8 @@
   ],
   "v567": [
     "v567: merge server grades into the device copy item by item so a device sync can no longer wipe recorded marks"
+  ],
+  "v568": [
+    "v568: merge grades with the server copy before every upload so an empty device copy can never erase recorded marks"
   ]
 }

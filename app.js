@@ -3,7 +3,7 @@
 /* ================= constants ================= */
 
 const APP_VERSION = '3.0';
-const BUILD = 'v567';
+const BUILD = 'v568';
 /* v328: حدود حجم الملفات — حماية من إن مساحة التطبيق تتملى أو يتقفل المتصفح */
 const FILE_MAX = 80 * 1024 * 1024;
 const IMPORT_MAX = 30 * 1024 * 1024;
@@ -983,10 +983,20 @@ function privateWrite(name, obj) {
         const k = keys[i];
         const obj = privatePending[k];
         delete privatePending[k];
+        /* v568: الدرجات بتتدمج مع نسخة السيرفر قبل الرفع — الرفع الفاضي كان بيمسح المسجّل */
+        let _pay = obj;
+        if (k === 'grades') {
+          try {
+            const rr = await fetch(FB_DATA + 'users/' + t.uid + '/data/grades', { headers: h });
+            const rj = await rr.json();
+            const rp = (rj && rj.fields && rj.fields.payload) ? JSON.parse(rj.fields.payload.stringValue) : null;
+            if (rp && typeof rp === 'object') _pay = gradesMerge(obj, rp);
+          } catch (eGM) {}
+        }
         try {
           await fetch(FB_DATA + 'users/' + t.uid + '/data/' + k, {
             method: 'PATCH', headers: h,
-            body: JSON.stringify({ fields: { payload: { stringValue: JSON.stringify(obj) }, at: { integerValue: String(Date.now()) } } })
+            body: JSON.stringify({ fields: { payload: { stringValue: JSON.stringify(_pay) }, at: { integerValue: String(Date.now()) } } })
           });
         } catch (eW) {}
       }
